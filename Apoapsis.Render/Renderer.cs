@@ -44,6 +44,10 @@ public unsafe sealed class Renderer : IDisposable
     private VkFramebuffer[] _framebuffers = [];
     private VkSemaphore[] _renderFinished = [];
     private VkRenderPass _renderPass;
+    private VkImage _depthImage;
+    private VkDeviceMemory _depthMemory;
+    private VkImageView _depthView;
+    private bool _depthReady;
     private int _minImageCount = 2;
 
     // — Pipeline de scène (raytracer plein écran) + lignes d'orbite —
@@ -54,6 +58,17 @@ public unsafe sealed class Renderer : IDisposable
     private VkShaderModule _fsModule;
     private VkShaderModule _linesVsModule;
     private VkShaderModule _linesFsModule;
+    private VkPipeline _terrainPipeline;
+    private VkShaderModule _terrainVsModule;
+    private VkShaderModule _terrainFsModule;
+
+    // — Maillage de terrain : vertex buffer (pos+normale+couleur) et index buffer —
+    private readonly VkBuffer[] _meshBuffers = new VkBuffer[FramesInFlight];
+    private readonly VkDeviceMemory[] _meshMemory = new VkDeviceMemory[FramesInFlight];
+    private readonly Ptr<MeshVertex>[] _meshMapped = new Ptr<MeshVertex>[FramesInFlight];
+    private readonly VkBuffer[] _indexBuffers = new VkBuffer[FramesInFlight];
+    private readonly VkDeviceMemory[] _indexMemory = new VkDeviceMemory[FramesInFlight];
+    private readonly Ptr<uint>[] _indexMapped = new Ptr<uint>[FramesInFlight];
 
     // — Storage buffer de corps (un par frame en vol, écriture host-visible) —
     private DescriptorSetLayoutEx _bodiesSetLayout = null!;
@@ -119,12 +134,15 @@ public unsafe sealed class Renderer : IDisposable
         PickDeviceAndQueue();
         CreateSwapchain();
         CreateRenderPass();
+        CreateDepthResources();
         CreateSwapchainViews();
         CreateBodiesResources();
         CreateSceneShaders();
         CreateScenePipeline();
         CreateLinesPipeline();
+        CreateTerrainPipeline();
         CreateLineBuffers();
+        CreateMeshBuffers();
         CreateFrameResources();
         CreateImGui();
     }
@@ -143,20 +161,28 @@ public unsafe sealed class Renderer : IDisposable
         ImGui.DestroyContext(_imguiContext);
 
         DestroySwapchainViews();
+        DestroyDepthResources();
         _device.DestroySwapchainKHR(_swapchain, null);
         _device.DestroyPipeline(_scenePipeline, null);
         _device.DestroyPipeline(_linesPipeline, null);
+        _device.DestroyPipeline(_terrainPipeline, null);
         _device.DestroyPipelineLayout(_sceneLayout, null);
         _device.DestroyShaderModule(_vsModule, null);
         _device.DestroyShaderModule(_fsModule, null);
         _device.DestroyShaderModule(_linesVsModule, null);
         _device.DestroyShaderModule(_linesFsModule, null);
+        _device.DestroyShaderModule(_terrainVsModule, null);
+        _device.DestroyShaderModule(_terrainFsModule, null);
         for (var i = 0; i < FramesInFlight; i++)
         {
             _device.DestroyBuffer(_bodiesBuffers[i], null);
             _device.FreeMemory(_bodiesMemory[i], null);
             _device.DestroyBuffer(_linesBuffers[i], null);
             _device.FreeMemory(_linesMemory[i], null);
+            _device.DestroyBuffer(_meshBuffers[i], null);
+            _device.FreeMemory(_meshMemory[i], null);
+            _device.DestroyBuffer(_indexBuffers[i], null);
+            _device.FreeMemory(_indexMemory[i], null);
         }
         _bodiesPool.Dispose();
         _bodiesSetLayout.Dispose();
@@ -232,17 +258,16 @@ public unsafe sealed class Renderer : IDisposable
         cb.Reset();
         cb.Begin(new VkCommandBufferBeginInfo { Flags = VkCommandBufferUsageFlags.OneTimeSubmitBit });
 
-        var clear = new VkClearValue
-        {
-            Color = new VkClearColorValue { Float32 = new float4(0.015f, 0.015f, 0.04f, 1f) },
-        };
+        VkClearValue* clears = stackalloc VkClearValue[2];
+        clears[0].Color = new VkClearColorValue { Float32 = new float4(0.015f, 0.015f, 0.04f, 1f) };
+        clears[1].DepthStencil = new VkClearDepthStencilValue { Depth = 1f, Stencil = 0 };
         var renderPassInfo = new VkRenderPassBeginInfo
         {
             RenderPass = _renderPass,
             Framebuffer = _framebuffers[imageIndex],
             RenderArea = new VkRect2D { Extent = _extent },
-            ClearValueCount = 1,
-            ClearValues = &clear,
+            ClearValueCount = 2,
+            ClearValues = clears,
         };
         cb.BeginRenderPass(in renderPassInfo, VkSubpassContents.Inline);
 
@@ -250,6 +275,7 @@ public unsafe sealed class Renderer : IDisposable
         cb.SetViewport(0, [new VkViewport { Width = _extent.Width, Height = _extent.Height, MaxDepth = 1f }]);
         cb.SetScissor(0, [new VkRect2D { Extent = _extent }]);
         RecordScene(cb, slot);
+        RecordTerrain(cb, slot);
         RecordOrbitLines(cb, slot);
 
         // ImGui se dessine en dernier dans le render pass : il repasse pipeline,
@@ -491,7 +517,8 @@ public unsafe sealed class Renderer : IDisposable
 
     private void CreateRenderPass()
     {
-        var attachment = new VkAttachmentDescription
+        VkAttachmentDescription* attachments = stackalloc VkAttachmentDescription[2];
+        attachments[0] = new VkAttachmentDescription
         {
             Format = _surfaceFormat.Format,
             Samples = VkSampleCountFlags._1Bit,
@@ -502,32 +529,52 @@ public unsafe sealed class Renderer : IDisposable
             InitialLayout = VkImageLayout.Undefined,
             FinalLayout = VkImageLayout.PresentSrcKHR,
         };
+        // Profondeur : le raytracer remplit tout l'écran, le terrain a besoin d'un
+        // tampon pour s'occulter lui-même (et être caché par les corps proches).
+        attachments[1] = new VkAttachmentDescription
+        {
+            Format = VkFormat.D32SFloat,
+            Samples = VkSampleCountFlags._1Bit,
+            LoadOp = VkAttachmentLoadOp.Clear,
+            StoreOp = VkAttachmentStoreOp.DontCare,
+            StencilLoadOp = VkAttachmentLoadOp.DontCare,
+            StencilStoreOp = VkAttachmentStoreOp.DontCare,
+            InitialLayout = VkImageLayout.Undefined,
+            FinalLayout = VkImageLayout.DepthStencilAttachmentOptimal,
+        };
+
         var colorReference = new VkAttachmentReference
         {
             Attachment = 0,
             Layout = VkImageLayout.ColorAttachmentOptimal,
+        };
+        var depthReference = new VkAttachmentReference
+        {
+            Attachment = 1,
+            Layout = VkImageLayout.DepthStencilAttachmentOptimal,
         };
         var subpass = new VkSubpassDescription
         {
             PipelineBindPoint = VkPipelineBindPoint.Graphics,
             ColorAttachmentCount = 1,
             ColorAttachments = &colorReference,
+            DepthStencilAttachment = &depthReference,
         };
         var dependency = new VkSubpassDependency
         {
             SrcSubpass = VK.SUBPASS_EXTERNAL,
             DstSubpass = 0,
-            SrcStageMask = VkPipelineStageFlags.ColorAttachmentOutputBit,
-            DstStageMask = VkPipelineStageFlags.ColorAttachmentOutputBit,
+            SrcStageMask = VkPipelineStageFlags.ColorAttachmentOutputBit | VkPipelineStageFlags.EarlyFragmentTestsBit,
+            DstStageMask = VkPipelineStageFlags.ColorAttachmentOutputBit | VkPipelineStageFlags.EarlyFragmentTestsBit,
             SrcAccessMask = VkAccessFlags.None,
-            DstAccessMask = VkAccessFlags.ColorAttachmentWriteBit,
+            DstAccessMask = VkAccessFlags.ColorAttachmentWriteBit | VkAccessFlags.DepthStencilAttachmentWriteBit,
         };
 
         _renderPass = _device.CreateRenderPass(
             new VkRenderPassCreateInfo
             {
-                AttachmentCount = 1,
-                Attachments = &attachment,
+                AttachmentCount = 2,
+                Attachments = attachments,
                 SubpassCount = 1,
                 Subpasses = &subpass,
                 DependencyCount = 1,
@@ -536,12 +583,72 @@ public unsafe sealed class Renderer : IDisposable
             null);
     }
 
+    // ------------------------------------------------------------------
+    //  Tampon de profondeur (recréé avec la swapchain)
+    // ------------------------------------------------------------------
+
+    private void CreateDepthResources()
+    {
+        _depthImage = _device.CreateImage(
+            new VkImageCreateInfo
+            {
+                ImageType = VkImageType._2D,
+                Format = VkFormat.D32SFloat,
+                Extent = new VkExtent3D { Width = _extent.Width, Height = _extent.Height, Depth = 1 },
+                MipLevels = 1,
+                ArrayLayers = 1,
+                Samples = VkSampleCountFlags._1Bit,
+                Tiling = VkImageTiling.Optimal,
+                Usage = VkImageUsageFlags.DepthStencilAttachmentBit,
+                SharingMode = VkSharingMode.Exclusive,
+                InitialLayout = VkImageLayout.Undefined,
+            },
+            null);
+
+        var requirements = _device.GetImageMemoryRequirements(_depthImage);
+        _depthMemory = _device.AllocateMemory(
+            new VkMemoryAllocateInfo
+            {
+                AllocationSize = requirements.Size,
+                MemoryTypeIndex = _physicalDevice.FindMemoryType(requirements.MemoryTypeBits, VkMemoryPropertyFlags.DeviceLocalBit),
+            },
+            null);
+        _device.BindImageMemory(_depthImage, _depthMemory, ByteSize.Zero);
+
+        _depthView = _device.CreateImageView(
+            new VkImageViewCreateInfo
+            {
+                Image = _depthImage,
+                ViewType = VkImageViewType._2D,
+                Format = VkFormat.D32SFloat,
+                SubresourceRange = new VkImageSubresourceRange
+                {
+                    AspectMask = VkImageAspectFlags.DepthBit,
+                    LevelCount = 1,
+                    LayerCount = 1,
+                },
+            },
+            null);
+        _depthReady = true;
+    }
+
+    private void DestroyDepthResources()
+    {
+        if (!_depthReady)
+            return;
+        _device.DestroyImageView(_depthView, null);
+        _device.DestroyImage(_depthImage, null);
+        _device.FreeMemory(_depthMemory, null);
+        _depthReady = false;
+    }
+
     private void CreateSwapchainViews()
     {
         _swapViews = new VkImageView[_swapImages.Length];
         _framebuffers = new VkFramebuffer[_swapImages.Length];
         _renderFinished = new VkSemaphore[_swapImages.Length];
 
+        VkImageView* attachments = stackalloc VkImageView[2];
         for (var i = 0; i < _swapImages.Length; i++)
         {
             _swapViews[i] = _device.CreateImageView(
@@ -559,13 +666,14 @@ public unsafe sealed class Renderer : IDisposable
                 },
                 null);
 
-            var attachment = _swapViews[i];
+            attachments[0] = _swapViews[i];
+            attachments[1] = _depthView;
             _framebuffers[i] = _device.CreateFramebuffer(
                 new VkFramebufferCreateInfo
                 {
                     RenderPass = _renderPass,
-                    AttachmentCount = 1,
-                    Attachments = &attachment,
+                    AttachmentCount = 2,
+                    Attachments = attachments,
                     Width = _extent.Width,
                     Height = _extent.Height,
                     Layers = 1,
@@ -602,9 +710,11 @@ public unsafe sealed class Renderer : IDisposable
 
         // Vues/framebuffers/semaphores dépendent des images : à détruire avant la swapchain.
         DestroySwapchainViews();
+        DestroyDepthResources();
 
         var oldFormat = _surfaceFormat.Format;
         CreateSwapchain();
+        CreateDepthResources();
 
         // Un changement de format de surface invalide le render pass (et le pipeline qui le référence).
         if (_surfaceFormat.Format != oldFormat)
@@ -637,20 +747,28 @@ public unsafe sealed class Renderer : IDisposable
         var fsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "scene.frag"), ShaderKind.FragmentShader);
         var linesVsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "lines.vert"), ShaderKind.VertexShader);
         var linesFsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "lines.frag"), ShaderKind.FragmentShader);
+        var terrainVsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "terrain.vert"), ShaderKind.VertexShader);
+        var terrainFsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "terrain.frag"), ShaderKind.FragmentShader);
 
         fixed (byte* pVs = vsSpirV)
         fixed (byte* pFs = fsSpirV)
         fixed (byte* pLinesVs = linesVsSpirV)
         fixed (byte* pLinesFs = linesFsSpirV)
+        fixed (byte* pTerrainVs = terrainVsSpirV)
+        fixed (byte* pTerrainFs = terrainFsSpirV)
         {
             var vsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)vsSpirV.Length, Code = (int*)pVs };
             var fsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)fsSpirV.Length, Code = (int*)pFs };
             var linesVsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)linesVsSpirV.Length, Code = (int*)pLinesVs };
             var linesFsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)linesFsSpirV.Length, Code = (int*)pLinesFs };
+            var terrainVsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)terrainVsSpirV.Length, Code = (int*)pTerrainVs };
+            var terrainFsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)terrainFsSpirV.Length, Code = (int*)pTerrainFs };
             _vsModule = _device.CreateShaderModule(in vsInfo, null);
             _fsModule = _device.CreateShaderModule(in fsInfo, null);
             _linesVsModule = _device.CreateShaderModule(in linesVsInfo, null);
             _linesFsModule = _device.CreateShaderModule(in linesFsInfo, null);
+            _terrainVsModule = _device.CreateShaderModule(in terrainVsInfo, null);
+            _terrainFsModule = _device.CreateShaderModule(in terrainFsInfo, null);
         }
     }
 
@@ -704,6 +822,15 @@ public unsafe sealed class Renderer : IDisposable
             VkDynamicState.Scissor,
         };
         var dynamicState = new VkPipelineDynamicStateCreateInfo { DynamicStateCount = 2, DynamicStates = dynamicStates };
+        // Le triangle plein écran ignore la profondeur (il la remplit pour le terrain
+        // via la couleur ; le terrain teste contre ce qu'il écrit lui-même).
+        var noDepth = new VkPipelineDepthStencilStateCreateInfo
+        {
+            DepthTestEnable = false,
+            DepthWriteEnable = false,
+            DepthCompareOp = VkCompareOp.Always,
+            StencilTestEnable = false,
+        };
 
         _scenePipeline = _device.CreateGraphicsPipeline(
             default,
@@ -716,7 +843,7 @@ public unsafe sealed class Renderer : IDisposable
                 ViewportState = &viewportState,
                 RasterizationState = &rasterization,
                 MultisampleState = &multisample,
-                DepthStencilState = null, // pas d'attachement de profondeur dans le render pass
+                DepthStencilState = &noDepth,
                 ColorBlendState = &colorBlend,
                 DynamicState = &dynamicState,
                 Layout = _sceneLayout,
@@ -786,6 +913,13 @@ public unsafe sealed class Renderer : IDisposable
             VkDynamicState.Scissor,
         };
         var dynamicState = new VkPipelineDynamicStateCreateInfo { DynamicStateCount = 2, DynamicStates = dynamicStates };
+        var noDepth = new VkPipelineDepthStencilStateCreateInfo
+        {
+            DepthTestEnable = false,
+            DepthWriteEnable = false,
+            DepthCompareOp = VkCompareOp.Always,
+            StencilTestEnable = false,
+        };
 
         _linesPipeline = _device.CreateGraphicsPipeline(
             default,
@@ -798,7 +932,93 @@ public unsafe sealed class Renderer : IDisposable
                 ViewportState = &viewportState,
                 RasterizationState = &rasterization,
                 MultisampleState = &multisample,
-                DepthStencilState = null,
+                DepthStencilState = &noDepth,
+                ColorBlendState = &colorBlend,
+                DynamicState = &dynamicState,
+                Layout = _sceneLayout,
+                RenderPass = _renderPass,
+                Subpass = 0,
+                BasePipelineIndex = -1,
+            },
+            null);
+    }
+
+    /// <summary>Pipeline du terrain : triangles opaques avec test et écriture de profondeur.</summary>
+    private void CreateTerrainPipeline()
+    {
+        var main = "main\0"u8;
+        var pMain = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetReference(main));
+
+        VkPipelineShaderStageCreateInfo* stages = stackalloc VkPipelineShaderStageCreateInfo[2];
+        stages[0] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.VertexBit, Module = _terrainVsModule, Name = pMain };
+        stages[1] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.FragmentBit, Module = _terrainFsModule, Name = pMain };
+
+        // Sommet : position (12 o), normale (12 o), couleur RGBA8 (4 o) → stride 32.
+        VkVertexInputBindingDescription binding = new()
+        {
+            Binding = 0,
+            Stride = (ByteSize32)MeshVertex.Stride,
+            InputRate = VkVertexInputRate.Vertex,
+        };
+        VkVertexInputAttributeDescription* attributes = stackalloc VkVertexInputAttributeDescription[3];
+        attributes[0] = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
+        attributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)12 };
+        attributes[2] = new VkVertexInputAttributeDescription { Location = 2, Binding = 0, Format = VkFormat.R8G8B8A8UNorm, Offset = (ByteSize32)24 };
+        var vertexInput = new VkPipelineVertexInputStateCreateInfo
+        {
+            VertexBindingDescriptionCount = 1,
+            VertexBindingDescriptions = &binding,
+            VertexAttributeDescriptionCount = 3,
+            VertexAttributeDescriptions = attributes,
+        };
+        var inputAssembly = new VkPipelineInputAssemblyStateCreateInfo { Topology = VkPrimitiveTopology.TriangleList };
+        var viewportState = new VkPipelineViewportStateCreateInfo { ViewportCount = 1, ScissorCount = 1 };
+        var rasterization = new VkPipelineRasterizationStateCreateInfo
+        {
+            PolygonMode = VkPolygonMode.Fill,
+            CullMode = VkCullModeFlags.None,
+            FrontFace = VkFrontFace.CounterClockwise,
+            LineWidth = 1.0f,
+        };
+        var multisample = new VkPipelineMultisampleStateCreateInfo { RasterizationSamples = VkSampleCountFlags._1Bit };
+        var blendAttachment = new VkPipelineColorBlendAttachmentState
+        {
+            BlendEnable = false,
+            ColorWriteMask = VkColorComponentFlags.RBit | VkColorComponentFlags.GBit | VkColorComponentFlags.BBit | VkColorComponentFlags.ABit,
+        };
+        var colorBlend = new VkPipelineColorBlendStateCreateInfo
+        {
+            LogicOp = VkLogicOp.Copy,
+            AttachmentCount = 1,
+            Attachments = &blendAttachment,
+        };
+        VkDynamicState* dynamicStates = stackalloc VkDynamicState[2]
+        {
+            VkDynamicState.Viewport,
+            VkDynamicState.Scissor,
+        };
+        var dynamicState = new VkPipelineDynamicStateCreateInfo { DynamicStateCount = 2, DynamicStates = dynamicStates };
+        var depthState = new VkPipelineDepthStencilStateCreateInfo
+        {
+            DepthTestEnable = true,
+            DepthWriteEnable = true,
+            DepthCompareOp = VkCompareOp.LessOrEqual,
+            DepthBoundsTestEnable = false,
+            StencilTestEnable = false,
+        };
+
+        _terrainPipeline = _device.CreateGraphicsPipeline(
+            default,
+            new VkGraphicsPipelineCreateInfo
+            {
+                StageCount = 2,
+                Stages = stages,
+                VertexInputState = &vertexInput,
+                InputAssemblyState = &inputAssembly,
+                ViewportState = &viewportState,
+                RasterizationState = &rasterization,
+                MultisampleState = &multisample,
+                DepthStencilState = &depthState,
                 ColorBlendState = &colorBlend,
                 DynamicState = &dynamicState,
                 Layout = _sceneLayout,
@@ -862,6 +1082,19 @@ public unsafe sealed class Renderer : IDisposable
         {
             (_linesBuffers[i], _linesMemory[i]) = CreateHostVisibleBuffer(size, VkBufferUsageFlags.VertexBufferBit);
             _linesMapped[i] = _device.MapMemory<LineVertex>(_linesMemory[i]);
+        }
+    }
+
+    private void CreateMeshBuffers()
+    {
+        var vertexSize = (ByteSize)(SceneView.MaxMeshVertices * MeshVertex.Stride);
+        var indexSize = (ByteSize)(SceneView.MaxMeshIndices * sizeof(uint));
+        for (var i = 0; i < FramesInFlight; i++)
+        {
+            (_meshBuffers[i], _meshMemory[i]) = CreateHostVisibleBuffer(vertexSize, VkBufferUsageFlags.VertexBufferBit);
+            _meshMapped[i] = _device.MapMemory<MeshVertex>(_meshMemory[i]);
+            (_indexBuffers[i], _indexMemory[i]) = CreateHostVisibleBuffer(indexSize, VkBufferUsageFlags.IndexBufferBit);
+            _indexMapped[i] = _device.MapMemory<uint>(_indexMemory[i]);
         }
     }
 
@@ -931,6 +1164,38 @@ public unsafe sealed class Renderer : IDisposable
             0,
             MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
         cb.Draw(count, 1, 0, 0);
+    }
+
+    /// <summary>Enregistre le maillage de terrain (triangles indexés, test de profondeur).</summary>
+    private void RecordTerrain(CommandBuffer cb, int slot)
+    {
+        var scene = _scene;
+        var vertexCount = scene?.MeshVertexCount ?? 0;
+        var indexCount = scene?.MeshIndexCount ?? 0;
+        if (vertexCount == 0 || indexCount == 0)
+            return;
+
+        scene!.MeshVertices.AsSpan(0, vertexCount).CopyTo(_meshMapped[slot].AsSpan(vertexCount));
+        scene.MeshIndices.AsSpan(0, indexCount).CopyTo(_indexMapped[slot].AsSpan(indexCount));
+        _device.FlushMappedMemoryRanges(
+        [
+            new VkMappedMemoryRange { Memory = _meshMemory[slot], Size = VK.WHOLE_SIZE },
+            new VkMappedMemoryRange { Memory = _indexMemory[slot], Size = VK.WHOLE_SIZE },
+        ]);
+
+        cb.BindPipeline(VkPipelineBindPoint.Graphics, _terrainPipeline);
+        VkBuffer vertexBuffer = _meshBuffers[slot];
+        VkBuffer indexBuffer = _indexBuffers[slot];
+        cb.BindVertexBuffers(0, [vertexBuffer], [(ByteSize64)0]);
+        cb.BindIndexBuffer(indexBuffer, (ByteSize64)0, VkIndexType.UInt32);
+
+        var push = BuildPush(scene);
+        cb.PushConstants(
+            _sceneLayout,
+            VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
+            0,
+            MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
+        cb.DrawIndexed(indexCount, 1, 0, 0, 0);
     }
 
     /// <summary>Bloc de push constants (64 o) commun aux deux shaders.</summary>

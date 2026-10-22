@@ -45,7 +45,11 @@ public sealed class Game
 
     // Scène réutilisée d'une frame à l'autre (pas d'allocation par frame).
     private readonly SceneView _scene = new();
+    private readonly Dictionary<string, PlanetTerrain> _terrains = [];
     private bool _arraysReady;
+
+    /// <summary>Terrain du corps survolé (null au-delà de 700 km d'altitude).</summary>
+    public PlanetTerrain? Terrain { get; private set; }
 
     public Game()
     {
@@ -79,8 +83,11 @@ public sealed class Game
         vessel.RefBody = earth;
         vessel.Ut = System.Ut;
 
+        // Le bac à sable démarre côté jour : on choisit l'anomalie vraie qui place
+        // le vaisseau à 35° à l'ouest du point subsolaire (lumière rasante).
+        var anomaly = DaySideAnomaly(earth, LaunchInclination);
         var orbit = Orbit.FromElements(
-            earth.Mu, earth.Radius + LaunchAltitude, 0.0, LaunchInclination, 0.0, 0.0, 0.0, System.Ut);
+            earth.Mu, earth.Radius + LaunchAltitude, 0.0, LaunchInclination, 0.0, 0.0, anomaly, System.Ut);
         vessel.Position = orbit.PositionAt(System.Ut);
         vessel.Velocity = orbit.VelocityAt(System.Ut);
         vessel.Attitude = ProgradeAttitude(vessel.Position, vessel.Velocity);
@@ -98,6 +105,36 @@ public sealed class Game
         Debris.Clear();
         System.WarpIndex = 0;
         Paused = false;
+    }
+
+    /// <summary>
+    /// Anomalie vraie d'une orbite circulaire inclinée qui place le vaisseau
+    /// côté jour, à 35° du point subsolaire. Balayage grossier : l'orbite est
+    /// circulaire et le plan fixé par l'inclinaison donnée.
+    /// </summary>
+    private double DaySideAnomaly(CelestialBody earth, double inclination)
+    {
+        var sun = System.GetBody("sun");
+        if (sun is null)
+            return 0.0;
+
+        var toSun = (System.AbsolutePosition(sun, System.Ut) - System.AbsolutePosition(earth, System.Ut)).Normalized();
+        var best = double.MinValue;
+        var bestAngle = 0.0;
+        for (var k = 0; k < 96; k++)
+        {
+            var angle = k * Math.PI / 48.0;
+            var probe = Orbit.FromElements(
+                earth.Mu, earth.Radius + LaunchAltitude, 0.0, inclination, 0.0, 0.0, angle, System.Ut);
+            var d = probe.PositionAt(System.Ut).Normalized().Dot(toSun);
+            if (d > best)
+            {
+                best = d;
+                bestAngle = angle;
+            }
+        }
+
+        return bestAngle - 35.0 * Math.PI / 180.0;
     }
 
     /// <summary>Attitude « nez prograde, haut radial ».</summary>
@@ -181,6 +218,8 @@ public sealed class Game
         {
             scene.Bodies = new SceneBody[SceneView.MaxBodies];
             scene.Lines = new LineVertex[SceneView.MaxLineVertices];
+            scene.MeshVertices = new MeshVertex[SceneView.MaxMeshVertices];
+            scene.MeshIndices = new uint[SceneView.MaxMeshIndices];
             _arraysReady = true;
         }
         scene.Reset();
@@ -214,10 +253,11 @@ public sealed class Game
         scene.Vx = (float)vrel.X; scene.Vy = (float)vrel.Y; scene.Vz = (float)vrel.Z;
         scene.VesselRadius = 0.002f;
 
-        // — Vue vol : pas de maillage 3D dans cette itération (étape 4) —
+        // — Vue vol : le vaisseau est la caméra, on affiche le relief du corps —
         if (View == ViewMode.Flight)
         {
             scene.VesselRadius = 0f;
+            BuildTerrain(camPos, camForward, ut);
         }
 
         // — Lignes d'orbite : corps autour de leur parent, puis orbite du vaisseau —
@@ -236,6 +276,28 @@ public sealed class Game
         AddLineLoop(orbitPts, refAbs - camPos, LineVertex.Rgb(50, 230, 90), scene);
 
         return scene;
+    }
+
+    /// <summary>Relief du corps survolé, maillé en km relatifs à la caméra.</summary>
+    private void BuildTerrain(DVec3 camPos, DVec3 camForward, double ut)
+    {
+        var altitude = Vessel.AltitudeM;
+        if (altitude > 700e3 || Vessel.RefBody.Radius <= 0.0)
+        {
+            Terrain = null;
+            return;
+        }
+
+        var body = Vessel.RefBody;
+        if (!_terrains.TryGetValue(body.Id, out var terrain))
+        {
+            terrain = new PlanetTerrain(body);
+            _terrains[body.Id] = terrain;
+        }
+
+        Terrain = terrain;
+        terrain.Update(Vessel.Position.Normalized(), ut, altitude);
+        terrain.Fill(camPos - System.AbsolutePosition(body, ut), camForward, _scene);
     }
 
     /// <summary>Ajoute une polyligne (segments consécutifs) en LineList, en km relatifs caméra.</summary>

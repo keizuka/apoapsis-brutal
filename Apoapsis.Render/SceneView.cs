@@ -27,6 +27,22 @@ public struct LineVertex
 }
 
 /// <summary>
+/// Sommet de terrain — stride 28 (aucun remplissage : 7 champs de 4 octets) :
+/// position et normale en float, couleur RGBA8 déballée en float4.
+/// Positions en km relatives à la caméra.
+/// </summary>
+public struct MeshVertex
+{
+    public float X, Y, Z;
+    public float Nx, Ny, Nz;
+    public uint Color; // offset 24
+
+    public const int Stride = 28;
+
+    public static uint Rgb(byte r, byte g, byte b) => r | (uint)(g << 8) | (uint)(b << 16) | 0xFF000000u;
+}
+
+/// <summary>
 /// Données de scène d'une frame, préparées par le jeu et consommées par le
 /// <see cref="Renderer"/> : base caméra (double côté CPU), corps dans le storage
 /// buffer, lignes d'orbite dans le vertex buffer, vaisseau en push constant.
@@ -38,6 +54,10 @@ public sealed class SceneView
 
     /// <summary>Capacité du vertex buffer de lignes (64k sommets × 16o = 1 Mo).</summary>
     public const int MaxLineVertices = 65536;
+
+    /// <summary>Capacité du maillage de terrain (16k sommets × 28o, 64k indices).</summary>
+    public const int MaxMeshVertices = 16384;
+    public const int MaxMeshIndices = 65536;
 
     // Base caméra dans le repère monde (double).
     public double CamX, CamY, CamZ;
@@ -55,6 +75,11 @@ public sealed class SceneView
     public LineVertex[] Lines = [];
     public int LineVertexCount;
 
+    public MeshVertex[] MeshVertices = [];
+    public int MeshVertexCount;
+    public uint[] MeshIndices = [];
+    public int MeshIndexCount;
+
     // Vaisseau (km relatifs caméra) ; VesselRadius ≤ 0 → absent.
     public float Vx, Vy, Vz, VesselRadius;
 
@@ -62,6 +87,8 @@ public sealed class SceneView
     {
         BodyCount = 0;
         LineVertexCount = 0;
+        MeshVertexCount = 0;
+        MeshIndexCount = 0;
         VesselRadius = 0f;
     }
 }

@@ -25,3 +25,8 @@ native/build/
 native/linux-x64/
 data/agc/
 data/spice/
+
+# Relief (tools/setup_terrain.sh)
+data/earth/
+data/moon/
+data/mars/
