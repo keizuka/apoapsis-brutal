@@ -19,3 +19,9 @@
 *.log
 .cache/
 imgui.ini
+
+# Natifs et noyaux (tools/setup_spice.sh)
+native/build/
+native/linux-x64/
+data/agc/
+data/spice/

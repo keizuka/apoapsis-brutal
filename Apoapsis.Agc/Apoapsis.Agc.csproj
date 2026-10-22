@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Apoapsis.Agc</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Construite par tools/setup_agc.sh (non versionnée) : copiée à côté de l'exécutable. -->
+    <None Include="../native/linux-x64/libyaagc.so" Link="libyaagc.so"
+          CopyToOutputDirectory="PreserveNewest" Condition="Exists('../native/linux-x64/libyaagc.so')" />
+  </ItemGroup>
+
+</Project>

@@ -4,7 +4,7 @@ namespace Apoapsis.Core;
 
 /// <summary>
 /// Corps céleste : port simplifié de <c>core/universe/celestial_body.gd</c>
-/// (sans SPICE — éléments képlériens seuls, cf. SolarSystem).
+/// (éléments képlériens, positions SPICE en option via IEphemeris).
 /// </summary>
 public sealed class CelestialBody
 {
@@ -27,6 +27,15 @@ public sealed class CelestialBody
     public double SpinRate { get; init; }
 
     public bool IsStar { get; init; }
+
+    /// <summary>Identifiant NAIF de l'objet suivi par SPICE (« 399 », « 4 » pour le barycentre de Mars…).</summary>
+    public string? SpiceTarget { get; init; }
+
+    /// <summary>Nom NAIF pour les constantes du pool (RADII, GM) : « EARTH ».</summary>
+    public string? SpiceName { get; init; }
+
+    /// <summary>Repère tournant fixé au corps : « IAU_EARTH ».</summary>
+    public string? SpiceFrame { get; init; }
 
     /// <summary>Couleur d'albédo (RVB, 0..1) — la même que dans le JSON Godot.</summary>
     public required Vector3 Color { get; init; }

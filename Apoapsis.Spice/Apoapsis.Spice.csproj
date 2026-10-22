@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Apoapsis.Spice</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Apoapsis.Core/Apoapsis.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Construite par tools/setup_spice.sh (non versionnée) : copiée à côté de l'exécutable. -->
+    <None Include="../native/linux-x64/libcspice.so" Link="libcspice.so"
+          CopyToOutputDirectory="PreserveNewest" Condition="Exists('../native/linux-x64/libcspice.so')" />
+  </ItemGroup>
+
+</Project>

@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Apoapsis.Core/Apoapsis.Core.csproj" />
+    <ProjectReference Include="..\Apoapsis.Spice\Apoapsis.Spice.csproj" />
+    <ProjectReference Include="..\Apoapsis.Agc\Apoapsis.Agc.csproj" />
   </ItemGroup>
 
 </Project>
