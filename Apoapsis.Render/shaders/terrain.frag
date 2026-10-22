@@ -28,5 +28,6 @@ void main()
     // Très légère diffusion atmosphérique pour éviter les noirs purs.
     lit += vec3(0.02, 0.03, 0.05) * (1.0 - ndl);
 
-    o_color = vec4(lit, 1.0);
+    // Alpha < 1 sur le bord du carré : fondu vers le fond spatial.
+    o_color = vec4(lit, v_color.a);
 }

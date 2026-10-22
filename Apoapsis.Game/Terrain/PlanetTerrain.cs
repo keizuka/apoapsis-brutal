@@ -110,7 +110,13 @@ public sealed class PlanetTerrain
                 var height = HeightAt(dir, spin);
 
                 _positions[j * (Segments + 1) + i] = dir * (radius + height);
-                _colors[j * (Segments + 1) + i] = ColorFor(height);
+
+                // Fondu sur le bord du carré : le relief se dissout dans l'espace
+                // au lieu de finir sur une falaise nette.
+                var edge = Math.Max(Math.Abs(u), Math.Abs(v));
+                var fade = Math.Clamp((1.0 - edge) / 0.18, 0.0, 1.0);
+                var alpha = (uint)(fade * fade * (3.0 - 2.0 * fade) * 255.0) << 24;
+                _colors[j * (Segments + 1) + i] = (ColorFor(height) & 0x00FFFFFFu) | alpha;
             }
         }
         _count = (Segments + 1) * (Segments + 1);

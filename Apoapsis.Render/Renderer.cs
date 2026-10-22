@@ -981,9 +981,16 @@ public unsafe sealed class Renderer : IDisposable
             LineWidth = 1.0f,
         };
         var multisample = new VkPipelineMultisampleStateCreateInfo { RasterizationSamples = VkSampleCountFlags._1Bit };
+        // Mélange alpha : les bords du carré de terrain se fondent dans l'espace.
         var blendAttachment = new VkPipelineColorBlendAttachmentState
         {
-            BlendEnable = false,
+            BlendEnable = true,
+            SrcColorBlendFactor = VkBlendFactor.SrcAlpha,
+            DstColorBlendFactor = VkBlendFactor.OneMinusSrcAlpha,
+            ColorBlendOp = VkBlendOp.Add,
+            SrcAlphaBlendFactor = VkBlendFactor.One,
+            DstAlphaBlendFactor = VkBlendFactor.Zero,
+            AlphaBlendOp = VkBlendOp.Add,
             ColorWriteMask = VkColorComponentFlags.RBit | VkColorComponentFlags.GBit | VkColorComponentFlags.BBit | VkColorComponentFlags.ABit,
         };
         var colorBlend = new VkPipelineColorBlendStateCreateInfo
