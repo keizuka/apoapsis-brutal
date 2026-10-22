@@ -3,16 +3,42 @@ using Apoapsis.Render;
 
 namespace Apoapsis.Game;
 
+/// <summary>Vue principale : vol (caméra poursuite/cockpit) ou carte orbitale.</summary>
+public enum ViewMode
+{
+    Flight,
+    Map,
+    Vab,
+}
+
 /// <summary>
-/// État de jeu : système solaire, vaisseau sur rails, accélération du temps.
-/// La mise à jour est analytique (positions képlériennes à l'instant ut) : pas
-/// besoin de pas fixe, et l'échelle 1 000 000× reste exacte.
+/// État de jeu : système solaire, vaisseau physique, débris et accélération du
+/// temps. À warp ×1 la physique est intégrée (gravité, poussée, couple) ; au-delà
+/// le vaisseau vit « sur rails » (orbite képlérienne analytique, poussée coupée),
+/// comme dans KSP.
 /// </summary>
 public sealed class Game
 {
+    /// <summary>Altitude de largage sandbox (pas encore de lancement depuis le sol — étape 4).</summary>
+    public const double LaunchAltitude = 80e3;
+
+    /// <summary>Inclinaison du site de lancement (Cap Canaveral).</summary>
+    public static readonly double LaunchInclination = 28.5 * Math.PI / 180.0;
+
     public SolarSystem System { get; } = new();
 
-    public Vessel Vessel { get; }
+    public PartCatalog Catalog { get; } = PartCatalog.LoadEmbedded();
+
+    public Vessel Vessel { get; private set; } = null!;
+
+    public List<Vessel> Debris { get; } = [];
+
+    public Craft? Craft { get; private set; }
+
+    public ViewMode View { get; set; } = ViewMode.Flight;
+
+    /// <summary>Suspend l'écoulement du temps (atelier).</summary>
+    public bool Paused { get; set; }
 
     // Scène réutilisée d'une frame à l'autre (pas d'allocation par frame).
     private readonly SceneView _scene = new();
@@ -20,43 +46,117 @@ public sealed class Game
 
     public Game()
     {
-        // Démarrage en orbite basse terrestre circulaire, inclinaison 28,5° (KSC).
-        var earth = System.GetBody("earth")!;
-        Vessel = new Vessel
-        {
-            RefBody = earth,
-            Orbit = Orbit.FromElements(earth.Mu, earth.Radius + 80e3, 0.0, 28.5 * Math.PI / 180.0, 0.0, 0.0, 0.0, 0.0),
-        };
-        System.Ut = 0.0;
-        System.WarpIndex = 0;
+        Launch("aurore");
     }
 
-    /// <summary>Position absolue du vaisseau (repère de l'étoile racine).</summary>
+    /// <summary>Sélectionne et lance un plan du catalogue (fourni ou joueur).</summary>
+    public bool Launch(string craftId)
+    {
+        var entry = Craft.Catalog().FirstOrDefault(c => c.Id == craftId);
+        if (entry.Craft is null)
+            return false;
+        Launch(entry.Craft);
+        return true;
+    }
+
+    /// <summary>Place un plan en orbite basse circulaire, nez prograde, SAS actif.</summary>
+    public void Launch(Craft craft)
+    {
+        var earth = System.GetBody("earth")!;
+        var vessel = Vessel.FromCraft(craft, Catalog)
+            ?? throw new InvalidOperationException("plan de vaisseau vide");
+        vessel.RefBody = earth;
+        vessel.Ut = System.Ut;
+
+        var orbit = Orbit.FromElements(
+            earth.Mu, earth.Radius + LaunchAltitude, 0.0, LaunchInclination, 0.0, 0.0, 0.0, System.Ut);
+        vessel.Position = orbit.PositionAt(System.Ut);
+        vessel.Velocity = orbit.VelocityAt(System.Ut);
+        vessel.Attitude = ProgradeAttitude(vessel.Position, vessel.Velocity);
+
+        // Le premier étage est déjà allumé, poussée coupée : une pression sur
+        // espace allume l'étage supérieur et largue le premier (démo d'étagement).
+        vessel.CurrentStage = vessel.MaxStage + 1;
+        if (vessel.MaxStage >= 0)
+            vessel.ActivateNextStage();
+
+        Vessel = vessel;
+        Craft = craft;
+        Debris.Clear();
+        System.WarpIndex = 0;
+        Paused = false;
+    }
+
+    /// <summary>Attitude « nez prograde, haut radial ».</summary>
+    public static DQuat ProgradeAttitude(DVec3 position, DVec3 velocity)
+    {
+        var y = velocity.LengthSquared() > 1e-9 ? velocity.Normalized() : DVec3.UnitY;
+        var up = position.LengthSquared() > 1e-9 ? position.Normalized() : DVec3.UnitZ;
+        var z = (up - y * up.Dot(y)).Normalized();
+        if (!z.IsFinite() || z.LengthSquared() < 0.5)
+            z = y.AnyPerpendicular();
+        var x = y.Cross(z).Normalized();
+        return DQuat.FromBasis(x, y, z);
+    }
+
+    /// <summary>Position absolue (repère racine) du centre de masse du vaisseau actif.</summary>
     public DVec3 VesselPosition() =>
-        System.AbsolutePosition(Vessel.RefBody, System.Ut) + Vessel.RelativePosition(System.Ut);
+        System.AbsolutePosition(Vessel.RefBody, System.Ut) + Vessel.Position;
 
-    /// <summary>Vitesse absolue du vaisseau.</summary>
+    /// <summary>Vitesse absolue du vaisseau actif.</summary>
     public DVec3 VesselVelocity() =>
-        System.AbsoluteVelocity(Vessel.RefBody, System.Ut) + Vessel.RelativeVelocity(System.Ut);
+        System.AbsoluteVelocity(Vessel.RefBody, System.Ut) + Vessel.Velocity;
 
-    /// <summary>Avance le temps (warp rails) et gère les changements de sphère d'influence.</summary>
+    /// <summary>Active l'étage suivant (barre d'espace).</summary>
+    public void Stage()
+    {
+        foreach (var debris in Vessel.ActivateNextStage())
+            Debris.Add(debris);
+        if (Debris.Count > 12)
+            Debris.RemoveAt(0);
+    }
+
+    /// <summary>Avance le temps : physique à ×1, rails au-delà ; gère les SOI.</summary>
     public void Update(double dt)
     {
-        System.Ut += dt * System.WarpRate();
+        if (Paused || dt <= 0.0)
+            return;
 
-        var newBody = System.SoiFor(Vessel.RefBody, Vessel.RelativePosition(System.Ut), System.Ut);
-        if (newBody != Vessel.RefBody)
+        var rate = System.WarpRate();
+        var delta = dt * rate;
+        System.Ut += delta;
+
+        if (rate <= 1.0)
         {
-            var old = Vessel.RefBody.Name;
-            Vessel.ChangeSoi(System, newBody, System.Ut);
-            Console.WriteLine($"[apoapsis] changement de SOI : {old} → {newBody.Name}");
+            Vessel.StepPhysics(dt);
+            foreach (var d in Debris)
+                d.PropagateRails(dt);
         }
+        else
+        {
+            Vessel.PropagateRails(delta);
+            foreach (var d in Debris)
+                d.PropagateRails(delta);
+        }
+
+        CheckSoi(Vessel);
+        foreach (var d in Debris)
+            CheckSoi(d);
+    }
+
+    private void CheckSoi(Vessel vessel)
+    {
+        var body = System.SoiFor(vessel.RefBody, vessel.Position, System.Ut);
+        if (body == vessel.RefBody)
+            return;
+        var old = vessel.RefBody.Name;
+        vessel.ChangeSoi(System, body, System.Ut);
+        Console.WriteLine($"[apoapsis] changement de SOI ({vessel.Name}) : {old} → {body.Name}");
     }
 
     /// <summary>
-    /// Remplit la vue de scène pour le rendu : tous les corps et le vaisseau en
-    /// km relatifs à la caméra (soustraction en double, stockage en float), plus
-    /// les lignes d'orbite (corps + vaisseau) en LineList.
+    /// Remplit la vue de scène : corps, lignes d'orbite, vaisseau et — en vue vol
+    /// — le maillage des pièces en mètres relatifs à la caméra.
     /// </summary>
     public SceneView BuildScene(DVec3 camPos, DVec3 camForward, DVec3 camUp, float tanFov, float aspect, float pixelAngle)
     {
@@ -80,7 +180,7 @@ public sealed class Game
         var ut = System.Ut;
         var km = 1.0 / 1000.0;
 
-        // — Corps célestes (le Soleil reste en tête : le shader lit le premier « étoile ») —
+        // — Corps célestes (le Soleil reste en tête : le shader lit la première étoile) —
         foreach (var body in System.Bodies.Values)
         {
             var rel = (System.AbsolutePosition(body, ut) - camPos) * km;
@@ -93,12 +193,18 @@ public sealed class Game
             };
         }
 
-        // — Vaisseau (sphère de 2 m, réduite à un point quand la caméra est loin) —
+        // — Vaisseau actif (point en vue carte) —
         var vrel = (VesselPosition() - camPos) * km;
         scene.Vx = (float)vrel.X; scene.Vy = (float)vrel.Y; scene.Vz = (float)vrel.Z;
         scene.VesselRadius = 0.002f;
 
-        // — Lignes d'orbite : chaque corps autour de son parent, puis l'orbite du vaisseau —
+        // — Vue vol : pas de maillage 3D dans cette itération (étape 4) —
+        if (View == ViewMode.Flight)
+        {
+            scene.VesselRadius = 0f;
+        }
+
+        // — Lignes d'orbite : corps autour de leur parent, puis orbite du vaisseau —
         foreach (var body in System.Bodies.Values)
         {
             if (body.Orbit is null || body.Parent is null)
@@ -110,7 +216,7 @@ public sealed class Game
         }
 
         var refAbs = System.AbsolutePosition(Vessel.RefBody, ut);
-        var orbitPts = Vessel.Orbit.SamplePoints(256, Vessel.RefBody.Soi);
+        var orbitPts = Vessel.OsculatingOrbit.SamplePoints(256, Vessel.RefBody.Soi);
         AddLineLoop(orbitPts, refAbs - camPos, LineVertex.Rgb(50, 230, 90), scene);
 
         return scene;

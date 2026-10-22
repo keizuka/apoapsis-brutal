@@ -121,7 +121,27 @@ public sealed class Vessel
     public IEnumerable<EngineModule> ActiveEngines =>
         Parts.Select(p => p.Module("engine")).OfType<EngineModule>().Where(e => e.Active);
 
-    public double RemainingFuel => Parts.Sum(p => p.Module("tank")?.ExtraMass ?? 0.0);
+    public double RemainingFuel => Parts.Sum(p => p.Module<TankModule>()?.Amount ?? 0.0);
+
+    public double RemainingMonopropellant => Parts.Sum(p => p.Module<RcsModule>()?.Amount ?? 0.0);
+
+    /// <summary>Position locale du poste de pilotage (sommet du plus haut module de commande).</summary>
+    public DVec3 CockpitLocal
+    {
+        get
+        {
+            Part? best = null;
+            foreach (var p in Parts)
+                if (p.Module<CommandModule>() is not null && (best is null || p.Position.Y > best.Position.Y))
+                    best = p;
+            if (best is null)
+                return new DVec3(0.0, TotalHeight, 0.0);
+            return new DVec3(best.Position.X, best.Position.Y + best.Height * 0.35, best.Position.Z);
+        }
+    }
+
+    /// <summary>Numéro du prochain étage à allumer, ou -1 s'il n'y en a plus.</summary>
+    public int NextStage => CurrentStage > 0 ? CurrentStage - 1 : -1;
 
     // — Construction -----------------------------------------------------------
 
@@ -188,6 +208,9 @@ public sealed class Vessel
                 p.Position = new DVec3(p.Position.X, p.Position.Y - low, p.Position.Z);
 
         v.Rebuild();
+        // Un plan sans étagement (nouvelle pile de l'atelier) est étagé automatiquement.
+        if (v.Parts.All(p => p.Stage < 0))
+            StageStats.AutoStage(v.Parts);
         if (v.CurrentStage < 0)
             v.CurrentStage = v.MaxStage + 1;
         return v;
@@ -527,6 +550,16 @@ public sealed class Vessel
     public void ToggleSas()
     {
         SasOn = !SasOn;
+        _sasHold = Attitude;
+        _sasBias = DVec3.Zero;
+        _sasWasActive = false;
+    }
+
+    /// <summary>Sélectionne un mode SAS et l'active (recapture la consigne).</summary>
+    public void SetSas(SasMode mode)
+    {
+        SasMode = mode;
+        SasOn = true;
         _sasHold = Attitude;
         _sasBias = DVec3.Zero;
         _sasWasActive = false;

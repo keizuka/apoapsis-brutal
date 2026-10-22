@@ -1,0 +1,81 @@
+using Apoapsis.Core;
+using Brutal.GlfwApi;
+using Brutal.ImGuiApi;
+
+namespace Apoapsis.Editor;
+
+/// <summary>
+/// Caméra de la vue vol : poursuite orbitale autour du vaisseau (glisser bouton
+/// droit, molette) ou cockpit (position du poste de pilotage, regard le long du
+/// nez). Port simplifié de <c>core/flight/flight_camera.gd</c>.
+/// </summary>
+public sealed class FlightCamera
+{
+    public bool Cockpit;
+    public double Distance = 45.0;
+
+    /// <summary>Azimut autour du vaisseau (rad, 0 = derrière).</summary>
+    public float Yaw = 0.35f;
+
+    /// <summary>Élévation (rad, positif = au-dessus).</summary>
+    public float Pitch = 0.22f;
+
+    private double _lastX, _lastY;
+    private bool _dragging;
+
+    public void ToggleCockpit() => Cockpit = !Cockpit;
+
+    public void Reset()
+    {
+        Cockpit = false;
+        Distance = 45.0;
+        Yaw = 0.35f;
+        Pitch = 0.22f;
+    }
+
+    public void Update(GlfwWindow window)
+    {
+        var io = ImGui.GetIO();
+        var rightDown = Glfw.PInvoke.GetMouseButton(window, Glfw.Constants.GLFW_MOUSE_BUTTON_RIGHT) == Glfw.Constants.GLFW_PRESS;
+        Glfw.PInvoke.GetCursorPos(window, out var x, out var y);
+
+        if (rightDown && !_dragging && !io.WantCaptureMouse)
+            _dragging = true;
+        else if (!rightDown)
+            _dragging = false;
+
+        if (_dragging && !Cockpit)
+        {
+            Yaw -= (float)(x - _lastX) * 0.006f;
+            Pitch = Math.Clamp(Pitch + (float)(y - _lastY) * 0.006f, -1.35f, 1.35f);
+        }
+        _lastX = x;
+        _lastY = y;
+
+        if (io.MouseWheel != 0f && !io.WantCaptureMouse)
+            Distance = Math.Clamp(Distance * Math.Pow(1.2, -io.MouseWheel), 8.0, 2000.0);
+    }
+
+    /// <summary>Position, visée et haut de la caméra, dans le repère racine (m).</summary>
+    public void GetBasis(Vessel vessel, DVec3 vesselAbsolute, out DVec3 position, out DVec3 forward, out DVec3 up)
+    {
+        var q = vessel.Attitude;
+
+        if (Cockpit)
+        {
+            position = vesselAbsolute + q.Rotate(vessel.CockpitLocal);
+            forward = q.Rotate(DVec3.UnitY);   // le nez du vaisseau
+            up = q.Rotate(DVec3.UnitZ);        // le haut local
+            return;
+        }
+
+        var cp = Math.Cos(Pitch);
+        var local = new DVec3(Math.Sin(Yaw) * cp, -Math.Cos(Yaw) * cp, Math.Sin(Pitch));
+        position = vesselAbsolute + q.Rotate(local * Distance);
+        forward = (vesselAbsolute - position).Normalized();
+        up = q.Rotate(DVec3.UnitZ);
+        // Orthogonalise le haut par rapport à la visée.
+        up -= forward * up.Dot(forward);
+        up = up.LengthSquared() > 1e-12 ? up.Normalized() : DVec3.UnitY;
+    }
+}
