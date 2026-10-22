@@ -9,9 +9,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Apoapsis.Core/Apoapsis.Core.csproj" />
+    <ProjectReference Include="../Apoapsis.Game/Apoapsis.Game.csproj" />
     <ProjectReference Include="../Apoapsis.Render/Apoapsis.Render.csproj" />
     <PackageReference Include="Ahwoo.Brutal.ImGui" Version="2026.10.2" />
     <PackageReference Include="Ahwoo.Brutal.Numerics" Version="2026.10.1" />
+    <PackageReference Include="Ahwoo.Brutal.Glfw" Version="2026.10.4" />
   </ItemGroup>
 
 </Project>

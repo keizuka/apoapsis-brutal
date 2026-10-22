@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Apoapsis.Game</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Apoapsis.Core/Apoapsis.Core.csproj" />
+    <ProjectReference Include="../Apoapsis.Render/Apoapsis.Render.csproj" />
+  </ItemGroup>
+
+</Project>
