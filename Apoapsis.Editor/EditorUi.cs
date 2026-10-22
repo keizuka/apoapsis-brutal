@@ -20,6 +20,8 @@ public static class EditorUi
 
     public static void ToggleDebug() => _showDebug = !_showDebug;
 
+    public static void ToggleDsky() => DskyUi.Open = !DskyUi.Open;
+
     public static void Build(Renderer renderer, Apoapsis.Game.Game game, MapCamera mapCamera, FlightCamera flightCamera)
     {
         BuildTopBar(renderer, game);
@@ -43,6 +45,8 @@ public static class EditorUi
                 }
                 break;
         }
+
+        DskyUi.Build(game);
 
         if (_showDebug)
             BuildDebugWindow(renderer, game);
@@ -68,6 +72,13 @@ public static class EditorUi
             ModeButton(game, "Atelier"u8, Apoapsis.Game.ViewMode.Vab);
 
             ImGui.SameLine();
+            if (game.Apollo is not null)
+            {
+                if (ImGui.Button("DSKY"u8))
+                    DskyUi.Open = !DskyUi.Open;
+                ImGui.SameLine();
+            }
+
             ImGui.Text("   "u8);
             ImGui.SameLine();
 

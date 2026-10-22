@@ -83,6 +83,9 @@ public static class Program
         if (Edge(window, Glfw.Constants.GLFW_KEY_F1))
             EditorUi.ToggleDebug();
 
+        if (Edge(window, Glfw.Constants.GLFW_KEY_Y) && !io.WantCaptureKeyboard && game.Apollo is not null)
+            EditorUi.ToggleDsky();
+
         if (!io.WantCaptureKeyboard)
         {
             if (Edge(window, Glfw.Constants.GLFW_KEY_M))

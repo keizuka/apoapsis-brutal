@@ -56,4 +56,25 @@ public class AgcTests(ITestOutputHelper output)
         output.WriteLine(agc.Dsky.ToString());
         Assert.Equal("88", agc.Dsky.Verb);
     }
+
+    [Fact]
+    public void Jets_Decode_Both_Directions()
+    {
+        Assert.Equal(0.0, Apoapsis.Game.AgcPilot.JetsFrom(0, 0).Length());
+        Assert.Equal(1.0, Apoapsis.Game.AgcPilot.JetsFrom(0x1, 0).X);   // tangage +
+        Assert.Equal(-1.0, Apoapsis.Game.AgcPilot.JetsFrom(0x4, 0).X);  // tangage −
+        Assert.Equal(1.0, Apoapsis.Game.AgcPilot.JetsFrom(0x10, 0).Z);  // lacet +
+        Assert.Equal(1.0, Apoapsis.Game.AgcPilot.JetsFrom(0, 0x2).Y);   // roulis +
+        Assert.Equal(-1.0, Apoapsis.Game.AgcPilot.JetsFrom(0, 0x20).Y); // roulis −
+    }
+
+    [Fact]
+    public void Throttle_And_Engine_Drive_Decode()
+    {
+        Assert.False(Apoapsis.Game.AgcPilot.IsEngineDriven(0));
+        Assert.True(Apoapsis.Game.AgcPilot.IsEngineDriven(0x8));
+        Assert.Equal(0.0, Apoapsis.Game.AgcPilot.ThrottleFrom(0));
+        Assert.Equal(0.5, Apoapsis.Game.AgcPilot.ThrottleFrom(4096), 3);
+        Assert.Equal(1.0, Apoapsis.Game.AgcPilot.ThrottleFrom(16384), 3);
+    }
 }

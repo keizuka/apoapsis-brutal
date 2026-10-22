@@ -40,12 +40,23 @@ public sealed class Game
     /// <summary>Suspend l'écoulement du temps (atelier).</summary>
     public bool Paused { get; set; }
 
+    /// <summary>Ordinateur de guidage Apollo, s'il est installé (tools/setup_agc.sh).</summary>
+    public AgcPilot? Apollo { get; }
+
     // Scène réutilisée d'une frame à l'autre (pas d'allocation par frame).
     private readonly SceneView _scene = new();
     private bool _arraysReady;
 
     public Game()
     {
+        try
+        {
+            Apollo = AgcPilot.TryCreate();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[apoapsis] AGC indisponible : {ex.Message}");
+        }
         Launch("aurore");
     }
 
@@ -82,6 +93,8 @@ public sealed class Game
 
         Vessel = vessel;
         Craft = craft;
+        if (Apollo is not null)
+            Apollo.Engaged = false;
         Debris.Clear();
         System.WarpIndex = 0;
         Paused = false;
@@ -125,6 +138,9 @@ public sealed class Game
         var rate = System.WarpRate();
         var delta = dt * rate;
         System.Ut += delta;
+
+        // L'AGC tourne à vitesse réelle et commande le vaisseau avant l'intégration.
+        Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
 
         if (rate <= 1.0)
         {
