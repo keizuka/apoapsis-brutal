@@ -5,6 +5,7 @@ using Brutal.GlfwApi;
 using Brutal.ImGuiApi;
 using Brutal.ImGuiApi.Backends;
 using Brutal.Numerics;
+using Brutal.Pointers;
 using Brutal.ShaderCApi;
 using Brutal.VulkanApi;
 using Brutal.VulkanApi.Abstractions;
@@ -45,11 +46,30 @@ public unsafe sealed class Renderer : IDisposable
     private VkRenderPass _renderPass;
     private int _minImageCount = 2;
 
-    // — Pipeline de scène (triangle de démo) —
+    // — Pipeline de scène (raytracer plein écran) + lignes d'orbite —
     private VkPipelineLayout _sceneLayout;
     private VkPipeline _scenePipeline;
+    private VkPipeline _linesPipeline;
     private VkShaderModule _vsModule;
     private VkShaderModule _fsModule;
+    private VkShaderModule _linesVsModule;
+    private VkShaderModule _linesFsModule;
+
+    // — Storage buffer de corps (un par frame en vol, écriture host-visible) —
+    private DescriptorSetLayoutEx _bodiesSetLayout = null!;
+    private DescriptorPoolEx _bodiesPool = null!;
+    private readonly VkBuffer[] _bodiesBuffers = new VkBuffer[FramesInFlight];
+    private readonly VkDeviceMemory[] _bodiesMemory = new VkDeviceMemory[FramesInFlight];
+    private readonly Ptr<SceneBody>[] _bodiesMapped = new Ptr<SceneBody>[FramesInFlight];
+    private readonly VkDescriptorSet[] _bodiesSets = new VkDescriptorSet[FramesInFlight];
+
+    // — Vertex buffer de lignes (un par frame en vol) —
+    private readonly VkBuffer[] _linesBuffers = new VkBuffer[FramesInFlight];
+    private readonly VkDeviceMemory[] _linesMemory = new VkDeviceMemory[FramesInFlight];
+    private readonly Ptr<LineVertex>[] _linesMapped = new Ptr<LineVertex>[FramesInFlight];
+
+    // — Scène de la frame courante (remplie par le jeu via SetScene) —
+    private SceneView? _scene;
 
     // — Frames en vol —
     private VkCommandPool _cmdPool;
@@ -100,8 +120,11 @@ public unsafe sealed class Renderer : IDisposable
         CreateSwapchain();
         CreateRenderPass();
         CreateSwapchainViews();
+        CreateBodiesResources();
         CreateSceneShaders();
         CreateScenePipeline();
+        CreateLinesPipeline();
+        CreateLineBuffers();
         CreateFrameResources();
         CreateImGui();
     }
@@ -122,9 +145,21 @@ public unsafe sealed class Renderer : IDisposable
         DestroySwapchainViews();
         _device.DestroySwapchainKHR(_swapchain, null);
         _device.DestroyPipeline(_scenePipeline, null);
+        _device.DestroyPipeline(_linesPipeline, null);
         _device.DestroyPipelineLayout(_sceneLayout, null);
         _device.DestroyShaderModule(_vsModule, null);
         _device.DestroyShaderModule(_fsModule, null);
+        _device.DestroyShaderModule(_linesVsModule, null);
+        _device.DestroyShaderModule(_linesFsModule, null);
+        for (var i = 0; i < FramesInFlight; i++)
+        {
+            _device.DestroyBuffer(_bodiesBuffers[i], null);
+            _device.FreeMemory(_bodiesMemory[i], null);
+            _device.DestroyBuffer(_linesBuffers[i], null);
+            _device.FreeMemory(_linesMemory[i], null);
+        }
+        _bodiesPool.Dispose();
+        _bodiesSetLayout.Dispose();
         _device.DestroyRenderPass(_renderPass, null);
 
         for (var i = 0; i < FramesInFlight; i++)
@@ -144,6 +179,15 @@ public unsafe sealed class Renderer : IDisposable
     public void RequestClose() => _window.ShouldClose = true;
 
     public void PollEvents() => Glfw.PollEvents();
+
+    /// <summary>Fenêtre Glfw (saisie souris/clavier pour les contrôles caméra du jeu).</summary>
+    public GlfwWindow Window => _window;
+
+    /// <summary>
+    /// Donne la scène à rendre à la prochaine <see cref="RenderFrame"/> :
+    /// corps (storage buffer), lignes d'orbite, vaisseau, base caméra.
+    /// </summary>
+    public void SetScene(SceneView? scene) => _scene = scene;
 
     /// <summary>Passe UI : NewFrame des deux backends officiels puis ImGui.NewFrame.</summary>
     public void BeginUiFrame()
@@ -205,7 +249,8 @@ public unsafe sealed class Renderer : IDisposable
         cb.BindPipeline(VkPipelineBindPoint.Graphics, _scenePipeline);
         cb.SetViewport(0, [new VkViewport { Width = _extent.Width, Height = _extent.Height, MaxDepth = 1f }]);
         cb.SetScissor(0, [new VkRect2D { Extent = _extent }]);
-        cb.Draw(3, 1, 0, 0);
+        RecordScene(cb, slot);
+        RecordOrbitLines(cb, slot);
 
         // ImGui se dessine en dernier dans le render pass : il repasse pipeline,
         // viewport, scissor et descripteurs par les siens.
@@ -588,16 +633,24 @@ public unsafe sealed class Renderer : IDisposable
     private void CreateSceneShaders()
     {
         var baseDir = AppContext.BaseDirectory;
-        var vsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "triangle.vert"), ShaderKind.VertexShader);
-        var fsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "triangle.frag"), ShaderKind.FragmentShader);
+        var vsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "scene.vert"), ShaderKind.VertexShader);
+        var fsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "scene.frag"), ShaderKind.FragmentShader);
+        var linesVsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "lines.vert"), ShaderKind.VertexShader);
+        var linesFsSpirV = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "lines.frag"), ShaderKind.FragmentShader);
 
         fixed (byte* pVs = vsSpirV)
         fixed (byte* pFs = fsSpirV)
+        fixed (byte* pLinesVs = linesVsSpirV)
+        fixed (byte* pLinesFs = linesFsSpirV)
         {
             var vsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)vsSpirV.Length, Code = (int*)pVs };
             var fsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)fsSpirV.Length, Code = (int*)pFs };
+            var linesVsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)linesVsSpirV.Length, Code = (int*)pLinesVs };
+            var linesFsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)linesFsSpirV.Length, Code = (int*)pLinesFs };
             _vsModule = _device.CreateShaderModule(in vsInfo, null);
             _fsModule = _device.CreateShaderModule(in fsInfo, null);
+            _linesVsModule = _device.CreateShaderModule(in linesVsInfo, null);
+            _linesFsModule = _device.CreateShaderModule(in linesFsInfo, null);
         }
     }
 
@@ -610,7 +663,12 @@ public unsafe sealed class Renderer : IDisposable
         stages[0] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.VertexBit, Module = _vsModule, Name = pMain };
         stages[1] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.FragmentBit, Module = _fsModule, Name = pMain };
 
-        _sceneLayout = _device.CreatePipelineLayout([], [], null);
+        // set 0 = storage buffer de corps (scène), push constants = base caméra (64 o),
+        // partagés par les deux pipelines (les lignes ignorent le set 0).
+        _sceneLayout = _device.CreatePipelineLayout(
+            [_bodiesSetLayout],
+            [new VkPushConstantRange { StageFlags = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, Size = (ByteSize32)64 }],
+            null);
 
         var vertexInput = new VkPipelineVertexInputStateCreateInfo();
         var inputAssembly = new VkPipelineInputAssemblyStateCreateInfo { Topology = VkPrimitiveTopology.TriangleList };
@@ -667,6 +725,235 @@ public unsafe sealed class Renderer : IDisposable
                 BasePipelineIndex = -1,
             },
             null);
+    }
+
+    private void CreateLinesPipeline()
+    {
+        var main = "main\0"u8;
+        var pMain = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetReference(main));
+
+        VkPipelineShaderStageCreateInfo* stages = stackalloc VkPipelineShaderStageCreateInfo[2];
+        stages[0] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.VertexBit, Module = _linesVsModule, Name = pMain };
+        stages[1] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.FragmentBit, Module = _linesFsModule, Name = pMain };
+
+        // Un sommet = xyz float + RGBA8 (16 o) ; le format Unorm déballe la couleur en float4.
+        VkVertexInputBindingDescription binding = new()
+        {
+            Binding = 0,
+            Stride = (ByteSize32)LineVertex.Stride,
+            InputRate = VkVertexInputRate.Vertex,
+        };
+        VkVertexInputAttributeDescription* attributes = stackalloc VkVertexInputAttributeDescription[2];
+        attributes[0] = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
+        attributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R8G8B8A8UNorm, Offset = (ByteSize32)12 };
+        var vertexInput = new VkPipelineVertexInputStateCreateInfo
+        {
+            VertexBindingDescriptionCount = 1,
+            VertexBindingDescriptions = &binding,
+            VertexAttributeDescriptionCount = 2,
+            VertexAttributeDescriptions = attributes,
+        };
+        var inputAssembly = new VkPipelineInputAssemblyStateCreateInfo { Topology = VkPrimitiveTopology.LineList };
+        var viewportState = new VkPipelineViewportStateCreateInfo { ViewportCount = 1, ScissorCount = 1 };
+        var rasterization = new VkPipelineRasterizationStateCreateInfo
+        {
+            PolygonMode = VkPolygonMode.Fill,
+            CullMode = VkCullModeFlags.None,
+            FrontFace = VkFrontFace.CounterClockwise,
+            LineWidth = 1.0f,
+        };
+        var multisample = new VkPipelineMultisampleStateCreateInfo { RasterizationSamples = VkSampleCountFlags._1Bit };
+        var blendAttachment = new VkPipelineColorBlendAttachmentState
+        {
+            BlendEnable = false,
+            SrcColorBlendFactor = VkBlendFactor.One,
+            DstColorBlendFactor = VkBlendFactor.Zero,
+            ColorBlendOp = VkBlendOp.Add,
+            SrcAlphaBlendFactor = VkBlendFactor.One,
+            DstAlphaBlendFactor = VkBlendFactor.Zero,
+            AlphaBlendOp = VkBlendOp.Add,
+            ColorWriteMask = VkColorComponentFlags.RBit | VkColorComponentFlags.GBit | VkColorComponentFlags.BBit | VkColorComponentFlags.ABit,
+        };
+        var colorBlend = new VkPipelineColorBlendStateCreateInfo
+        {
+            LogicOp = VkLogicOp.Copy,
+            AttachmentCount = 1,
+            Attachments = &blendAttachment,
+        };
+        VkDynamicState* dynamicStates = stackalloc VkDynamicState[2]
+        {
+            VkDynamicState.Viewport,
+            VkDynamicState.Scissor,
+        };
+        var dynamicState = new VkPipelineDynamicStateCreateInfo { DynamicStateCount = 2, DynamicStates = dynamicStates };
+
+        _linesPipeline = _device.CreateGraphicsPipeline(
+            default,
+            new VkGraphicsPipelineCreateInfo
+            {
+                StageCount = 2,
+                Stages = stages,
+                VertexInputState = &vertexInput,
+                InputAssemblyState = &inputAssembly,
+                ViewportState = &viewportState,
+                RasterizationState = &rasterization,
+                MultisampleState = &multisample,
+                DepthStencilState = null,
+                ColorBlendState = &colorBlend,
+                DynamicState = &dynamicState,
+                Layout = _sceneLayout,
+                RenderPass = _renderPass,
+                Subpass = 0,
+                BasePipelineIndex = -1,
+            },
+            null);
+    }
+
+    // ------------------------------------------------------------------
+    //  Scène : storage buffer de corps + vertex buffer de lignes
+    // ------------------------------------------------------------------
+
+    private void CreateBodiesResources()
+    {
+        _bodiesSetLayout = _device.CreateDescriptorSetLayout(new DescriptorSetLayoutEx.CreateInfo
+        {
+            Bindings =
+            [
+                new VkDescriptorSetLayoutBinding
+                {
+                    Binding = 0,
+                    DescriptorType = VkDescriptorType.StorageBuffer,
+                    DescriptorCount = 1,
+                    StageFlags = VkShaderStageFlags.FragmentBit,
+                },
+            ],
+        }, null);
+
+        _bodiesPool = _device.CreateDescriptorPool(new DescriptorPoolEx.CreateInfo
+        {
+            MaxSets = FramesInFlight,
+            PoolSizes = [new VkDescriptorPoolSize { Type = VkDescriptorType.StorageBuffer, DescriptorCount = FramesInFlight }],
+        }, null);
+
+        var size = (ByteSize)(SceneView.MaxBodies * SceneBody.Stride);
+        for (var i = 0; i < FramesInFlight; i++)
+        {
+            (_bodiesBuffers[i], _bodiesMemory[i]) = CreateHostVisibleBuffer(size, VkBufferUsageFlags.StorageBufferBit);
+            _bodiesMapped[i] = _device.MapMemory<SceneBody>(_bodiesMemory[i]);
+            _bodiesSets[i] = _device.AllocateDescriptorSet(_bodiesPool, _bodiesSetLayout);
+
+            var bufferInfo = new VkDescriptorBufferInfo { Buffer = _bodiesBuffers[i], Range = (ByteSize64)size };
+            var write = new VkWriteDescriptorSet
+            {
+                DstSet = _bodiesSets[i],
+                DstBinding = 0,
+                DescriptorCount = 1,
+                DescriptorType = VkDescriptorType.StorageBuffer,
+                BufferInfo = &bufferInfo,
+            };
+            _device.UpdateDescriptorSets([write], []);
+        }
+    }
+
+    private void CreateLineBuffers()
+    {
+        var size = (ByteSize)(SceneView.MaxLineVertices * LineVertex.Stride);
+        for (var i = 0; i < FramesInFlight; i++)
+        {
+            (_linesBuffers[i], _linesMemory[i]) = CreateHostVisibleBuffer(size, VkBufferUsageFlags.VertexBufferBit);
+            _linesMapped[i] = _device.MapMemory<LineVertex>(_linesMemory[i]);
+        }
+    }
+
+    /// <summary>Buffer host-visible (CPU → GPU direct), façon VulkanBackend officiel.</summary>
+    private (VkBuffer Buffer, VkDeviceMemory Memory) CreateHostVisibleBuffer(ByteSize size, VkBufferUsageFlags usage)
+    {
+        var buffer = _device.CreateBuffer(
+            new VkBufferCreateInfo { Size = size, Usage = usage, SharingMode = VkSharingMode.Exclusive },
+            null);
+        var req = _device.GetBufferMemoryRequirements(buffer);
+        var memory = _device.AllocateMemory(
+            new VkMemoryAllocateInfo
+            {
+                AllocationSize = req.Size,
+                MemoryTypeIndex = _physicalDevice.FindMemoryType(req.MemoryTypeBits, VkMemoryPropertyFlags.HostVisibleBit),
+            },
+            null);
+        _device.BindBufferMemory(buffer, memory, ByteSize.Zero);
+        return (buffer, memory);
+    }
+
+    /// <summary>
+    /// Enregistre le triangle plein écran (raytracer) : upload des corps vers le
+    /// storage buffer de ce slot, liaison du set 0, push constants caméra, draw.
+    /// </summary>
+    private void RecordScene(CommandBuffer cb, int slot)
+    {
+        var scene = _scene;
+        var count = scene?.BodyCount ?? 0;
+        if (count > 0)
+        {
+            scene!.Bodies.AsSpan(0, count).CopyTo(_bodiesMapped[slot].AsSpan(count));
+            _device.FlushMappedMemoryRanges(
+                [new VkMappedMemoryRange { Memory = _bodiesMemory[slot], Size = VK.WHOLE_SIZE }]);
+        }
+
+        var push = BuildPush(scene);
+        cb.BindDescriptorSets(VkPipelineBindPoint.Graphics, _sceneLayout, 0, [_bodiesSets[slot]], []);
+        cb.PushConstants(
+            _sceneLayout,
+            VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
+            0,
+            MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
+        cb.Draw(3, 1, 0, 0);
+    }
+
+    /// <summary>Enregistre les lignes d'orbite (LineList) par-dessus la scène.</summary>
+    private void RecordOrbitLines(CommandBuffer cb, int slot)
+    {
+        var scene = _scene;
+        var count = scene?.LineVertexCount ?? 0;
+        if (count == 0)
+            return;
+
+        scene!.Lines.AsSpan(0, count).CopyTo(_linesMapped[slot].AsSpan(count));
+        _device.FlushMappedMemoryRanges(
+            [new VkMappedMemoryRange { Memory = _linesMemory[slot], Size = VK.WHOLE_SIZE }]);
+
+        cb.BindPipeline(VkPipelineBindPoint.Graphics, _linesPipeline);
+        VkBuffer lineBuffer = _linesBuffers[slot];
+        cb.BindVertexBuffers(0, [lineBuffer], [(ByteSize64)0]);
+
+        var push = BuildPush(scene);
+        cb.PushConstants(
+            _sceneLayout,
+            VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
+            0,
+            MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
+        cb.Draw(count, 1, 0, 0);
+    }
+
+    /// <summary>Bloc de push constants (64 o) commun aux deux shaders.</summary>
+    private static ScenePush BuildPush(SceneView? s)
+    {
+        if (s is null)
+            return default;
+        return new ScenePush
+        {
+            Fx = (float)s.Fx, Fy = (float)s.Fy, Fz = (float)s.Fz, TanFov = s.TanFov,
+            Ux = (float)s.Ux, Uy = (float)s.Uy, Uz = (float)s.Uz, Aspect = s.Aspect,
+            Count = s.BodyCount, PixelAngle = s.PixelAngle, Time = s.Time,
+            Vx = s.Vx, Vy = s.Vy, Vz = s.Vz, VesselRadius = s.VesselRadius,
+        };
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScenePush
+    {
+        public float Fx, Fy, Fz, TanFov;
+        public float Ux, Uy, Uz, Aspect;
+        public float Count, PixelAngle, Time, _pad;
+        public float Vx, Vy, Vz, VesselRadius;
     }
 
     // ------------------------------------------------------------------
