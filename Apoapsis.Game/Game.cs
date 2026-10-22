@@ -53,6 +53,20 @@ public sealed class Game
 
     public Game()
     {
+        // Éphémérides réelles quand les noyaux NAIF sont installés (tools/setup_spice.sh).
+        try
+        {
+            if (Apoapsis.Spice.SpiceEphemeris.TryCreate() is { } ephemeris)
+            {
+                System.Ephemeris = ephemeris;
+                Console.WriteLine("[apoapsis] éphémérides SPICE (DE440) actives");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[apoapsis] SPICE indisponible : {ex.Message}");
+        }
+
         try
         {
             Apollo = AgcPilot.TryCreate();

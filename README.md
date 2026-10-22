@@ -68,7 +68,24 @@ liens symboliques depuis `~/Projects/apoapsis/data` (ou `APOAPSIS_TERRAIN_SRC`).
 
 Licences : CSPICE est libre de droits (NAIF) ; les cordes Luminary/Comanche sont
 dans le domaine public ; yaAGC (`agc_engine.c`) est sous **GPL v2**, ce qui
-compte si le jeu est un jour distribué.
+compte si le jeu est un jour distribué : `tools/publier.sh` joint donc le texte
+de la GPL et un `licences/LISEZMOI.txt` à l'archive.
+
+## Publication
+
+`tools/publier.sh [version] [--sans-donnees]` fabrique l'archive du launcher
+(`build/apoapsis-brutal-<version>-linux.zip`) : publication .NET autonome
+linux-x64, exécutable renommé `apoapsis.x86_64`, shaders, `libcspice.so`,
+`libyaagc.so`, puis `data/` (éphémérides, cordes, relief) et `licences/`.
+
+Le launcher (`~/Projects/launcher`) lit `catalogue.json` depuis GitHub et
+télécharge la dernière release dont le tag commence par `apoapsis-brutal-v`
+avec un fichier `*-linux.zip`. Après le build :
+
+```sh
+gh release create apoapsis-brutal-v0.4.0 build/apoapsis-brutal-0.4.0-linux.zip \
+    --repo keizuka/launcher --title "Apoapsis (BRUTAL) 0.4.0" --notes "…"
+```
 
 Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 `Ahwoo.Brutal.ShaderC`), pas de glslangValidator à installer.

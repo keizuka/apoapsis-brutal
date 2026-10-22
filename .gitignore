@@ -30,3 +30,6 @@ data/spice/
 data/earth/
 data/moon/
 data/mars/
+
+# Publication (tools/publier.sh)
+build/

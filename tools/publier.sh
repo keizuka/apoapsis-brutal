@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Fabrique l'archive Linux publiée pour le launcher (voir ~/Projects/launcher).
+#
+#   tools/publier.sh [version] [--sans-donnees]
+#
+# Produit build/apoapsis-brutal-<version>-linux.zip, avec :
+#   apoapsis.x86_64        l'exécutable (runtime .NET inclus, autonome)
+#   shaders/               GLSL compilés au lancement
+#   libcspice.so, libyaagc.so
+#   data/spice, data/agc   éphémérides et cordes Apollo (si présents)
+#   data/<corps>           relief réel ETOPO5/LOLA/MOLA (si présent)
+#   licences/              licences des composants redistribués
+#
+# Le launcher extrait le zip dans <données du launcher>/jeux/<id>/<version>/ et
+# lance l'exécutable indiqué par catalogue.json (apoapsis.x86_64).
+set -euo pipefail
+
+racine="$(cd "$(dirname "$0")/.." && pwd)"
+version="1.0.0"
+donnees=1
+for arg in "$@"; do
+    case "$arg" in
+        --sans-donnees) donnees=0 ;;
+        -*) echo "Option inconnue : $arg" >&2; exit 1 ;;
+        *) version="$arg" ;;
+    esac
+done
+
+export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
+export PATH="$DOTNET_ROOT:$PATH"
+
+sortie="$racine/build/publish"
+archive="$racine/build/apoapsis-brutal-$version-linux.zip"
+
+echo "→ Publication .NET (linux-x64, autonome)…"
+rm -rf "$sortie" "$archive"
+dotnet publish "$racine/Apoapsis.Editor/Apoapsis.Editor.csproj" \
+    -c Release -r linux-x64 --self-contained true -o "$sortie" -v q
+
+# L'apphost porte le nom de l'assemblage ; le catalogue attend « apoapsis.x86_64 ».
+mv "$sortie/Apoapsis.Editor" "$sortie/apoapsis.x86_64"
+rm -f "$sortie"/*.pdb
+
+if [[ "$donnees" == 1 ]]; then
+    echo "→ Données (éphémérides, cordes, relief)…"
+    mkdir -p "$sortie/data"
+    for dossier in spice agc; do
+        if [[ -d "$racine/data/$dossier" ]]; then
+            cp -rL "$racine/data/$dossier" "$sortie/data/$dossier"
+        else
+            echo "   data/$dossier absent (fonctionnalité désactivée au lancement)"
+        fi
+    done
+    for corps in earth moon mars; do
+        src="$racine/data/$corps"
+        [[ -f "$src/elevation.f32" ]] || { echo "   relief $corps absent (repli procédural)"; continue; }
+        mkdir -p "$sortie/data/$corps"
+        cp -L "$src/elevation.f32" "$sortie/data/$corps/"
+        [[ -f "$src/elevation.json" ]] && cp -L "$src/elevation.json" "$sortie/data/$corps/"
+    done
+fi
+
+echo "→ Licences…"
+mkdir -p "$sortie/licences"
+if [[ -f /usr/share/common-licenses/GPL-2 ]]; then
+    cp /usr/share/common-licenses/GPL-2 "$sortie/licences/yaAGC-GPL-2.0.txt"
+fi
+cat > "$sortie/licences/LISEZMOI.txt" <<'EOF'
+Composants redistribués avec Apoapsis (portage BRUTAL)
+
+- CSPICE (NASA/NAIF) : libre de droits, https://naif.jpl.nasa.gov/naif/
+- yaAGC / Virtual AGC (agc_engine) : GPL v2, https://github.com/virtualagc/virtualagc
+  Le texte de la licence est dans yaAGC-GPL-2.0.txt. Source disponible auprès de
+  l'auteur de ce paquet sur demande, et en ligne dans le dépôt ci-dessus.
+- Cordes Luminary099 (LM Apollo 11) et Comanche055 (CM) : domaine public (NASA).
+- ETOPO5 (Terre), LOLA (Lune), MOLA (Mars) : données publiques (NOAA / NASA).
+- .NET, BRUTAL, GLFW, shaderc : licences respectives (MIT / Apache / zlib).
+EOF
+
+echo "→ Archive…"
+(cd "$sortie" && zip -qr9 "$archive" .)
+echo "Prêt : $archive ($(du -h "$archive" | cut -f1))"
+echo "Taille décompressée : $(du -sh "$sortie" | cut -f1)"
+echo
+echo "Publication (à faire depuis le dépôt du launcher) :"
+echo "  gh release create apoapsis-brutal-v$version '$archive' \\"
+echo "      --repo keizuka/launcher --title 'Apoapsis (BRUTAL) $version' --notes '…'"
