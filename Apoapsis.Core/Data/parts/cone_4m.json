@@ -1,0 +1,17 @@
+{
+	"id": "cone_4m",
+	"name": "Coiffe 4 m",
+	"category": "Structure",
+	"description": "Coiffe aérodynamique.",
+	"mass": 900,
+	"height": 4.0,
+	"radius": 2.0,
+	"radius_top": 0.15,
+	"drag": 0.15,
+	"color": [
+		0.93,
+		0.93,
+		0.95
+	],
+	"profile": "ogive"
+}

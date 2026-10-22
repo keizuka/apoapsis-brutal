@@ -1,0 +1,26 @@
+{
+	"id": "wing_a6",
+	"name": "Aile A-6",
+	"category": "Aérodynamique",
+	"description": "Aile droite de 6 m : l'aile de base d'un avion léger.",
+	"mass": 420,
+	"shape": "box",
+	"size": [
+		6.0,
+		2.5,
+		0.2
+	],
+	"radial": true,
+	"color": [
+		0.78,
+		0.8,
+		0.84
+	],
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 6.0,
+			"chord": 2.5
+		}
+	]
+}

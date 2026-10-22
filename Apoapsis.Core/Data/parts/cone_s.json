@@ -1,0 +1,17 @@
+{
+	"id": "cone_s",
+	"name": "Cône de nez 1,25 m",
+	"category": "Aérodynamique",
+	"description": "Nez profilé pour fuselage de 1,25 m.",
+	"mass": 70,
+	"height": 1.6,
+	"radius": 0.625,
+	"radius_top": 0.04,
+	"color": [
+		0.86,
+		0.87,
+		0.88
+	],
+	"drag": 0.12,
+	"profile": "ogive"
+}

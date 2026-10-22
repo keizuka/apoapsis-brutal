@@ -1,0 +1,29 @@
+{
+	"id": "srb_etincelle",
+	"name": "Booster Étincelle (1,25 m)",
+	"category": "Moteurs",
+	"description": "Petit propulseur à poudre : 250 kN pendant ~55 s.",
+	"mass": 1100,
+	"height": 5.0,
+	"radius": 0.625,
+	"color": [
+		0.86,
+		0.83,
+		0.78
+	],
+	"drag_base": 0.6,
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 5200
+		},
+		{
+			"type": "engine",
+			"solid": true,
+			"thrust_vac": 260,
+			"isp_vac": 270,
+			"isp_sl": 250,
+			"gimbal": 0
+		}
+	]
+}

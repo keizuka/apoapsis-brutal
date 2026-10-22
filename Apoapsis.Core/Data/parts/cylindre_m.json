@@ -1,0 +1,14 @@
+{
+	"id": "cylindre_m",
+	"name": "Cylindre structurel 2 m",
+	"category": "Structure",
+	"description": "Tronçon creux de 2 m.",
+	"mass": 150,
+	"height": 1.5,
+	"radius": 1.0,
+	"color": [
+		0.62,
+		0.63,
+		0.65
+	]
+}

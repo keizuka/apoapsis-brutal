@@ -1,0 +1,434 @@
+{
+	"id": "navette",
+	"name": "Navette spatiale",
+	"version": 2,
+	"gear": false,
+	"description": "Navette à l'échelle réelle (≈ 2 000 t) : orbiteur, réservoir externe, deux boosters à poudre. Retour en vol plané.",
+	"parts": [
+		{
+			"part": "navette_nez",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "navette_soute",
+			"pos": [
+				0,
+				-12.5,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "navette_arriere",
+			"pos": [
+				0,
+				-24.5,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "navette_ssme",
+			"pos": [
+				0,
+				-29.65,
+				1.0
+			],
+			"rot": [
+				-0.19081,
+				0,
+				0,
+				0.98163
+			],
+			"parent": 2,
+			"stage": 3,
+			"sym": 0
+		},
+		{
+			"part": "navette_ssme",
+			"pos": [
+				1.35,
+				-29.65,
+				-0.9
+			],
+			"rot": [
+				-0.19081,
+				0,
+				0,
+				0.98163
+			],
+			"parent": 2,
+			"stage": 3,
+			"sym": 0
+		},
+		{
+			"part": "navette_ssme",
+			"pos": [
+				-1.35,
+				-29.65,
+				-0.9
+			],
+			"rot": [
+				-0.19081,
+				0,
+				0,
+				0.98163
+			],
+			"parent": 2,
+			"stage": 3,
+			"sym": 0
+		},
+		{
+			"part": "navette_oms",
+			"pos": [
+				1.6,
+				-28.25,
+				1.9
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": 0,
+			"sym": 1
+		},
+		{
+			"part": "navette_oms",
+			"pos": [
+				-1.6,
+				-28.25,
+				1.9
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": 0,
+			"sym": 1
+		},
+		{
+			"part": "navette_aile",
+			"pos": [
+				7.1,
+				-18.5,
+				-1.6
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": 2
+		},
+		{
+			"part": "navette_aile",
+			"pos": [
+				-7.1,
+				-18.5,
+				-1.6
+			],
+			"rot": [
+				0,
+				1,
+				0,
+				0
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": 2
+		},
+		{
+			"part": "navette_elevon",
+			"pos": [
+				6.1,
+				-28.55,
+				-1.6
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": -1,
+			"sym": 3
+		},
+		{
+			"part": "navette_elevon",
+			"pos": [
+				-6.1,
+				-28.55,
+				-1.6
+			],
+			"rot": [
+				0,
+				1,
+				0,
+				0
+			],
+			"parent": 2,
+			"stage": -1,
+			"sym": 3
+		},
+		{
+			"part": "navette_derive",
+			"pos": [
+				0,
+				-24.5,
+				6.6
+			],
+			"rot": [
+				0,
+				-0.70711,
+				0,
+				0.70711
+			],
+			"parent": 2,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "gear_lourd",
+			"pos": [
+				0,
+				-1.5,
+				-2.34
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "gear_lourd",
+			"pos": [
+				4.0,
+				-21.0,
+				-2.35
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 8,
+			"stage": -1,
+			"sym": 4
+		},
+		{
+			"part": "gear_lourd",
+			"pos": [
+				-4.0,
+				-21.0,
+				-2.35
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 9,
+			"stage": -1,
+			"sym": 4
+		},
+		{
+			"part": "navette_attache",
+			"pos": [
+				0,
+				-14.0,
+				-3.1
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 1,
+			"stage": 1,
+			"sym": -1
+		},
+		{
+			"part": "navette_reservoir",
+			"pos": [
+				0,
+				-12.5,
+				-7.8
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 16,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "navette_reservoir_nez",
+			"pos": [
+				0,
+				11.0,
+				-7.8
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 17,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "decoupler_radial",
+			"pos": [
+				4.45,
+				-12.5,
+				-7.8
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 17,
+			"stage": 2,
+			"sym": 5
+		},
+		{
+			"part": "navette_srb",
+			"pos": [
+				6.55,
+				-13.5,
+				-7.8
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 19,
+			"stage": 3,
+			"sym": 6
+		},
+		{
+			"part": "navette_srb_nez",
+			"pos": [
+				6.55,
+				8.0,
+				-7.8
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 20,
+			"stage": -1,
+			"sym": 7
+		},
+		{
+			"part": "decoupler_radial",
+			"pos": [
+				-4.45,
+				-12.5,
+				-7.8
+			],
+			"rot": [
+				0,
+				1,
+				0,
+				0
+			],
+			"parent": 17,
+			"stage": 2,
+			"sym": 5
+		},
+		{
+			"part": "navette_srb",
+			"pos": [
+				-6.55,
+				-13.5,
+				-7.8
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 22,
+			"stage": 3,
+			"sym": 6
+		},
+		{
+			"part": "navette_srb_nez",
+			"pos": [
+				-6.55,
+				8.0,
+				-7.8
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 23,
+			"stage": -1,
+			"sym": 7
+		}
+	]
+}

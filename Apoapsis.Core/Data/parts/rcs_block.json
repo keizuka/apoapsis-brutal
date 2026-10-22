@@ -1,0 +1,27 @@
+{
+	"id": "rcs_block",
+	"name": "Bloc RCS",
+	"category": "Commande",
+	"description": "Quatre tuyères d'attitude et de translation (monergol, 40 kg).",
+	"mass": 60,
+	"shape": "box",
+	"size": [
+		0.35,
+		0.5,
+		0.35
+	],
+	"radial": true,
+	"color": [
+		0.85,
+		0.85,
+		0.8
+	],
+	"modules": [
+		{
+			"type": "rcs",
+			"thrust": 0.45,
+			"isp": 230,
+			"propellant": 40
+		}
+	]
+}

@@ -1,0 +1,16 @@
+{
+	"id": "tail_cone_s",
+	"name": "Cône de queue 1,25 m",
+	"category": "Aérodynamique",
+	"description": "Termine un fuselage en pointe pour réduire la traînée de culot.",
+	"mass": 90,
+	"height": 2.2,
+	"radius": 0.12,
+	"radius_top": 0.625,
+	"color": [
+		0.86,
+		0.87,
+		0.88
+	],
+	"drag_base": 0.15
+}

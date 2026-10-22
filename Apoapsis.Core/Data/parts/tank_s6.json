@@ -1,0 +1,20 @@
+{
+	"id": "tank_s6",
+	"name": "Réservoir S-6 (1,25 m)",
+	"category": "Réservoirs",
+	"description": "Réservoir d'ergols de 1,25 m : 3 t.",
+	"mass": 280,
+	"height": 3.0,
+	"radius": 0.625,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 3000
+		}
+	]
+}

@@ -1,0 +1,20 @@
+{
+	"id": "tank_fs4",
+	"name": "Réservoir de fuselage FS-4",
+	"category": "Réservoirs",
+	"description": "Fuselage long de 1,25 m : 1,8 t de kérosène.",
+	"mass": 340,
+	"height": 4.0,
+	"radius": 0.625,
+	"color": [
+		0.86,
+		0.87,
+		0.88
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 1800
+		}
+	]
+}

@@ -1,0 +1,26 @@
+{
+	"id": "navette_attache",
+	"name": "Attache orbiteur-réservoir",
+	"category": "Navette",
+	"description": "Retient l'orbiteur au réservoir externe et laisse passer les ergols ; se largue à la fin de la propulsion.",
+	"mass": 600,
+	"shape": "box",
+	"size": [
+		1.0,
+		3.0,
+		2.0
+	],
+	"radial": true,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 40000,
+			"crossfeed": true
+		}
+	]
+}

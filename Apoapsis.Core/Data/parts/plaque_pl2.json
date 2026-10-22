@@ -1,0 +1,19 @@
+{
+	"id": "plaque_pl2",
+	"name": "Plaque PL-2",
+	"category": "Structure",
+	"description": "Plaque de 2 × 2 m à poser à plat sur une surface.",
+	"mass": 100,
+	"shape": "box",
+	"size": [
+		0.1,
+		2.0,
+		2.0
+	],
+	"radial": true,
+	"color": [
+		0.62,
+		0.63,
+		0.65
+	]
+}

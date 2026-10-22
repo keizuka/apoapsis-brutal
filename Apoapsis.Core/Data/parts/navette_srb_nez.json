@@ -1,0 +1,17 @@
+{
+	"id": "navette_srb_nez",
+	"name": "Ogive de booster de navette",
+	"category": "Navette",
+	"mass": 1500,
+	"height": 5.0,
+	"radius": 1.85,
+	"radius_top": 0.3,
+	"color": [
+		0.93,
+		0.93,
+		0.9
+	],
+	"pattern": "panels",
+	"profile": "ogive",
+	"drag": 0.2
+}

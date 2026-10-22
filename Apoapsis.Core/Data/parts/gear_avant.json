@@ -1,0 +1,29 @@
+{
+	"id": "gear_avant",
+	"name": "Train avant TA-1",
+	"category": "Roues",
+	"description": "Roue avant orientable (lacet Q / D au sol), sans frein.",
+	"mass": 80,
+	"shape": "box",
+	"size": [
+		0.3,
+		0.5,
+		0.3
+	],
+	"radial": true,
+	"color": [
+		0.6,
+		0.6,
+		0.62
+	],
+	"crash_tolerance": 12,
+	"modules": [
+		{
+			"type": "wheel",
+			"radius": 0.3,
+			"strut": 1.0,
+			"steer": 25,
+			"brake": false
+		}
+	]
+}

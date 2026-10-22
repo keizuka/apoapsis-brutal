@@ -1,0 +1,27 @@
+{
+	"id": "ctrl_dv",
+	"name": "Dérive à gouverne DV-2",
+	"category": "Aérodynamique",
+	"description": "Dérive verticale avec gouverne de direction.",
+	"mass": 120,
+	"shape": "box",
+	"size": [
+		2.2,
+		2.2,
+		0.12
+	],
+	"radial": true,
+	"color": [
+		0.55,
+		0.6,
+		0.68
+	],
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 2.2,
+			"chord": 2.2,
+			"control": 15
+		}
+	]
+}

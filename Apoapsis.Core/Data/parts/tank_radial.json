@@ -1,0 +1,21 @@
+{
+	"id": "tank_radial",
+	"name": "Réservoir radial RR-1",
+	"category": "Réservoirs",
+	"description": "Réservoir à fixer sur le flanc : 600 kg d'ergols.",
+	"mass": 90,
+	"height": 2.0,
+	"radius": 0.4,
+	"radial": true,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 600
+		}
+	]
+}

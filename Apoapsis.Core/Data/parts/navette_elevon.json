@@ -1,0 +1,35 @@
+{
+	"id": "navette_elevon",
+	"name": "Élevon de l'orbiteur",
+	"category": "Navette",
+	"description": "Gouverne de bord de fuite : tangage et roulis.",
+	"mass": 800,
+	"shape": "box",
+	"size": [
+		7.0,
+		2.5,
+		0.35
+	],
+	"radial": true,
+	"color": [
+		0.1,
+		0.1,
+		0.11
+	],
+	"accent": [
+		0.93,
+		0.93,
+		0.9
+	],
+	"pattern": "orbiter",
+	"max_temp": 1900,
+	"skin_mass": 30,
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 7.0,
+			"chord": 2.5,
+			"control": 25
+		}
+	]
+}

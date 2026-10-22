@@ -1,0 +1,31 @@
+{
+	"id": "roue_rover",
+	"name": "Roue motorisée RM-1",
+	"category": "Roues",
+	"description": "Roue de rover motorisée : Z / S pour rouler, Q / D pour tourner, B pour freiner.",
+	"mass": 90,
+	"shape": "box",
+	"size": [
+		0.3,
+		0.4,
+		0.3
+	],
+	"radial": true,
+	"color": [
+		0.7,
+		0.62,
+		0.3
+	],
+	"crash_tolerance": 10,
+	"modules": [
+		{
+			"type": "wheel",
+			"radius": 0.5,
+			"strut": 0.6,
+			"steer": 20,
+			"brake": true,
+			"motor": 6,
+			"max_speed": 18
+		}
+	]
+}

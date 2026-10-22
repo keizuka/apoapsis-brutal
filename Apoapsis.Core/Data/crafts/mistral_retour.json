@@ -1,0 +1,76 @@
+{
+	"id": "mistral_retour",
+	"name": "Mistral Retour",
+	"version": 2,
+	"description": "Capsule seule avec bouclier et parachutes : rentrée atmosphérique.",
+	"parts": [
+		{
+			"part": "capsule_mistral",
+			"pos": [
+				0,
+				-1.6,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "heatshield_mistral",
+			"pos": [
+				0,
+				-3.35,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "parachute_main",
+			"pos": [
+				1.525,
+				-1.4,
+				0.0
+			],
+			"rot": [
+				0.0,
+				0.0,
+				0.0,
+				1.0
+			],
+			"parent": 0,
+			"stage": 0,
+			"sym": 1
+		},
+		{
+			"part": "parachute_main",
+			"pos": [
+				-1.525,
+				-1.4,
+				0.0
+			],
+			"rot": [
+				0.0,
+				1.0,
+				0.0,
+				-0.0
+			],
+			"parent": 0,
+			"stage": 0,
+			"sym": 1
+		}
+	]
+}

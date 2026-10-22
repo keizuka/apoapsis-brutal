@@ -1,0 +1,25 @@
+{
+	"id": "engine_lyre",
+	"name": "Moteur Lyre",
+	"category": "Moteurs",
+	"description": "Petit moteur polyvalent pour sondes et étages légers.",
+	"mass": 300,
+	"height": 1.2,
+	"radius": 0.6,
+	"radius_top": 1.0,
+	"color": [
+		0.32,
+		0.32,
+		0.34
+	],
+	"metallic": 0.7,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 60,
+			"isp_vac": 320,
+			"isp_sl": 260,
+			"gimbal": 3
+		}
+	]
+}

@@ -1,0 +1,25 @@
+{
+	"id": "jet_foudre",
+	"name": "Réacteur Foudre (postcombustion)",
+	"category": "Réacteurs",
+	"description": "Réacteur à postcombustion : 210 kN, jusqu'à Mach 3, gourmand.",
+	"mass": 2200,
+	"height": 3.2,
+	"radius": 0.625,
+	"color": [
+		0.25,
+		0.26,
+		0.28
+	],
+	"metallic": 0.8,
+	"modules": [
+		{
+			"type": "engine",
+			"air_breathing": true,
+			"thrust_vac": 210,
+			"isp_vac": 3400,
+			"max_mach": 3.3,
+			"spool": 0.5
+		}
+	]
+}

@@ -1,0 +1,20 @@
+{
+	"id": "tank_t30",
+	"name": "Réservoir T-30",
+	"description": "Étage supérieur, 30 t d'ergols (kérolox).",
+	"mass": 2200,
+	"height": 3.0,
+	"radius": 2.0,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 30000
+		}
+	],
+	"category": "Réservoirs"
+}

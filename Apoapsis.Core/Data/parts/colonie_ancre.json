@@ -1,0 +1,25 @@
+{
+	"id": "colonie_ancre",
+	"name": "Module de fondation Ancre",
+	"category": "Colonie",
+	"description": "Cœur d'une colonie (4 places) : posé ou en orbite, il permet de fonder une colonie (F3).",
+	"mass": 4000,
+	"height": 3.0,
+	"radius": 1.25,
+	"color": [
+		0.82,
+		0.8,
+		0.72
+	],
+	"crew_capacity": 4,
+	"crash_tolerance": 12,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 10
+		},
+		{
+			"type": "colony_core"
+		}
+	]
+}

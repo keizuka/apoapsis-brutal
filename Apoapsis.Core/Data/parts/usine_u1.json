@@ -1,0 +1,26 @@
+{
+	"id": "usine_u1",
+	"name": "Usine de matériaux U-1",
+	"category": "Colonie",
+	"description": "Transforme le minerai en matériaux de construction : 800 kg/h → 500 kg/h.",
+	"mass": 3500,
+	"height": 3.0,
+	"radius": 1.0,
+	"color": [
+		0.62,
+		0.58,
+		0.5
+	],
+	"metallic": 0.5,
+	"modules": [
+		{
+			"type": "converter",
+			"inputs": {
+				"minerai": 800
+			},
+			"outputs": {
+				"materiaux": 500
+			}
+		}
+	]
+}

@@ -1,0 +1,37 @@
+{
+	"id": "navette_aile",
+	"name": "Aile delta de l'orbiteur",
+	"category": "Navette",
+	"description": "Aile delta de 9 m (corde 16 m à l'emplanture), dessous en tuiles thermiques.",
+	"mass": 6000,
+	"shape": "wing",
+	"size": [
+		9.0,
+		16.0,
+		1.0
+	],
+	"tip_chord": 3.0,
+	"sweep": 12.5,
+	"radial": true,
+	"color": [
+		0.1,
+		0.1,
+		0.11
+	],
+	"accent": [
+		0.93,
+		0.93,
+		0.9
+	],
+	"pattern": "orbiter",
+	"max_temp": 1900,
+	"skin_mass": 45,
+	"crash_tolerance": 20,
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 10.0,
+			"chord": 12.0
+		}
+	]
+}

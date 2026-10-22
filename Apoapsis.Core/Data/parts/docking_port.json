@@ -1,0 +1,26 @@
+{
+	"id": "docking_port",
+	"name": "Port d'amarrage APAS",
+	"category": "Structure",
+	"description": "Port d'amarrage : s'accroche à un autre port aligné (moins de 35 cm, 15°, 1 m/s).",
+	"mass": 250,
+	"height": 0.4,
+	"radius": 0.65,
+	"radius_top": 0.55,
+	"color": [
+		0.72,
+		0.73,
+		0.75
+	],
+	"metallic": 0.7,
+	"roughness": 0.35,
+	"modules": [
+		{
+			"type": "docking_port",
+			"capture_range": 0.35,
+			"capture_angle": 15,
+			"capture_speed": 1.0
+		}
+	],
+	"max_temp": 1400
+}

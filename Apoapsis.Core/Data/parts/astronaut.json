@@ -1,0 +1,18 @@
+{
+	"id": "astronaut",
+	"name": "Astronaute",
+	"category": "Équipage",
+	"description": "Astronaute en scaphandre (sortie extravéhiculaire).",
+	"mass": 110,
+	"height": 1.8,
+	"radius": 0.32,
+	"radius_top": 0.26,
+	"color": [0.95, 0.95, 0.93],
+	"max_temp": 900,
+	"crash_tolerance": 9,
+	"hidden": true,
+	"modules": [
+		{"type": "eva", "jetpack_thrust": 0.12, "jetpack_fuel": 5, "isp": 70},
+		{"type": "command", "torque": 0.05}
+	]
+}

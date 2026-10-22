@@ -1,0 +1,20 @@
+{
+	"id": "tank_t250",
+	"name": "Réservoir T-250",
+	"description": "Premier étage, 250 t d'ergols.",
+	"mass": 16000,
+	"height": 20.0,
+	"radius": 2.0,
+	"color": [
+		0.95,
+		0.95,
+		0.93
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 250000
+		}
+	],
+	"category": "Réservoirs"
+}

@@ -1,0 +1,21 @@
+{
+	"id": "solar_panel",
+	"name": "Panneau solaire",
+	"category": "Structure",
+	"description": "Ailes photovoltaïques (décoratives pour l'instant).",
+	"mass": 300,
+	"shape": "box",
+	"size": [
+		6.0,
+		1.6,
+		0.06
+	],
+	"radial": true,
+	"color": [
+		0.12,
+		0.18,
+		0.42
+	],
+	"metallic": 0.5,
+	"roughness": 0.3
+}

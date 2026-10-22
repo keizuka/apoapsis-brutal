@@ -1,0 +1,16 @@
+{
+	"id": "module_habitable",
+	"name": "Module habitable",
+	"category": "Structure",
+	"description": "Module pressurisé de station (sans propulsion).",
+	"mass": 9000,
+	"height": 7.0,
+	"radius": 2.1,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"drag": 0.8,
+	"crew_capacity": 4
+}

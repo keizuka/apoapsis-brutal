@@ -1,0 +1,22 @@
+{
+	"id": "navette_reservoir",
+	"name": "Réservoir externe de navette",
+	"category": "Navette",
+	"description": "8,4 m de diamètre, 735 t d'hydrogène et d'oxygène liquides sous mousse isolante.",
+	"mass": 24000,
+	"height": 40.0,
+	"radius": 4.2,
+	"color": [
+		0.78,
+		0.42,
+		0.18
+	],
+	"pattern": "foam",
+	"drag_base": 0.7,
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 735000
+		}
+	]
+}

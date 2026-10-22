@@ -1,0 +1,25 @@
+{
+	"id": "engine_torche",
+	"name": "Moteur Torche (4 m)",
+	"category": "Moteurs",
+	"description": "Moteur de lanceur lourd : 4 600 kN au sol.",
+	"mass": 9500,
+	"height": 3.5,
+	"radius": 1.8,
+	"radius_top": 2.0,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"metallic": 0.7,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 5000,
+			"isp_vac": 312,
+			"isp_sl": 285,
+			"gimbal": 3
+		}
+	]
+}

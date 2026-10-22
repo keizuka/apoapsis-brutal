@@ -1,0 +1,25 @@
+{
+	"id": "intake_radiale",
+	"name": "Prise d'air latérale",
+	"category": "Aérodynamique",
+	"description": "Écope à fixer sur le flanc : alimente les réacteurs.",
+	"mass": 45,
+	"shape": "box",
+	"size": [
+		0.45,
+		1.4,
+		0.5
+	],
+	"radial": true,
+	"color": [
+		0.3,
+		0.31,
+		0.33
+	],
+	"modules": [
+		{
+			"type": "intake",
+			"area": 0.3
+		}
+	]
+}

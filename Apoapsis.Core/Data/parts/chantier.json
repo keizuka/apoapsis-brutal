@@ -1,0 +1,20 @@
+{
+	"id": "chantier",
+	"name": "Chantier de construction",
+	"category": "Colonie",
+	"description": "Permet à la colonie de construire des vaisseaux avec ses matériaux et ses ergols.",
+	"mass": 5000,
+	"height": 2.0,
+	"radius": 1.25,
+	"color": [
+		0.85,
+		0.7,
+		0.25
+	],
+	"metallic": 0.4,
+	"modules": [
+		{
+			"type": "shipyard"
+		}
+	]
+}

@@ -1,0 +1,31 @@
+{
+	"id": "navette_derive",
+	"name": "Dérive de l'orbiteur",
+	"category": "Navette",
+	"description": "Dérive de 8 m avec gouverne de direction.",
+	"mass": 1500,
+	"shape": "wing",
+	"size": [
+		8.0,
+		8.0,
+		0.8
+	],
+	"tip_chord": 3.5,
+	"sweep": 6.5,
+	"radial": true,
+	"color": [
+		0.93,
+		0.93,
+		0.9
+	],
+	"pattern": "panels",
+	"max_temp": 1600,
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 8.0,
+			"chord": 5.75,
+			"control": 8
+		}
+	]
+}

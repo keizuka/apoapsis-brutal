@@ -1,0 +1,21 @@
+{
+	"id": "tank_l8",
+	"name": "Réservoir L-8",
+	"category": "Réservoirs",
+	"description": "Réservoir d'atterrisseur, 8 t d'ergols.",
+	"mass": 900,
+	"height": 2.2,
+	"radius": 1.4,
+	"color": [
+		0.75,
+		0.7,
+		0.45
+	],
+	"metallic": 0.5,
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 8000
+		}
+	]
+}

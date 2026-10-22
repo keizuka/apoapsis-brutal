@@ -1,0 +1,17 @@
+{
+	"id": "navette_reservoir_nez",
+	"name": "Ogive du réservoir externe",
+	"category": "Navette",
+	"mass": 2500,
+	"height": 7.0,
+	"radius": 4.2,
+	"radius_top": 0.35,
+	"color": [
+		0.78,
+		0.42,
+		0.18
+	],
+	"pattern": "foam",
+	"profile": "ogive",
+	"drag": 0.2
+}

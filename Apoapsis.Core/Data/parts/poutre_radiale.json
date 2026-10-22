@@ -1,0 +1,20 @@
+{
+	"id": "poutre_radiale",
+	"name": "Bras radial BR-2",
+	"category": "Structure",
+	"description": "Bras de 2 m qui écarte une pièce de la surface.",
+	"mass": 90,
+	"shape": "box",
+	"size": [
+		2.0,
+		0.4,
+		0.4
+	],
+	"radial": true,
+	"color": [
+		0.75,
+		0.6,
+		0.2
+	],
+	"metallic": 0.6
+}

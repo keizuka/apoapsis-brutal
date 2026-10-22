@@ -1,0 +1,27 @@
+{
+	"id": "projecteur",
+	"name": "Projecteur PJ-1",
+	"category": "Utilitaires",
+	"description": "Phare orientable à fixer n'importe où (Ù : allumer / éteindre).",
+	"mass": 15,
+	"shape": "box",
+	"size": [
+		0.3,
+		0.3,
+		0.3
+	],
+	"radial": true,
+	"color": [
+		0.85,
+		0.85,
+		0.8
+	],
+	"modules": [
+		{
+			"type": "light",
+			"range": 150,
+			"angle": 28,
+			"energy": 8
+		}
+	]
+}

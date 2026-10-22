@@ -1,0 +1,22 @@
+{
+	"id": "intake_nez",
+	"name": "Entrée d'air frontale",
+	"category": "Aérodynamique",
+	"description": "Prise d'air annulaire en bout de fuselage : alimente les réacteurs.",
+	"mass": 110,
+	"height": 1.0,
+	"radius": 0.625,
+	"radius_top": 0.5,
+	"color": [
+		0.3,
+		0.31,
+		0.33
+	],
+	"drag": 0.3,
+	"modules": [
+		{
+			"type": "intake",
+			"area": 0.6
+		}
+	]
+}

@@ -1,0 +1,26 @@
+{
+	"id": "engine_echo",
+	"name": "Moteur Écho",
+	"category": "Moteurs",
+	"description": "Moteur d'atterrisseur à poussée réglable (10 à 100 %).",
+	"mass": 450,
+	"height": 1.2,
+	"radius": 0.9,
+	"radius_top": 1.3,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"metallic": 0.7,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 45,
+			"isp_vac": 311,
+			"isp_sl": 200,
+			"gimbal": 6,
+			"min_throttle": 0.1
+		}
+	]
+}

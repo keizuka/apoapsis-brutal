@@ -1,0 +1,25 @@
+{
+	"id": "decoupler_radial",
+	"name": "Découpleur radial",
+	"category": "Découpleurs",
+	"description": "Attache et largue un booster latéral.",
+	"mass": 150,
+	"shape": "box",
+	"size": [
+		0.5,
+		1.6,
+		0.6
+	],
+	"radial": true,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 6000
+		}
+	]
+}

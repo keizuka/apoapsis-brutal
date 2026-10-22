@@ -1,0 +1,30 @@
+{
+	"id": "navette_srb",
+	"name": "Propulseur d'appoint de navette (type SRB)",
+	"category": "Moteurs",
+	"description": "Booster à poudre de 3,7 m : 500 t de propergol, 14 000 kN dans le vide, ~2 min de combustion.",
+	"mass": 80000,
+	"height": 38.0,
+	"radius": 1.85,
+	"color": [
+		0.93,
+		0.93,
+		0.9
+	],
+	"pattern": "panels",
+	"drag_base": 0.6,
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 500000
+		},
+		{
+			"type": "engine",
+			"solid": true,
+			"thrust_vac": 14000,
+			"isp_vac": 268,
+			"isp_sl": 242,
+			"gimbal": 5
+		}
+	]
+}

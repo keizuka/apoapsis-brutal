@@ -1,0 +1,27 @@
+{
+	"id": "parachute_radial",
+	"name": "Parachute radial PR-R",
+	"category": "Aérodynamique",
+	"description": "Petit parachute latéral (120 m²) pour sondes, rovers et premiers étages.",
+	"mass": 60,
+	"shape": "box",
+	"size": [
+		0.35,
+		0.7,
+		0.45
+	],
+	"radial": true,
+	"color": [
+		0.85,
+		0.4,
+		0.12
+	],
+	"max_temp": 1500,
+	"modules": [
+		{
+			"type": "parachute",
+			"area": 120,
+			"drogue_area": 10
+		}
+	]
+}

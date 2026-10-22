@@ -1,0 +1,23 @@
+{
+	"id": "landing_leg",
+	"name": "Pied d'atterrissage LT-1",
+	"category": "Structure",
+	"description": "Pied amortisseur : encaisse jusqu'à 14 m/s de choc.",
+	"mass": 80,
+	"shape": "box",
+	"size": [
+		0.25,
+		2.2,
+		0.25
+	],
+	"radial": true,
+	"color": [
+		0.7,
+		0.65,
+		0.3
+	],
+	"metallic": 0.6,
+	"crash_tolerance": 14,
+	"max_temp": 1500,
+	"leg": true
+}

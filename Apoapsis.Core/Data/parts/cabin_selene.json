@@ -1,0 +1,28 @@
+{
+	"id": "cabin_selene",
+	"name": "Cabine Séléné",
+	"category": "Commande",
+	"description": "Cabine pressurisée deux places pour l'exploration lunaire.",
+	"mass": 2200,
+	"height": 2.4,
+	"radius": 1.4,
+	"radius_top": 0.9,
+	"color": [
+		0.8,
+		0.8,
+		0.78
+	],
+	"crew_capacity": 2,
+	"max_temp": 1100,
+	"crash_tolerance": 10,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 15
+		},
+		{
+			"type": "cockpit",
+			"seats": 2
+		}
+	]
+}

@@ -1,0 +1,27 @@
+{
+	"id": "canard_c1",
+	"name": "Canard C-1",
+	"category": "Aérodynamique",
+	"description": "Plan canard à l'avant : tangage vif.",
+	"mass": 60,
+	"shape": "box",
+	"size": [
+		1.4,
+		1.0,
+		0.1
+	],
+	"radial": true,
+	"color": [
+		0.55,
+		0.6,
+		0.68
+	],
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 1.4,
+			"chord": 1.0,
+			"control": 25
+		}
+	]
+}

@@ -1,0 +1,26 @@
+{
+	"id": "wing_r4",
+	"name": "Emplanture R-4",
+	"category": "Aérodynamique",
+	"description": "Aile courte à grande corde, à fixer contre le fuselage.",
+	"mass": 600,
+	"shape": "box",
+	"size": [
+		4.0,
+		4.0,
+		0.25
+	],
+	"radial": true,
+	"color": [
+		0.78,
+		0.8,
+		0.84
+	],
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 4.0,
+			"chord": 4.0
+		}
+	]
+}

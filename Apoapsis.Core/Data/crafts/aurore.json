@@ -1,0 +1,178 @@
+{
+	"id": "aurore",
+	"name": "Aurore",
+	"version": 2,
+	"description": "Lanceur bi-étage pour l'orbite basse (306 t au décollage).",
+	"parts": [
+		{
+			"part": "capsule_mistral",
+			"pos": [
+				0,
+				-1.6,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "tank_t30",
+			"pos": [
+				0,
+				-4.7,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "engine_alcyon",
+			"pos": [
+				0,
+				-7.4,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": 0,
+			"sym": -1
+		},
+		{
+			"part": "decoupler_4m",
+			"pos": [
+				0,
+				-8.85,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": 0,
+			"sym": -1
+		},
+		{
+			"part": "tank_t250",
+			"pos": [
+				0,
+				-19.1,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 3,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "engine_sirocco",
+			"pos": [
+				0,
+				-30.6,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 4,
+			"stage": 1,
+			"sym": -1
+		},
+		{
+			"part": "fin_f3",
+			"pos": [
+				1.98,
+				-27.4,
+				1.98
+			],
+			"rot": [
+				0.0,
+				-0.38268,
+				0.0,
+				0.92388
+			],
+			"parent": 4,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "fin_f3",
+			"pos": [
+				-1.98,
+				-27.4,
+				1.98
+			],
+			"rot": [
+				0.0,
+				0.92388,
+				0.0,
+				-0.38268
+			],
+			"parent": 4,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "fin_f3",
+			"pos": [
+				-1.98,
+				-27.4,
+				-1.98
+			],
+			"rot": [
+				0.0,
+				0.92388,
+				0.0,
+				0.38268
+			],
+			"parent": 4,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "fin_f3",
+			"pos": [
+				1.98,
+				-27.4,
+				-1.98
+			],
+			"rot": [
+				0.0,
+				0.38268,
+				0.0,
+				0.92388
+			],
+			"parent": 4,
+			"stage": -1,
+			"sym": 1
+		}
+	]
+}

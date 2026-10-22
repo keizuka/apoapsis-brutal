@@ -1,0 +1,26 @@
+{
+	"id": "foreuse_fm1",
+	"name": "Foreuse FM-1",
+	"category": "Colonie",
+	"description": "Extrait 2 t/h de minerai quand la colonie est posée (selon la richesse du sol).",
+	"mass": 900,
+	"shape": "box",
+	"size": [
+		0.8,
+		2.5,
+		0.8
+	],
+	"radial": true,
+	"color": [
+		0.75,
+		0.55,
+		0.2
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "drill",
+			"rate": 2000
+		}
+	]
+}

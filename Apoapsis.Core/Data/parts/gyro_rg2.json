@@ -1,0 +1,20 @@
+{
+	"id": "gyro_rg2",
+	"name": "Gyroscope RG-2 (2 m)",
+	"category": "Commande",
+	"description": "Roues de réaction : 45 kN·m de couple.",
+	"mass": 350,
+	"height": 0.5,
+	"radius": 1.0,
+	"color": [
+		0.5,
+		0.52,
+		0.55
+	],
+	"modules": [
+		{
+			"type": "reaction_wheel",
+			"torque": 45
+		}
+	]
+}

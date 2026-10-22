@@ -1,0 +1,21 @@
+{
+	"id": "probe_core",
+	"name": "Sonde Hermès",
+	"category": "Commande",
+	"description": "Ordinateur de bord sans équipage.",
+	"mass": 120,
+	"height": 0.6,
+	"radius": 1.0,
+	"color": [
+		0.75,
+		0.6,
+		0.25
+	],
+	"modules": [
+		{
+			"type": "command",
+			"torque": 3
+		}
+	],
+	"max_temp": 1200
+}

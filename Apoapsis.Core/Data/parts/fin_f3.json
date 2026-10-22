@@ -1,0 +1,26 @@
+{
+	"id": "fin_f3",
+	"name": "Aileron F-3",
+	"category": "Aérodynamique",
+	"description": "Aileron fixe : stabilise la fusée dans l'atmosphère.",
+	"mass": 200,
+	"shape": "box",
+	"size": [
+		1.6,
+		3.0,
+		0.12
+	],
+	"radial": true,
+	"color": [
+		0.25,
+		0.25,
+		0.28
+	],
+	"modules": [
+		{
+			"type": "aero_surface",
+			"chord": 3.0,
+			"span": 1.6
+		}
+	]
+}

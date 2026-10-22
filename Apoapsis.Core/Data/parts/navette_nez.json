@@ -1,0 +1,73 @@
+{
+	"id": "navette_nez",
+	"name": "Cockpit de l'orbiteur",
+	"category": "Navette",
+	"description": "Nez et poste de pilotage de l'orbiteur (7 places), tuiles thermiques dessous, couvertures blanches dessus.",
+	"mass": 12000,
+	"height": 7.0,
+	"radius": 2.6,
+	"radius_top": 0.8,
+	"color": [
+		0.1,
+		0.1,
+		0.11
+	],
+	"accent": [
+		0.93,
+		0.93,
+		0.9
+	],
+	"pattern": "orbiter",
+	"drag": 0.2,
+	"max_temp": 1900,
+	"skin_mass": 45,
+	"crash_tolerance": 20,
+	"crew_capacity": 7,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 120,
+			"plane": true
+		},
+		{
+			"type": "cockpit",
+			"seats": 2,
+			"look": [
+				0,
+				1,
+				0.15
+			],
+			"up": [
+				0,
+				0,
+				1
+			],
+			"eye": [
+				0,
+				1.2,
+				0.9
+			],
+			"windows": [
+				[
+					180.0,
+					45.0,
+					11,
+					16
+				],
+				[
+					130.0,
+					14.0,
+					11,
+					15
+				],
+				[
+					-130.0,
+					14.0,
+					11,
+					15
+				]
+			],
+			"top_window": 0.45
+		}
+	]
+}

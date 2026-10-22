@@ -1,0 +1,27 @@
+{
+	"id": "tank_depot",
+	"name": "Réservoir de ravitaillement",
+	"category": "Réservoirs",
+	"description": "Dépôt orbital : 40 t d'ergols et 300 kg de monergol à transférer.",
+	"mass": 3500,
+	"height": 4.0,
+	"radius": 2.1,
+	"color": [
+		0.85,
+		0.75,
+		0.55
+	],
+	"metallic": 0.4,
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 40000
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.0,
+			"isp": 230,
+			"propellant": 300
+		}
+	]
+}

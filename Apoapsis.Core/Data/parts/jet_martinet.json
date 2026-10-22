@@ -1,0 +1,26 @@
+{
+	"id": "jet_martinet",
+	"name": "Turboréacteur Martinet",
+	"category": "Réacteurs",
+	"description": "Réacteur polyvalent : 110 kN au point fixe, efficace jusqu'à Mach 2. Il lui faut une entrée d'air.",
+	"mass": 1300,
+	"height": 2.4,
+	"radius": 0.625,
+	"radius_top": 0.625,
+	"color": [
+		0.3,
+		0.31,
+		0.33
+	],
+	"metallic": 0.7,
+	"modules": [
+		{
+			"type": "engine",
+			"air_breathing": true,
+			"thrust_vac": 110,
+			"isp_vac": 6000,
+			"max_mach": 2.4,
+			"spool": 0.35
+		}
+	]
+}

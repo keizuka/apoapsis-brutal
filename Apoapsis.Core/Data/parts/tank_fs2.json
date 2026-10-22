@@ -1,0 +1,20 @@
+{
+	"id": "tank_fs2",
+	"name": "Réservoir de fuselage FS-2",
+	"category": "Réservoirs",
+	"description": "Fuselage de 1,25 m qui porte 900 kg de kérosène.",
+	"mass": 180,
+	"height": 2.0,
+	"radius": 0.625,
+	"color": [
+		0.86,
+		0.87,
+		0.88
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 900
+		}
+	]
+}

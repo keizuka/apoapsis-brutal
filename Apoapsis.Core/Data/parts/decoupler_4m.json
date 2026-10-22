@@ -1,0 +1,19 @@
+{
+	"id": "decoupler_4m",
+	"name": "Découpleur 4 m",
+	"mass": 350,
+	"height": 0.5,
+	"radius": 2.0,
+	"color": [
+		0.25,
+		0.25,
+		0.25
+	],
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 15000
+		}
+	],
+	"category": "Découpleurs"
+}

@@ -1,0 +1,20 @@
+{
+	"id": "tank_t16",
+	"name": "Réservoir T-16 (2 m)",
+	"category": "Réservoirs",
+	"description": "Réservoir de 2 m : 16 t d'ergols.",
+	"mass": 1300,
+	"height": 5.0,
+	"radius": 1.0,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 16000
+		}
+	]
+}

@@ -1,0 +1,28 @@
+{
+	"id": "heatshield_mistral",
+	"name": "Bouclier thermique Mistral",
+	"category": "Structure",
+	"description": "Bouclier ablatif de 1,9 m de rayon (500 kg d'ablateur) : se place sous la capsule, face au vent pendant la rentrée.",
+	"mass": 350,
+	"height": 0.3,
+	"radius": 1.9,
+	"radius_top": 1.9,
+	"color": [
+		0.28,
+		0.22,
+		0.18
+	],
+	"roughness": 0.95,
+	"drag": 1.1,
+	"drag_base": 1.3,
+	"max_temp": 3300,
+	"crash_tolerance": 14,
+	"modules": [
+		{
+			"type": "heatshield",
+			"ablator": 500,
+			"ablate_temp": 700
+		}
+	],
+	"blunt_offset": 4.2
+}

@@ -1,0 +1,26 @@
+{
+	"id": "wing_a3",
+	"name": "Aile A-3",
+	"category": "Aérodynamique",
+	"description": "Petite aile droite de 3 m d'envergure.",
+	"mass": 180,
+	"shape": "box",
+	"size": [
+		3.0,
+		2.0,
+		0.15
+	],
+	"radial": true,
+	"color": [
+		0.78,
+		0.8,
+		0.84
+	],
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 3.0,
+			"chord": 2.0
+		}
+	]
+}

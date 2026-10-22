@@ -1,0 +1,145 @@
+{
+	"id": "gazelle",
+	"name": "Rover Gazelle",
+	"version": 2,
+	"editor": "hangar",
+	"description": "Petit rover à 4 roues motrices : Z / S pour rouler, Q / D pour tourner, B pour freiner.",
+	"parts": [
+		{
+			"part": "tank_fs4",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "probe_core",
+			"pos": [
+				0,
+				2.3,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "plaque_pl2",
+			"pos": [
+				0,
+				-0.6,
+				0.675
+			],
+			"rot": [
+				0,
+				-0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "roue_rover",
+			"pos": [
+				0.775,
+				1.2,
+				-0.3
+			],
+			"rot": [
+				0,
+				0.38268,
+				0,
+				0.92388
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rover",
+			"pos": [
+				-0.775,
+				1.2,
+				-0.3
+			],
+			"rot": [
+				0,
+				0.92388,
+				0,
+				0.38268
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rover",
+			"pos": [
+				0.775,
+				-1.2,
+				-0.3
+			],
+			"rot": [
+				0,
+				0.38268,
+				0,
+				0.92388
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "roue_rover",
+			"pos": [
+				-0.775,
+				-1.2,
+				-0.3
+			],
+			"rot": [
+				0,
+				0.92388,
+				0,
+				0.38268
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "projecteur",
+			"pos": [
+				0,
+				2.76,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0.70711,
+				0.70711
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

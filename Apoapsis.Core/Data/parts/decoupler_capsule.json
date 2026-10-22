@@ -1,0 +1,20 @@
+{
+	"id": "decoupler_capsule",
+	"name": "Découpleur de capsule",
+	"category": "Découpleurs",
+	"description": "Sépare la capsule (et son bouclier) du module de service.",
+	"mass": 120,
+	"height": 0.3,
+	"radius": 1.9,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 3000
+		}
+	]
+}

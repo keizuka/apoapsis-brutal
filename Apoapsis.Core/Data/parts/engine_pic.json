@@ -1,0 +1,25 @@
+{
+	"id": "engine_pic",
+	"name": "Moteur Pic (1,25 m)",
+	"category": "Moteurs",
+	"description": "Moteur de premier étage léger : 215 kN.",
+	"mass": 900,
+	"height": 1.6,
+	"radius": 0.4,
+	"radius_top": 0.625,
+	"color": [
+		0.32,
+		0.32,
+		0.34
+	],
+	"metallic": 0.7,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 215,
+			"isp_vac": 320,
+			"isp_sl": 280,
+			"gimbal": 4
+		}
+	]
+}

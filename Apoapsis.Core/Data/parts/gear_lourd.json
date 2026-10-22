@@ -1,0 +1,29 @@
+{
+	"id": "gear_lourd",
+	"name": "Train lourd TL-4",
+	"category": "Roues",
+	"description": "Train pour avions lourds et navettes.",
+	"mass": 400,
+	"shape": "box",
+	"size": [
+		0.5,
+		1.0,
+		0.6
+	],
+	"radial": true,
+	"color": [
+		0.6,
+		0.6,
+		0.62
+	],
+	"crash_tolerance": 14,
+	"modules": [
+		{
+			"type": "wheel",
+			"radius": 0.6,
+			"strut": 1.8,
+			"brake": true,
+			"friction": 1.0
+		}
+	]
+}

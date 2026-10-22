@@ -1,0 +1,14 @@
+{
+	"id": "cylindre_s",
+	"name": "Cylindre structurel 1,25 m",
+	"category": "Structure",
+	"description": "Tronçon creux pour baies et assemblages.",
+	"mass": 60,
+	"height": 1.0,
+	"radius": 0.625,
+	"color": [
+		0.62,
+		0.63,
+		0.65
+	]
+}

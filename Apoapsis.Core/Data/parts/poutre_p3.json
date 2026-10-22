@@ -1,0 +1,19 @@
+{
+	"id": "poutre_p3",
+	"name": "Poutre P-3",
+	"category": "Structure",
+	"description": "Poutre en treillis de 3 m, empilable dans tous les sens.",
+	"mass": 120,
+	"shape": "box",
+	"size": [
+		0.5,
+		3.0,
+		0.5
+	],
+	"color": [
+		0.75,
+		0.6,
+		0.2
+	],
+	"metallic": 0.6
+}

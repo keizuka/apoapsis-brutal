@@ -1,0 +1,19 @@
+{
+	"id": "tank_t8",
+	"name": "Réservoir T-8 (2 m)",
+	"category": "Réservoirs",
+	"mass": 700,
+	"height": 2.5,
+	"radius": 1.0,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 8000
+		}
+	]
+}

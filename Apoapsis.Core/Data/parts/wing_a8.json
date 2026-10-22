@@ -1,0 +1,26 @@
+{
+	"id": "wing_a8",
+	"name": "Grande aile A-8",
+	"category": "Aérodynamique",
+	"description": "Grande aile de 8 m pour avions lourds.",
+	"mass": 800,
+	"shape": "box",
+	"size": [
+		8.0,
+		3.5,
+		0.25
+	],
+	"radial": true,
+	"color": [
+		0.78,
+		0.8,
+		0.84
+	],
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 8.0,
+			"chord": 3.5
+		}
+	]
+}

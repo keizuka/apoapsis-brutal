@@ -1,0 +1,20 @@
+{
+	"id": "gyro_rg1",
+	"name": "Gyroscope RG-1 (1,25 m)",
+	"category": "Commande",
+	"description": "Roues de réaction : 15 kN·m de couple, sans pilotage.",
+	"mass": 150,
+	"height": 0.4,
+	"radius": 0.625,
+	"color": [
+		0.5,
+		0.52,
+		0.55
+	],
+	"modules": [
+		{
+			"type": "reaction_wheel",
+			"torque": 15
+		}
+	]
+}

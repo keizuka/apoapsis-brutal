@@ -7,4 +7,11 @@
     <RootNamespace>Apoapsis.Core</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Données du mod core du jeu Godot : 101 pièces et 12 plans de vaisseau.
+         Embarquées dans l'assembly : aucun chemin de fichier à gérer au runtime. -->
+    <EmbeddedResource Include="Data\parts\*.json" />
+    <EmbeddedResource Include="Data\crafts\*.json" />
+  </ItemGroup>
+
 </Project>

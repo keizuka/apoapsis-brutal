@@ -1,0 +1,20 @@
+{
+	"id": "tank_fm4",
+	"name": "Réservoir de fuselage FM-4 (2 m)",
+	"category": "Réservoirs",
+	"description": "Gros fuselage de 2 m : 4,5 t de kérosène.",
+	"mass": 700,
+	"height": 4.0,
+	"radius": 1.0,
+	"color": [
+		0.86,
+		0.87,
+		0.88
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 4500
+		}
+	]
+}

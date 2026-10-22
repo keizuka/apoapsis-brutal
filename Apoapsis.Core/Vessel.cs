@@ -1,49 +1,660 @@
 namespace Apoapsis.Core;
 
+/// <summary>Modes du SAS (asservissement d'attitude).</summary>
+public enum SasMode
+{
+    /// <summary>Maintien de l'attitude au moment de l'activation.</summary>
+    Stability,
+    Prograde,
+    Retrograde,
+    RadialOut,
+    RadialIn,
+    NormalPlus,
+    NormalMinus,
+}
+
 /// <summary>
-/// Vaisseau « sur rails » : une orbite képlérienne autour de son corps de
-/// référence. La physique libre (poussée, atmosphère, chocs) viendra dans une
-/// phase ultérieure ; ici le vaisseau se contente de défiler avec le temps.
+/// Vaisseau : un corps rigide composé de pièces (pile et radiales), avec ses
+/// systèmes — ergols, moteurs, RCS, roues de réaction, étagement — et un état
+/// physique explicite (position/vitesse relatifs au corps de référence,
+/// attitude, vitesse angulaire).
+///
+/// Deux modes de propagation :
+/// <list type="bullet">
+///   <item>physique (warp ×1) : gravité + poussée + couple, pas de temps ≤ 20 ms ;</item>
+///   <item>rails (warp supérieur) : orbite képlérienne analytique, comme dans KSP
+///   (la poussée est coupée pendant l'accélération du temps).</item>
+/// </list>
+/// Port de <c>core/vessel/vessel.gd</c>, sans atmosphère, thermique ni collisions
+/// (étape 4).
 /// </summary>
 public sealed class Vessel
 {
-    public string Name { get; init; } = "Vaisseau";
+    private const double G0 = 9.80665;
+
+    public string Name { get; set; } = "Vaisseau";
 
     /// <summary>Corps dont la sphère d'influence contient le vaisseau.</summary>
     public CelestialBody RefBody { get; set; } = null!;
 
-    /// <summary>Orbite osculatrice autour de <see cref="RefBody"/>.</summary>
-    public Orbit Orbit { get; set; } = null!;
+    public List<Part> Parts { get; } = [];
 
-    /// <summary>Position relative au corps de référence.</summary>
-    public DVec3 RelativePosition(double ut) => Orbit.PositionAt(ut);
+    // — État physique (repère inertiel du corps de référence, mètres) —
 
-    /// <summary>Vitesse relative au corps de référence.</summary>
-    public DVec3 RelativeVelocity(double ut) => Orbit.VelocityAt(ut);
+    /// <summary>Position du centre de masse relative à <see cref="RefBody"/>.</summary>
+    public DVec3 Position;
 
-    /// <summary>Altitude au-dessus de la surface (m).</summary>
+    /// <summary>Vitesse du centre de masse relative à <see cref="RefBody"/>.</summary>
+    public DVec3 Velocity;
+
+    /// <summary>Attitude local → monde (l'axe +Y local est le nez).</summary>
+    public DQuat Attitude = DQuat.Identity;
+
+    /// <summary>Vitesse angulaire dans le repère local (rad/s).</summary>
+    public DVec3 AngularVelocity;
+
+    /// <summary>Instant de validité de l'état (s depuis J2000).</summary>
+    public double Ut;
+
+    // — Commandes —
+    public double Throttle;
+    public DVec3 UserControl;   // couple voulu (x tangage, y roulis, z lacet), -1..1
+    public DVec3 Control;       // couple effectivement appliqué (local)
+    public DVec3 Translate;     // translation RCS voulue (x droite, y nez, z haut)
+    public bool SasOn;
+    public SasMode SasMode = SasMode.Stability;
+    public bool RcsOn;
+
+    // — Étagement —
+    public int CurrentStage = -1;
+    public bool IsDebris;
+
+    // — Masses / géométrie (recalculées par Rebuild) —
+    public double Mass = 1.0;
+    public double DryMass;
+    public double FuelMass;
+    public DVec3 CenterOfMassLocal;
+    public DVec3 Inertia = new(1.0, 1.0, 1.0);
+    public double TotalHeight;
+
+    // — Environnement (renseigné par la physique) —
+    public double AltitudeM;
+    public double PressureAtm;
+    public double Density;
+
+    private readonly List<Part> _tankOrder = [];
+    private DQuat _sasHold = DQuat.Identity;
+    private DVec3 _sasBias;
+    private bool _sasWasActive;
+
+    public int MaxStage
+    {
+        get
+        {
+            var m = -1;
+            foreach (var p in Parts)
+                m = Math.Max(m, p.Stage);
+            return m;
+        }
+    }
+
+    /// <summary>Nez du vaisseau dans le repère du corps de référence.</summary>
+    public DVec3 Nose => Attitude.Rotate(DVec3.UnitY);
+
+    /// <summary>Orbite osculatrice courante (recalculée depuis l'état).</summary>
+    public Orbit OsculatingOrbit => Orbit.FromState(Position, Velocity, RefBody.Mu, Ut);
+
     public double Altitude(double ut) => RelativePosition(ut).Length() - RefBody.Radius;
 
-    /// <summary>Périapse au-dessus de la surface (m), négatif si l'orbite percute le corps.</summary>
-    public double Periapsis() => Orbit.Periapsis() - RefBody.Radius;
+    public double Apoapsis() => OsculatingOrbit.Apoapsis();
 
-    /// <summary>Apoapse au-dessus de la surface (m), infini si hyperbolique.</summary>
-    public double Apoapsis() => Orbit.Apoapsis() - RefBody.Radius;
+    public double Periapsis() => OsculatingOrbit.Periapsis();
 
-    /// <summary>Période orbitale (s), infinie si hyperbolique.</summary>
-    public double Period() => Orbit.Period();
+    public double Period() => OsculatingOrbit.Period();
 
-    /// <summary>
-    /// Repasse l'orbite sous un nouveau corps de référence (changement de sphère
-    /// d'influence) à partir des vecteurs d'état absolus.
-    /// </summary>
+    public DVec3 RelativePosition(double ut) =>
+        ut == Ut ? Position : OsculatingOrbit.PositionAt(ut);
+
+    public DVec3 RelativeVelocity(double ut) =>
+        ut == Ut ? Velocity : OsculatingOrbit.VelocityAt(ut);
+
+    public IEnumerable<EngineModule> ActiveEngines =>
+        Parts.Select(p => p.Module("engine")).OfType<EngineModule>().Where(e => e.Active);
+
+    public double RemainingFuel => Parts.Sum(p => p.Module("tank")?.ExtraMass ?? 0.0);
+
+    // — Construction -----------------------------------------------------------
+
+    /// <summary>Construit le vaisseau depuis un plan ; les pièces inconnues sont remplacées.</summary>
+    public static Vessel FromCraft(Craft craft, PartCatalog catalog)
+    {
+        craft.Normalize(catalog);
+        var v = new Vessel
+        {
+            Name = craft.Name,
+            CurrentStage = -1,
+            IsDebris = craft.Editor == "debris",
+        };
+
+        foreach (var entry in craft.Parts)
+        {
+            var part = catalog.Create(entry.PartId);
+            if (part is null)
+            {
+                part = new Part
+                {
+                    Id = entry.PartId,
+                    Name = entry.PartId,
+                    Category = "Divers",
+                    DryMass = 100.0,
+                    Height = 1.0,
+                    Radius = 0.5,
+                    RadiusTop = 0.5,
+                    Cr = 0.6f, Cg = 0.6f, Cb = 0.6f,
+                };
+            }
+
+            part.Stage = entry.Stage;
+            part.Position = entry.Pos;
+            part.Rotation = entry.Rot;
+            if (part.Module<TankModule>() is { } tank && entry.Fuel is { } fuel)
+                tank.Amount = Math.Clamp(fuel, 0.0, tank.Capacity);
+            if (part.Module<RcsModule>() is { } rcs && entry.Mono is { } mono)
+                rcs.Amount = Math.Clamp(mono, 0.0, rcs.Capacity);
+            if (part.Module<EngineModule>() is { } engine && entry.Active)
+                engine.Active = true;
+
+            v.Parts.Add(part);
+        }
+
+        // Liens d'arbre.
+        for (var i = 0; i < craft.Parts.Count && i < v.Parts.Count; i++)
+        {
+            var pi = craft.Parts[i].Parent;
+            if (pi >= 0 && pi < v.Parts.Count)
+            {
+                v.Parts[i].Parent = v.Parts[pi];
+                v.Parts[i].ParentIndex = pi;
+                v.Parts[pi].Children.Add(v.Parts[i]);
+            }
+        }
+
+        // Origine = point le plus bas (comme le jeu Godot).
+        var low = double.PositiveInfinity;
+        foreach (var p in v.Parts)
+            low = Math.Min(low, p.Position.Y - p.Height * 0.5);
+        if (double.IsFinite(low))
+            foreach (var p in v.Parts)
+                p.Position = new DVec3(p.Position.X, p.Position.Y - low, p.Position.Z);
+
+        v.Rebuild();
+        if (v.CurrentStage < 0)
+            v.CurrentStage = v.MaxStage + 1;
+        return v;
+    }
+
+    /// <summary>Recalcule segments d'alimentation, masses, centre de masse et inertie.</summary>
+    public void Rebuild()
+    {
+        StageStats.AssignSegments(Parts);
+
+        var total = 0.0;
+        var com = DVec3.Zero;
+        foreach (var p in Parts)
+        {
+            var m = p.TotalMass;
+            total += m;
+            com += p.Position * m;
+        }
+        if (total <= 0.0)
+            total = 1.0;
+        com /= total;
+
+        var inertia = DVec3.Zero;
+        foreach (var p in Parts)
+        {
+            var m = p.TotalMass;
+            var r = Math.Max(p.MaxRadius, 0.05);
+            var d = p.Position - com;
+            var ia = 0.5 * m * r * r;
+            var it = m * (3.0 * r * r + p.Height * p.Height) / 12.0;
+            inertia += new DVec3(
+                it + m * (d.Y * d.Y + d.Z * d.Z),
+                ia + m * (d.X * d.X + d.Z * d.Z),
+                it + m * (d.X * d.X + d.Y * d.Y));
+        }
+
+        Mass = total;
+        DryMass = Parts.Sum(p => p.DryMass);
+        FuelMass = Parts.Sum(p => p.Module("tank")?.ExtraMass ?? 0.0);
+        CenterOfMassLocal = com;
+        Inertia = new DVec3(Math.Max(inertia.X, 1.0), Math.Max(inertia.Y, 1.0), Math.Max(inertia.Z, 1.0));
+        TotalHeight = Parts.Count == 0 ? 0.0 : Parts.Max(p => p.Position.Y + p.Height * 0.5);
+
+        _tankOrder.Clear();
+        _tankOrder.AddRange(Parts.OrderByDescending(StageStats.Depth));
+    }
+
+    // — Position/vitesse absolues ----------------------------------------------
+
+    public DVec3 AbsolutePosition(SolarSystem sys) =>
+        sys.AbsolutePosition(RefBody, Ut) + Position;
+
+    public DVec3 AbsoluteVelocity(SolarSystem sys) =>
+        sys.AbsoluteVelocity(RefBody, Ut) + Velocity;
+
+    /// <summary>Changement de sphère d'influence à partir des vecteurs d'état absolus.</summary>
     public void ChangeSoi(SolarSystem sys, CelestialBody newBody, double ut)
     {
         if (newBody == RefBody)
             return;
-        var abs = sys.AbsolutePosition(RefBody, ut) + Orbit.PositionAt(ut);
-        var absVel = sys.AbsoluteVelocity(RefBody, ut) + Orbit.VelocityAt(ut);
+        var abs = sys.AbsolutePosition(RefBody, ut) + RelativePosition(ut);
+        var absVel = sys.AbsoluteVelocity(RefBody, ut) + RelativeVelocity(ut);
         RefBody = newBody;
-        Orbit = Orbit.FromState(abs - sys.AbsolutePosition(newBody, ut), absVel - sys.AbsoluteVelocity(newBody, ut), newBody.Mu, ut);
+        Position = abs - sys.AbsolutePosition(newBody, ut);
+        Velocity = absVel - sys.AbsoluteVelocity(newBody, ut);
+        Ut = ut;
+    }
+
+    // — Ergols ----------------------------------------------------------------
+
+    /// <summary>Prélève dans les réservoirs du segment, les plus extérieurs d'abord.</summary>
+    public double DrawPropellant(int segment, double amount)
+    {
+        var got = 0.0;
+        foreach (var p in _tankOrder)
+        {
+            if (p.Segment != segment || p.Module<TankModule>() is not { } t || t.Amount <= 0.0)
+                continue;
+            var take = Math.Min(t.Amount, amount - got);
+            t.Amount -= take;
+            got += take;
+            if (got >= amount)
+                break;
+        }
+        return got;
+    }
+
+    public (double Amount, double Capacity) PropellantIn(int segment)
+    {
+        var amount = 0.0;
+        var capacity = 0.0;
+        foreach (var p in Parts)
+            if (p.Segment == segment && p.Module<TankModule>() is { } t)
+            {
+                amount += t.Amount;
+                capacity += t.Capacity;
+            }
+        return (amount, capacity);
+    }
+
+    /// <summary>Prélève du monergol RCS proportionnellement aux blocs.</summary>
+    private double DrawMonopropellant(double amount)
+    {
+        var modules = Parts.Select(p => p.Module<RcsModule>()).OfType<RcsModule>()
+            .Where(r => r.Amount > 0.0).ToList();
+        var total = modules.Sum(r => r.Amount);
+        if (amount <= 0.0 || total <= 0.0)
+            return 0.0;
+        var used = Math.Min(amount, total);
+        foreach (var r in modules)
+            r.Amount = Math.Max(0.0, r.Amount - used * (r.Amount / total));
+        return used;
+    }
+
+    /// <summary>Poussée disponible (N) avec la pression atmosphérique courante.</summary>
+    public double AvailableThrust()
+    {
+        var t = 0.0;
+        foreach (var e in ActiveEngines)
+            if (PropellantIn(e.Part.Segment).Amount > 0.0)
+                t += e.ThrustVac * e.IspAt(PressureAtm) / e.IspVac;
+        return t;
+    }
+
+    // — Étagement --------------------------------------------------------------
+
+    /// <summary>
+    /// Active l'étage suivant : allume ses moteurs et déclenche ses découpleurs.
+    /// Renvoie les vaisseaux-débris créés par les séparations.
+    /// </summary>
+    public List<Vessel> ActivateNextStage()
+    {
+        var debris = new List<Vessel>();
+        if (CurrentStage <= 0)
+            return debris;
+
+        CurrentStage--;
+        foreach (var p in Parts.ToList())
+        {
+            if (p.Stage != CurrentStage)
+                continue;
+
+            if (p.Module<DecouplerModule>() is { Fired: false } dec)
+            {
+                dec.Fired = true;
+                var d = Decouple(p, dec.Impulse);
+                if (d is not null)
+                    debris.Add(d);
+                continue;
+            }
+
+            foreach (var m in p.Modules)
+                m.OnStage();
+        }
+
+        Rebuild();
+        return debris;
+    }
+
+    /// <summary>Sépare <paramref name="at"/> et son sous-arbre en un nouveau vaisseau.</summary>
+    public Vessel? Decouple(Part at, double impulse)
+    {
+        if (at.Parent is null || !Parts.Contains(at))
+            return null;
+
+        var lower = Part.Subtree(at);
+        var parent = at.Parent;
+        parent.Children.Remove(at);
+        at.Parent = null;
+
+        var comBefore = CenterOfMassLocal;
+        foreach (var p in lower)
+            Parts.Remove(p);
+
+        var debris = new Vessel
+        {
+            Name = Name + " (débris)",
+            RefBody = RefBody,
+            IsDebris = true,
+            CurrentStage = -1,
+            Ut = Ut,
+            Attitude = Attitude,
+            AngularVelocity = AngularVelocity,
+            Position = Position,
+            Velocity = Velocity,
+        };
+        debris.Parts.AddRange(lower);
+        debris.Rebuild();
+
+        // Le repère local des pièces n'a pas bougé : le centre de masse du débris
+        // diffère de celui du vaisseau, on replace son état au bon endroit.
+        var offset = Attitude.Rotate(debris.CenterOfMassLocal - comBefore);
+        debris.Position = Position + offset;
+
+        Rebuild();
+
+        // Impulsion de séparation le long de l'axe de la pile.
+        var separation = at.Position - comBefore;
+        var dir = separation.LengthSquared() > 1e-9 ? Attitude.Rotate(separation).Normalized() : -Attitude.Rotate(DVec3.UnitY);
+        Velocity -= dir * (impulse / Math.Max(Mass, 1.0));
+        debris.Velocity += dir * (impulse / Math.Max(debris.Mass, 1.0));
+
+        return debris;
+    }
+
+    // — Physique ---------------------------------------------------------------
+
+    /// <summary>Propagation analytique (rails) : aucune poussée n'est appliquée.</summary>
+    public void PropagateRails(double dt)
+    {
+        if (dt <= 0.0)
+            return;
+        var target = Ut + dt;
+        var o = OsculatingOrbit;
+        Position = o.PositionAt(target);
+        Velocity = o.VelocityAt(target);
+        Ut = target;
+    }
+
+    /// <summary>Intègre la physique libre (gravité, poussée, couple) sur <paramref name="dt"/>.</summary>
+    public void StepPhysics(double dt)
+    {
+        if (dt <= 0.0 || Parts.Count == 0)
+            return;
+        var steps = Math.Clamp((int)Math.Ceiling(dt / 0.02), 1, 64);
+        var h = dt / steps;
+        for (var i = 0; i < steps; i++)
+        {
+            Step(h);
+            Ut += h;
+        }
+        Rebuild();
+    }
+
+    private void Step(double h)
+    {
+        UpdateEnvironment();
+
+        var r = Position.Length();
+        var gravity = r > 1e-6 ? Position * (-RefBody.Mu / (r * r * r)) : DVec3.Zero;
+
+        UpdateSas(h);
+
+        var throttle = Math.Clamp(Throttle, 0.0, 1.0);
+        var thrust = 0.0;
+        var wheels = ReactionWheelTorque();
+        var torqueLocal = new DVec3(Control.X * wheels.X, Control.Y * wheels.Y, Control.Z * wheels.Z);
+
+        // Moteurs : poussée le long du nez, débit tiré du segment d'alimentation.
+        foreach (var e in Parts.Select(p => p.Module("engine")).OfType<EngineModule>())
+        {
+            e.CurrentThrust = 0.0;
+            if (!e.Active)
+                continue;
+
+            var th = e.Solid ? 1.0 : Math.Max(throttle, e.MinThrottle);
+            if (th <= 0.0)
+                continue;
+
+            var isp = e.IspAt(PressureAtm);
+            var t = e.ThrustVac * th * isp / e.IspVac;
+            var mdot = t / (isp * G0);
+            var got = DrawPropellant(e.Part.Segment, mdot * h);
+            e.Flameout = got < mdot * h * 0.999;
+            if (got <= 0.0)
+                continue;
+
+            e.CurrentThrust = t * (got / Math.Max(mdot * h, 1e-12));
+            thrust += e.CurrentThrust;
+
+            // Cardan : la poussée inclinée sous le centre de masse crée un couple.
+            var lever = (e.Part.Position - CenterOfMassLocal).Length();
+            var g = e.CurrentThrust * Math.Sin(e.Gimbal) * lever;
+            torqueLocal += new DVec3(Control.Z * g, 0.0, -Control.X * g);
+        }
+
+        // RCS : translation et appoint de couple, monergol interne.
+        var rcsForceLocal = DVec3.Zero;
+        if (RcsOn)
+        {
+            var tr = Translate;
+            var trLen = tr.Length();
+            if (trLen > 1.0)
+                tr /= trLen;
+
+            var rcsModules = Parts.Select(p => p.Module<RcsModule>()).OfType<RcsModule>()
+                .Where(r => r.Amount > 0.0 && r.Thrust > 0.0).ToList();
+            var perModule = rcsModules.Sum(r => r.Thrust);
+            var demand = tr.Length() + Control.Length() * 0.5;
+            if (perModule > 0.0 && demand > 0.0)
+            {
+                var mdot = perModule * demand / (230.0 * G0);
+                var need = mdot * h;
+                var use = DrawMonopropellant(need);
+                var k = need > 1e-12 ? use / need : 0.0;
+                foreach (var rcs in rcsModules)
+                    rcs.Firing = k;
+                rcsForceLocal = tr * (perModule * k);
+                var lever = rcsModules.Average(r => Math.Max((r.Part.Position - CenterOfMassLocal).Length(), 0.5));
+                torqueLocal += Control * (perModule * k * lever * 0.25);
+            }
+        }
+
+        var acc = gravity + Attitude.Rotate(new DVec3(0.0, thrust / Mass, 0.0)) +
+                  Attitude.Rotate(rcsForceLocal / Mass);
+        Position += Velocity * h + acc * (0.5 * h * h);
+        Velocity += acc * h;
+
+        // Dynamique d'attitude : couple local / inertie.
+        var alpha = new DVec3(
+            torqueLocal.X / Inertia.X,
+            torqueLocal.Y / Inertia.Y,
+            torqueLocal.Z / Inertia.Z);
+        AngularVelocity += alpha * h;
+        var wWorld = Attitude.Rotate(AngularVelocity);
+        var wl = wWorld.Length();
+        if (wl > 1e-12)
+            Attitude = (DQuat.FromAxisAngle(wWorld / wl, wl * h) * Attitude).Normalized();
+    }
+
+    private void UpdateEnvironment()
+    {
+        var r = Position.Length();
+        AltitudeM = r - RefBody.Radius;
+        PressureAtm = 0.0;
+        Density = 0.0;
+        if (RefBody.AtmoHeight > 0.0 && AltitudeM < RefBody.AtmoHeight)
+        {
+            var scale = Math.Max(RefBody.AtmoHeight / 6.0, 1000.0);
+            PressureAtm = Math.Exp(-Math.Max(AltitudeM, 0.0) / scale);
+            Density = 1.225 * PressureAtm;
+        }
+    }
+
+    // — SAS --------------------------------------------------------------------
+
+    public void ToggleSas()
+    {
+        SasOn = !SasOn;
+        _sasHold = Attitude;
+        _sasBias = DVec3.Zero;
+        _sasWasActive = false;
+    }
+
+    private DVec3 TargetDirection() => SasMode switch
+    {
+        SasMode.Prograde => Velocity.LengthSquared() > 1e-9 ? Velocity.Normalized() : Nose,
+        SasMode.Retrograde => Velocity.LengthSquared() > 1e-9 ? -Velocity.Normalized() : -Nose,
+        SasMode.RadialOut => Position.Normalized(),
+        SasMode.RadialIn => -Position.Normalized(),
+        SasMode.NormalPlus => TryNormal(),
+        SasMode.NormalMinus => -TryNormal(),
+        _ => Nose,
+    };
+
+    private DVec3 TryNormal()
+    {
+        var n = Position.Cross(Velocity);
+        return n.LengthSquared() > 1e-9 ? n.Normalized() : DVec3.UnitY;
+    }
+
+    private void UpdateSas(double h)
+    {
+        var auto = UserControl.Length() < 0.01;
+        if (SasOn && auto)
+        {
+            var torqueMax = TorqueAuthority();
+            DVec3 errLocal;
+            if (SasMode == SasMode.Stability)
+            {
+                if (!_sasWasActive)
+                {
+                    _sasHold = Attitude;
+                    _sasBias = DVec3.Zero;
+                }
+                errLocal = Attitude.RotateInverse(DQuat.ErrorTo(Attitude, _sasHold));
+            }
+            else
+            {
+                var nose = Nose;
+                var target = TargetDirection();
+                var axis = nose.Cross(target);
+                var angle = Math.Atan2(axis.Length(), Math.Clamp(nose.Dot(target), -1.0, 1.0));
+                var errWorld = axis.Length() > 1e-9 ? axis.Normalized() * angle : DVec3.Zero;
+                errLocal = Attitude.RotateInverse(errWorld);
+                errLocal = new DVec3(errLocal.X, 0.0, errLocal.Z); // roulis libre
+            }
+
+            var cmd = Pd(errLocal, AngularVelocity, torqueMax);
+            cmd = new DVec3(cmd.X, Pd(DVec3.Zero, new DVec3(0.0, AngularVelocity.Y, 0.0), torqueMax).Y, cmd.Z);
+
+            if (SasMode == SasMode.Stability)
+            {
+                _sasBias = (_sasBias + cmd * (h * 0.5));
+                _sasBias = new DVec3(
+                    Math.Clamp(_sasBias.X, -0.8, 0.8),
+                    Math.Clamp(_sasBias.Y, -0.8, 0.8),
+                    Math.Clamp(_sasBias.Z, -0.8, 0.8));
+                cmd += _sasBias;
+            }
+
+            Control = Clamp(cmd);
+            _sasWasActive = true;
+        }
+        else
+        {
+            Control = Clamp(UserControl);
+            if (SasOn)
+                _sasHold = Attitude;
+            _sasWasActive = false;
+        }
+    }
+
+    private static DVec3 Clamp(DVec3 v) => new(
+        Math.Clamp(v.X, -1.0, 1.0),
+        Math.Clamp(v.Y, -1.0, 1.0),
+        Math.Clamp(v.Z, -1.0, 1.0));
+
+    /// <summary>Asservissement proportionnel-dérivé identique au jeu Godot.</summary>
+    private DVec3 Pd(DVec3 err, DVec3 w, DVec3 torqueMax)
+    {
+        var output = DVec3.Zero;
+        for (var i = 0; i < 3; i++)
+        {
+            var tm = Math.Max(torqueMax[i], 1.0);
+            var amax = tm / Math.Max(Inertia[i], 1.0);
+            var kp = Math.Clamp(amax * 2.0, 0.2, 8.0);
+            var kd = 2.0 * Math.Sqrt(kp);
+            var alpha = kp * err[i] - kd * w[i];
+            var c = Math.Clamp(alpha / amax, -1.0, 1.0);
+            output = i switch
+            {
+                0 => output with { X = c },
+                1 => output with { Y = c },
+                _ => output with { Z = c },
+            };
+        }
+        return output;
+    }
+
+    /// <summary>Couple maximal disponible (N·m) par axe.</summary>
+    public DVec3 TorqueAuthority()
+    {
+        var t = ReactionWheelTorque();
+        foreach (var p in Parts)
+            if (RcsOn && p.Module<RcsModule>() is { Amount: > 0.0 } rcs)
+                t += new DVec3(1.0, 1.0, 1.0) * (rcs.Thrust * Math.Max((p.Position - CenterOfMassLocal).Length(), 0.5));
+        foreach (var e in ActiveEngines)
+        {
+            var lever = (e.Part.Position - CenterOfMassLocal).Length();
+            var g = e.CurrentThrust * Math.Sin(e.Gimbal) * lever;
+            t += new DVec3(g, 0.0, g);
+        }
+        return t;
+    }
+
+    /// <summary>Couple des roues de réaction et postes de commande (N·m, par axe).</summary>
+    public DVec3 ReactionWheelTorque()
+    {
+        var t = DVec3.Zero;
+        foreach (var p in Parts)
+        {
+            if (p.Module("command") is CommandModule c)
+                t += new DVec3(c.Torque, c.Torque, c.Torque);
+            if (p.Module("reaction_wheel") is CommandModule rw)
+                t += new DVec3(rw.Torque, rw.Torque, rw.Torque);
+        }
+        return t;
     }
 }

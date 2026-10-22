@@ -1,0 +1,66 @@
+{
+	"id": "cockpit_faucon",
+	"name": "Cockpit Faucon",
+	"category": "Commande",
+	"description": "Poste de pilotage d'avion, 1 place, verrière au-dessus du nez. Se construit dans le hangar.",
+	"mass": 1100,
+	"height": 2.6,
+	"radius": 0.625,
+	"radius_top": 0.28,
+	"color": [
+		0.86,
+		0.87,
+		0.88
+	],
+	"drag": 0.12,
+	"max_temp": 1500,
+	"crash_tolerance": 18,
+	"crew_capacity": 1,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 10,
+			"plane": true
+		},
+		{
+			"type": "cockpit",
+			"seats": 1,
+			"look": [
+				0,
+				1,
+				0.12
+			],
+			"up": [
+				0,
+				0,
+				1
+			],
+			"eye": [
+				0,
+				-0.35,
+				0.18
+			],
+			"windows": [
+				[
+					180.0,
+					40.0,
+					9,
+					15
+				],
+				[
+					125.0,
+					14.0,
+					9,
+					14
+				],
+				[
+					-125.0,
+					14.0,
+					9,
+					14
+				]
+			],
+			"top_window": 0.22
+		}
+	]
+}

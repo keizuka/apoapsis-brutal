@@ -1,0 +1,25 @@
+{
+	"id": "engine_aiguille",
+	"name": "Moteur Aiguille",
+	"category": "Moteurs",
+	"description": "Minuscule moteur à vide pour sondes : 16 kN, Isp 345 s.",
+	"mass": 110,
+	"height": 0.8,
+	"radius": 0.3,
+	"radius_top": 0.4,
+	"color": [
+		0.32,
+		0.32,
+		0.34
+	],
+	"metallic": 0.7,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 16,
+			"isp_vac": 345,
+			"isp_sl": 120,
+			"gimbal": 3
+		}
+	]
+}

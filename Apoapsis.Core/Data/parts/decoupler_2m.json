@@ -1,0 +1,19 @@
+{
+	"id": "decoupler_2m",
+	"name": "Découpleur 2 m",
+	"category": "Découpleurs",
+	"mass": 200,
+	"height": 0.35,
+	"radius": 1.0,
+	"color": [
+		0.25,
+		0.25,
+		0.25
+	],
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 6000
+		}
+	]
+}

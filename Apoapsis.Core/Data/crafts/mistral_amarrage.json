@@ -1,0 +1,212 @@
+{
+	"id": "mistral_amarrage",
+	"name": "Mistral Amarrage",
+	"version": 2,
+	"description": "Capsule Mistral avec port d'amarrage, bouclier, parachutes, module de service et RCS.",
+	"parts": [
+		{
+			"part": "docking_port",
+			"pos": [
+				0,
+				-0.2,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "capsule_mistral",
+			"pos": [
+				0,
+				-2.0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "heatshield_mistral",
+			"pos": [
+				0,
+				-3.75,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "decoupler_capsule",
+			"pos": [
+				0,
+				-4.05,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": 1,
+			"sym": -1
+		},
+		{
+			"part": "tank_t30",
+			"pos": [
+				0,
+				-5.7,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 3,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "engine_lyre",
+			"pos": [
+				0,
+				-7.8,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 4,
+			"stage": 2,
+			"sym": -1
+		},
+		{
+			"part": "rcs_block",
+			"pos": [
+				1.538,
+				-5.1,
+				1.538
+			],
+			"rot": [
+				0.0,
+				-0.38268,
+				0.0,
+				0.92388
+			],
+			"parent": 4,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "rcs_block",
+			"pos": [
+				-1.538,
+				-5.1,
+				1.538
+			],
+			"rot": [
+				0.0,
+				0.92388,
+				0.0,
+				-0.38268
+			],
+			"parent": 4,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "rcs_block",
+			"pos": [
+				-1.538,
+				-5.1,
+				-1.538
+			],
+			"rot": [
+				0.0,
+				0.92388,
+				0.0,
+				0.38268
+			],
+			"parent": 4,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "rcs_block",
+			"pos": [
+				1.538,
+				-5.1,
+				-1.538
+			],
+			"rot": [
+				0.0,
+				0.38268,
+				0.0,
+				0.92388
+			],
+			"parent": 4,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "parachute_main",
+			"pos": [
+				1.525,
+				-1.8,
+				0.0
+			],
+			"rot": [
+				0.0,
+				0.0,
+				0.0,
+				1.0
+			],
+			"parent": 1,
+			"stage": 0,
+			"sym": 2
+		},
+		{
+			"part": "parachute_main",
+			"pos": [
+				-1.525,
+				-1.8,
+				0.0
+			],
+			"rot": [
+				0.0,
+				1.0,
+				0.0,
+				-0.0
+			],
+			"parent": 1,
+			"stage": 0,
+			"sym": 2
+		}
+	]
+}

@@ -1,0 +1,29 @@
+{
+	"id": "engine_radial",
+	"name": "Moteur radial Ricochet",
+	"category": "Moteurs",
+	"description": "Petit moteur à fixer sur le flanc : 60 kN.",
+	"mass": 180,
+	"shape": "box",
+	"size": [
+		0.5,
+		1.0,
+		0.5
+	],
+	"radial": true,
+	"color": [
+		0.32,
+		0.32,
+		0.34
+	],
+	"metallic": 0.7,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 60,
+			"isp_vac": 300,
+			"isp_sl": 260,
+			"gimbal": 2
+		}
+	]
+}

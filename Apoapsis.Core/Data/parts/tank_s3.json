@@ -1,0 +1,20 @@
+{
+	"id": "tank_s3",
+	"name": "Réservoir S-3 (1,25 m)",
+	"category": "Réservoirs",
+	"description": "Petit réservoir d'ergols : 1,5 t.",
+	"mass": 150,
+	"height": 1.5,
+	"radius": 0.625,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 1500
+		}
+	]
+}

@@ -1,0 +1,25 @@
+{
+	"id": "navette_ssme",
+	"name": "Moteur principal de navette (type RS-25)",
+	"category": "Moteurs",
+	"description": "Moteur cryogénique réutilisable : 2 279 kN dans le vide, Isp 452 s (366 s au sol).",
+	"mass": 3500,
+	"height": 4.3,
+	"radius": 1.15,
+	"radius_top": 0.55,
+	"color": [
+		0.55,
+		0.55,
+		0.58
+	],
+	"metallic": 0.8,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 2279,
+			"isp_vac": 452,
+			"isp_sl": 366,
+			"gimbal": 10
+		}
+	]
+}

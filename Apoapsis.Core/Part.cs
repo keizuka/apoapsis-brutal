@@ -1,0 +1,207 @@
+using System.Text.Json;
+
+namespace Apoapsis.Core;
+
+/// <summary>
+/// Une pièce de vaisseau, construite depuis <c>parts/*.json</c> : masse à vide,
+/// dimensions, couleur et modules. Port de <c>core/parts/part.gd</c> sans la
+/// partie aérodynamique (étape 4).
+///
+/// L'axe de la pièce est +Y (comme dans le jeu Godot) : le nez du vaisseau est
+/// en +Y, les moteurs poussent vers +Y. <see cref="Position"/> est la position
+/// dans le repère du vaisseau (origine = point le plus bas de la pile).
+/// </summary>
+public sealed class Part
+{
+    public string Id = "";
+    public string Name = "";
+    public string Category = "";
+    public string Description = "";
+
+    /// <summary>Masse à vide (kg).</summary>
+    public double DryMass;
+
+    public double Height = 1.0;
+    public double Radius = 0.5;
+    public double RadiusTop = 0.5;
+
+    /// <summary>« cylinder », « box » ou « wing ».</summary>
+    public string Shape = "cylinder";
+
+    /// <summary>Dimensions d'une boîte (m).</summary>
+    public double SizeX = 1.0, SizeY = 1.0, SizeZ = 1.0;
+
+    /// <summary>Pièce radiale (s'attache sur le flanc d'une autre).</summary>
+    public bool Radial;
+
+    public float Cr = 0.8f, Cg = 0.8f, Cb = 0.8f;
+
+    public PartModule[] Modules = [];
+
+    // — État d'instance (pas dans le modèle) —
+    public int Stage = -1;
+    public int Segment = -1;
+    public int ParentIndex = -1;
+    public Part? Parent;
+    public List<Part> Children = [];
+
+    public DVec3 Position;
+    public DQuat Rotation = DQuat.Identity;
+
+    public double TotalMass => DryMass + Modules.Sum(m => m.ExtraMass);
+
+    public double FuelMass => Modules.Sum(m => m.ExtraMass);
+
+    public double MaxRadius => Math.Max(Radius, RadiusTop);
+
+    public bool IsRadial => Radial;
+
+    public PartModule? Module(string type) => Modules.FirstOrDefault(m => m.Type == type);
+
+    public T? Module<T>() where T : PartModule => Modules.OfType<T>().FirstOrDefault();
+
+    /// <summary>Copie indépendante (les réservoirs repartent pleins).</summary>
+    public Part Clone()
+    {
+        var p = (Part)MemberwiseClone();
+        p.Modules = Modules.Select(m => m.Clone()).ToArray();
+        p.Parent = null;
+        p.Children = [];
+        p.Segment = -1;
+        p.ParentIndex = -1;
+        foreach (var m in p.Modules)
+            m.Part = p;
+        return p;
+    }
+
+    /// <summary>Pièce et tout son sous-arbre (elle-même comprise).</summary>
+    public static List<Part> Subtree(Part p)
+    {
+        var outList = new List<Part> { p };
+        for (var i = 0; i < outList.Count; i++)
+            outList.AddRange(outList[i].Children);
+        return outList;
+    }
+}
+
+/// <summary>Comportement attaché à une pièce (réservoir, moteur, commande…).</summary>
+public abstract class PartModule
+{
+    /// <summary>Type tel qu'écrit dans le JSON (« tank », « engine »…).</summary>
+    public abstract string Type { get; }
+
+    /// <summary>Configuration JSON brute (pour les options non typées).</summary>
+    public JsonElement Config;
+
+    public Part Part = null!;
+
+    /// <summary>Masse supplémentaire portée par le module (ergols), en kg.</summary>
+    public virtual double ExtraMass => 0.0;
+
+    /// <summary>Appelé quand l'étage de la pièce est activé (barre d'espace).</summary>
+    public virtual void OnStage() { }
+
+    /// <summary>Ligne d'état pour l'interface.</summary>
+    public virtual string Status() => "";
+
+    public abstract PartModule Clone();
+}
+
+/// <summary>Réservoir d'ergols (une seule masse mélangée, kg).</summary>
+public sealed class TankModule : PartModule
+{
+    public override string Type => "tank";
+
+    public double Capacity;
+    public double Amount;
+
+    public override double ExtraMass => Amount;
+
+    public override string Status() => $"{Amount / 1000.0:0.0} / {Capacity / 1000.0:0.0} t";
+
+    public override PartModule Clone() => (TankModule)MemberwiseClone();
+}
+
+/// <summary>Moteur-fusée : poussée le long de +Y, Isp selon la pression.</summary>
+public sealed class EngineModule : PartModule
+{
+    public override string Type => "engine";
+
+    /// <summary>Poussée dans le vide (N).</summary>
+    public double ThrustVac = 100_000.0;
+    public double IspVac = 300.0;
+    public double IspSl = 250.0;
+    public double Gimbal; // rad
+    public double MinThrottle;
+    public bool Solid;
+    public bool AirBreathing;
+
+    public bool Active;
+    public bool Flameout;
+
+    /// <summary>Poussée instantanée (N), pour l'interface.</summary>
+    public double CurrentThrust;
+
+    public double IspAt(double pressureAtm) =>
+        AirBreathing ? IspVac : IspVac + (IspSl - IspVac) * Math.Clamp(pressureAtm, 0.0, 1.0);
+
+    public override void OnStage() => Active = true;
+
+    public override string Status()
+    {
+        if (Flameout && Active)
+            return "panne sèche";
+        return Active ? $"{CurrentThrust / 1000.0:0} kN" : "éteint";
+    }
+
+    public override PartModule Clone() => (EngineModule)MemberwiseClone();
+}
+
+/// <summary>Poste de commande ou roue de réaction : couple (N·m).</summary>
+public sealed class CommandModule : PartModule
+{
+    private readonly string _type;
+
+    public CommandModule(string type = "command") => _type = type;
+
+    public override string Type => _type;
+
+    /// <summary>Couple d'autorité (N·m).</summary>
+    public double Torque = 20_000.0;
+
+    public override PartModule Clone() => (CommandModule)MemberwiseClone();
+}
+
+/// <summary>Propulseurs d'attitude : translation et appoint de couple.</summary>
+public sealed class RcsModule : PartModule
+{
+    public override string Type => "rcs";
+
+    /// <summary>Poussée par axe (N).</summary>
+    public double Thrust = 450.0;
+    public double Isp = 230.0;
+    public double Capacity = 40.0;
+    public double Amount = 40.0;
+    public double Firing;
+
+    public override double ExtraMass => Amount;
+
+    public override string Status() => $"{Amount:0.0} / {Capacity:0} kg";
+
+    public override PartModule Clone() => (RcsModule)MemberwiseClone();
+}
+
+/// <summary>Découpleur : à l'activation, sépare la pièce et son sous-arbre.</summary>
+public sealed class DecouplerModule : PartModule
+{
+    public override string Type => "decoupler";
+
+    /// <summary>Impulsion de séparation (N·s).</summary>
+    public double Impulse = 2000.0;
+    public bool Crossfeed;
+    public bool Fired;
+
+    public override string Status() => Fired ? "séparé" : "";
+
+    public override PartModule Clone() => (DecouplerModule)MemberwiseClone();
+}

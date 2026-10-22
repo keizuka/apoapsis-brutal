@@ -1,0 +1,25 @@
+{
+	"id": "engine_alcyon",
+	"name": "Moteur Alcyon",
+	"description": "Moteur d'étage supérieur optimisé pour le vide.",
+	"mass": 1100,
+	"height": 2.4,
+	"radius": 1.6,
+	"radius_top": 2.0,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"metallic": 0.7,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 300,
+			"isp_vac": 345,
+			"isp_sl": 220,
+			"gimbal": 4
+		}
+	],
+	"category": "Moteurs"
+}

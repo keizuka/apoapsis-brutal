@@ -1,0 +1,26 @@
+{
+	"id": "engine_atome",
+	"name": "Moteur nucléaire Atome",
+	"category": "Moteurs",
+	"description": "Propulsion nucléaire thermique : Isp 850 s, faible poussée, lourd.",
+	"mass": 3000,
+	"height": 3.0,
+	"radius": 0.7,
+	"radius_top": 1.0,
+	"color": [
+		0.4,
+		0.42,
+		0.4
+	],
+	"metallic": 0.6,
+	"max_temp": 2200,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 60,
+			"isp_vac": 850,
+			"isp_sl": 190,
+			"gimbal": 1
+		}
+	]
+}

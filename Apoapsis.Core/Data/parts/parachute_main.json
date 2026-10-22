@@ -1,0 +1,27 @@
+{
+	"id": "parachute_main",
+	"name": "Parachute principal PR-1",
+	"category": "Aérodynamique",
+	"description": "Pilote puis voile principale de 450 m² : armé au staging, s'ouvre seul sous 260 m/s puis à 1 500 m du sol.",
+	"mass": 120,
+	"shape": "box",
+	"size": [
+		0.45,
+		0.9,
+		0.6
+	],
+	"radial": true,
+	"color": [
+		0.85,
+		0.4,
+		0.12
+	],
+	"max_temp": 1500,
+	"modules": [
+		{
+			"type": "parachute",
+			"area": 450,
+			"drogue_area": 25
+		}
+	]
+}

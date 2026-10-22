@@ -1,0 +1,15 @@
+{
+	"id": "adapter_4_2",
+	"name": "Adaptateur 4→2 m",
+	"category": "Structure",
+	"mass": 600,
+	"height": 1.5,
+	"radius": 2.0,
+	"radius_top": 1.0,
+	"drag": 0.35,
+	"color": [
+		0.75,
+		0.75,
+		0.78
+	]
+}

@@ -1,0 +1,29 @@
+{
+	"id": "booster_brasier",
+	"name": "Booster Brasier",
+	"category": "Moteurs",
+	"description": "Propulseur à poudre : pleine poussée jusqu'à épuisement, impossible à couper.",
+	"mass": 9000,
+	"height": 16.0,
+	"radius": 1.0,
+	"color": [
+		0.86,
+		0.83,
+		0.78
+	],
+	"drag_base": 0.6,
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 60000
+		},
+		{
+			"type": "engine",
+			"solid": true,
+			"thrust_vac": 2100,
+			"isp_vac": 278,
+			"isp_sl": 255,
+			"gimbal": 0
+		}
+	]
+}

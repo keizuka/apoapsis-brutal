@@ -1,0 +1,15 @@
+{
+	"id": "adapter_2_1",
+	"name": "Adaptateur 2 m → 1,25 m",
+	"category": "Structure",
+	"description": "Raccorde un fuselage de 2 m à un de 1,25 m.",
+	"mass": 150,
+	"height": 1.0,
+	"radius": 1.0,
+	"radius_top": 0.625,
+	"color": [
+		0.86,
+		0.87,
+		0.88
+	]
+}

@@ -1,0 +1,66 @@
+{
+	"id": "cockpit_condor",
+	"name": "Cockpit Condor",
+	"category": "Commande",
+	"description": "Cabine d'avion de ligne ou de navette, 2 places, au diamètre de 2 m.",
+	"mass": 2600,
+	"height": 3.0,
+	"radius": 1.0,
+	"radius_top": 0.45,
+	"color": [
+		0.86,
+		0.87,
+		0.88
+	],
+	"drag": 0.14,
+	"max_temp": 1500,
+	"crash_tolerance": 16,
+	"crew_capacity": 2,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 20,
+			"plane": true
+		},
+		{
+			"type": "cockpit",
+			"seats": 2,
+			"look": [
+				0,
+				1,
+				0.1
+			],
+			"up": [
+				0,
+				0,
+				1
+			],
+			"eye": [
+				0,
+				-0.2,
+				0.35
+			],
+			"windows": [
+				[
+					180.0,
+					35.0,
+					9,
+					15
+				],
+				[
+					120.0,
+					14.0,
+					9,
+					14
+				],
+				[
+					-120.0,
+					14.0,
+					9,
+					14
+				]
+			],
+			"top_window": 0.35
+		}
+	]
+}

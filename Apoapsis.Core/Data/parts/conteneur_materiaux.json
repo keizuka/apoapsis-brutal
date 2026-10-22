@@ -1,0 +1,21 @@
+{
+	"id": "conteneur_materiaux",
+	"name": "Conteneur de matériaux CX-10",
+	"category": "Colonie",
+	"description": "Stocke 10 t de matériaux de construction.",
+	"mass": 800,
+	"height": 2.5,
+	"radius": 1.0,
+	"color": [
+		0.4,
+		0.5,
+		0.6
+	],
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "materiaux",
+			"capacity": 10000
+		}
+	]
+}

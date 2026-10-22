@@ -1,0 +1,212 @@
+using System.Reflection;
+using System.Text.Json;
+
+namespace Apoapsis.Core;
+
+/// <summary>
+/// Catalogue de pièces : lit les <c>parts/*.json</c> embarqués dans l'assembly
+/// (les 101 pièces du mod core du jeu Godot). Les modules inconnus sont ignorés
+/// — c'est ainsi que les mods peuvent ajouter des types sans casser le jeu.
+/// </summary>
+public sealed class PartCatalog
+{
+    private readonly Dictionary<string, Part> _templates = new(StringComparer.Ordinal);
+
+    public IReadOnlyDictionary<string, Part> Templates => _templates;
+
+    public IEnumerable<Part> All => _templates.Values;
+
+    /// <summary>Catalogue embarqué dans Apoapsis.Core.</summary>
+    public static PartCatalog LoadEmbedded()
+    {
+        var catalog = new PartCatalog();
+        var asm = typeof(PartCatalog).Assembly;
+        foreach (var name in asm.GetManifestResourceNames())
+        {
+            if (!name.Contains(".parts.", StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal))
+                continue;
+            using var stream = asm.GetManifestResourceStream(name);
+            if (stream is null)
+                continue;
+            using var reader = new StreamReader(stream);
+            var part = ParsePart(reader.ReadToEnd());
+            if (part is not null)
+                catalog._templates[part.Id] = part;
+        }
+        return catalog;
+    }
+
+    /// <summary>Catalogue depuis un répertoire (outils, tests, mods).</summary>
+    public static PartCatalog LoadFromDirectory(string dir)
+    {
+        var catalog = new PartCatalog();
+        if (!Directory.Exists(dir))
+            return catalog;
+        foreach (var file in Directory.EnumerateFiles(dir, "*.json"))
+        {
+            var part = ParsePart(File.ReadAllText(file));
+            if (part is not null)
+                catalog._templates[part.Id] = part;
+        }
+        return catalog;
+    }
+
+    public Part? Template(string id) => _templates.GetValueOrDefault(id);
+
+    /// <summary>Instancie une pièce (réservoirs pleins). Null si l'id est inconnu.</summary>
+    public Part? Create(string id) => Template(id)?.Clone();
+
+    /// <summary>Pièces utilisables dans l'atelier simplifié (pas de radial).</summary>
+    public IEnumerable<Part> StackParts =>
+        _templates.Values.Where(p => !p.Radial && p.Category != "Colonie")
+            .OrderBy(p => p.Category).ThenBy(p => p.Name);
+
+    public static Part? ParsePart(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var r = doc.RootElement;
+            var part = new Part
+            {
+                Id = Str(r, "id", ""),
+                Name = Str(r, "name", "Pièce"),
+                Category = Str(r, "category", "Divers"),
+                Description = Str(r, "description", ""),
+                DryMass = Num(r, "mass", 100.0),
+                Height = Num(r, "height", 1.0),
+                Radius = Num(r, "radius", 0.5),
+                RadiusTop = Num(r, "radius_top", Num(r, "radius", 0.5)),
+                Shape = Str(r, "shape", "cylinder"),
+                Radial = Bool(r, "radial", false),
+            };
+
+            if (r.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Array && size.GetArrayLength() >= 3)
+            {
+                part.SizeX = size[0].GetDouble();
+                part.SizeY = size[1].GetDouble();
+                part.SizeZ = size[2].GetDouble();
+                if (part.Shape is "box" or "wing")
+                {
+                    part.Height = part.SizeY;
+                    part.Radius = Math.Max(part.SizeX, part.SizeZ) * 0.5;
+                    part.RadiusTop = part.Radius;
+                }
+            }
+
+            if (r.TryGetProperty("color", out var color) && color.ValueKind == JsonValueKind.Array && color.GetArrayLength() >= 3)
+            {
+                part.Cr = (float)color[0].GetDouble();
+                part.Cg = (float)color[1].GetDouble();
+                part.Cb = (float)color[2].GetDouble();
+            }
+
+            if (r.TryGetProperty("modules", out var modules) && modules.ValueKind == JsonValueKind.Array)
+            {
+                var list = new List<PartModule>();
+                foreach (var m in modules.EnumerateArray())
+                {
+                    var mod = ParseModule(m);
+                    if (mod is null)
+                        continue;
+                    mod.Config = m.Clone();
+                    list.Add(mod);
+                }
+                part.Modules = list.ToArray();
+            }
+
+            if (part.Id.Length == 0)
+                return null;
+
+            // Les JSON sans dimensions (structures) restent affichables.
+            if (part.Height <= 0.0)
+                part.Height = 1.0;
+            if (part.Radius <= 0.0)
+                part.Radius = 0.5;
+            if (part.RadiusTop <= 0.0)
+                part.RadiusTop = part.Radius;
+
+            return part;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static PartModule? ParseModule(JsonElement m)
+    {
+        var type = Str(m, "type", "");
+        switch (type)
+        {
+            case "tank":
+            {
+                var t = new TankModule
+                {
+                    Capacity = Num(m, "propellant", 1000.0),
+                };
+                t.Amount = Num(m, "amount", t.Capacity);
+                return t;
+            }
+            case "engine":
+            {
+                var e = new EngineModule
+                {
+                    ThrustVac = Num(m, "thrust_vac", 100.0) * 1000.0,
+                    IspVac = Num(m, "isp_vac", 300.0),
+                    Gimbal = Num(m, "gimbal", 4.0) * Math.PI / 180.0,
+                    MinThrottle = Num(m, "min_throttle", 0.0),
+                    Solid = Bool(m, "solid", false),
+                    AirBreathing = Bool(m, "air_breathing", false),
+                };
+                e.IspSl = Num(m, "isp_sl", e.IspVac * 0.85);
+                if (e.AirBreathing)
+                    e.Gimbal = Num(m, "gimbal", 0.0) * Math.PI / 180.0;
+                return e;
+            }
+            case "command":
+            case "reaction_wheel":
+            {
+                var c = new CommandModule(type)
+                {
+                    Torque = Num(m, "torque", 20.0) * 1000.0,
+                };
+                return c;
+            }
+            case "rcs":
+            {
+                var r = new RcsModule
+                {
+                    Thrust = Num(m, "thrust", 0.45) * 1000.0,
+                    Isp = Num(m, "isp", 230.0),
+                    Capacity = Num(m, "propellant", 40.0),
+                };
+                r.Amount = Num(m, "amount", r.Capacity);
+                return r;
+            }
+            case "decoupler":
+            {
+                return new DecouplerModule
+                {
+                    Impulse = Num(m, "impulse", 2000.0),
+                    Crossfeed = Bool(m, "crossfeed", false),
+                };
+            }
+            default:
+                // cockpit, aero_surface, parachute, heat shield, docking, colonie…
+                // reconnus plus tard (étape 4+) : on les ignore proprement.
+                return null;
+        }
+    }
+
+    internal static string Str(JsonElement r, string key, string fallback) =>
+        r.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? fallback : fallback;
+
+    internal static double Num(JsonElement r, string key, double fallback) =>
+        r.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : fallback;
+
+    internal static bool Bool(JsonElement r, string key, bool fallback) =>
+        r.TryGetProperty(key, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? v.GetBoolean()
+            : fallback;
+}

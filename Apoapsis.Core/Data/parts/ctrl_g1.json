@@ -1,0 +1,27 @@
+{
+	"id": "ctrl_g1",
+	"name": "Gouverne G-1",
+	"category": "Aérodynamique",
+	"description": "Petite gouverne : profondeur, aileron ou direction selon sa place.",
+	"mass": 50,
+	"shape": "box",
+	"size": [
+		1.2,
+		1.0,
+		0.1
+	],
+	"radial": true,
+	"color": [
+		0.55,
+		0.6,
+		0.68
+	],
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 1.2,
+			"chord": 1.0,
+			"control": 22
+		}
+	]
+}

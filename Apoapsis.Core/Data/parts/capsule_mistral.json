@@ -1,0 +1,29 @@
+{
+	"id": "capsule_mistral",
+	"name": "Capsule Mistral",
+	"description": "Capsule 3 places avec bouclier thermique.",
+	"mass": 3200,
+	"height": 3.2,
+	"radius": 1.9,
+	"radius_top": 0.6,
+	"color": [
+		0.86,
+		0.86,
+		0.82
+	],
+	"drag": 0.3,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 40
+		},
+		{
+			"type": "cockpit",
+			"seats": 3
+		}
+	],
+	"category": "Commande",
+	"max_temp": 1200,
+	"crash_tolerance": 14,
+	"crew_capacity": 3
+}

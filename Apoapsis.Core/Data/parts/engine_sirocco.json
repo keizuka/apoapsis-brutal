@@ -1,0 +1,24 @@
+{
+	"id": "engine_sirocco",
+	"name": "Moteur Sirocco",
+	"description": "Grappe de 5 moteurs de premier étage.",
+	"mass": 7000,
+	"height": 3.0,
+	"radius": 2.0,
+	"color": [
+		0.28,
+		0.28,
+		0.3
+	],
+	"metallic": 0.7,
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 4900,
+			"isp_vac": 311,
+			"isp_sl": 282,
+			"gimbal": 5
+		}
+	],
+	"category": "Moteurs"
+}

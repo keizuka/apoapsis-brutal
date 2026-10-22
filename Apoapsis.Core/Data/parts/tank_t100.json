@@ -1,0 +1,20 @@
+{
+	"id": "tank_t100",
+	"name": "Réservoir T-100",
+	"category": "Réservoirs",
+	"description": "Réservoir moyen, 100 t d'ergols.",
+	"mass": 6500,
+	"height": 8.0,
+	"radius": 2.0,
+	"color": [
+		0.95,
+		0.95,
+		0.93
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 100000
+		}
+	]
+}

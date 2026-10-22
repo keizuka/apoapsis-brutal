@@ -1,0 +1,250 @@
+namespace Apoapsis.Core;
+
+/// <summary>Bilan d'un étage : Δv vide/au sol, TWR au décollage, masse, durée.</summary>
+public readonly record struct StageInfo(
+    int Stage,
+    double DvVac,
+    double DvAsl,
+    double TwrAsl,
+    double Mass0,
+    double Burn);
+
+/// <summary>
+/// Étagement automatique et bilan Δv / TWR, port fidèle de
+/// <c>core/vessel/stage_stats.gd</c> : les moteurs les plus profonds s'allument
+/// d'abord, un découpleur en pile se déclenche avec le niveau supérieur, les
+/// boosters radiaux sont largués juste après le cœur.
+/// </summary>
+public static class StageStats
+{
+    public const double G0 = 9.80665;
+
+    /// <summary>Nombre de découpleurs entre la pièce et la racine (pièce comprise).</summary>
+    public static int Depth(Part p)
+    {
+        var d = 0;
+        for (var q = p; q is not null; q = q.Parent)
+            if (q.Module("decoupler") is not null)
+                d++;
+        return d;
+    }
+
+    private static bool UnderRadial(Part p)
+    {
+        for (var q = p; q is not null; q = q.Parent)
+            if (q.Module("decoupler") is { } dec)
+                return q.IsRadial;
+        return false;
+    }
+
+    /// <summary>Un découpleur coupe l'alimentation, sauf s'il laisse passer les ergols.</summary>
+    public static bool Cuts(Part p) =>
+        p.Module<DecouplerModule>() is { Crossfeed: false };
+
+    /// <summary>
+    /// Groupes d'alimentation : composantes connexes de l'arbre, coupées
+    /// au-dessus de chaque découpleur (le découpleur reste avec le groupe du bas).
+    /// </summary>
+    public static void AssignSegments(IReadOnlyList<Part> parts)
+    {
+        foreach (var p in parts)
+            p.Segment = -1;
+
+        var seg = 0;
+        foreach (var p in parts)
+        {
+            if (p.Segment >= 0)
+                continue;
+            var root = p;
+            while (root.Parent is not null && parts.Contains(root.Parent) && !Cuts(root))
+                root = root.Parent;
+            Flood(root, seg, parts);
+            seg++;
+        }
+    }
+
+    private static void Flood(Part p, int seg, IReadOnlyList<Part> parts)
+    {
+        p.Segment = seg;
+        foreach (var c in p.Children)
+            if (parts.Contains(c) && c.Segment < 0 && !Cuts(c))
+                Flood(c, seg, parts);
+    }
+
+    /// <summary>Étagement automatique (mêmes règles que le jeu Godot).</summary>
+    public static void AutoStage(IReadOnlyList<Part> parts)
+    {
+        var keys = new SortedSet<double>();
+        var keyOf = new Dictionary<Part, double>();
+
+        foreach (var p in parts)
+        {
+            var isEngine = p.Module("engine") is not null;
+            var isDecoupler = p.Module("decoupler") is not null;
+
+            // Les parachutes et modules non propulsifs ne font pas d'étage.
+            if (!isEngine && !isDecoupler)
+            {
+                p.Stage = -1;
+                continue;
+            }
+
+            var d = Depth(p);
+            double k;
+            if (isDecoupler)
+                k = p.IsRadial ? d - 1 - 0.5 : d - 1;
+            else
+                k = UnderRadial(p) ? d - 1 : d;
+
+            keyOf[p] = k;
+            keys.Add(k);
+        }
+
+        var sorted = keys.ToList();
+        for (var i = 0; i < parts.Count; i++)
+            if (keyOf.TryGetValue(parts[i], out var k))
+                parts[i].Stage = sorted.IndexOf(k);
+    }
+
+    /// <summary>
+    /// Bilan par étage, du premier allumé (numéro le plus haut) au dernier.
+    /// Les réservoirs sont consommés en simulation jusqu'à épuisement du groupe
+    /// alimentant les moteurs allumés, puis les pièces larguées sont retirées.
+    /// </summary>
+    public static (List<StageInfo> Stages, double DvVac, double DvAsl) Compute(
+        IReadOnlyList<Part> parts, double gSurface = G0)
+    {
+        var fuel = new Dictionary<Part, double>();
+        var attached = new HashSet<Part>();
+        var maxStage = -1;
+
+        foreach (var p in parts)
+        {
+            attached.Add(p);
+            if (p.Module<TankModule>() is { } t)
+                fuel[p] = t.Amount;
+            maxStage = Math.Max(maxStage, p.Stage);
+        }
+
+        var stages = new List<StageInfo>();
+        var totalVac = 0.0;
+        var totalAsl = 0.0;
+
+        for (var s = maxStage; s >= 0; s--)
+        {
+            // Pièces larguées quand l'étage s-1 s'active.
+            var dropping = new HashSet<Part>();
+            foreach (var p in parts)
+                if (attached.Contains(p) && p.Stage == s - 1 && p.Module("decoupler") is not null && p.Parent is not null)
+                    foreach (var q in Part.Subtree(p))
+                        dropping.Add(q);
+
+            var mass0 = Mass(parts, attached, fuel);
+            var info = new StageInfo(s, 0.0, 0.0, 0.0, mass0, 0.0);
+
+            var thrustAsl0 = 0.0;
+            foreach (var e in Engines(parts, attached, s))
+                thrustAsl0 += e.ThrustVac * e.IspSl / e.IspVac;
+            info = info with { TwrAsl = mass0 > 0.0 ? thrustAsl0 / (mass0 * gSurface) : 0.0 };
+
+            for (var guard = 0; guard < 16; guard++)
+            {
+                var active = Engines(parts, attached, s)
+                    .Where(e => GroupFuel(parts, attached, fuel, e.Part.Segment) > 0.0)
+                    .ToList();
+                if (active.Count == 0)
+                    break;
+
+                var dropHasFuel = dropping.Any(p => fuel.GetValueOrDefault(p) > 0.0);
+                var anyDropEngine = active.Any(e => dropping.Contains(e.Part));
+                if (dropping.Count > 0 && anyDropEngine && !dropHasFuel)
+                    break;
+
+                var rate = new Dictionary<int, double>();
+                var f = 0.0;
+                var fAsl = 0.0;
+                var mdot = 0.0;
+                foreach (var e in active)
+                {
+                    var md = e.ThrustVac / (e.IspVac * G0);
+                    rate[e.Part.Segment] = rate.GetValueOrDefault(e.Part.Segment) + md;
+                    mdot += md;
+                    f += e.ThrustVac;
+                    fAsl += e.ThrustVac * e.IspSl / e.IspVac;
+                }
+
+                var t = double.PositiveInfinity;
+                foreach (var (seg, r) in rate)
+                    t = Math.Min(t, GroupFuel(parts, attached, fuel, seg) / r);
+
+                var m0 = Mass(parts, attached, fuel);
+                foreach (var (seg, r) in rate)
+                    Consume(parts, attached, fuel, seg, r * t);
+                var m1 = Mass(parts, attached, fuel);
+                if (m1 <= 0.0 || m0 <= m1 || !double.IsFinite(t))
+                    break;
+
+                info = info with
+                {
+                    DvVac = info.DvVac + f / mdot * Math.Log(m0 / m1),
+                    DvAsl = info.DvAsl + fAsl / mdot * Math.Log(m0 / m1),
+                    Burn = info.Burn + t,
+                };
+
+                if (anyDropEngine && dropping.Count > 0 && !dropping.Any(p => fuel.GetValueOrDefault(p) > 0.0))
+                    break;
+            }
+
+            foreach (var p in dropping)
+                attached.Remove(p);
+
+            totalVac += info.DvVac;
+            totalAsl += info.DvAsl;
+            stages.Add(info);
+        }
+
+        return (stages, totalVac, totalAsl);
+    }
+
+    private static IEnumerable<EngineModule> Engines(IReadOnlyList<Part> parts, HashSet<Part> attached, int s)
+    {
+        foreach (var p in parts)
+            if (attached.Contains(p) && p.Stage >= s && p.Module<EngineModule>() is { } e)
+                yield return e;
+    }
+
+    private static double Mass(IReadOnlyList<Part> parts, HashSet<Part> attached, Dictionary<Part, double> fuel)
+    {
+        var m = 0.0;
+        foreach (var p in parts)
+            if (attached.Contains(p))
+                m += p.DryMass + fuel.GetValueOrDefault(p);
+        return m;
+    }
+
+    private static double GroupFuel(IReadOnlyList<Part> parts, HashSet<Part> attached, Dictionary<Part, double> fuel, int seg)
+    {
+        var f = 0.0;
+        foreach (var p in parts)
+            if (attached.Contains(p) && p.Segment == seg)
+                f += fuel.GetValueOrDefault(p);
+        return f;
+    }
+
+    private static void Consume(IReadOnlyList<Part> parts, HashSet<Part> attached, Dictionary<Part, double> fuel, int seg, double amount)
+    {
+        foreach (var p in parts)
+        {
+            if (amount <= 0.0)
+                return;
+            if (!attached.Contains(p) || p.Segment != seg)
+                continue;
+            var have = fuel.GetValueOrDefault(p);
+            if (have <= 0.0)
+                continue;
+            var take = Math.Min(have, amount);
+            fuel[p] = have - take;
+            amount -= take;
+        }
+    }
+}

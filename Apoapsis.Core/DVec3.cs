@@ -38,5 +38,12 @@ public readonly record struct DVec3(double X, double Y, double Z)
     public override string ToString() => $"({X:0.###}, {Y:0.###}, {Z:0.###})";
 
     public static readonly DVec3 Zero = new(0, 0, 0);
+    public static readonly DVec3 UnitX = new(1, 0, 0);
     public static readonly DVec3 UnitY = new(0, 1, 0);
+    public static readonly DVec3 UnitZ = new(0, 0, 1);
+
+    /// <summary>Composante par indice (0 = X, 1 = Y, 2 = Z).</summary>
+    public double this[int i] => i switch { 0 => X, 1 => Y, _ => Z };
+
+    public DVec3 Abs() => new(Math.Abs(X), Math.Abs(Y), Math.Abs(Z));
 }

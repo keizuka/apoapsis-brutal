@@ -1,0 +1,23 @@
+{
+	"id": "navette_arriere",
+	"name": "Fuselage arrière de l'orbiteur",
+	"category": "Navette",
+	"description": "Porte les trois moteurs principaux et les moteurs OMS.",
+	"mass": 20000,
+	"height": 6.0,
+	"radius": 2.6,
+	"color": [
+		0.1,
+		0.1,
+		0.11
+	],
+	"accent": [
+		0.93,
+		0.93,
+		0.9
+	],
+	"pattern": "orbiter",
+	"max_temp": 1900,
+	"skin_mass": 45,
+	"crash_tolerance": 20
+}

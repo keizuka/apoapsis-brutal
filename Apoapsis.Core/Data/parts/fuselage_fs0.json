@@ -1,0 +1,14 @@
+{
+	"id": "fuselage_fs0",
+	"name": "Tronçon de fuselage FS-0",
+	"category": "Structure",
+	"description": "Tronçon vide et léger, 1,25 m.",
+	"mass": 120,
+	"height": 2.0,
+	"radius": 0.625,
+	"color": [
+		0.86,
+		0.87,
+		0.88
+	]
+}

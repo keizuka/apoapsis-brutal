@@ -1,0 +1,27 @@
+{
+	"id": "ctrl_g2",
+	"name": "Gouverne G-2",
+	"category": "Aérodynamique",
+	"description": "Gouverne de 2,4 m pour bords de fuite d'ailes.",
+	"mass": 110,
+	"shape": "box",
+	"size": [
+		2.4,
+		1.2,
+		0.12
+	],
+	"radial": true,
+	"color": [
+		0.55,
+		0.6,
+		0.68
+	],
+	"modules": [
+		{
+			"type": "aero_surface",
+			"span": 2.4,
+			"chord": 1.2,
+			"control": 20
+		}
+	]
+}

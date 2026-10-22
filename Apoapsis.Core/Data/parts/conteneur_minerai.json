@@ -1,0 +1,21 @@
+{
+	"id": "conteneur_minerai",
+	"name": "Conteneur de minerai CM-10",
+	"category": "Colonie",
+	"description": "Stocke 10 t de minerai.",
+	"mass": 800,
+	"height": 2.5,
+	"radius": 1.0,
+	"color": [
+		0.55,
+		0.45,
+		0.35
+	],
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "minerai",
+			"capacity": 10000
+		}
+	]
+}
