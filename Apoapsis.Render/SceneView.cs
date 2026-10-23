@@ -284,6 +284,10 @@ public sealed class SceneView
     public System.Numerics.Vector3 SkyUp = System.Numerics.Vector3.UnitY;
     public System.Numerics.Vector3 SkyAmbient;
 
+    /// <summary>Projecteurs du pas de tir la nuit : position (km relatifs à la caméra) et puissance (0 = éteints).</summary>
+    public System.Numerics.Vector3 PadLight;
+    public float PadLightPower;
+
     public void Reset()
     {
         BodyCount = 0;

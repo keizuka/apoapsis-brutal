@@ -108,11 +108,44 @@ public static class VesselMesh
             || scene.MeshIndexCount + model.Indices.Count > SceneView.MaxMeshIndices)
             return;
 
+        // Rotation en matrice float une fois par pièce, puis une boucle serrée sur les
+        // sommets figés du modèle (les maths double par sommet coûtaient ~10 ms par frame).
+        var (ax, ay, az) = (q.Rotate(DVec3.UnitX), q.Rotate(DVec3.UnitY), q.Rotate(DVec3.UnitZ));
+        float m00 = (float)ax.X, m10 = (float)ax.Y, m20 = (float)ax.Z;
+        float m01 = (float)ay.X, m11 = (float)ay.Y, m21 = (float)ay.Z;
+        float m02 = (float)az.X, m12 = (float)az.Y, m22 = (float)az.Z;
+        const float km = 1f / 1000f;
+        float cx = (float)(center.X * 1e-3), cy = (float)(center.Y * 1e-3), cz = (float)(center.Z * 1e-3);
+
+        var frozen = model.Frozen();
+        var pos = frozen.Positions;
+        var nrm = frozen.Normals;
+        var colors = frozen.Colors;
+        var vertices = scene.MeshVertices;
         var start = scene.MeshVertexCount;
         for (var i = 0; i < count; i++)
-            Add(scene, center, q, model.Positions[i], model.Normals[i], Heat(model.Colors[i], glow));
-        foreach (var index in model.Indices)
-            scene.MeshIndices[scene.MeshIndexCount++] = (uint)(start + index);
+        {
+            float x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+            float nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2];
+            vertices[start + i] = new MeshVertex
+            {
+                X = cx + (m00 * x + m01 * y + m02 * z) * km,
+                Y = cy + (m10 * x + m11 * y + m12 * z) * km,
+                Z = cz + (m20 * x + m21 * y + m22 * z) * km,
+                Nx = m00 * nx + m01 * ny + m02 * nz,
+                Ny = m10 * nx + m11 * ny + m12 * nz,
+                Nz = m20 * nx + m21 * ny + m22 * nz,
+                Color = glow > 0.0 ? Heat(colors[i], glow) : colors[i],
+                Lx = x, Ly = y, Lz = z,
+            };
+        }
+        scene.MeshVertexCount += count;
+
+        var indices = scene.MeshIndices;
+        var at = scene.MeshIndexCount;
+        foreach (var index in frozen.Indices)
+            indices[at++] = (uint)(start + index);
+        scene.MeshIndexCount = at;
     }
 
     /// <summary>
@@ -251,6 +284,34 @@ public static class VesselMesh
                 Tri(scene, start, start + 1, start + 3);
                 Tri(scene, start, start + 3, start + 2);
             }
+        }
+    }
+
+    /// <summary>
+    /// Feu : petit cube émissif (la couleur porte alpha 0), orienté selon <paramref name="axes"/>
+    /// (colonnes de rotation en float), centre en mètres relatifs à la caméra.
+    /// </summary>
+    public static void AddLight(SceneView scene, DVec3 center, System.Numerics.Vector3 ax, System.Numerics.Vector3 ay,
+        System.Numerics.Vector3 az, double size, uint color)
+    {
+        if (scene.MeshVertexCount + 24 > SceneView.MaxMeshVertices || scene.MeshIndexCount + 36 > SceneView.MaxMeshIndices)
+            return;
+        var c = new System.Numerics.Vector3((float)(center.X * 1e-3), (float)(center.Y * 1e-3), (float)(center.Z * 1e-3));
+        var h = (float)(size * 0.5e-3);
+        var (hx, hy, hz) = (ax * h, ay * h, az * h);
+        var vertices = scene.MeshVertices;
+        foreach (var (n, u, v) in new[] { (hx, hy, hz), (-hx, hz, hy), (hy, hz, hx), (-hy, hx, hz), (hz, hx, hy), (-hz, hy, hx) })
+        {
+            var normal = System.Numerics.Vector3.Normalize(n);
+            var start = scene.MeshVertexCount;
+            var f = c + n;
+            foreach (var p in new[] { f - u - v, f + u - v, f + u + v, f - u + v })
+                vertices[scene.MeshVertexCount++] = new MeshVertex
+                {
+                    X = p.X, Y = p.Y, Z = p.Z, Nx = normal.X, Ny = normal.Y, Nz = normal.Z, Color = color,
+                };
+            Tri(scene, start, start + 1, start + 2);
+            Tri(scene, start, start + 2, start + 3);
         }
     }
 

@@ -182,6 +182,7 @@ public unsafe sealed partial class Renderer
         var push = BuildPush(scene);
         push.Ox = scene.SkyUp.X; push.Oy = scene.SkyUp.Y; push.Oz = scene.SkyUp.Z;
         push.HazeR = scene.SkyAmbient.X; push.HazeG = scene.SkyAmbient.Y; push.HazeB = scene.SkyAmbient.Z;
+        push.Cx = scene.PadLight.X; push.Cy = scene.PadLight.Y; push.Cz = scene.PadLight.Z; push.SpinSin = scene.PadLightPower;
         cb.PushConstants(
             _sceneLayout,
             VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,

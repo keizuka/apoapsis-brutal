@@ -29,7 +29,7 @@ layout(push_constant) uniform Scene
     vec4 misc;
     vec4 vessel;
     vec4 skyUp;      // xyz : verticale locale
-    vec4 pad0;
+    vec4 padLight;   // xyz : projecteurs du pas de tir (km, relatif caméra), w : puissance
     vec4 pad1;
     vec4 sky;        // rgb : lumière ambiante du ciel (0 dans le vide)
 } u;
@@ -78,6 +78,15 @@ void main()
     // Ciel : éclairage d'hémisphère (bleu d'en haut, reflet du sol d'en bas).
     float hemi = 0.5 + 0.5 * dot(n, normalize(u.skyUp.xyz + vec3(1e-6)));
     vec3 skyLight = u.sky.rgb * mix(vec3(0.35, 0.3, 0.22), vec3(1.0), hemi);
-    vec3 lit = baseColor * (0.06 + 0.9 * ndl + skyLight) + env + specColor * spec;
+    // Projecteurs du pas de tir (la nuit) : lumière chaude, atténuée sur ~80 m.
+    vec3 flood = vec3(0.0);
+    if (u.padLight.w > 0.0)
+    {
+        vec3 toLamp = u.padLight.xyz - v_viewPos;
+        float meters = length(toLamp) * 1000.0;
+        float fall = u.padLight.w / (1.0 + meters * meters / 6400.0);
+        flood = vec3(1.0, 0.9, 0.72) * fall * (0.35 + 0.65 * max(dot(n, normalize(toLamp)), 0.0));
+    }
+    vec3 lit = baseColor * (0.06 + 0.9 * ndl + skyLight + flood) + env + specColor * spec;
     o_color = vec4(lit, 1.0);
 }

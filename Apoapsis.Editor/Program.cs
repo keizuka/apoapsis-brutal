@@ -84,7 +84,9 @@ public static class Program
                 flightCamera.Update(renderer.Window);
 
             game.Paused = game.View == ViewMode.Vab;
+            var tUpdate = Stopwatch.GetTimestamp();
             game.Update(dt);
+            _updateMs = (Stopwatch.GetTimestamp() - tUpdate) * 1000.0 / Stopwatch.Frequency;
 
             var ut = game.System.Ut;
             var refAbs = game.System.AbsolutePosition(game.Vessel.RefBody, ut);
@@ -139,7 +141,9 @@ public static class Program
                 FlightUi.Boresight = ScreenPoint(game.Vessel.Attitude.Rotate(DVec3.UnitY), forward, up, tanFov, aspect);
             }
 
+            var t0 = Stopwatch.GetTimestamp();
             renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle, inCockpit));
+            var t1 = Stopwatch.GetTimestamp();
             EditorUi.Build(renderer, game, mapCamera, flightCamera);
 
             // Cockpit : la planche se dessine dans le contexte ImGui de la toile, avec
@@ -152,7 +156,28 @@ public static class Program
                 CockpitPanelUi.Build(game);
                 renderer.EndCanvasFrame();
             }
+            var t2 = Stopwatch.GetTimestamp();
             renderer.RenderFrame();
+            var t3 = Stopwatch.GetTimestamp();
+
+            // APOAPSIS_PROFIL=1 : temps moyens (ms) de la scène, de l'interface et du rendu, toutes les 2 s.
+            if (Profile)
+            {
+                _profile.Scene += (t1 - t0) * 1000.0 / Stopwatch.Frequency;
+                _profile.Ui += (t2 - t1) * 1000.0 / Stopwatch.Frequency;
+                _profile.Render += (t3 - t2) * 1000.0 / Stopwatch.Frequency;
+                _profile.Update += dt * 1000.0;
+                _profile.Vessel += game.SceneTimings.Vessel;
+                _profile.Physics += _updateMs;
+                _profile.Complexes += game.SceneTimings.Complexes;
+                _profile.Terrain += game.SceneTimings.Terrain;
+                if (++_profile.Frames >= 120)
+                {
+                    var n = _profile.Frames;
+                    Console.WriteLine($"[profil] image {_profile.Update / n:0.0} ms : scène {_profile.Scene / n:0.00}, interface {_profile.Ui / n:0.00}, rendu {_profile.Render / n:0.00}, physique {_profile.Physics / n:0.00} (vaisseau {_profile.Vessel / n:0.00}, complexes {_profile.Complexes / n:0.00}, terrain {_profile.Terrain / n:0.00})");
+                    _profile = default;
+                }
+            }
 
             if (capturePath is not null)
             {
@@ -204,6 +229,10 @@ public static class Program
 
         return best < 14.0 && bestNu is { } found ? orbit.NextTimeAtTrue(found, ut) : null;
     }
+
+    private static readonly bool Profile = Environment.GetEnvironmentVariable("APOAPSIS_PROFIL") == "1";
+    private static (int Frames, double Scene, double Ui, double Render, double Update, double Vessel, double Complexes, double Terrain, double Physics) _profile;
+    private static double _updateMs;
 
     private static bool _throttleWasDown;
     private static bool _throttleDrag;

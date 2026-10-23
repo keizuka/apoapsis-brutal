@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Apoapsis.Core</RootNamespace>
+    <!-- Optimisé même en Debug : la physique (contacts au sol, traînée par pièce) y est plusieurs fois plus lente sinon. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
   <ItemGroup>

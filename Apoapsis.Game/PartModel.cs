@@ -26,6 +26,29 @@ public sealed class PartModel
     public readonly List<int> Indices = [];
     public readonly List<Nozzle> Nozzles = [];
 
+    /// <summary>Copie figée en tableaux float (positions et normales xyz à la suite) pour la recopie par frame.</summary>
+    public sealed record FrozenModel(float[] Positions, float[] Normals, uint[] Colors, int[] Indices);
+
+    private FrozenModel? _frozen;
+    private int _frozenCount = -1;
+
+    public FrozenModel Frozen()
+    {
+        if (_frozen is not null && _frozenCount == Positions.Count)
+            return _frozen;
+        var n = Positions.Count;
+        var pos = new float[n * 3];
+        var nrm = new float[n * 3];
+        for (var i = 0; i < n; i++)
+        {
+            (pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) = ((float)Positions[i].X, (float)Positions[i].Y, (float)Positions[i].Z);
+            (nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]) = ((float)Normals[i].X, (float)Normals[i].Y, (float)Normals[i].Z);
+        }
+        _frozen = new FrozenModel(pos, nrm, [.. Colors], [.. Indices]);
+        _frozenCount = n;
+        return _frozen;
+    }
+
     private static readonly Dictionary<string, PartModel> Cache = [];
     private static readonly object CacheLock = new();
 
@@ -114,7 +137,7 @@ public sealed class PartModel
         return m;
     }
 
-    private static readonly (DVec3 X, DVec3 Y, DVec3 Z) Axes = (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ);
+    public static readonly (DVec3 X, DVec3 Y, DVec3 Z) Axes = (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ);
 
     private static double Bevel(Part p) => Math.Min(0.06, p.Height * 0.08);
 
@@ -514,7 +537,7 @@ public sealed class PartModel
     /// entre segments du profil, sauf <paramref name="smooth"/> (normales moyennées).
     /// <paramref name="inward"/> : normales vers l'axe (intérieur d'une tuyère).
     /// </summary>
-    private void Lathe(IReadOnlyList<(double R, double Y)> profile, uint color, int segs = 32, bool caps = false,
+    public void Lathe(IReadOnlyList<(double R, double Y)> profile, uint color, int segs = 32, bool caps = false,
         DVec3 offset = default, DQuat? rotation = null, bool inward = false, bool smooth = false)
     {
         var q = rotation ?? DQuat.Identity;
@@ -582,7 +605,7 @@ public sealed class PartModel
             Tri(hub, hub + 1 + k, hub + 2 + k);
     }
 
-    private void Disc(double y, double rInner, double rOuter, bool up, uint color, int segs = 32)
+    public void Disc(double y, double rInner, double rOuter, bool up, uint color, int segs = 32)
     {
         var normal = up ? DVec3.UnitY : -DVec3.UnitY;
         var start = Positions.Count;
@@ -600,11 +623,11 @@ public sealed class PartModel
     }
 
     /// <summary>Anneau saillant (bande cylindrique fermée) centré en y.</summary>
-    private void Band(double y, double height, double radius, uint color, DVec3 offset = default, int segs = 32) =>
+    public void Band(double y, double height, double radius, uint color, DVec3 offset = default, int segs = 32) =>
         Lathe([(radius * 0.985, y - height * 0.5), (radius, y - height * 0.3), (radius, y + height * 0.3), (radius * 0.985, y + height * 0.5)],
             color, segs: segs, offset: offset);
 
-    private void Box(DVec3 center, (DVec3 X, DVec3 Y, DVec3 Z) axes, DVec3 size, uint color)
+    public void Box(DVec3 center, (DVec3 X, DVec3 Y, DVec3 Z) axes, DVec3 size, uint color)
     {
         var (ax, ay, az) = axes;
         var hx = ax * (size.X * 0.5);

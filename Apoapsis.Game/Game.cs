@@ -79,7 +79,31 @@ public sealed partial class Game
 
         ground = HasSurface(body) ? new TerrainGround(new TerrainField(body)) : null;
         _grounds[body] = ground;
+
+        // Complexes de lancement des sites de ce corps : zones aplanies permanentes.
+        if (ground is not null)
+            foreach (var site in LaunchSite.All.Where(s => s.BodyId == body.Id))
+                _complexes.Add(new LaunchComplex(site, ground.Field));
         return ground;
+    }
+
+    private readonly List<LaunchComplex> _complexes = [];
+
+    /// <summary>Complexe de lancement d'un site (créé avec le sol de son corps).</summary>
+    public LaunchComplex? ComplexFor(LaunchSite site)
+    {
+        if (System.GetBody(site.BodyId) is { } body)
+            GroundFor(body);
+        return _complexes.FirstOrDefault(c => c.Site.Id == site.Id);
+    }
+
+    /// <summary>Nuit au point de verticale <paramref name="up"/> (0 plein jour … 1 nuit noire).</summary>
+    private double NightAt(DVec3 up, DVec3 position)
+    {
+        if (System.GetBody("sun") is not { } sun)
+            return 0.0;
+        var toSun = (System.AbsolutePosition(sun, System.Ut) - position).Normalized();
+        return Math.Clamp((0.08 - up.Dot(toSun)) / 0.2, 0.0, 1.0);
     }
 
     private static bool HasSurface(CelestialBody body) =>
@@ -433,12 +457,20 @@ public sealed partial class Game
         if (Site is { } site)
         {
             var frame = BodyFrame.At(earth, System.Ut);
-            var up = frame.ToInertial(site.BodyDirection());
-            var level = 0.0;
-            if (GroundFor(earth) is { } ground)
-                level = ground.Field.FlattenPad(site.BodyDirection(), PadRadius);
-            vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
-            vessel.Position = up * (earth.Radius + level + 0.3 + vessel.CenterOfMassLocal.Y);
+            var complex = ComplexFor(site);
+            if (craft.Editor == "hangar" && complex?.RunwayStart(vessel, frame) is { } runway)
+            {
+                // Avion : en bout de piste, nez dans l'axe, sur ses roues.
+                (vessel.Position, vessel.Attitude) = runway;
+            }
+            else
+            {
+                var up = frame.ToInertial(site.BodyDirection());
+                var level = complex?.PadLevel
+                            ?? (GroundFor(earth) is { } ground ? ground.Field.FlattenPad(site.BodyDirection(), PadRadius) : 0.0);
+                vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
+                vessel.Position = up * (earth.Radius + level + TerrainField.DeckThickness + vessel.CenterOfMassLocal.Y);
+            }
             vessel.Velocity = Vessel.SurfaceVelocity(earth, vessel.Position);
         }
         else if (LaunchBody is not null && LaunchHeight <= 0.0)
@@ -711,14 +743,41 @@ public sealed partial class Game
         {
             // Pas de point en vue de vol ; rayon négatif = l'ombre du vaisseau sur le sol.
             scene.VesselRadius = -(float)(Math.Max(Vessel.BoundingRadius, 1.0) / 1000.0);
+            var tVessel = global::System.Diagnostics.Stopwatch.GetTimestamp();
             VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
+            var tComplex = global::System.Diagnostics.Stopwatch.GetTimestamp();
+
+            // Complexes de lancement proches : pas de tir, piste, feux ; projecteurs la nuit.
+            scene.PadLightPower = 0f;
+            var refFrame = BodyFrame.At(Vessel.RefBody, ut);
+            var bodyAbs = System.AbsolutePosition(Vessel.RefBody, ut);
+            foreach (var complex in _complexes.Where(c => c.Body == Vessel.RefBody))
+            {
+                var padUp = refFrame.ToInertial(complex.PadDirection);
+                var padAbs = bodyAbs + padUp * (complex.Body.Radius + complex.PadLevel);
+                if ((padAbs - camPos).Length() > 90e3)
+                    continue;
+                var night = NightAt(padUp, padAbs);
+                complex.Append(scene, refFrame, bodyAbs, camPos, night, ut);
+                if (night > 0.0 && (padAbs - camPos).Length() < 5e3)
+                {
+                    var lamp = (complex.PadLightPosition(refFrame, bodyAbs) - camPos) * km;
+                    scene.PadLight = new System.Numerics.Vector3((float)lamp.X, (float)lamp.Y, (float)lamp.Z);
+                    scene.PadLightPower = (float)(1.6 * night);
+                }
+            }
+
             foreach (var debris in Debris.Concat(Others))
             {
                 var abs = System.AbsolutePosition(debris.RefBody, ut) + debris.Position;
                 if ((abs - camPos).Length() < 50e3)
                     VesselMesh.Append(debris, abs, camPos, scene);
             }
+            var tTerrain = global::System.Diagnostics.Stopwatch.GetTimestamp();
             BuildTerrain(camPos, ut, scene);
+            var tEnd = global::System.Diagnostics.Stopwatch.GetTimestamp();
+            var f = 1000.0 / global::System.Diagnostics.Stopwatch.Frequency;
+            SceneTimings = ((tComplex - tVessel) * f, (tTerrain - tComplex) * f, (tEnd - tTerrain) * f);
 
             // Vue intérieure : l'habitacle par-dessus le monde (vu par les hublots).
             if (cockpitView && Cockpit is { } cockpit)
@@ -775,6 +834,9 @@ public sealed partial class Game
 
         return scene;
     }
+
+    /// <summary>Durées (ms) de la dernière scène de vol : vaisseau, complexes et débris, terrain.</summary>
+    public (double Vessel, double Complexes, double Terrain) SceneTimings { get; private set; }
 
     /// <summary>Plus proche approche de la cible (vue carte), null sans cible.</summary>
     public Approach? TargetApproach { get; private set; }

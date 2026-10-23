@@ -86,8 +86,11 @@ public sealed class TerrainField
         var pads = _pads;
         foreach (var pad in pads)
         {
-            // Distance au sol ≈ corde × rayon (les pas de tir font quelques dizaines de mètres).
-            var arc = (direction - pad.Center).Length() * Radius;
+            // Rejet rapide : zone (et bande) entière plus loin que sa portée.
+            var reach = (pad.Radius + pad.HalfLength) / Radius;
+            if (direction.Dot(pad.Center) < 1.0 - 0.5 * reach * reach)
+                continue;
+            var arc = ZoneArc(direction, pad);
             if (arc >= pad.Radius)
                 continue;
             var t = Math.Clamp((arc - pad.Radius * 0.65) / (pad.Radius * 0.35), 0.0, 1.0);
@@ -181,8 +184,8 @@ public sealed class TerrainField
             return false;
         var d = p.Normalized();
         foreach (var pad in _pads)
-            if ((d - pad.Center).Length() * Radius < pad.Radius)
-                return false; // un pas de tir sur la côte n'est pas de la mer
+            if (ZoneArc(d, pad) < pad.Radius)
+                return false; // un pas de tir (ou une piste) sur la côte n'est pas de la mer
         return RawHeight(d) <= 0.0;
     }
 
@@ -229,6 +232,52 @@ public sealed class TerrainField
         return level;
     }
 
+    /// <summary>
+    /// Zone aplanie permanente d'un complexe de lancement : disque (<paramref name="halfLength"/> = 0)
+    /// ou bande de <paramref name="halfLength"/> m selon <paramref name="axis"/> (piste), raccordée
+    /// au relief sur le dernier tiers de <paramref name="radius"/>. Sur le cœur de rayon
+    /// <paramref name="deck"/>, le sol des collisions est relevé de <see cref="DeckHeight"/>
+    /// (dalle, asphalte). Recréée à chaque partie : elle n'entre pas dans <see cref="Edits"/>.
+    /// </summary>
+    public double FlattenZone(DVec3 direction, DVec3 axis, double halfLength, double radius, double deck)
+    {
+        var d = direction.Normalized();
+        var level = Height(d);
+        var tangent = halfLength > 0.0 ? (axis - d * axis.Dot(d)).Normalized() : DVec3.Zero;
+        var zone = new Crater(d, radius, Pad: true, Level: level, Axis: tangent, HalfLength: halfLength, Deck: deck, Permanent: true);
+        _pads = [.. _pads, zone];
+        _craters = [.. _craters, zone with { Center = d * (Radius + level), Radius = radius + halfLength }];
+        Revision++;
+        return level;
+    }
+
+    /// <summary>Épaisseur des dalles et pistes au-dessus du sol aplani (m).</summary>
+    public const double DeckThickness = 0.3;
+
+    /// <summary>Surélévation du sol des collisions (m) : dalle d'un pas de tir ou asphalte d'une piste.</summary>
+    public double DeckHeight(DVec3 direction)
+    {
+        foreach (var pad in _pads)
+            if (pad.Deck > 0.0 && ZoneArc(direction, pad) < pad.Deck)
+                return DeckThickness;
+        return 0.0;
+    }
+
+    /// <summary>Distance signée au sol des collisions : le relief, plus dalles et pistes.</summary>
+    public double GroundDistance(DVec3 p) => Distance(p) - DeckHeight(p / p.Length());
+
+    /// <summary>Distance au sol (m) d'une direction à une zone aplanie : disque, ou bande à bouts arrondis.</summary>
+    private double ZoneArc(DVec3 direction, Crater zone)
+    {
+        var delta = (direction - zone.Center) * Radius;
+        if (zone.HalfLength <= 0.0)
+            return delta.Length(); // corde × rayon : les zones font quelques kilomètres au plus
+        var along = delta.Dot(zone.Axis);
+        var lateral = (delta - zone.Axis * along).Length();
+        var beyond = Math.Max(Math.Abs(along) - zone.HalfLength, 0.0);
+        return Math.Sqrt(beyond * beyond + lateral * lateral);
+    }
+
     /// <summary>Retouches dans l'ordre (sauvegarde) : creusement ou pas de tir, centre (repère du corps / direction) et rayon.</summary>
     public IEnumerable<(bool Pad, DVec3 Center, double Radius)> Edits()
     {
@@ -238,7 +287,11 @@ public sealed class TerrainField
         {
             // Un pas de tir apparaît dans les deux listes : on rend sa direction.
             if (c.Pad)
-                yield return (true, pads[p++].Center, c.Radius);
+            {
+                var pad = pads[p++];
+                if (!pad.Permanent)
+                    yield return (true, pad.Center, c.Radius);
+            }
             else
                 yield return (false, c.Center, c.Radius);
         }
@@ -257,7 +310,8 @@ public sealed class TerrainField
     }
 
     /// <summary>Retouche : creusement (sphère vidée) ou pas de tir (Center = direction, Level = altitude).</summary>
-    private readonly record struct Crater(DVec3 Center, double Radius, bool Pad = false, double Level = 0.0);
+    private readonly record struct Crater(DVec3 Center, double Radius, bool Pad = false, double Level = 0.0,
+        DVec3 Axis = default, double HalfLength = 0.0, double Deck = 0.0, bool Permanent = false);
 
     private static double Signed(DVec3 p) => Noise(p) * 2.0 - 1.0;
 
