@@ -199,6 +199,28 @@ public sealed class PartCatalog
                     Crossfeed = Bool(m, "crossfeed", false),
                 };
             }
+            case "cockpit":
+            {
+                var c = new CockpitModule
+                {
+                    Seats = (int)Num(m, "seats", 3),
+                    TopWindow = Num(m, "top_window", 0.22),
+                };
+                if (Vec(m, "eye") is { } eye)
+                    c.Eye = eye;
+                if (Vec(m, "look") is { } look)
+                    c.Look = look.Normalized();
+                if (Vec(m, "up") is { } up)
+                    c.Up = up.Normalized();
+                if (m.TryGetProperty("windows", out var windows) && windows.ValueKind == JsonValueKind.Array)
+                {
+                    c.Windows = windows.EnumerateArray()
+                        .Where(w => w.ValueKind == JsonValueKind.Array && w.GetArrayLength() >= 4)
+                        .Select(w => (w[0].GetDouble(), w[1].GetDouble(), (int)w[2].GetDouble(), (int)w[3].GetDouble()))
+                        .ToArray();
+                }
+                return c;
+            }
             case "docking_port":
             {
                 return new DockingPortModule
@@ -225,6 +247,11 @@ public sealed class PartCatalog
                 return null;
         }
     }
+
+    internal static DVec3? Vec(JsonElement r, string key) =>
+        r.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Array && v.GetArrayLength() >= 3
+            ? new DVec3(v[0].GetDouble(), v[1].GetDouble(), v[2].GetDouble())
+            : null;
 
     internal static string Str(JsonElement r, string key, string fallback) =>
         r.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? fallback : fallback;

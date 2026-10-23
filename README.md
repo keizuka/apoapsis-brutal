@@ -59,7 +59,11 @@ Le projet Godot d'origine reste la référence pour la logique du jeu :
   boîtes), contacts dans les deux sens, réaction transmise aux vaisseaux sur
   rails, pièces cassées au-delà de leur tolérance.
 
-Reste à faire : cockpit IVA en 3D.
+- **Étape 10 (faite)** — cockpit IVA en 3D (touche `C`) : habitacle construit
+  comme dans le jeu Godot (coque conique percée de hublots, couchettes, planche,
+  console et manette), planche de bord vivante — trois MFD, boule de navigation,
+  cadrans, interrupteurs, voyants — rendue par un second contexte ImGui dans une
+  texture, cliquable à la souris ; tête au clic droit, zoom à la molette.
 
 ## Organisation
 
@@ -141,7 +145,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `T` | SAS (stabilité) |
 | `R` | RCS |
 | `1`–`7` | mode SAS |
-| `C` | vue cockpit / poursuite |
+| `C` | vue cockpit (IVA) / poursuite |
 | `V` | recale la caméra |
 | `M` | carte orbitale |
 | `B` | atelier (VAB) |
@@ -150,7 +154,9 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `F1` | panneau de débogage |
 | `F2` | MFD : 0, 1 ou 2 écrans (un s'allume en vue cockpit) |
 
-Clic droit + glisser = orbite caméra, molette = zoom. En mode carte, `Z` / `X`
+Clic droit + glisser = orbite caméra (en cockpit : tourner la tête), molette =
+zoom (distance de poursuite ; en cockpit, champ de vue de 90° à 20°). Les
+panneaux du HUD laissent passer la souris. En mode carte, `Z` / `X`
 changent aussi l'accélération du temps (rails ×1 → ×1 000 000).
 
 ## Terrain
@@ -250,6 +256,24 @@ tolérance d'impact, la pièce est détruite.
 Pour s'entraîner : `APOAPSIS_VAISSEAU=mistral_amarrage APOAPSIS_STATION=60`, ou
 le bouton STATION de la page AMR.
 
+## Cockpit IVA
+
+`CockpitInterior` reprend `cockpit_builder.gd` pour toute pièce à module
+`cockpit` (capsule Mistral, cabine Séléné, cockpits d'avion) : coque intérieure
+de 72 × 20 facettes percée de hublots avec embrasures, plancher, plafond percé,
+couchettes, planche de bord à 0,72 m de l'œil, console avec la manette des gaz
+qui suit la poussée, lampes de cabine. Le maillage est dessiné en dernier, la
+profondeur effacée, avec un plan proche à 2 cm : le monde (Terre, station, ses
+propres pièces) ne se voit qu'à travers les hublots.
+
+La planche est une toile de 1 792 × 1 184 px (1 600 px/m) dessinée par
+`CockpitPanelUi` dans un **second contexte ImGui** dont le backend Vulkan
+officiel rend dans une image hors écran, plaquée ensuite sur la planche. Le
+curseur est projeté sur la planche (rayon caméra → plan) et sert de souris à ce
+contexte : les onglets et boutons des MFD, les interrupteurs SAS/RCS et le bouton
+d'étage se cliquent directement. Une fenêtre du contexte principal placée hors
+écran ne marche pas : ImGui découpe toute fenêtre racine au viewport.
+
 ## Variables d'environnement (mise au point)
 
 | Variable | Effet |
@@ -259,5 +283,6 @@ le bouton STATION de la page AMR.
 | `APOAPSIS_MFD=VOL,ORB` | ouvre les deux MFD au lancement sur ces pages |
 | `APOAPSIS_VAISSEAU=mistral_amarrage` | autre plan au départ (identifiant du catalogue) |
 | `APOAPSIS_STATION=150` | station Héliade à 150 m devant, ciblée (rendez-vous) |
+| `APOAPSIS_COCKPIT=1` | démarre en vue intérieure (cockpit IVA) |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

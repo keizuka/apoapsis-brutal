@@ -20,6 +20,13 @@ public sealed class FlightCamera
     /// <summary>Élévation (rad, positif = au-dessus).</summary>
     public float Pitch = 0.22f;
 
+    /// <summary>Tête du pilote en vue intérieure (rad) : lacet et tangage autour du regard au repos.</summary>
+    public double HeadYaw;
+    public double HeadPitch;
+
+    /// <summary>Champ de vue en cockpit (degrés) : la molette zoome de 90° à 20°.</summary>
+    public double CockpitFov = 75.0;
+
     private double _lastX, _lastY;
     private bool _dragging;
 
@@ -28,6 +35,8 @@ public sealed class FlightCamera
     public void Reset()
     {
         Cockpit = false;
+        HeadYaw = HeadPitch = 0.0;
+        CockpitFov = 75.0;
         Distance = 45.0;
         Yaw = 0.35f;
         Pitch = 0.22f;
@@ -49,11 +58,22 @@ public sealed class FlightCamera
             Yaw -= (float)(x - _lastX) * 0.006f;
             Pitch = Math.Clamp(Pitch + (float)(y - _lastY) * 0.006f, -1.35f, 1.35f);
         }
+        else if (_dragging)
+        {
+            // Dans le cockpit, le clic droit tourne la tête.
+            HeadYaw = Math.Clamp(HeadYaw - (x - _lastX) * 0.004, -2.6, 2.6);
+            HeadPitch = Math.Clamp(HeadPitch - (y - _lastY) * 0.004, -1.4, 1.4);
+        }
         _lastX = x;
         _lastY = y;
 
         if (io.MouseWheel != 0f && !io.WantCaptureMouse)
-            Distance = Math.Clamp(Distance * Math.Pow(1.2, -io.MouseWheel), 8.0, 2000.0);
+        {
+            if (Cockpit)
+                CockpitFov = Math.Clamp(CockpitFov * Math.Pow(1.12, -io.MouseWheel), 20.0, 90.0);
+            else
+                Distance = Math.Clamp(Distance * Math.Pow(1.2, -io.MouseWheel), 8.0, 2000.0);
+        }
     }
 
     /// <summary>

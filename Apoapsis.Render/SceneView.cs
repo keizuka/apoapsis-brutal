@@ -52,6 +52,21 @@ public struct MeshVertex
 }
 
 /// <summary>
+/// Sommet de l'intérieur du cockpit — stride 36 : position en mètres relative à
+/// la caméra (repère inertiel), normale, UV de la toile de la planche de bord
+/// (U &lt; 0 : pas de texture), couleur RGBA8 (alpha 0 = émissif).
+/// </summary>
+public struct CockpitVertex
+{
+    public float X, Y, Z;
+    public float Nx, Ny, Nz;
+    public float U, V;
+    public uint Color; // offset 32
+
+    public const int Stride = 36;
+}
+
+/// <summary>
 /// Sommet de terrain voxel — stride 16 : position en float (mètres, repère du
 /// corps, relative au centre du tronçon), normale en trois SNORM8 et un octet de
 /// matière (0 roche, 1 eau), déballés en vec4 par le format R8G8B8A8SNorm.
@@ -202,6 +217,26 @@ public sealed class SceneView
     public uint[] MeshIndices = [];
     public int MeshIndexCount;
 
+    // — Cockpit (IVA) : intérieur dessiné en dernier, plan proche à 2 cm —
+    public const int MaxCockpitVertices = 32768;
+    public const int MaxCockpitIndices = 98304;
+
+    /// <summary>Toile de la planche de bord (pixels) : 1 600 px/m sur 1,12 × 0,74 m.</summary>
+    public const int CanvasWidth = 1792;
+    public const int CanvasHeight = 1184;
+
+    public CockpitVertex[] CockpitVertices = [];
+    public int CockpitVertexCount;
+    public uint[] CockpitIndices = [];
+    public int CockpitIndexCount;
+
+    /// <summary>
+    /// Coin haut-gauche (coordonnées ImGui) de la fenêtre hors écran qui dessine la
+    /// toile ; le renderer rejoue les commandes ImGui de cette zone dans la texture.
+    /// Null : pas de cockpit cette frame.
+    /// </summary>
+    public (float X, float Y)? CanvasOrigin;
+
     // — Terrain voxel : tronçons persistants côté GPU, dessinés par référence —
     public List<TerrainChunkUpload> TerrainUploads { get; } = [];
     public List<int> TerrainFrees { get; } = [];
@@ -240,6 +275,9 @@ public sealed class SceneView
         LineVertexCount = 0;
         MeshVertexCount = 0;
         MeshIndexCount = 0;
+        CockpitVertexCount = 0;
+        CockpitIndexCount = 0;
+        CanvasOrigin = null;
         TerrainDraws.Clear();
         VesselRadius = 0f;
     }

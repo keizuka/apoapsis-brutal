@@ -89,13 +89,20 @@ public unsafe sealed partial class Renderer
                     DescriptorCount = 1,
                     StageFlags = VkShaderStageFlags.FragmentBit,
                 },
+                new VkDescriptorSetLayoutBinding
+                {
+                    Binding = 2, // toile de la planche de bord du cockpit
+                    DescriptorType = VkDescriptorType.CombinedImageSampler,
+                    DescriptorCount = 1,
+                    StageFlags = VkShaderStageFlags.FragmentBit,
+                },
             ],
         }, null);
 
         _texturePool = _device.CreateDescriptorPool(new DescriptorPoolEx.CreateInfo
         {
             MaxSets = 1,
-            PoolSizes = [new VkDescriptorPoolSize { Type = VkDescriptorType.CombinedImageSampler, DescriptorCount = 2 }],
+            PoolSizes = [new VkDescriptorPoolSize { Type = VkDescriptorType.CombinedImageSampler, DescriptorCount = 3 }],
         }, null);
         _textureSet = _device.AllocateDescriptorSet(_texturePool, _textureSetLayout);
 
@@ -120,6 +127,7 @@ public unsafe sealed partial class Renderer
         var gray = new PlanetImage { Width = 1, Height = 1, Rgba = [115, 115, 115, 255] };
         _planetTexture = CreateTexture([gray], VkImageViewType._2DArray);
         _surfaceTexture = CreateTexture([gray], VkImageViewType._2D);
+        CreateCanvas();
         WriteTextureDescriptors();
     }
 
@@ -132,6 +140,7 @@ public unsafe sealed partial class Renderer
 
         DestroyTexture(ref _planetTexture);
         DestroyTexture(ref _surfaceTexture);
+        DestroyCanvas();
         _device.DestroySampler(_sampler, null);
         _texturePool.Dispose();
         _textureSetLayout.Dispose();
@@ -299,6 +308,12 @@ public unsafe sealed partial class Renderer
             ImageView = _surfaceTexture.View,
             ImageLayout = VkImageLayout.ShaderReadOnlyOptimal,
         };
+        var canvas = new VkDescriptorImageInfo
+        {
+            Sampler = _sampler,
+            ImageView = _canvasView,
+            ImageLayout = VkImageLayout.ShaderReadOnlyOptimal,
+        };
         _device.UpdateDescriptorSets(
         [
             new VkWriteDescriptorSet
@@ -316,6 +331,14 @@ public unsafe sealed partial class Renderer
                 DescriptorCount = 1,
                 DescriptorType = VkDescriptorType.CombinedImageSampler,
                 ImageInfo = &surface,
+            },
+            new VkWriteDescriptorSet
+            {
+                DstSet = _textureSet,
+                DstBinding = 2,
+                DescriptorCount = 1,
+                DescriptorType = VkDescriptorType.CombinedImageSampler,
+                ImageInfo = &canvas,
             },
         ], []);
     }

@@ -82,7 +82,7 @@ public sealed partial class Vessel
         var atmosphere = RefBody.Atmosphere;
         var u0 = Velocity - SurfaceVelocity(RefBody, Position);
         AirSpeed = u0.Length();
-        Mach = atmosphere is null ? 0.0 : AirSpeed / atmosphere.SpeedOfSound;
+        Mach = atmosphere is null || Density <= 0.0 ? 0.0 : AirSpeed / atmosphere.SpeedOfSound; // pas de Mach dans le vide
         DynamicPressure = 0.5 * Density * AirSpeed * AirSpeed;
         DragForce = 0.0;
         if (Density <= 0.0 || AirSpeed < 0.01)

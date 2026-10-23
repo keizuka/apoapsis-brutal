@@ -34,7 +34,8 @@ public static class MfdUi
     private static readonly ImColor8 Frame = new(30, 90, 55, 255);
 
     private static readonly string[] Pages = ["VOL", "ORB", "SYS", "PIL", "AMR", "MAN", "TRF"];
-    private static readonly int[] Page = [0, 1];
+    // Écrans 0-1 : fenêtres flottantes ; 2-4 : planche du cockpit (SYS, VOL, PIL comme le jeu Godot).
+    private static readonly int[] Page = [0, 1, 2, 0, 3];
 
     // État propre aux pages.
     private static bool _stageArmed;
@@ -105,6 +106,21 @@ public static class MfdUi
             ImGui.PopStyleColor(2);
         }
     }
+
+    /// <summary>
+    /// Dessine l'écran <paramref name="screen"/> (onglets puis page) au point
+    /// <paramref name="origin"/> de la fenêtre courante : sert à la planche du cockpit.
+    /// </summary>
+    public static void DrawPanelScreen(Apoapsis.Game.Game game, int screen, float2 origin)
+    {
+        ImGui.SetCursorScreenPos(origin);
+        Tabs(screen);
+        ImGui.SetCursorScreenPos(origin + new float2(0f, 36f));
+        Screen(game, screen);
+    }
+
+    /// <summary>Hauteur d'un écran avec ses onglets (pixels).</summary>
+    public const float PanelScreenHeight = Height + 36f;
 
     private static void Screen(Apoapsis.Game.Game game, int screen)
     {

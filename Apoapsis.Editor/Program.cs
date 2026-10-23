@@ -4,6 +4,7 @@ using Apoapsis.Game;
 using Apoapsis.Render;
 using Brutal.GlfwApi;
 using Brutal.ImGuiApi;
+using Brutal.Numerics;
 
 namespace Apoapsis.Editor;
 
@@ -15,6 +16,7 @@ public static class Program
 {
     private const float FovDeg = 60f;
 
+
     private static readonly HashSet<int> Down = [];
 
     public static void Main()
@@ -23,6 +25,16 @@ public static class Program
         var game = new Apoapsis.Game.Game();
         var mapCamera = new MapCamera();
         var flightCamera = new FlightCamera();
+        // APOAPSIS_COCKPIT=1 : démarre en vue intérieure (mise au point).
+        flightCamera.Cockpit = Environment.GetEnvironmentVariable("APOAPSIS_COCKPIT") == "1";
+        // APOAPSIS_TETE=lacet,tangage (degrés) : tête tournée au départ.
+        if (Environment.GetEnvironmentVariable("APOAPSIS_TETE")?.Split(',') is [var yawText, var pitchText]
+            && double.TryParse(yawText, System.Globalization.CultureInfo.InvariantCulture, out var yawDeg)
+            && double.TryParse(pitchText, System.Globalization.CultureInfo.InvariantCulture, out var pitchDeg))
+        {
+            flightCamera.HeadYaw = yawDeg * Math.PI / 180.0;
+            flightCamera.HeadPitch = pitchDeg * Math.PI / 180.0;
+        }
 
         var last = Stopwatch.GetTimestamp();
 
@@ -62,6 +74,12 @@ public static class Program
                 mapCamera.GetBasis(game.Vessel.RelativePosition(ut), out var camRel, out forward, out up);
                 camPos = refAbs + camRel;
             }
+            else if (flightCamera.Cockpit && game.View == ViewMode.Flight && game.Cockpit is { } cockpit)
+            {
+                // Vue intérieure : œil du pilote, tête tournée au clic droit.
+                cockpit.CameraBasis(game.Vessel, game.VesselPosition(), flightCamera.HeadYaw, flightCamera.HeadPitch,
+                    out camPos, out forward, out up);
+            }
             else
             {
                 // Près du sol (altitude radar < 20 km), caméra calée sur l'horizon.
@@ -79,12 +97,24 @@ public static class Program
                 }
             }
 
-            var tanFov = (float)Math.Tan(FovDeg * Math.PI / 360.0);
+            var inCockpit = flightCamera.Cockpit && game.View == ViewMode.Flight && game.Cockpit is not null;
+            var tanFov = (float)Math.Tan((inCockpit ? flightCamera.CockpitFov : FovDeg) * Math.PI / 360.0);
             var aspect = (float)renderer.Width / renderer.Height;
             var pixelAngle = 2f * tanFov / renderer.Height;
 
-            renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle));
+            renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle, inCockpit));
             EditorUi.Build(renderer, game, mapCamera, flightCamera);
+
+            // Cockpit : la planche se dessine dans le contexte ImGui de la toile, avec
+            // pour souris le curseur projeté sur la planche 3D.
+            if (inCockpit && game.Cockpit is { } panel)
+            {
+                renderer.BeginCanvasFrame(PanelCursor(renderer, game, panel, camPos, forward, up, tanFov, aspect),
+                    Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS,
+                    (float)dt);
+                CockpitPanelUi.Build(game);
+                renderer.EndCanvasFrame();
+            }
             renderer.RenderFrame();
 
             if (capturePath is not null)
@@ -98,6 +128,25 @@ public static class Program
             // Contrat « life-span of one frame » des ImString interpolés.
             ImString.SharedStorage.Reset();
         }
+    }
+
+    /// <summary>Pixel de la toile sous le curseur (rayon caméra → planche), null hors planche.</summary>
+    private static float2? PanelCursor(Renderer renderer, Apoapsis.Game.Game game, CockpitInterior cockpit,
+        DVec3 camPos, DVec3 forward, DVec3 up, double tanFov, double aspect)
+    {
+        Glfw.PInvoke.GetCursorPos(renderer.Window, out var mx, out var my);
+        var display = ImGui.GetIO().DisplaySize;
+        if (display.X <= 0f || display.Y <= 0f)
+            return null;
+
+        var nx = 2.0 * mx / display.X - 1.0;
+        var ny = 2.0 * my / display.Y - 1.0;
+        var right = forward.Cross(up).Normalized();
+        var camUp = right.Cross(forward);
+        var ray = (forward + right * (nx * tanFov * aspect) - camUp * (ny * tanFov)).Normalized();
+        return cockpit.PanelPixel(game.Vessel, game.VesselPosition(), camPos, ray) is { } pixel
+            ? new float2(pixel.X, pixel.Y)
+            : null;
     }
 
     // ------------------------------------------------------------------ entrées
@@ -172,11 +221,7 @@ public static class Program
         if (Edge(window, Glfw.Constants.GLFW_KEY_R))
             v.RcsOn = !v.RcsOn;
         if (Edge(window, Glfw.Constants.GLFW_KEY_C))
-        {
             flightCamera.ToggleCockpit();
-            if (flightCamera.Cockpit)
-                MfdUi.Open = true; // dans le cockpit, les écrans s'allument
-        }
         if (Edge(window, Glfw.Constants.GLFW_KEY_V))
             flightCamera.Reset();
 

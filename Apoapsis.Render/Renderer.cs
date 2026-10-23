@@ -138,6 +138,7 @@ public unsafe sealed partial class Renderer : IDisposable
         CreatePipelines();
         CreateLineBuffers();
         CreateImGui();
+        CreateCanvasUi();
     }
 
     public void Dispose()
@@ -149,6 +150,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.WaitIdle();
 
         // ImGui d'abord : ses backends tiennent une référence à la file et au render pass.
+        DestroyCanvasUi();
         _vulkanBackend?.Dispose();
         _glfwBackend?.Dispose();
         ImGui.DestroyContext(_imguiContext);
@@ -204,11 +206,17 @@ public unsafe sealed partial class Renderer : IDisposable
     /// </summary>
     public void SetScene(SceneView? scene) => _scene = scene;
 
-    /// <summary>Passe UI : NewFrame des deux backends officiels puis ImGui.NewFrame.</summary>
-    public void BeginUiFrame()
+    /// <summary>
+    /// Passe UI : NewFrame des deux backends officiels puis ImGui.NewFrame.
+    /// <paramref name="mouseOverride"/> remplace la position de la souris vue par
+    /// ImGui (curseur projeté sur la planche du cockpit → coordonnées de la toile).
+    /// </summary>
+    public void BeginUiFrame(float2? mouseOverride = null)
     {
         _glfwBackend!.NewFrame();
         _vulkanBackend!.NewFrame();
+        if (mouseOverride is { } mouse)
+            ImGui.GetIO().AddMousePosEvent(mouse.X, mouse.Y);
         ImGui.NewFrame();
     }
 
@@ -249,6 +257,9 @@ public unsafe sealed partial class Renderer : IDisposable
         cb.Reset();
         cb.Begin(new VkCommandBufferBeginInfo { Flags = VkCommandBufferUsageFlags.OneTimeSubmitBit });
 
+        // Toile du cockpit d'abord (hors écran) : les écrans de la planche de bord.
+        RenderCanvas(cb);
+
         VkClearValue* clears = stackalloc VkClearValue[2];
         clears[0].Color = new VkClearColorValue { Float32 = new float4(0.015f, 0.015f, 0.04f, 1f) };
         clears[1].DepthStencil = new VkClearDepthStencilValue { Depth = 0f, Stencil = 0 }; // profondeur inversée : 0 = infini
@@ -268,6 +279,7 @@ public unsafe sealed partial class Renderer : IDisposable
         RecordScene(cb, slot);
         RecordTerrain(cb);
         RecordMesh(cb, slot);
+        RecordCockpit(cb, slot);
         RecordOrbitLines(cb, slot);
 
         // ImGui se dessine en dernier dans le render pass : il repasse pipeline,
@@ -727,9 +739,9 @@ public unsafe sealed partial class Renderer : IDisposable
 
         // La taille du swapchain est figée dans le backend ImGui dès la 2ᵉ frame :
         // si le nombre d'images a changé, on reconstruit le backend.
-        if (_swapImages.Length != _backendImageCount)
+        if (BackendImageCount != _backendImageCount)
         {
-            _backendImageCount = _swapImages.Length;
+            _backendImageCount = BackendImageCount;
             RecreateImGuiBackend();
         }
     }
@@ -789,6 +801,7 @@ public unsafe sealed partial class Renderer : IDisposable
         CreateLinesPipeline();
         CreateTerrainPipeline();
         CreateMeshPipeline();
+        CreateCockpitPipeline();
     }
 
     private void DestroyPipelines()
@@ -797,6 +810,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.DestroyPipeline(_linesPipeline, null);
         _device.DestroyPipeline(_terrainPipeline, null);
         _device.DestroyPipeline(_meshPipeline, null);
+        _device.DestroyPipeline(_cockpitPipeline, null);
     }
 
     private void CreateScenePipeline()
@@ -1252,14 +1266,23 @@ public unsafe sealed partial class Renderer : IDisposable
 
         var io = ImGui.GetIO();
         io.ConfigFlags |= ImGuiConfigFlags.DockingEnable;
+        // Clic et position (éventuellement redirigée vers la toile du cockpit) traités ensemble.
+        io.ConfigInputTrickleEventQueue = false;
         ImGui.StyleColorsDark();
 
         // Ordre imposé par les backends : plateforme d'abord (elle enregistre le
         // hook de surface Vulkan utilisé par le backend de rendu).
         _glfwBackend = new GlfwBackend(_window, GlfwBackend.ClientApi.Vulkan);
-        _backendImageCount = _swapImages.Length;
+        _backendImageCount = BackendImageCount;
         CreateImGuiRendererBackend();
     }
+
+    /// <summary>
+    /// Jeux de tampons du backend ImGui : il est appelé deux fois par frame (toile
+    /// du cockpit puis écran) et change de jeu à chaque appel ; avec deux frames en
+    /// vol, il en faut au moins quatre pour ne jamais réécrire un tampon lu par le GPU.
+    /// </summary>
+    private int BackendImageCount => Math.Max(_swapImages.Length, 2 * FramesInFlight);
 
     private void CreateImGuiRendererBackend()
     {

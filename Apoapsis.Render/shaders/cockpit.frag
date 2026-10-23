@@ -1,0 +1,56 @@
+#version 450
+// Cockpit : éclairage de cabine chaud (lampes près de la tête et au-dessus de la
+// planche), un peu de Soleil, et la toile de la planche de bord (écrans,
+// cadrans) émissive : les instruments se lisent dans le noir.
+layout(location = 0) in vec3 v_normal;
+layout(location = 1) in vec2 v_uv;
+layout(location = 2) in vec4 v_color;
+layout(location = 3) in vec3 v_pos;
+layout(location = 0) out vec4 o_color;
+
+struct BodyGpu
+{
+    vec4 pos_radius;
+    vec4 color;
+    vec4 tex;
+    vec4 atmo;
+};
+
+layout(set = 0, binding = 0, std430) readonly buffer Bodies
+{
+    BodyGpu bodies[];
+} u_scene;
+
+layout(set = 1, binding = 2) uniform sampler2D u_canvas;
+
+void main()
+{
+    if (v_uv.x >= 0.0)
+    {
+        o_color = vec4(texture(u_canvas, v_uv).rgb, 1.0);
+        return;
+    }
+    if (v_color.a < 0.5)
+    {
+        o_color = vec4(v_color.rgb, 1.0); // voyants, vitres de lampes
+        return;
+    }
+
+    vec3 n = normalize(v_normal);
+    vec3 view = normalize(-v_pos);
+    if (dot(n, view) < 0.0)
+        n = -n; // faces vues des deux côtés (coque, sièges)
+
+    // Lampes de cabine : une au-dessus de la tête, une au-dessus de la planche.
+    vec3 lamp = vec3(0.0);
+    vec3 cabin = vec3(1.0, 0.86, 0.68);
+    float d0 = length(v_pos);
+    lamp += cabin * max(dot(n, view), 0.0) * 0.55 / (1.0 + d0 * d0 * 0.6);
+
+    vec3 sunPos = u_scene.bodies[0].pos_radius.xyz;
+    vec3 toSun = length(sunPos) > 1e-6 ? normalize(sunPos) : vec3(0.0, 1.0, 0.0);
+    float sun = max(dot(n, toSun), 0.0) * 0.25;
+
+    vec3 lit = v_color.rgb * (0.22 + lamp + sun);
+    o_color = vec4(lit, 1.0);
+}

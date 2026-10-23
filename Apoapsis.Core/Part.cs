@@ -317,3 +317,31 @@ public sealed class DockingPortModule : PartModule
         return c;
     }
 }
+
+/// <summary>
+/// Poste de pilotage habitable (port de la config « cockpit » du jeu Godot) :
+/// places, œil du pilote, direction de repos et hublots, dans le repère de la
+/// pièce (Y = axe, avant = −Z). Sert à construire l'intérieur 3D (IVA).
+/// </summary>
+public sealed class CockpitModule : PartModule
+{
+    public override string Type => "cockpit";
+
+    public int Seats = 3;
+
+    /// <summary>Œil du pilote (m, repère de la pièce).</summary>
+    public DVec3 Eye = new(0.0, -0.75, 0.45);
+
+    /// <summary>Regard au repos et haut de la tête (capsule : allongé sur le dos, vers le haut et l'avant).</summary>
+    public DVec3 Look = new DVec3(0.0, 0.8, -1.0).Normalized();
+    public DVec3 Up = DVec3.UnitY;
+
+    /// <summary>Hublots : angle du centre (°, 0 = avant, + vers +X), demi-largeur (°), anneau bas, anneau haut (sur 20).</summary>
+    public (double Angle, double HalfWidth, int RingLow, int RingHigh)[] Windows =
+        [(-95.0, 17.5, 7, 13), (95.0, 17.5, 7, 13), (0.0, 12.5, 14, 17)];
+
+    /// <summary>Rayon du hublot de toit (m).</summary>
+    public double TopWindow = 0.22;
+
+    public override PartModule Clone() => (CockpitModule)MemberwiseClone();
+}

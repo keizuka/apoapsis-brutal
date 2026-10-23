@@ -12,9 +12,11 @@ public static class FlightUi
 {
     private const double G0 = 9.80665;
 
+    // Affichages purs : NoInputs laisse passer la souris (molette, glisser) vers la caméra.
     private static readonly ImGuiWindowFlags Overlay =
         ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
-        ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoCollapse;
+        ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoCollapse |
+        ImGuiWindowFlags.NoInputs;
 
     private static double _statsAt = double.NaN;
     private static int _statsStage = -2;
@@ -34,10 +36,32 @@ public static class FlightUi
         var v = game.Vessel;
         var display = ImGui.GetIO().DisplaySize;
 
+        // En cockpit, la planche montre tout : un bandeau compact suffit (comme le jeu Godot).
+        if (camera.Cockpit && game.Cockpit is not null)
+        {
+            BuildCockpitStrip(game, display);
+            BuildLog(game, display);
+            return;
+        }
+
         BuildOrbitPanel(v, game);
         BuildSystemsPanel(game, v);
         BuildAttitude(v, display);
         BuildLog(game, display);
+    }
+
+    /// <summary>Bandeau de vol en vue intérieure : altitude, vitesse, gaz, g.</summary>
+    private static void BuildCockpitStrip(Apoapsis.Game.Game game, float2 display)
+    {
+        var v = game.Vessel;
+        var surface = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);
+        var radar = game.RadarAltitude;
+        ImGui.SetNextWindowPos(new float2(display.X * 0.5f, display.Y - 12f), ImGuiCond.Always, new float2(0.5f, 1f));
+        if (ImGui.Begin("##bandeau"u8, Overlay | ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            ImGui.Text($"ALT {Dist(v.AltitudeM)}   {(radar < 50_000.0 ? $"SOL {Dist(radar)}   " : "")}VIT {v.Velocity.Length():0} m/s (sol {surface.Length():0})   GAZ {v.Throttle * 100.0:0} %   {v.ProperAcceleration.Length() / 9.80665:0.0} g   [C] sortir  [clic droit] regarder");
+        }
+        ImGui.End();
     }
 
     // ---------------------------------------------------------------- orbital
@@ -212,7 +236,7 @@ public static class FlightUi
         ImGui.End();
     }
 
-    private static void DrawAttitude(Vessel v, float2 origin, float size)
+    internal static void DrawAttitude(Vessel v, float2 origin, float size)
     {
         var dl = ImGui.GetWindowDrawList();
         var c = new float2(origin.X + size * 0.5f, origin.Y + size * 0.5f - 8f);

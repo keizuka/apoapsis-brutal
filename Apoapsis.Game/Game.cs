@@ -88,6 +88,28 @@ public sealed class Game
     /// <summary>UT du premier allumage (chrono de mission, MET), −1 avant.</summary>
     public double MissionStart { get; private set; } = -1.0;
 
+    private CockpitInterior? _cockpit;
+
+    /// <summary>
+    /// Intérieur du poste de pilotage du vaisseau actif (le plus haut des postes
+    /// habitables), reconstruit si la pièce change ; null sans cockpit.
+    /// </summary>
+    public CockpitInterior? Cockpit
+    {
+        get
+        {
+            var part = Vessel.Parts
+                .Where(p => p.Module<CockpitModule>() is not null)
+                .OrderByDescending(p => p.Position.Y)
+                .FirstOrDefault();
+            if (part is null)
+                return _cockpit = null;
+            if (_cockpit?.Part != part)
+                _cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+            return _cockpit;
+        }
+    }
+
     /// <summary>Nœuds de manœuvre (page MAN).</summary>
     public ManeuverPlanner Maneuvers { get; } = new();
 
@@ -511,13 +533,15 @@ public sealed class Game
     /// Remplit la vue de scène : corps, lignes d'orbite, vaisseau et — en vue vol
     /// — le maillage des pièces en mètres relatifs à la caméra.
     /// </summary>
-    public SceneView BuildScene(DVec3 camPos, DVec3 camForward, DVec3 camUp, float tanFov, float aspect, float pixelAngle)
+    public SceneView BuildScene(DVec3 camPos, DVec3 camForward, DVec3 camUp, float tanFov, float aspect, float pixelAngle, bool cockpitView = false)
     {
         var scene = _scene;
         if (!_arraysReady)
         {
             scene.Bodies = new SceneBody[SceneView.MaxBodies];
             scene.Lines = new LineVertex[SceneView.MaxLineVertices];
+            scene.CockpitVertices = new CockpitVertex[SceneView.MaxCockpitVertices];
+            scene.CockpitIndices = new uint[SceneView.MaxCockpitIndices];
             scene.MeshVertices = new MeshVertex[SceneView.MaxMeshVertices];
             scene.MeshIndices = new uint[SceneView.MaxMeshIndices];
             _arraysReady = true;
@@ -577,6 +601,10 @@ public sealed class Game
                     VesselMesh.Append(debris, abs, camPos, scene);
             }
             BuildTerrain(camPos, ut, scene);
+
+            // Vue intérieure : l'habitacle par-dessus le monde (vu par les hublots).
+            if (cockpitView && Cockpit is { } cockpit)
+                cockpit.Fill(scene, Vessel, VesselPosition(), camPos);
         }
 
         // — Lignes d'orbite (vue carte seulement, comme KSP) : corps autour de leur parent, puis vaisseau —
