@@ -1,0 +1,277 @@
+namespace Apoapsis.Core;
+
+/// <summary>
+/// Vol atmosphérique (port de <c>part.gd</c> et <c>vessel.gd</c>) :
+///
+/// - traînée par pièce, axiale (Cd nez ou culot, sauf face couverte par une
+///   pièce voisine) et latérale, avec le facteur transsonique ; sur un corps
+///   émoussé (bouclier), la pression suit le vent et passe par le centre de
+///   courbure, loin derrière la face : c'est ce qui rend la capsule stable (le
+///   jeu Godot l'appliquait le long de l'axe, sans couple) ;
+/// - échauffement de Sutton-Graves q = k √(ρ/rₙ) v³ sur la face exposée et un peu
+///   sur le flanc, refroidissement radiatif, sillage protégé derrière une face
+///   plus large (bouclier) ; un bouclier ablatif absorbe le flux ;
+/// - une pièce trop chaude est détruite et ses sous-ensembles deviennent des débris.
+///
+/// L'air tourne avec le corps : le vent relatif se mesure contre ω × r.
+/// </summary>
+public sealed partial class Vessel
+{
+    private const double Sigma = 5.670e-8;
+    private const double HeatCapacity = 800.0; // J/(kg·K)
+    private const double Emissivity = 0.8;
+    private const double SpaceTemperature = 250.0;
+
+    private readonly HashSet<Part> _shadowed = [];
+    private readonly List<(Part Part, string Cause)> _toDestroy = [];
+
+    /// <summary>Vitesse par rapport à l'air (m/s).</summary>
+    public double AirSpeed { get; private set; }
+
+    /// <summary>Nombre de Mach.</summary>
+    public double Mach { get; private set; }
+
+    /// <summary>Pression dynamique ½ρv² (Pa).</summary>
+    public double DynamicPressure { get; private set; }
+
+    /// <summary>Force de traînée totale (N).</summary>
+    public double DragForce { get; private set; }
+
+    /// <summary>Pièce la plus proche de sa température limite (rapport T / Tmax).</summary>
+    public double HottestRatio { get; private set; }
+
+    /// <summary>Messages de vol récents (pièces détruites…), à afficher puis vider.</summary>
+    public List<string> Events { get; } = [];
+
+    /// <summary>Débris créés par la destruction de pièces, que le jeu récupère.</summary>
+    public List<Vessel> NewDebris { get; } = [];
+
+    /// <summary>Faces couvertes : deux nœuds de pile confondus (pas de traînée frontale entre eux).</summary>
+    private void ComputeCovered()
+    {
+        foreach (var p in Parts)
+            p.TopCovered = p.BottomCovered = false;
+
+        foreach (var p in Parts)
+        {
+            if (p.Radial)
+                continue;
+            var pt = p.Position + p.Rotation.Rotate(new DVec3(0.0, p.Height * 0.5, 0.0));
+            var pb = p.Position + p.Rotation.Rotate(new DVec3(0.0, -p.Height * 0.5, 0.0));
+            foreach (var q in Parts)
+            {
+                if (p == q || q.Radial)
+                    continue;
+                var qt = q.Position + q.Rotation.Rotate(new DVec3(0.0, q.Height * 0.5, 0.0));
+                var qb = q.Position + q.Rotation.Rotate(new DVec3(0.0, -q.Height * 0.5, 0.0));
+                if ((pb - qt).Length() < 0.05 || (pb - qb).Length() < 0.05)
+                    p.BottomCovered = true;
+                if ((pt - qb).Length() < 0.05 || (pt - qt).Length() < 0.05)
+                    p.TopCovered = true;
+            }
+        }
+    }
+
+    /// <summary>Vitesse d'un point du vaisseau par rapport à l'air (qui tourne avec le corps).</summary>
+    private DVec3 AirVelocityAt(DVec3 arm, DVec3 wWorld) =>
+        Velocity + wWorld.Cross(arm) - SurfaceVelocity(RefBody, Position + arm);
+
+    /// <summary>Traînée de toutes les pièces : force (inertiel) et couple (local).</summary>
+    private (DVec3 Force, DVec3 TorqueLocal) AeroForces()
+    {
+        var atmosphere = RefBody.Atmosphere;
+        var u0 = Velocity - SurfaceVelocity(RefBody, Position);
+        AirSpeed = u0.Length();
+        Mach = atmosphere is null ? 0.0 : AirSpeed / atmosphere.SpeedOfSound;
+        DynamicPressure = 0.5 * Density * AirSpeed * AirSpeed;
+        DragForce = 0.0;
+        if (Density <= 0.0 || AirSpeed < 0.01)
+            return (DVec3.Zero, DVec3.Zero);
+
+        var k = 0.5 * Density * Atmosphere.MachFactor(Mach);
+        var wWorld = Attitude.Rotate(AngularVelocity);
+        var force = DVec3.Zero;
+        var torque = DVec3.Zero;
+
+        foreach (var p in Parts)
+        {
+            var q = Attitude * p.Rotation;
+            var axis = q.Rotate(DVec3.UnitY);
+            var arm = Attitude.Rotate(p.Position - CenterOfMassLocal);
+
+            // Vent relatif (air vu depuis la pièce), décomposé selon l'axe de la pièce.
+            var wind = -AirVelocityAt(arm, wWorld);
+            var along = wind.Dot(axis);
+            var va = axis * along;
+            var vn = wind - va;
+            var fromTop = along < 0.0;
+            var covered = fromTop ? p.TopCovered : p.BottomCovered;
+            var cd = fromTop ? p.Drag : p.DragBase;
+            var area = covered ? 0.0 : p.FrontalArea(fromTop);
+
+            var fN = vn * (vn.Length() * k * p.DragSide * p.SideArea());
+
+            if (!fromTop && p.BluntOffset > 0.0 && area > 0.0)
+            {
+                // Corps émoussé (bouclier bombé) : la pression sur la calotte passe par
+                // son centre de courbure, loin derrière la face, et suit le vent. Le
+                // couple qui en résulte redresse la capsule ; mesurer le vent en ce
+                // point (rotation comprise) amortit l'oscillation.
+                var center = arm + axis * p.BluntOffset;
+                var windAtCenter = -AirVelocityAt(center, wWorld);
+                var fBlunt = windAtCenter * (windAtCenter.Length() * k * cd * area);
+                force += fBlunt + fN;
+                torque += center.Cross(fBlunt) + arm.Cross(fN);
+                continue;
+            }
+
+            var fAx = va * (va.Length() * k * cd * area);
+            force += fAx + fN;
+            torque += arm.Cross(fAx + fN);
+        }
+
+        DragForce = force.Length();
+        return (force, Attitude.RotateInverse(torque));
+    }
+
+    /// <summary>Échauffement et refroidissement de chaque pièce sur <paramref name="h"/>.</summary>
+    private void Thermal(double h)
+    {
+        var atmosphere = RefBody.Atmosphere;
+        var heatK = atmosphere?.HeatK ?? 0.0;
+        var wWorld = Attitude.Rotate(AngularVelocity);
+        var heating = Density > 1e-9 && heatK > 0.0;
+
+        if (heating)
+            WakeShadow(-(Velocity - SurfaceVelocity(RefBody, Position)));
+        else
+            _shadowed.Clear();
+
+        var hottest = 0.0;
+        foreach (var p in Parts)
+        {
+            var power = 0.0;
+            if (heating)
+            {
+                var axis = (Attitude * p.Rotation).Rotate(DVec3.UnitY);
+                var arm = Attitude.Rotate(p.Position - CenterOfMassLocal);
+                var v = AirVelocityAt(arm, wWorld);
+                var speed = v.Length();
+                if (speed > 100.0)
+                {
+                    var rn = Math.Max(p.MaxRadius, 0.3);
+                    var flux = heatK * Math.Sqrt(Density / rn) * speed * speed * speed; // W/m²
+                    var c = v.Dot(axis) / speed; // < 0 : on avance par le bas
+                    var fromBottom = c < 0.0;
+                    var covered = fromBottom ? p.BottomCovered : p.TopCovered;
+                    var face = covered ? 0.0 : p.FrontalArea(!fromBottom) * Math.Abs(c);
+                    var side = p.SideArea() * 0.12 * Math.Sqrt(Math.Max(0.0, 1.0 - c * c));
+                    power = flux * (face + side) * (_shadowed.Contains(p) ? 0.08 : 1.0);
+                }
+            }
+
+            if (p.Module<HeatshieldModule>() is { } shield)
+                power -= shield.Absorb(power, h);
+            p.HeatFlux = power;
+
+            var areaTotal = p.SideArea() + 2.0 * p.FrontalArea(false);
+            var radiated = Emissivity * Sigma * areaTotal * (Math.Pow(p.Temperature, 4) - Math.Pow(SpaceTemperature, 4));
+            p.Temperature += (power - radiated) * h / (p.ThermalMass() * HeatCapacity);
+            p.Temperature = Math.Max(p.Temperature, SpaceTemperature);
+
+            hottest = Math.Max(hottest, p.Temperature / p.MaxTemp);
+            if (p.Temperature > p.MaxTemp && !_toDestroy.Any(d => d.Part == p))
+                _toDestroy.Add((p, "surchauffe"));
+        }
+        HottestRatio = hottest;
+    }
+
+    /// <summary>Pièces dans le sillage d'une face exposée plus large (bouclier) : protégées.</summary>
+    private void WakeShadow(DVec3 flow)
+    {
+        _shadowed.Clear();
+        if (flow.LengthSquared() < 1.0)
+            return;
+
+        var d = flow.Normalized();
+        var axis = Attitude.Rotate(DVec3.UnitY);
+        var fromBottom = axis.Dot(d) > 0.0; // l'écoulement remonte le long de +Y : l'air arrive par le bas
+        foreach (var s in Parts)
+        {
+            if (s.Radial)
+                continue;
+            if (fromBottom ? s.BottomCovered : s.TopCovered)
+                continue;
+            var face = fromBottom ? s.Radius : s.RadiusTop;
+            if (face < 0.5)
+                continue;
+
+            var sp = Attitude.Rotate(s.Position);
+            foreach (var p in Parts)
+            {
+                if (p == s)
+                    continue;
+                var rel = Attitude.Rotate(p.Position) - sp;
+                var along = rel.Dot(d);
+                if (along <= 0.0)
+                    continue;
+                var lateral = (rel - d * along).Length();
+                var offset = p.Shape is "box" or "wing" ? p.SizeX * 0.5 : p.Radius;
+                if (lateral + offset * 0.5 < face * 1.05)
+                    _shadowed.Add(p);
+            }
+        }
+    }
+
+    /// <summary>Détruit les pièces marquées pendant le pas (surchauffe).</summary>
+    private void ApplyDestructions()
+    {
+        foreach (var (part, cause) in _toDestroy)
+            DestroyPart(part, cause);
+        _toDestroy.Clear();
+    }
+
+    /// <summary>
+    /// Détruit une pièce : ses sous-ensembles deviennent des débris (dans
+    /// <see cref="NewDebris"/>). Si c'était la racine, le morceau qui garde un
+    /// poste de commande (sinon le plus lourd) devient le vaisseau.
+    /// </summary>
+    public void DestroyPart(Part part, string cause)
+    {
+        if (!Parts.Contains(part))
+            return;
+        Events.Add($"{part.Name} détruite ({cause})");
+
+        foreach (var child in part.Children.ToList())
+            if (Decouple(child, 0.0) is { } debris)
+                NewDebris.Add(debris);
+
+        part.Parent?.Children.Remove(part);
+        Parts.Remove(part);
+
+        if (Parts.Count == 0)
+        {
+            // Plus rien ici : le meilleur morceau détaché reprend le rôle du vaisseau.
+            var best = NewDebris
+                .Where(d => d.RefBody == RefBody && d.Parts.Count > 0)
+                .OrderByDescending(d => d.Parts.Any(p => p.Module<CommandModule>() is not null))
+                .ThenByDescending(d => d.Mass)
+                .FirstOrDefault();
+            if (best is null)
+            {
+                Events.Add("Vaisseau détruit");
+                Crash(ImpactSpeed);
+                return;
+            }
+
+            NewDebris.Remove(best);
+            Parts.AddRange(best.Parts);
+            Position = best.Position;
+            Velocity = best.Velocity;
+            Attitude = best.Attitude;
+            AngularVelocity = best.AngularVelocity;
+        }
+
+        Rebuild();
+    }
+}

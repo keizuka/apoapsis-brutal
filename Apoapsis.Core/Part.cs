@@ -36,6 +36,28 @@ public sealed class Part
 
     public float Cr = 0.8f, Cg = 0.8f, Cb = 0.8f;
 
+    // — Aérothermique (port de part.gd) —
+    /// <summary>Cd axial, air venant du haut (nez).</summary>
+    public double Drag = 0.5;
+
+    /// <summary>Cd axial, air venant du bas (culot).</summary>
+    public double DragBase = 0.9;
+
+    /// <summary>Cd latéral (flanc).</summary>
+    public double DragSide = 0.8;
+
+    /// <summary>Corps émoussé : la pression sur le culot passe ce nombre de mètres plus haut (stabilité des capsules).</summary>
+    public double BluntOffset;
+
+    /// <summary>Température au-delà de laquelle la pièce est détruite (K).</summary>
+    public double MaxTemp = 1300.0;
+
+    /// <summary>Masse de peau qui chauffe (kg/m²).</summary>
+    public double SkinMass = 15.0;
+
+    /// <summary>Vitesse d'impact supportée (m/s).</summary>
+    public double CrashTolerance = 8.0;
+
     public PartModule[] Modules = [];
 
     // — État d'instance (pas dans le modèle) —
@@ -47,6 +69,27 @@ public sealed class Part
 
     public DVec3 Position;
     public DQuat Rotation = DQuat.Identity;
+
+    /// <summary>Une pièce est empilée dessus / dessous : pas de traînée sur cette face.</summary>
+    public bool TopCovered, BottomCovered;
+
+    /// <summary>Température de peau (K) et flux reçu (W, affichage).</summary>
+    public double Temperature = 290.0;
+    public double HeatFlux;
+
+    public double FrontalArea(bool top)
+    {
+        if (Shape is "box" or "wing")
+            return SizeX * SizeZ;
+        var r = top ? RadiusTop : Radius;
+        return Math.PI * r * r;
+    }
+
+    public double SideArea() => Shape is "box" or "wing" ? SizeY * Math.Max(SizeX, SizeZ) : Height * (Radius + RadiusTop);
+
+    /// <summary>Masse thermique : la peau, pas toute la structure.</summary>
+    public double ThermalMass() =>
+        Math.Clamp((SideArea() + FrontalArea(true) + FrontalArea(false)) * SkinMass, 5.0, Math.Max(TotalMass, 5.0));
 
     public double TotalMass => DryMass + Modules.Sum(m => m.ExtraMass);
 
@@ -204,4 +247,41 @@ public sealed class DecouplerModule : PartModule
     public override string Status() => Fired ? "séparé" : "";
 
     public override PartModule Clone() => (DecouplerModule)MemberwiseClone();
+}
+
+/// <summary>
+/// Bouclier thermique ablatif : au-delà de <see cref="AblateTemp"/>, il absorbe le
+/// flux reçu en consommant son ablateur (port de heatshield_module.gd).
+/// </summary>
+public sealed class HeatshieldModule : PartModule
+{
+    public override string Type => "heatshield";
+
+    public double Ablator = 500.0;
+    public double Capacity = 500.0;
+    public double AblateTemp = 700.0;
+
+    /// <summary>Chaleur d'ablation (J/kg).</summary>
+    public double HeatOfAblation = 3.0e7;
+
+    /// <summary>Débit d'ablation (kg/s), pour l'affichage.</summary>
+    public double Ablating;
+
+    public override double ExtraMass => Ablator;
+
+    /// <summary>Part du flux (W) absorbée pendant <paramref name="dt"/> ; consomme l'ablateur.</summary>
+    public double Absorb(double power, double dt)
+    {
+        Ablating = 0.0;
+        if (Ablator <= 0.0 || Part is null || Part.Temperature < AblateTemp || dt <= 0.0 || power <= 0.0)
+            return 0.0;
+        var mass = Math.Min(power * 0.97 * dt / HeatOfAblation, Ablator);
+        Ablator -= mass;
+        Ablating = mass / dt;
+        return mass * HeatOfAblation / dt;
+    }
+
+    public override string Status() => $"ablateur {Ablator:0} / {Capacity:0} kg";
+
+    public override PartModule Clone() => (HeatshieldModule)MemberwiseClone();
 }

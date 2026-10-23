@@ -38,7 +38,14 @@ Le projet Godot d'origine reste la référence pour la logique du jeu :
   « posé » qui suit la rotation du corps pendant l'accélération du temps ;
   altitude radar et vitesses sol au HUD, caméra calée sur l'horizon près du sol.
 
-Reste à faire : atmosphère (diffusion, traînée, échauffement), pas de tir.
+- **Étape 7 (faite)** — atmosphère : densité tabulée (Terre) ou exponentielle
+  (Mars, Vénus), traînée par pièce avec faces couvertes et facteur
+  transsonique, corps émoussé stable (capsule bouclier en bas), échauffement
+  de Sutton-Graves, bouclier ablatif, pièces détruites par surchauffe ; ciel par
+  diffusion simple (Rayleigh, poussières martiennes), halo du limbe, brume du
+  terrain canal par canal ; pas de tir aplani pour les départs au sol.
+
+Reste à faire : MFD (pages VOL, ORB, SYS, PIL, AMR, MAN, TRF du jeu Godot).
 
 ## Organisation
 
@@ -171,11 +178,30 @@ est « POSÉ » et le warp le fait tourner avec la planète au lieu de le mettre
 une orbite qui passerait sous terre. Sur rails, une trajectoire qui traverse le
 relief se termine aussi en écrasement.
 
+## Atmosphère
+
+`Atmosphere` (Core) reprend les données du jeu Godot : table de densité de
+l'atmosphère standard pour la Terre, modèle exponentiel pour Mars et Vénus,
+pression, γ, coefficient de chauffe. Par pièce : traînée axiale (Cd nez ou culot,
+nulle sur une face couverte par la pièce voisine) et latérale, ×1 à ×2,1 autour
+de Mach 1 ; sur un bouclier émoussé, la force suit le vent et passe par le centre
+de courbure (`blunt_offset`) — la capsule se retourne seule bouclier en bas.
+L'air tourne avec le corps. Échauffement q = k √(ρ/rₙ) v³ sur la face exposée,
+sillage protégé derrière une face plus large, rayonnement, bouclier ablatif ;
+au-delà de `max_temp`, la pièce est détruite et ses morceaux deviennent des
+débris. Les pièces chaudes rougeoient. Pas de rails sous le sommet de
+l'atmosphère ; le départ par défaut est à 200 km (à 80 km on serait en pleine
+rentrée).
+
+Le ciel est une diffusion simple calculée dans le raytracer (16 échantillons,
+ombre de la planète, transmission solaire de Chapman) : bleu de jour, Soleil
+rougi à l'horizon, halo vu d'orbite, ocre sur Mars, opaque sur Vénus.
+
 ## Variables d'environnement (mise au point)
 
 | Variable | Effet |
 | --- | --- |
-| `APOAPSIS_DEPART=lune:3000[:90]` | départ autour d'un autre corps, à 3 000 m au-dessus du relief, décalé de 90° le long de l'orbite ; altitude 0 = posé debout au sol |
+| `APOAPSIS_DEPART=lune:3000[:90]` | départ autour d'un autre corps, à 3 000 m au-dessus du relief, décalé de 90° le long de l'orbite ; altitude 0 = posé debout sur un pas de tir aplani |
 | `APOAPSIS_DEBUG=1` | ouvre le panneau F1 au lancement |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

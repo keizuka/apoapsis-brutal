@@ -136,4 +136,40 @@ public class GroundTests
         Assert.True(v.GroundClearance > -0.5 && v.GroundClearance < 0.1, $"garde au sol {v.GroundClearance:0.00} m");
         Assert.True(ground.HeightAbove(v.Position, v.Ut) > 0.0, "centre de masse sous le relief");
     }
+
+    [Fact]
+    public void Rocket_Stands_On_A_Launch_Pad_In_The_Himalaya()
+    {
+        var earth = new CelestialBody
+        {
+            Id = "earth",
+            Name = "Terre",
+            Mu = 3.986004418e14,
+            Radius = 6_371_000.0,
+            Color = new System.Numerics.Vector3(0.3f, 0.45f, 0.7f),
+        };
+        var field = new TerrainField(earth);
+        var ground = new TerrainGround(field);
+        var v = Load("aurore", earth, ground);
+
+        // 28° N, 86,9° E (repère du jeu : longitude = atan2(-z, x)).
+        var lat = 28.0 * Math.PI / 180.0;
+        var lon = 86.9 * Math.PI / 180.0;
+        var up = new DVec3(Math.Cos(lat) * Math.Cos(lon), Math.Sin(lat), -Math.Cos(lat) * Math.Sin(lon));
+        var level = field.FlattenPad(up, 45.0);
+
+        // Le plateau est plat sous la base de la fusée.
+        foreach (var side in new[] { DVec3.UnitX, DVec3.UnitZ, -DVec3.UnitX })
+        {
+            var offset = (side - up * side.Dot(up)).Normalized() * (20.0 / earth.Radius);
+            Assert.Equal(level, field.Height((up + offset).Normalized()), 2);
+        }
+
+        PlaceUpright(v, up, earth.Radius + level, 0.3);
+        Run(v, 20.0);
+
+        Assert.False(v.Crashed);
+        Assert.True(v.Landed);
+        Assert.True(v.Nose.Dot(v.Position.Normalized()) > 0.99, "la fusée devrait rester debout sur son pas de tir");
+    }
 }

@@ -19,8 +19,8 @@ public enum ViewMode
 /// </summary>
 public sealed class Game
 {
-    /// <summary>Altitude de largage sandbox (pas encore de lancement depuis le sol — étape 4).</summary>
-    public const double LaunchAltitude = 80e3;
+    /// <summary>Altitude de largage sandbox : au-dessus des 140 km d'atmosphère (à 80 km on serait en pleine rentrée).</summary>
+    public const double LaunchAltitude = 200e3;
 
     /// <summary>Inclinaison du site de lancement (Cap Canaveral).</summary>
     public static readonly double LaunchInclination = 28.5 * Math.PI / 180.0;
@@ -54,6 +54,7 @@ public sealed class Game
     private CelestialBody? _surfaceBody;
     private bool _surfaceReady;
     private bool _layersDelivered;
+    private bool _crashLogged;
 
     /// <summary>Le terrain voxel s'affiche sous cette altitude (au-delà, la sphère texturée suffit).</summary>
     public const double TerrainCeiling = 700e3;
@@ -80,6 +81,17 @@ public sealed class Game
 
     private static bool HasSurface(CelestialBody body) =>
         !body.IsStar && body.Radius > 0.0 && body.Id is not ("jupiter" or "saturn" or "uranus" or "neptune");
+
+    /// <summary>Messages de vol récents (temps réel de l'événement, texte), les plus récents à la fin.</summary>
+    public List<(DateTime At, string Text)> FlightLog { get; } = [];
+
+    private void Log(string text)
+    {
+        FlightLog.Add((DateTime.Now, text));
+        if (FlightLog.Count > 8)
+            FlightLog.RemoveAt(0);
+        Console.WriteLine($"[apoapsis] {text}");
+    }
 
     /// <summary>Hauteur du vaisseau au-dessus du relief à la verticale (m), +∞ sans sol.</summary>
     public double RadarAltitude
@@ -141,6 +153,9 @@ public sealed class Game
         _layerBodies = [.. System.Bodies.Values];
         _layersTask = PlanetTextures.LoadLayersAsync(_layerBodies);
     }
+
+    /// <summary>Rayon du pas de tir aplani sous un départ au sol (m).</summary>
+    public const double PadRadius = 45.0;
 
     /// <summary>Corps du départ en orbite (la Terre par défaut).</summary>
     public CelestialBody? LaunchBody { get; set; }
@@ -218,12 +233,18 @@ public sealed class Game
         vessel.Velocity = orbit.VelocityAt(System.Ut);
         vessel.Attitude = ProgradeAttitude(vessel.Position, vessel.Velocity);
 
-        // Altitude nulle : départ posé, debout sur le relief, immobile par rapport au sol.
+        // Altitude nulle : départ posé, debout sur un pas de tir aplani sous le vaisseau.
         if (LaunchBody is not null && LaunchHeight <= 0.0)
         {
             var up = vessel.Position.Normalized();
+            var level = 0.0;
+            if (GroundFor(earth) is { } ground)
+            {
+                var below = BodyFrame.At(earth, System.Ut).ToBody(up);
+                level = ground.Field.FlattenPad(below, PadRadius);
+            }
             vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
-            vessel.Position = up * (radius - LaunchHeight + 0.3 + vessel.CenterOfMassLocal.Y);
+            vessel.Position = up * (earth.Radius + level + 0.3 + vessel.CenterOfMassLocal.Y);
             vessel.Velocity = Vessel.SurfaceVelocity(earth, vessel.Position);
         }
 
@@ -309,6 +330,14 @@ public sealed class Game
         if (Paused || dt <= 0.0)
             return;
 
+        // Pas de rails dans l'atmosphère (comme KSP) : l'air doit pouvoir freiner.
+        if (System.WarpIndex > 0 && !Vessel.Landed && !Vessel.Crashed && Vessel.ContactCount == 0
+            && Vessel.RefBody.Atmosphere is { } air && Vessel.Position.Length() - Vessel.RefBody.Radius < air.Height)
+        {
+            System.WarpIndex = 0;
+            Log("Accélération du temps impossible dans l'atmosphère");
+        }
+
         var rate = System.WarpRate();
         var delta = dt * rate;
         System.Ut += delta;
@@ -337,6 +366,18 @@ public sealed class Game
                 d.CheckRailsImpact();
             }
         }
+
+        // Pièces détruites (surchauffe) : leurs morceaux deviennent des débris.
+        foreach (var text in Vessel.Events)
+            Log(text);
+        Vessel.Events.Clear();
+        if (Vessel.Crashed && !_crashLogged)
+            Log($"Écrasé à {Vessel.ImpactSpeed:0} m/s");
+        _crashLogged = Vessel.Crashed;
+        Debris.AddRange(Vessel.NewDebris);
+        Vessel.NewDebris.Clear();
+        while (Debris.Count > 24)
+            Debris.RemoveAt(0);
 
         CheckSoi(Vessel);
         foreach (var d in Debris)
@@ -398,6 +439,11 @@ public sealed class Game
                 Layer = LayerOf(body),
                 SpinCos = (float)frame.Cos,
                 SpinSin = (float)frame.Sin,
+                AtmoTop = body.Atmosphere is { } air ? (float)(air.Height * km) : 0f,
+                BetaR = body.Atmosphere?.Scattering.X ?? 0f,
+                BetaG = body.Atmosphere?.Scattering.Y ?? 0f,
+                BetaB = body.Atmosphere?.Scattering.Z ?? 0f,
+                AtmoScale = (float)((body.Atmosphere?.ScaleHeight ?? 8000.0) * km),
             };
         }
 
@@ -479,14 +525,11 @@ public sealed class Game
         TerrainVisible = true;
     }
 
-    /// <summary>Brume au sol : couleur, densité (1/km) et hauteur d'échelle (km) ; nulle sans atmosphère.</summary>
-    private static (System.Numerics.Vector4 Haze, float ScaleHeight) HazeOf(CelestialBody body) => body.Id switch
-    {
-        "earth" => (new(0.55f, 0.68f, 0.88f, 1f / 80f), 8.5f),
-        "mars" => (new(0.78f, 0.6f, 0.45f, 1f / 120f), 11.1f),
-        "venus" => (new(0.85f, 0.72f, 0.45f, 1f / 4f), 15.9f),
-        _ => (default, 8f),
-    };
+    /// <summary>Brume du terrain : diffusion au sol (1/km, RVB ; w = 1 si atmosphère) et hauteur d'échelle (km).</summary>
+    private static (System.Numerics.Vector4 Haze, float ScaleHeight) HazeOf(CelestialBody body) =>
+        body.Atmosphere is { } air
+            ? (new(air.Scattering, 1f), (float)(air.ScaleHeight / 1000.0))
+            : (default, 8f);
 
     /// <summary>Remet au renderer les textures dès que leur décodage est fini.</summary>
     private void DeliverTextures(SceneView scene)

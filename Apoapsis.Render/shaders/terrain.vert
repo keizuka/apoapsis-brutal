@@ -23,7 +23,7 @@ layout(push_constant) uniform Scene
     vec4 origin;  // xyz : centre du tronçon relatif caméra (km), w : cos(rotation)
     vec4 center;  // xyz : centre du tronçon, repère du corps (km), w : sin(rotation)
     vec4 body;    // x : rayon (km), y : couche, z : sol prêt, w : drapeaux
-    vec4 haze;    // rgb : couleur de l'atmosphère, a : densité (1/km)
+    vec4 haze;    // rgb : diffusion au sol (1/km), a : 1 si atmosphère
 } u;
 
 const float NEAR = 0.0005; // km (50 cm)

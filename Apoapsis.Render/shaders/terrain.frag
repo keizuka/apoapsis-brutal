@@ -12,7 +12,8 @@ struct BodyGpu
 {
     vec4 pos_radius; // xyz : centre relatif caméra (km), w : rayon (km)
     vec4 color;
-    vec4 tex;        // x : couche, y/z : cos/sin de la rotation propre
+    vec4 tex;        // x : couche, y/z : cos/sin de la rotation propre, w : sommet de l'atmosphère (km)
+    vec4 atmo;       // rgb : diffusion au sol (1/km), w : hauteur d'échelle (km)
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer Bodies
@@ -32,7 +33,7 @@ layout(push_constant) uniform Scene
     vec4 origin;
     vec4 center;
     vec4 body;    // x : rayon (km), y : couche, z : sol prêt, w : drapeaux (1 = mer)
-    vec4 haze;    // rgb : couleur de l'atmosphère, a : densité (1/km)
+    vec4 haze;    // rgb : diffusion au sol (1/km), a : 1 si atmosphère
 } u;
 
 const float PI = 3.14159265358979;
@@ -129,12 +130,13 @@ void main()
         vec3 h = normalize(toSun + view);
         float spec = pow(max(dot(n, h), 0.0), 180.0) * ndl;
         float fresnel = pow(1.0 - max(dot(n, view), 0.0), 5.0);
-        lit += vec3(1.0, 0.95, 0.85) * spec * 1.6 + u.haze.rgb * fresnel * 0.35 * day;
+        lit += vec3(1.0, 0.95, 0.85) * spec * 1.6 + vec3(0.45, 0.62, 0.9) * fresnel * 0.35 * day;
     }
 
     // Brume : épaisseur optique d'une atmosphère exponentielle (hauteur
     // d'échelle H) le long du rayon, entre l'altitude de la caméra et celle du
-    // point. Vue d'orbite la verticale reste claire ; l'horizon se voile.
+    // point, avec la diffusion du corps canal par canal (Rayleigh : le lointain
+    // bleuit ; Mars : il roussit). Vue d'orbite la verticale reste claire.
     if (u.haze.a > 0.0)
     {
         float H = u.misc.w;
@@ -146,8 +148,10 @@ void main()
         float path = abs(dh) > 0.01
             ? dist * H * (exp(-hp / H) - exp(-hc / H)) / dh
             : dist * exp(-hp / H);
-        float fog = 1.0 - exp(-path * u.haze.a);
-        lit = mix(lit, u.haze.rgb * (0.08 + 0.92 * day), fog);
+        vec3 trans = exp(-u.haze.rgb * path);
+        vec3 skyTint = u.haze.rgb / max(max(u.haze.r, u.haze.g), u.haze.b);
+        vec3 inscatter = skyTint * 0.85 * (0.06 + 0.94 * day);
+        lit = lit * trans + inscatter * (1.0 - trans);
     }
 
     o_color = vec4(lit, 1.0);

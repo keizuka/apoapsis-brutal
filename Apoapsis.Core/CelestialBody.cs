@@ -23,6 +23,9 @@ public sealed class CelestialBody
     /// <summary>Hauteur de l'atmosphere (m), 0 si pas d'atmosphère.</summary>
     public double AtmoHeight { get; init; }
 
+    /// <summary>Modèle d'atmosphère (densité, pression, chauffe, diffusion) ; null : vide.</summary>
+    public Atmosphere? Atmosphere { get; init; }
+
     /// <summary>Vitesse angulaire de rotation (rad/s), négative si rétrograde.</summary>
     public double SpinRate { get; init; }
 

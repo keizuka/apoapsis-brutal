@@ -37,9 +37,26 @@ public static class FlightUi
         BuildOrbitPanel(v, game);
         BuildSystemsPanel(game, v);
         BuildAttitude(v, display);
+        BuildLog(game, display);
     }
 
     // ---------------------------------------------------------------- orbital
+
+    /// <summary>Journal de vol : les messages des 8 dernières secondes, sous la barre du haut.</summary>
+    private static void BuildLog(Apoapsis.Game.Game game, float2 display)
+    {
+        var recent = game.FlightLog.Where(e => (DateTime.Now - e.At).TotalSeconds < 8.0).ToList();
+        if (recent.Count == 0)
+            return;
+
+        ImGui.SetNextWindowPos(new float2(display.X * 0.5f, 64f), ImGuiCond.Always, new float2(0.5f, 0f));
+        if (ImGui.Begin("##journal"u8, Overlay | ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            foreach (var (_, text) in recent)
+                ImGui.TextColored(new float4(1f, 0.8f, 0.35f, 1f), text);
+        }
+        ImGui.End();
+    }
 
     private static void BuildOrbitPanel(Vessel v, Apoapsis.Game.Game game)
     {
@@ -59,6 +76,19 @@ public static class FlightUi
                 var vertical = surface.Dot(v.Position.Normalized());
                 ImGui.Text($"Sol       {Dist(radar)}");
                 ImGui.Text($"V. sol    {surface.Length():0.0} m/s   V. vert. {vertical:+0.0;-0.0} m/s");
+            }
+
+            // Dans l'air : pression, Mach, pression dynamique, échauffement.
+            if (v.Density > 0.0)
+            {
+                var air = v.RefBody.Atmosphere!;
+                ImGui.Text($"Air       {air.PressureAt(v.AltitudeM) / 1000.0:0.###} kPa   Mach {v.Mach:0.00}");
+                ImGui.Text($"Q         {v.DynamicPressure / 1000.0:0.0} kPa   Traînée {v.DragForce / 1000.0:0.0} kN");
+            }
+            if (v.HottestRatio > 0.5)
+            {
+                var hot = (float)Math.Clamp((v.HottestRatio - 0.5) * 2.0, 0.0, 1.0);
+                ImGui.TextColored(new float4(1f, 1f - 0.6f * hot, 0.3f, 1f), $"Échauffement {v.HottestRatio * 100.0:0} % de la limite");
             }
 
             if (v.Crashed)

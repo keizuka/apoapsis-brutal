@@ -2,17 +2,20 @@ namespace Apoapsis.Render;
 
 /// <summary>
 /// Corps pour le storage buffer de scène — miroir C# du <c>struct BodyGpu</c> du
-/// shader (std430 : trois vec4, stride 48 octets). Positions en km, relatives à la caméra.
+/// shader (std430 : quatre vec4, stride 64 octets). Positions en km, relatives à la caméra.
 /// </summary>
 public struct SceneBody
 {
     public float Px, Py, Pz, Radius;
     public float Cr, Cg, Cb, IsStar;
 
-    /// <summary>Couche de la texture d'albédo (−1 : couleur unie) et rotation propre (cos, sin).</summary>
-    public float Layer, SpinCos, SpinSin, _pad;
+    /// <summary>Couche de la texture d'albédo (−1 : couleur unie), rotation propre (cos, sin), sommet de l'atmosphère (km, 0 : aucune).</summary>
+    public float Layer, SpinCos, SpinSin, AtmoTop;
 
-    public const int Stride = 48;
+    /// <summary>Diffusion de l'atmosphère au sol (1/km, RVB) et hauteur d'échelle (km).</summary>
+    public float BetaR, BetaG, BetaB, AtmoScale;
+
+    public const int Stride = 64;
 }
 
 /// <summary>

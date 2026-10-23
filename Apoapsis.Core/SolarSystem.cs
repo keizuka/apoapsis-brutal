@@ -88,6 +88,7 @@ public sealed class SolarSystem
             Color = color,
             IsStar = star,
             AtmoHeight = atmo,
+            Atmosphere = atmo > 0.0 ? Atmosphere.For(id) : null,
             SpinRate = spin is 0.0 ? 0.0 : 2.0 * Math.PI / spin,
             Parent = parent,
             SpiceTarget = spice?.target,

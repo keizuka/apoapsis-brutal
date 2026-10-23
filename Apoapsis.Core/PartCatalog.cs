@@ -79,6 +79,13 @@ public sealed class PartCatalog
                 RadiusTop = Num(r, "radius_top", Num(r, "radius", 0.5)),
                 Shape = Str(r, "shape", "cylinder"),
                 Radial = Bool(r, "radial", false),
+                Drag = Num(r, "drag", 0.5),
+                DragBase = Num(r, "drag_base", 0.9),
+                DragSide = Num(r, "drag_side", 0.8),
+                BluntOffset = Num(r, "blunt_offset", 0.0),
+                MaxTemp = Num(r, "max_temp", 1300.0),
+                SkinMass = Num(r, "skin_mass", 15.0),
+                CrashTolerance = Num(r, "crash_tolerance", 8.0),
             };
 
             if (r.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Array && size.GetArrayLength() >= 3)
@@ -192,8 +199,19 @@ public sealed class PartCatalog
                     Crossfeed = Bool(m, "crossfeed", false),
                 };
             }
+            case "heatshield":
+            {
+                var h = new HeatshieldModule
+                {
+                    Capacity = Num(m, "ablator", 500.0),
+                    AblateTemp = Num(m, "ablate_temp", 700.0),
+                    HeatOfAblation = Num(m, "heat_of_ablation", 3.0e7),
+                };
+                h.Ablator = Num(m, "amount", h.Capacity);
+                return h;
+            }
             default:
-                // cockpit, aero_surface, parachute, heat shield, docking, colonie…
+                // cockpit, aero_surface, parachute, docking, colonie…
                 // reconnus plus tard (étape 4+) : on les ignore proprement.
                 return null;
         }

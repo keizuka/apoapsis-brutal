@@ -8,13 +8,13 @@ namespace Apoapsis.Core;
 /// leur couple : le vaisseau bascule s'il se pose de travers).
 ///
 /// Le sol tourne avec le corps : la vitesse relative se mesure par rapport à
-/// ω × r. Au-delà de <see cref="CrashSpeed"/> à l'impact, le vaisseau est détruit ;
+/// ω × r. Au-delà de la tolérance de la pièce qui touche, le vaisseau est détruit ;
 /// immobile au sol, il est « posé » et l'accélération du temps le garde fixé au
 /// sol au lieu de le mettre en orbite.
 /// </summary>
 public sealed partial class Vessel
 {
-    /// <summary>Vitesse d'impact (m/s, le long de la normale) au-delà de laquelle le vaisseau s'écrase.</summary>
+    /// <summary>Vitesse d'impact (m/s) retenue quand une orbite sur rails traverse le relief.</summary>
     public const double CrashSpeed = 15.0;
 
     /// <summary>Pulsation propre de la suspension de contact (rad/s, ~2 Hz).</summary>
@@ -28,7 +28,8 @@ public sealed partial class Vessel
 
     private const int RimPoints = 8;
 
-    private readonly List<DVec3> _contactPoints = []; // repère du vaisseau (origine en bas de pile)
+    // Repère du vaisseau (origine en bas de pile) et pièce porteuse (tolérance d'impact).
+    private readonly List<(DVec3 Local, Part Part)> _contactPoints = [];
     private double _boundingRadius;
 
     /// <summary>Sol du corps de référence (null : pas de collision, ex. géantes gazeuses).</summary>
@@ -67,7 +68,7 @@ public sealed partial class Vessel
                         ((i & 1) == 0 ? -0.5 : 0.5) * p.SizeX,
                         ((i & 2) == 0 ? -0.5 : 0.5) * p.SizeY,
                         ((i & 4) == 0 ? -0.5 : 0.5) * p.SizeZ);
-                    _contactPoints.Add(p.Position + p.Rotation.Rotate(c));
+                    _contactPoints.Add((p.Position + p.Rotation.Rotate(c), p));
                 }
                 continue;
             }
@@ -75,13 +76,13 @@ public sealed partial class Vessel
             for (var i = 0; i < RimPoints; i++)
             {
                 var (s, c) = Math.SinCos(i * 2.0 * Math.PI / RimPoints);
-                _contactPoints.Add(p.Position + p.Rotation.Rotate(new DVec3(c * p.Radius, -p.Height * 0.5, s * p.Radius)));
-                _contactPoints.Add(p.Position + p.Rotation.Rotate(new DVec3(c * p.RadiusTop, p.Height * 0.5, s * p.RadiusTop)));
+                _contactPoints.Add((p.Position + p.Rotation.Rotate(new DVec3(c * p.Radius, -p.Height * 0.5, s * p.Radius)), p));
+                _contactPoints.Add((p.Position + p.Rotation.Rotate(new DVec3(c * p.RadiusTop, p.Height * 0.5, s * p.RadiusTop)), p));
             }
         }
 
         _boundingRadius = 0.0;
-        foreach (var c in _contactPoints)
+        foreach (var (c, _) in _contactPoints)
             _boundingRadius = Math.Max(_boundingRadius, (c - CenterOfMassLocal).Length());
     }
 
@@ -115,7 +116,7 @@ public sealed partial class Vessel
         var c = 2.0 * Mass * ContactOmega / 4.0;
         var tangentGain = Mass * 8.0 / 4.0;
 
-        foreach (var local in _contactPoints)
+        foreach (var (local, part) in _contactPoints)
         {
             var arm = Attitude.Rotate(local - CenterOfMassLocal);
             var p = Position + arm;
@@ -128,7 +129,8 @@ public sealed partial class Vessel
             var v = Velocity + wWorld.Cross(arm) - SurfaceVelocity(RefBody, p);
             var vn = v.Dot(n);
 
-            if (-vn > CrashSpeed)
+            // Choc au-delà de la tolérance de la pièce qui touche : le vaisseau est détruit.
+            if (-vn > part.CrashTolerance)
             {
                 Crash(-vn);
                 return (DVec3.Zero, DVec3.Zero);

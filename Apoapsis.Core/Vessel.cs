@@ -256,6 +256,7 @@ public sealed partial class Vessel
 
         _tankOrder.Clear();
         _tankOrder.AddRange(Parts.OrderByDescending(StageStats.Depth));
+        ComputeCovered();
         BuildContactPoints();
     }
 
@@ -456,6 +457,8 @@ public sealed partial class Vessel
             Ut += h;
         }
 
+        ApplyDestructions();
+
         if (near)
             UpdateLanded();
         else
@@ -546,8 +549,12 @@ public sealed partial class Vessel
             torqueLocal += contactTorque;
         }
 
+        // Air : traînée des pièces (et leur couple).
+        var (aero, aeroTorque) = AeroForces();
+        torqueLocal += aeroTorque;
+
         var acc = gravity + Attitude.Rotate(new DVec3(0.0, thrust / Mass, 0.0)) +
-                  Attitude.Rotate(rcsForceLocal / Mass) + contact / Mass;
+                  Attitude.Rotate(rcsForceLocal / Mass) + (contact + aero) / Mass;
         Position += Velocity * h + acc * (0.5 * h * h);
         Velocity += acc * h;
 
@@ -561,6 +568,8 @@ public sealed partial class Vessel
         var wl = wWorld.Length();
         if (wl > 1e-12)
             Attitude = (DQuat.FromAxisAngle(wWorld / wl, wl * h) * Attitude).Normalized();
+
+        Thermal(h);
     }
 
     private void UpdateEnvironment()
@@ -569,11 +578,10 @@ public sealed partial class Vessel
         AltitudeM = r - RefBody.Radius;
         PressureAtm = 0.0;
         Density = 0.0;
-        if (RefBody.AtmoHeight > 0.0 && AltitudeM < RefBody.AtmoHeight)
+        if (RefBody.Atmosphere is { } atmosphere)
         {
-            var scale = Math.Max(RefBody.AtmoHeight / 6.0, 1000.0);
-            PressureAtm = Math.Exp(-Math.Max(AltitudeM, 0.0) / scale);
-            Density = 1.225 * PressureAtm;
+            Density = atmosphere.DensityAt(AltitudeM);
+            PressureAtm = atmosphere.PressureAtmAt(AltitudeM);
         }
     }
 

@@ -9,9 +9,10 @@ layout(location = 0) out vec4 o_color;
 
 struct BodyGpu
 {
-    vec4 pos_radius;
+    vec4 pos_radius; // xyz : centre relatif caméra (km), w : rayon (km)
     vec4 color;
-    vec4 tex;
+    vec4 tex;        // x : couche, y/z : cos/sin de la rotation propre, w : sommet de l'atmosphère (km)
+    vec4 atmo;       // rgb : diffusion au sol (1/km), w : hauteur d'échelle (km)
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer Bodies

@@ -16,7 +16,9 @@ namespace Apoapsis.Game;
 public sealed class TerrainField
 {
     private readonly ElevationMap? _map;
+    // Retouches du sol, dans l'ordre (l'indice = révision) : creusements et pas de tir.
     private Crater[] _craters = [];
+    private Crater[] _pads = [];
 
     public TerrainField(CelestialBody body)
     {
@@ -74,11 +76,25 @@ public sealed class TerrainField
         return Signed(d * 24.0) * 1500.0 + Signed(d * 96.0) * 320.0 + detail;
     }
 
-    /// <summary>Hauteur du sol (m), l'océan ramené au niveau de la mer.</summary>
+    /// <summary>Hauteur du sol (m), l'océan ramené au niveau de la mer, pas de tir aplanis.</summary>
     public double Height(DVec3 direction)
     {
         var h = RawHeight(direction);
-        return HasSea ? Math.Max(h, 0.0) : h;
+        if (HasSea)
+            h = Math.Max(h, 0.0);
+
+        var pads = _pads;
+        foreach (var pad in pads)
+        {
+            // Distance au sol ≈ corde × rayon (les pas de tir font quelques dizaines de mètres).
+            var arc = (direction - pad.Center).Length() * Radius;
+            if (arc >= pad.Radius)
+                continue;
+            var t = Math.Clamp((arc - pad.Radius * 0.65) / (pad.Radius * 0.35), 0.0, 1.0);
+            t = t * t * (3.0 - 2.0 * t);
+            h = pad.Level + (h - pad.Level) * t;
+        }
+        return h;
     }
 
     /// <summary>
@@ -98,6 +114,8 @@ public sealed class TerrainField
         var craters = _craters;
         foreach (var c in craters)
         {
+            if (c.Pad)
+                continue;
             var inside = c.Radius - (p - c.Center).Length();
             if (inside > distance)
                 distance = inside;
@@ -144,6 +162,8 @@ public sealed class TerrainField
         var craters = _craters;
         foreach (var c in craters)
         {
+            if (c.Pad)
+                continue;
             var max = min + new DVec3(size, size, size);
             var dx = Math.Max(Math.Max(min.X - c.Center.X, 0.0), c.Center.X - max.X);
             var dy = Math.Max(Math.Max(min.Y - c.Center.Y, 0.0), c.Center.Y - max.Y);
@@ -181,7 +201,27 @@ public sealed class TerrainField
         return false;
     }
 
-    private readonly record struct Crater(DVec3 Center, double Radius);
+    /// <summary>
+    /// Aplanit un disque de <paramref name="radius"/> m autour de la direction
+    /// <paramref name="direction"/> (repère du corps) à la hauteur du sol en son
+    /// centre, raccordé au relief sur le dernier tiers : un pas de tir.
+    /// Renvoie l'altitude du plateau (m).
+    /// </summary>
+    public double FlattenPad(DVec3 direction, double radius)
+    {
+        var d = direction.Normalized();
+        var level = Height(d);
+        var pad = new Crater(d, radius, Pad: true, Level: level);
+        _pads = [.. _pads, pad];
+
+        // Pour l'invalidation des tronçons, le plateau est vu comme une sphère posée au sol.
+        _craters = [.. _craters, pad with { Center = d * (Radius + level) }];
+        Revision++;
+        return level;
+    }
+
+    /// <summary>Retouche : creusement (sphère vidée) ou pas de tir (Center = direction, Level = altitude).</summary>
+    private readonly record struct Crater(DVec3 Center, double Radius, bool Pad = false, double Level = 0.0);
 
     private static double Signed(DVec3 p) => Noise(p) * 2.0 - 1.0;
 

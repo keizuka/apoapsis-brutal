@@ -27,7 +27,7 @@ public static class VesselMesh
         {
             var q = vessel.Attitude * part.Rotation;
             var center = origin + vessel.Attitude.Rotate(part.Position - com);
-            var color = MeshVertex.Rgba(part.Cr, part.Cg, part.Cb);
+            var color = PartColor(part);
 
             if (part.Shape is "box" or "wing")
                 AddBox(scene, center, q, part.SizeX, part.SizeY, part.SizeZ, color);
@@ -46,6 +46,25 @@ public static class VesselMesh
                 AddFrustum(scene, flameCenter, q, 0.05, part.Radius * 0.8, length, flame);
             }
         }
+    }
+
+    /// <summary>
+    /// Couleur de la pièce ; chauffée au-delà de 700 K, elle rougeoie (émissive
+    /// au-delà de 40 % du chemin vers sa température limite) : la rentrée se voit.
+    /// </summary>
+    private static uint PartColor(Part part)
+    {
+        var glow = Math.Clamp((part.Temperature - 700.0) / Math.Max(part.MaxTemp - 700.0, 100.0), 0.0, 1.0);
+        if (glow <= 0.0)
+            return MeshVertex.Rgba(part.Cr, part.Cg, part.Cb);
+
+        var hot = (R: 1f, G: 0.35f + 0.45f * (float)glow, B: 0.1f + 0.3f * (float)glow);
+        var t = (float)Math.Min(glow * 1.5, 1.0);
+        return MeshVertex.Rgba(
+            part.Cr + (hot.R - part.Cr) * t,
+            part.Cg + (hot.G - part.Cg) * t,
+            part.Cb + (hot.B - part.Cb) * t,
+            glow > 0.4 ? 0f : 1f);
     }
 
     /// <summary>Tronc de cône d'axe local +Y, rayons bas/haut, fermé aux deux bouts.</summary>

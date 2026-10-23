@@ -12,7 +12,8 @@ struct BodyGpu
 {
     vec4 pos_radius; // xyz : centre relatif caméra (km), w : rayon (km)
     vec4 color;      // rgb : albédo, a : 1.0 = étoile
-    vec4 tex;        // x : couche de texture (< 0 : couleur unie), y/z : cos/sin de la rotation propre
+    vec4 tex;        // x : couche de texture (< 0 : couleur unie), y/z : cos/sin de la rotation propre, w : sommet de l'atmosphère (km)
+    vec4 atmo;       // rgb : diffusion au sol (1/km), w : hauteur d'échelle (km)
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer Bodies
@@ -51,6 +52,67 @@ vec3 surfaceColor(BodyGpu b, vec3 n, float t)
     float footprint = u.misc.y * t;                        // km par pixel à cette distance
     float lod = log2(max(footprint / texel, 1.0));
     return textureLod(u_planets, vec3(uv, b.tex.x), lod).rgb;
+}
+
+// Intensité du Soleil pour la diffusion (calée pour un ciel de midi ~ 0,8 en bleu).
+const float SUN = 3.5;
+
+// Diffusion simple dans l'atmosphère d'un corps le long du rayon [0, tMax] :
+// 16 échantillons, densité exp(-h/H), ombre de la planète, transmission vers le
+// Soleil par l'approximation de Chapman (H / cos z, plafonnée à l'horizon).
+// Renvoie la lumière diffusée ; trans reçoit la transmission du rayon.
+vec3 atmosphere(BodyGpu b, vec3 dir, float tMax, vec3 sunPos, out vec3 trans)
+{
+    trans = vec3(1.0);
+    float top = b.tex.w;
+    if (top <= 0.0)
+        return vec3(0.0);
+
+    vec3 c = b.pos_radius.xyz;
+    float R = b.pos_radius.w;
+    float Ra = R + top;
+    float H = b.atmo.w;
+    vec3 beta = b.atmo.rgb;
+
+    float bb = dot(dir, c);
+    float d2 = dot(c, c) - bb * bb;
+    if (d2 > Ra * Ra)
+        return vec3(0.0);
+    float hl = sqrt(Ra * Ra - d2);
+    float t0 = max(bb - hl, 0.0);
+    float t1 = min(bb + hl, tMax);
+    if (t1 <= t0)
+        return vec3(0.0);
+
+    const int N = 16;
+    float ds = (t1 - t0) / float(N);
+    vec3 sum = vec3(0.0);
+    float depth = 0.0;
+    for (int i = 0; i < N; i++)
+    {
+        float t = t0 + (float(i) + 0.5) * ds;
+        vec3 p = dir * t;
+        vec3 rel = p - c;
+        float r = length(rel);
+        float dens = exp(-max(r - R, 0.0) / H);
+        depth += dens * ds * 0.5;
+
+        vec3 up = rel / r;
+        vec3 L = normalize(sunPos - p);
+        float mu = dot(up, L);
+        float horizon = -sqrt(max(1.0 - (R * R) / (r * r), 0.0));
+        float lit = smoothstep(horizon - 0.015, horizon + 0.015, mu);
+        float sunDepth = dens * min(H / max(mu, 1e-3), sqrt(1.5708 * r * H));
+
+        sum += dens * exp(-beta * (depth + sunDepth)) * lit * ds;
+        depth += dens * ds * 0.5;
+    }
+
+    trans = exp(-beta * depth);
+    float cosTheta = dot(dir, normalize(sunPos));
+    float phase = 0.75 * (1.0 + cosTheta * cosTheta);
+    vec3 light = SUN * beta * sum * phase;
+    return 1.0 - exp(-light); // compression douce : pas de blanc brûlé à l'horizon
 }
 
 float hash(vec3 p)
@@ -165,6 +227,19 @@ void main()
             if (angle < u.misc.y * 1.2 && dist < nearest)
                 color = max(color, vec3(0.72, 0.74, 0.78));
         }
+    }
+
+    // Atmosphères traversées par le rayon (jusqu'au premier corps touché) :
+    // l'arrière-plan est atténué, la lumière diffusée s'ajoute ; un ciel de jour
+    // éteint les étoiles.
+    for (int i = 0; i < count; i++)
+    {
+        if (u_scene.bodies[i].tex.w <= 0.0)
+            continue;
+        vec3 trans;
+        vec3 sky = atmosphere(u_scene.bodies[i], dir, nearest, sunPos, trans);
+        float glare = nearest >= 1e29 ? exp(-dot(sky, vec3(0.3, 0.59, 0.11)) * 8.0) : 1.0;
+        color = color * trans * glare + sky;
     }
 
     o_color = vec4(color, 1.0);
