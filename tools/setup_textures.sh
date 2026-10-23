@@ -3,6 +3,7 @@
 #
 #   data/<corps>/albedo.jpg   vue globale (sphère du raytracer) et terrain
 #   data/venus/surface.jpg    sol de Vénus sous les nuages (terrain seulement)
+#   data/earth/clouds.jpg     nuages (niveaux de gris), data/earth/night.jpg  lumières des villes
 #
 # Sources :
 #   Terre   NASA Blue Marble (domaine public), reprise du projet Godot
@@ -44,6 +45,10 @@ if [[ ! -s "$root/data/moon/albedo.jpg" ]]; then
     magick "$root/data/moon/lroc.tif" -quality 92 "$root/data/moon/albedo.jpg"
     rm -f "$root/data/moon/lroc.tif"
 fi
+
+# Terre : couche nuageuse et lumières des villes la nuit.
+fetch "$sss/2k_earth_clouds.jpg" "$root/data/earth/clouds.jpg"
+fetch "$sss/2k_earth_nightmap.jpg" "$root/data/earth/night.jpg"
 
 fetch "$sss/8k_mars.jpg" "$root/data/mars/albedo.jpg"
 fetch "$sss/2k_sun.jpg" "$root/data/sun/albedo.jpg"

@@ -59,7 +59,7 @@ if [[ "$donnees" == 1 ]]; then
         [[ -f "$src/elevation.json" ]] && cp -L "$src/elevation.json" "$sortie/data/$corps/"
     done
     # Textures des corps (tools/setup_textures.sh).
-    for src in "$racine"/data/*/albedo.jpg "$racine"/data/*/surface.jpg; do
+    for src in "$racine"/data/*/albedo.jpg "$racine"/data/*/surface.jpg "$racine"/data/*/clouds.jpg "$racine"/data/*/night.jpg; do
         [[ -f "$src" ]] || continue
         corps="$(basename "$(dirname "$src")")"
         mkdir -p "$sortie/data/$corps"

@@ -249,11 +249,12 @@ public unsafe sealed partial class Renderer
         push.BodyRadius = scene.TerrainRadius;
         push.Layer = scene.TerrainLayer;
         push.SurfaceReady = scene.TerrainSurfaceReady && _surfaceTexture.Ready ? 1f : 0f;
-        push.Flags = scene.TerrainHasSea ? 1f : 0f;
+        // Drapeaux : 1 = mer ; + 2 × (couche de nuit + 1).
+        push.Flags = (scene.TerrainHasSea ? 1f : 0f) + 2f * (scene.TerrainNightLayer + 1f);
         push.HazeR = scene.TerrainHaze.X;
         push.HazeG = scene.TerrainHaze.Y;
         push.HazeB = scene.TerrainHaze.Z;
-        push.HazeDensity = scene.TerrainHaze.W;
+        push.HazeDensity = scene.TerrainCloudLayer; // haze.a : couche des nuages (−1 : aucune)
         push.HazeScale = scene.TerrainHazeScale;
 
         foreach (var draw in scene.TerrainDraws)

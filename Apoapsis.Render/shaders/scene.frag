@@ -14,6 +14,7 @@ struct BodyGpu
     vec4 color;      // rgb : albédo, a : 1.0 = étoile
     vec4 tex;        // x : couche de texture (< 0 : couleur unie), y/z : cos/sin de la rotation propre, w : sommet de l'atmosphère (km)
     vec4 atmo;       // rgb : diffusion au sol (1/km), w : hauteur d'échelle (km)
+    vec4 extra;      // x : couche des nuages (< 0 : aucune), y : couche de nuit, z : altitude des nuages (km)
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer Bodies
@@ -36,22 +37,65 @@ const float PI = 3.14159265358979;
 
 // Albédo d'un corps au point de normale n (repère inertiel). Le niveau de mip
 // suit la taille d'un pixel au sol : pas de scintillement vu de loin.
-vec3 surfaceColor(BodyGpu b, vec3 n, float t)
+// Coordonnées de texture (équirectangulaires, repère du corps) d'une direction inertielle.
+vec2 bodyUv(BodyGpu b, vec3 n)
 {
-    if (b.tex.x < 0.0)
-        return b.color.rgb;
-
     float c = b.tex.y;
     float s = b.tex.z;
     vec3 d = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c); // repère du corps
     float lon = atan(-d.z, d.x);
     float lat = asin(clamp(d.y, -1.0, 1.0));
-    vec2 uv = vec2(lon / (2.0 * PI) + 0.5, 0.5 - lat / PI);
+    return vec2(lon / (2.0 * PI) + 0.5, 0.5 - lat / PI);
+}
 
+// Niveau de mip suivant la taille d'un pixel au sol à la distance t.
+float bodyLod(BodyGpu b, float t)
+{
     float texel = 2.0 * PI * b.pos_radius.w / 2048.0;     // km par texel à l'équateur
     float footprint = u.misc.y * t;                        // km par pixel à cette distance
-    float lod = log2(max(footprint / texel, 1.0));
-    return textureLod(u_planets, vec3(uv, b.tex.x), lod).rgb;
+    return log2(max(footprint / texel, 1.0));
+}
+
+vec3 surfaceColor(BodyGpu b, vec3 n, float t)
+{
+    if (b.tex.x < 0.0)
+        return b.color.rgb;
+    return textureLod(u_planets, vec3(bodyUv(b, n), b.tex.x), bodyLod(b, t)).rgb;
+}
+
+// Lumières des villes, du côté nuit (émissives).
+vec3 nightLights(BodyGpu b, vec3 n, float t, float light)
+{
+    if (b.extra.y < 0.0)
+        return vec3(0.0);
+    vec3 lights = textureLod(u_planets, vec3(bodyUv(b, n), b.extra.y), bodyLod(b, t)).rgb;
+    return lights * (1.0 - smoothstep(0.0, 0.18, light)) * 1.3;
+}
+
+// Couche nuageuse : coque à R + h, vue d'en haut (entrée) ou d'en dessous (sortie).
+// Renvoie la couleur des nuages éclairés et leur opacité au premier passage avant tMax.
+vec4 clouds(BodyGpu b, vec3 dir, float tMax, vec3 sunPos)
+{
+    if (b.extra.x < 0.0)
+        return vec4(0.0);
+    vec3 c = b.pos_radius.xyz;
+    float rc = b.pos_radius.w + b.extra.z;
+    float bb = dot(dir, c);
+    float h = bb * bb - (dot(c, c) - rc * rc);
+    if (h < 0.0)
+        return vec4(0.0);
+    float sq = sqrt(h);
+    float inside = length(c) < rc ? 1.0 : 0.0;
+    float t = inside > 0.5 ? bb + sq : bb - sq;
+    if (t <= 0.0 || t >= tMax)
+        return vec4(0.0);
+
+    vec3 p = dir * t;
+    vec3 n = normalize(p - c);
+    float alpha = textureLod(u_planets, vec3(bodyUv(b, n), b.extra.x), bodyLod(b, t)).r;
+    alpha = smoothstep(0.12, 0.85, alpha) * 0.95;
+    float light = max(dot(n, normalize(sunPos - p)), 0.0);
+    return vec4(vec3(0.04 + 0.96 * light), alpha);
 }
 
 // Intensité du Soleil pour la diffusion (calée pour un ciel de midi ~ 0,8 en bleu).
@@ -185,7 +229,8 @@ void main()
                 {
                     float light = max(dot(n, normalize(sunPos - p)), 0.0);
                     float rim = pow(1.0 - max(dot(n, -dir), 0.0), 3.0) * light;
-                    color = surface * (light + 0.02) + vec3(0.3, 0.5, 1.0) * rim * 0.5;
+                    color = surface * (light + 0.02) + vec3(0.3, 0.5, 1.0) * rim * 0.5
+                          + nightLights(u_scene.bodies[i], n, t, light);
                 }
             }
         }
@@ -227,6 +272,13 @@ void main()
             if (angle < u.misc.y * 1.2 && dist < nearest)
                 color = max(color, vec3(0.72, 0.74, 0.78));
         }
+    }
+
+    // Nuages (Terre) : au-dessus du sol, sous l'atmosphère.
+    for (int i = 0; i < count; i++)
+    {
+        vec4 cl = clouds(u_scene.bodies[i], dir, nearest, sunPos);
+        color = mix(color, cl.rgb, cl.a);
     }
 
     // Atmosphères traversées par le rayon (jusqu'au premier corps touché) :

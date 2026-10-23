@@ -2,7 +2,7 @@ namespace Apoapsis.Render;
 
 /// <summary>
 /// Corps pour le storage buffer de scène — miroir C# du <c>struct BodyGpu</c> du
-/// shader (std430 : quatre vec4, stride 64 octets). Positions en km, relatives à la caméra.
+/// shader (std430 : cinq vec4, stride 80 octets). Positions en km, relatives à la caméra.
 /// </summary>
 public struct SceneBody
 {
@@ -15,7 +15,10 @@ public struct SceneBody
     /// <summary>Diffusion de l'atmosphère au sol (1/km, RVB) et hauteur d'échelle (km).</summary>
     public float BetaR, BetaG, BetaB, AtmoScale;
 
-    public const int Stride = 64;
+    /// <summary>Couche des nuages et des lumières nocturnes (−1 : aucune), altitude des nuages (km).</summary>
+    public float CloudLayer, NightLayer, CloudHeight, _pad;
+
+    public const int Stride = 80;
 }
 
 /// <summary>
@@ -33,16 +36,18 @@ public struct LineVertex
 }
 
 /// <summary>
-/// Sommet de maillage simple (vaisseau, débris) — stride 28 : position en km
-/// relative à la caméra, normale, couleur RGBA8 (alpha 0 = émissif : flammes).
+/// Sommet de maillage simple (vaisseau, débris) — stride 40 : position en km
+/// relative à la caméra, normale, couleur RGBA8 (alpha 0 = émissif : flammes),
+/// position dans la pièce (m) pour les détails de surface (jointures de panneaux).
 /// </summary>
 public struct MeshVertex
 {
     public float X, Y, Z;
     public float Nx, Ny, Nz;
     public uint Color; // offset 24
+    public float Lx, Ly, Lz; // offset 28
 
-    public const int Stride = 28;
+    public const int Stride = 40;
 
     public static uint Rgba(float r, float g, float b, float a = 1f) =>
         (uint)Math.Clamp(r * 255f, 0f, 255f)
@@ -258,6 +263,9 @@ public sealed class SceneView
 
     /// <summary>Hauteur d'échelle de l'atmosphère du corps survolé (km).</summary>
     public float TerrainHazeScale = 8f;
+
+    /// <summary>Couches des nuages et des lumières nocturnes du corps survolé (−1 : aucune).</summary>
+    public float TerrainCloudLayer = -1f, TerrainNightLayer = -1f;
 
     // — Textures (consommées une fois par le renderer, puis remises à null) —
     /// <summary>Une image par couche de la texture des corps (null : couleur unie).</summary>

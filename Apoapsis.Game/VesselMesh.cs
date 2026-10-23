@@ -247,6 +247,7 @@ public static class VesselMesh
             X = (float)p.X, Y = (float)p.Y, Z = (float)p.Z,
             Nx = (float)n.X, Ny = (float)n.Y, Nz = (float)n.Z,
             Color = color,
+            Lx = (float)local.X, Ly = (float)local.Y, Lz = (float)local.Z,
         };
     }
 

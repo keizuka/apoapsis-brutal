@@ -19,16 +19,41 @@ public static class PlanetTextures
     /// <summary>Plus grand côté gardé pour la texture du sol (limite courante des GPU : 16k).</summary>
     public const int MaxSurfaceWidth = 8192;
 
-    /// <summary>Une couche par corps, dans l'ordre donné ; couleur unie du corps si l'image manque.</summary>
+    /// <summary>Couches en plus des corps, à la suite : nuages et lumières nocturnes de la Terre.</summary>
+    public static readonly (string Body, string File)[] Extras = [("earth", "clouds.jpg"), ("earth", "night.jpg")];
+
+    /// <summary>L'image d'une couche supplémentaire est installée (tools/setup_textures.sh).</summary>
+    public static bool HasExtra(string body, string file) =>
+        ElevationMap.CandidateDirectories(body).Any(d => File.Exists(Path.Combine(d, file)));
+
+    /// <summary>
+    /// Une couche par corps, dans l'ordre donné (couleur unie si l'image manque),
+    /// puis les couches de <see cref="Extras"/> (noires si absentes).
+    /// </summary>
     public static Task<PlanetImage?[]> LoadLayersAsync(IReadOnlyList<CelestialBody> bodies) => Task.Run(() =>
     {
-        var layers = new PlanetImage?[bodies.Count];
-        Parallel.For(0, bodies.Count, i =>
+        var layers = new PlanetImage?[bodies.Count + Extras.Length];
+        Parallel.For(0, layers.Length, i =>
         {
-            var image = Load(bodies[i].Id, "albedo.jpg");
-            var layer = image is null
-                ? Solid(bodies[i], SceneView.PlanetLayerWidth, SceneView.PlanetLayerHeight)
-                : Resize(image, SceneView.PlanetLayerWidth, SceneView.PlanetLayerHeight);
+            PlanetImage? image;
+            PlanetImage fallback;
+            if (i < bodies.Count)
+            {
+                image = Load(bodies[i].Id, "albedo.jpg");
+                fallback = Solid(bodies[i], SceneView.PlanetLayerWidth, SceneView.PlanetLayerHeight);
+            }
+            else
+            {
+                var (body, file) = Extras[i - bodies.Count];
+                image = Load(body, file);
+                fallback = new PlanetImage
+                {
+                    Width = SceneView.PlanetLayerWidth,
+                    Height = SceneView.PlanetLayerHeight,
+                    Rgba = new byte[SceneView.PlanetLayerWidth * SceneView.PlanetLayerHeight * 4],
+                };
+            }
+            var layer = image is null ? fallback : Resize(image, SceneView.PlanetLayerWidth, SceneView.PlanetLayerHeight);
             layer.BuildMips();
             layers[i] = layer;
         });

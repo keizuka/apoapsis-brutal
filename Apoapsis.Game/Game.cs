@@ -682,6 +682,9 @@ public sealed partial class Game
                 BetaG = body.Atmosphere?.Scattering.Y ?? 0f,
                 BetaB = body.Atmosphere?.Scattering.Z ?? 0f,
                 AtmoScale = (float)((body.Atmosphere?.ScaleHeight ?? 8000.0) * km),
+                CloudLayer = ExtraLayer(body, "clouds.jpg"),
+                NightLayer = ExtraLayer(body, "night.jpg"),
+                CloudHeight = 8f,
             };
         }
 
@@ -694,7 +697,8 @@ public sealed partial class Game
         TerrainVisible = false;
         if (View == ViewMode.Flight)
         {
-            scene.VesselRadius = 0f;
+            // Pas de point en vue de vol ; rayon négatif = l'ombre du vaisseau sur le sol.
+            scene.VesselRadius = -(float)(Math.Max(Vessel.BoundingRadius, 1.0) / 1000.0);
             VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
             foreach (var debris in Debris.Concat(Others))
             {
@@ -813,6 +817,8 @@ public sealed partial class Game
         scene.TerrainRadius = (float)(body.Radius / 1000.0);
         scene.TerrainHasSea = Terrain.Field.HasSea;
         scene.TerrainLayer = LayerOf(body);
+        scene.TerrainCloudLayer = ExtraLayer(body, "clouds.jpg");
+        scene.TerrainNightLayer = ExtraLayer(body, "night.jpg");
         scene.TerrainSurfaceReady = _surfaceReady;
         (scene.TerrainHaze, scene.TerrainHazeScale) = HazeOf(body);
         TerrainVisible = true;
@@ -852,6 +858,19 @@ public sealed partial class Game
 
     /// <summary>Couche du corps dans la texture globale (−1 avant le chargement ou sans image).</summary>
     private float LayerOf(CelestialBody body) => _layersDelivered ? _layerBodies.IndexOf(body) : -1f;
+
+    /// <summary>Couche supplémentaire (nuages, nuit) d'un corps, −1 si absente ou pas encore chargée.</summary>
+    private float ExtraLayer(CelestialBody body, string file)
+    {
+        if (!_layersDelivered)
+            return -1f;
+        var index = Array.FindIndex(PlanetTextures.Extras, e => e.Body == body.Id && e.File == file);
+        if (index < 0 || !_extrasPresent[index])
+            return -1f;
+        return _layerBodies.Count + index;
+    }
+
+    private readonly bool[] _extrasPresent = [.. PlanetTextures.Extras.Select(e => PlanetTextures.HasExtra(e.Body, e.File))];
 
     /// <summary>Ajoute une polyligne (segments consécutifs) en LineList, en km relatifs caméra.</summary>
     private static void AddLineLoop(DVec3[] pts, DVec3 originRelCam, uint color, SceneView scene)

@@ -14,6 +14,7 @@ struct BodyGpu
     vec4 color;
     vec4 tex;        // x : couche, y/z : cos/sin de la rotation propre, w : sommet de l'atmosphère (km)
     vec4 atmo;       // rgb : diffusion au sol (1/km), w : hauteur d'échelle (km)
+    vec4 extra;      // x : couche des nuages (< 0 : aucune), y : couche de nuit, z : altitude des nuages (km)
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer Bodies
@@ -107,6 +108,21 @@ void main()
         float grain = noise(pm / 180.0) * 0.5 + noise(pm / 41.0) * 0.3 + noise(pm / 9.0) * 0.2;
         albedo *= mix(1.0, 0.72 + 0.56 * grain, close);
 
+        // Matériaux de près, d'après l'altitude au-dessus du rayon moyen et la latitude :
+        // sable au ras de la mer, neige en altitude et aux hautes latitudes, et une
+        // végétation plus ou moins dense là où la carte est verte.
+        float altitude = (length(v_bodyPos) - u.body.x) * 1000.0; // m
+        float latitude = abs(dirBody.y);
+        bool sea = mod(u.body.w, 2.0) > 0.5;
+        if (sea && altitude < 25.0)
+            albedo = mix(albedo, vec3(0.76, 0.7, 0.52) * (0.85 + 0.3 * grain), 0.7 * close);
+        float snowLine = mix(4200.0, 300.0, smoothstep(0.55, 0.85, latitude));
+        float snow = smoothstep(snowLine, snowLine + 600.0, altitude + noise(pm / 300.0) * 400.0);
+        albedo = mix(albedo, vec3(0.92, 0.94, 0.97), snow * (1.0 - smoothstep(0.35, 0.6, 1.0 - clamp(dot(n, upLocal), 0.0, 1.0))));
+        float green = clamp((albedo.g - max(albedo.r, albedo.b)) * 6.0, 0.0, 1.0);
+        float patches = noise(pm / 25.0) * 0.6 + noise(pm / 6.0) * 0.4;
+        albedo = mix(albedo, albedo * vec3(0.75 + 0.5 * patches, 0.85 + 0.35 * patches, 0.7 + 0.3 * patches), green * close);
+
         // Pentes fortes : roche nue, plus sombre et moins saturée que la texture.
         float slope = 1.0 - clamp(dot(n, upLocal), 0.0, 1.0);
         float rock = smoothstep(0.18, 0.45, slope) * close;
@@ -122,14 +138,53 @@ void main()
 
     // Terminateur adouci : la lumière décline quand le Soleil passe l'horizon local.
     float day = smoothstep(-0.08, 0.12, dot(upLocal, toSun));
+
+    // Position de la caméra dans le repère du corps (km).
+    vec3 v = v_viewPos;
+    vec3 camBody = v_bodyPos - vec3(v.x * c - v.z * sn, v.y, v.x * sn + v.z * c);
+    float cloudLayer = u.haze.a;
+    float nightLayer = floor(u.body.w / 2.0) - 1.0;
     vec3 lit = albedo * (0.04 + 0.96 * ndl) * mix(0.25, 1.0, day);
+
+    // Ombre du vaisseau : sa sphère englobante (u.vessel, rayon négatif = ombre seule)
+    // entre ce point du sol et le Soleil.
+    if (u.vessel.w < 0.0)
+    {
+        vec3 toVessel = u.vessel.xyz - v_viewPos;
+        float along = dot(toVessel, toSun);
+        if (along > 0.0)
+        {
+            float miss = length(toVessel - toSun * along);
+            float r = -u.vessel.w;
+            lit *= 1.0 - 0.65 * day * (1.0 - smoothstep(r * 0.45, r * 1.05, miss));
+        }
+    }
+
+    // Ombre des nuages au sol (à la verticale), le jour.
+    if (cloudLayer >= 0.0)
+        lit *= 1.0 - 0.45 * day * smoothstep(0.15, 0.8, textureGrad(u_planets, vec3(uv, cloudLayer), dx, dy).r);
+
+    // Lumières des villes la nuit (émissives).
+    if (nightLayer >= 0.0)
+        lit += textureGrad(u_planets, vec3(uv, nightLayer), dx, dy).rgb * (1.0 - day) * 1.3;
 
     if (water)
     {
+        // Vagues : la normale ondule sous deux bruits qui défilent (houle et clapot).
+        vec3 pw = v_bodyPos * 1000.0;
+        float time = u.misc.z;
+        float e = 1.5;
+        vec2 swell = vec2(noise(pw / 60.0 + vec3(time * 0.3, 0.0, 0.0)) - noise(pw / 60.0 + vec3(time * 0.3 + e, 0.0, 0.0)),
+                          noise(pw / 60.0 + vec3(0.0, 0.0, time * 0.25)) - noise(pw / 60.0 + vec3(0.0, e, time * 0.25)));
+        vec2 chop = vec2(noise(pw / 9.0 + vec3(time, 0.0, 0.0)) - 0.5, noise(pw / 9.0 + vec3(0.0, time, 0.0)) - 0.5);
+        vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), upLocal) + vec3(1e-5));
+        vec3 north = cross(upLocal, east);
+        vec3 nw = normalize(n + (east * (swell.x * 0.35 + chop.x * 0.12) + north * (swell.y * 0.35 + chop.y * 0.12)) * close);
+
         vec3 view = normalize(-v_viewPos);
         vec3 h = normalize(toSun + view);
-        float spec = pow(max(dot(n, h), 0.0), 180.0) * ndl;
-        float fresnel = pow(1.0 - max(dot(n, view), 0.0), 5.0);
+        float spec = pow(max(dot(nw, h), 0.0), 180.0) * ndl;
+        float fresnel = pow(1.0 - max(dot(nw, view), 0.0), 5.0);
         lit += vec3(1.0, 0.95, 0.85) * spec * 1.6 + vec3(0.45, 0.62, 0.9) * fresnel * 0.35 * day;
     }
 
@@ -137,11 +192,9 @@ void main()
     // d'échelle H) le long du rayon, entre l'altitude de la caméra et celle du
     // point, avec la diffusion du corps canal par canal (Rayleigh : le lointain
     // bleuit ; Mars : il roussit). Vue d'orbite la verticale reste claire.
-    if (u.haze.a > 0.0)
+    if (dot(u.haze.rgb, vec3(1.0)) > 0.0)
     {
         float H = u.misc.w;
-        vec3 v = v_viewPos;
-        vec3 camBody = v_bodyPos - vec3(v.x * c - v.z * sn, v.y, v.x * sn + v.z * c);
         float hc = max(length(camBody) - u.body.x, 0.0);
         float hp = max(length(v_bodyPos) - u.body.x, 0.0);
         float dh = hc - hp;
@@ -152,6 +205,34 @@ void main()
         vec3 skyTint = u.haze.rgb / max(max(u.haze.r, u.haze.g), u.haze.b);
         vec3 inscatter = skyTint * 0.85 * (0.06 + 0.94 * day);
         lit = lit * trans + inscatter * (1.0 - trans);
+    }
+
+    // Nuages vus d'au-dessus de la couche (8 km) : premier passage du rayon dans la coque.
+    if (cloudLayer >= 0.0)
+    {
+        float rc = u.body.x + 8.0;
+        vec3 ray = v_bodyPos - camBody;
+        float len = length(ray);
+        vec3 rd = ray / len;
+        float bb = -dot(camBody, rd);
+        float hh = bb * bb - (dot(camBody, camBody) - rc * rc);
+        if (length(camBody) > rc && hh > 0.0)
+        {
+            float tc = bb - sqrt(hh);
+            if (tc > 0.0 && tc < len)
+            {
+                vec3 pc = normalize(camBody + rd * tc);
+                float lon = atan(-pc.z, pc.x);
+                float lat = asin(clamp(pc.y, -1.0, 1.0));
+                vec2 cuv = vec2(lon / (2.0 * PI) + 0.5, 0.5 - lat / PI);
+                float texel = 2.0 * PI * rc / 2048.0;              // km par texel de la couche
+                float lod = log2(max(u.misc.y * tc / texel, 1.0)); // u.misc.y : angle d'un pixel
+                float a = smoothstep(0.12, 0.85, textureLod(u_planets, vec3(cuv, cloudLayer), lod).r) * 0.95;
+                vec3 pcI = vec3(c * pc.x + sn * pc.z, pc.y, -sn * pc.x + c * pc.z);
+                float cl = max(dot(pcI, toSun), 0.0);
+                lit = mix(lit, vec3(0.04 + 0.96 * cl), a);
+            }
+        }
     }
 
     o_color = vec4(lit, 1.0);

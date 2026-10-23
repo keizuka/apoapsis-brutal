@@ -14,6 +14,7 @@ struct BodyGpu
     vec4 color;
     vec4 tex;
     vec4 atmo;
+    vec4 extra;      // x : couche des nuages (< 0 : aucune), y : couche de nuit, z : altitude des nuages (km)
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer Bodies
