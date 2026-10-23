@@ -299,6 +299,18 @@ voyants et afficheurs à sept segments en haut à gauche, clavier cliquable en h
 la souris** (clic gauche puis glisser le long de sa course, surbrillance au
 survol), et un réticule vert marque la direction du nez à l'écran (amarrage).
 
+## Son
+
+`FlightAudio` (Brutal.OpenAl, OpenAL Soft livré dans le paquet) joue quatre
+boucles **générées au lancement** par `SoundSynth`, sans aucun fichier audio :
+grondement des moteurs (bruit brun pulsé), vent (bruit en passe-bande à
+rafales), plasma de rentrée (crépitements) et ambiance de cabine (ronflement
+électrique et ventilation). `SoundMix` règle volume et hauteur selon le vol :
+moteurs selon la poussée réelle (étouffés dans le vide, plus discrets en
+cockpit), vent selon la pression dynamique et le Mach, plasma selon
+l'échauffement, cabine en vue intérieure ; tout se tait en accéléré. Sans
+périphérique audio, le son se désactive simplement.
+
 ## Variables d'environnement (mise au point)
 
 | Variable | Effet |
@@ -309,6 +321,7 @@ survol), et un réticule vert marque la direction du nez à l'écran (amarrage).
 | `APOAPSIS_MFD=VOL,ORB` | ouvre les deux MFD au lancement sur ces pages |
 | `APOAPSIS_VAISSEAU=mistral_amarrage` | autre plan au départ (identifiant du catalogue) |
 | `APOAPSIS_STATION=150` | station Héliade à 150 m devant, ciblée (rendez-vous) |
+| `APOAPSIS_SON=0` | coupe le son |
 | `APOAPSIS_COCKPIT=1` | démarre en vue intérieure (cockpit IVA) |
 | `APOAPSIS_VUE=carte` | démarre sur la carte |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |

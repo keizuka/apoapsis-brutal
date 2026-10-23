@@ -51,6 +51,9 @@ public static class Program
             System.Globalization.CultureInfo.InvariantCulture, out var delay) ? delay : 15.0;
         var started = Stopwatch.GetTimestamp();
 
+        // Son (OpenAL) ; APOAPSIS_SON=0 le coupe.
+        using var audio = new FlightAudio();
+
         while (!renderer.WindowShouldClose)
         {
             renderer.PollEvents();
@@ -115,6 +118,7 @@ public static class Program
             var tanFov = (float)Math.Tan((inCockpit ? flightCamera.CockpitFov : FovDeg) * Math.PI / 360.0);
             var aspect = (float)renderer.Width / renderer.Height;
             var pixelAngle = 2f * tanFov / renderer.Height;
+            audio.Update(game, inCockpit, dt);
 
             // Cockpit : manette des gaz saisie à la souris, réticule de visée du nez.
             FlightUi.Boresight = null;
