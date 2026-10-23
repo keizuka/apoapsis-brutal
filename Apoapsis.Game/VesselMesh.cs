@@ -34,6 +34,23 @@ public static class VesselMesh
             else
                 AddFrustum(scene, center, q, part.Radius, part.RadiusTop, part.Height, color);
 
+            // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
+            if (part.Module<WheelModule>() is { Extension: > 0.02 } wheel)
+            {
+                var dir = q.Rotate(DVec3.UnitX);
+                var length = Math.Max((wheel.Grounded ? wheel.Reach - wheel.Compression - wheel.WheelRadius : wheel.Strut) * wheel.Extension, 0.05);
+                var metal = MeshVertex.Rgba(0.62f, 0.63f, 0.66f);
+                AddFrustum(scene, center + dir * (length * 0.5), DQuat.FromTo(DVec3.UnitY, dir), 0.07, 0.07, length, metal);
+                var axle = q.Rotate(DVec3.UnitZ);
+                var tire = MeshVertex.Rgba(0.08f, 0.08f, 0.09f);
+                var width = Math.Clamp(wheel.WheelRadius * 0.6, 0.15, 0.5);
+                AddFrustum(scene, center + dir * length, DQuat.FromTo(DVec3.UnitY, axle), wheel.WheelRadius, wheel.WheelRadius, width, tire);
+            }
+
+            // Parachute ouvert : dôme dans le sens du vent relatif, suspentes jusqu'à la pièce.
+            if (part.Module<ParachuteModule>() is { IsOpen: true } chute)
+                AddCanopy(scene, center, vessel.RelativeWind, chute.CurrentArea);
+
             // Flamme : cône orange sous la tuyère, longueur selon la poussée.
             if (thrusting.Contains(part) && part.Module<EngineModule>() is { } engine)
             {
@@ -65,6 +82,42 @@ public static class VesselMesh
             part.Cg + (hot.G - part.Cg) * t,
             part.Cb + (hot.B - part.Cb) * t,
             glow > 0.4 ? 0f : 1f);
+    }
+
+    /// <summary>Voile de parachute : dôme (trois troncs de cône) et huit suspentes.</summary>
+    private static void AddCanopy(SceneView scene, DVec3 anchor, DVec3 wind, double area)
+    {
+        if (area <= 0.0)
+            return;
+        var up = wind.LengthSquared() > 0.25 ? wind.Normalized() : DVec3.UnitY;
+        var q = DQuat.FromTo(DVec3.UnitY, up);
+        var r = Math.Sqrt(area / Math.PI);
+        var baseCenter = anchor + up * (r * 2.2 + 3.0);
+        var cloth = MeshVertex.Rgba(0.95f, 0.45f, 0.1f);
+        var white = MeshVertex.Rgba(0.92f, 0.9f, 0.85f);
+
+        // Dôme : rayon r → 0 en trois tranches, alternance de couleurs.
+        var heights = new[] { 0.0, 0.35, 0.65, 0.8 };
+        var radii = new[] { 1.0, 0.85, 0.5, 0.0 };
+        for (var i = 0; i < 3; i++)
+        {
+            var h0 = heights[i] * r;
+            var h1 = heights[i + 1] * r;
+            var c = baseCenter + up * ((h0 + h1) * 0.5);
+            AddFrustum(scene, c, q, radii[i] * r, radii[i + 1] * r, h1 - h0, i % 2 == 0 ? cloth : white);
+        }
+
+        // Suspentes : du point d'attache au bord du dôme.
+        var side = up.AnyPerpendicular().Normalized();
+        var other = up.Cross(side);
+        for (var k = 0; k < 8; k++)
+        {
+            var (s, co) = Math.SinCos(k * Math.PI / 4.0);
+            var rim = baseCenter + (side * co + other * s) * r;
+            var line = rim - anchor;
+            var len = line.Length();
+            AddFrustum(scene, anchor + line * 0.5, DQuat.FromTo(DVec3.UnitY, line / len), 0.04, 0.04, len, white);
+        }
     }
 
     /// <summary>Tronc de cône d'axe local +Y, rayons bas/haut, fermé aux deux bouts.</summary>

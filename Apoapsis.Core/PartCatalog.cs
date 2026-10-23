@@ -86,6 +86,7 @@ public sealed class PartCatalog
                 MaxTemp = Num(r, "max_temp", 1300.0),
                 SkinMass = Num(r, "skin_mass", 15.0),
                 CrashTolerance = Num(r, "crash_tolerance", 8.0),
+                Leg = Bool(r, "leg", false),
             };
 
             if (r.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Array && size.GetArrayLength() >= 3)
@@ -197,6 +198,31 @@ public sealed class PartCatalog
                 {
                     Impulse = Num(m, "impulse", 2000.0),
                     Crossfeed = Bool(m, "crossfeed", false),
+                };
+            }
+            case "wheel":
+            {
+                return new WheelModule
+                {
+                    WheelRadius = Num(m, "radius", 0.4),
+                    Strut = Num(m, "strut", 1.0),
+                    Steer = Num(m, "steer", 0.0) * Math.PI / 180.0,
+                    Brake = Bool(m, "brake", true),
+                    Friction = Num(m, "friction", 0.9),
+                    Motor = Num(m, "motor", 0.0) * 1000.0,
+                    MaxDriveSpeed = Num(m, "max_speed", 25.0),
+                };
+            }
+            case "parachute":
+            {
+                return new ParachuteModule
+                {
+                    Area = Num(m, "area", 450.0),
+                    DrogueArea = Num(m, "drogue_area", 25.0),
+                    Cd = Num(m, "cd", 1.2),
+                    MinPressure = Num(m, "min_pressure", 0.04),
+                    MaxSpeed = Num(m, "max_speed", 260.0),
+                    DeployAltitude = Num(m, "deploy_altitude", 1500.0),
                 };
             }
             case "cockpit":

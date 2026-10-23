@@ -172,4 +172,56 @@ public class GroundTests
         Assert.True(v.Landed);
         Assert.True(v.Nose.Dot(v.Position.Normalized()) > 0.99, "la fusée devrait rester debout sur son pas de tir");
     }
+
+    /// <summary>Faucon (avion) posé à plat sur ses roues, au repos par rapport au sol.</summary>
+    private static Vessel PlaneOnGround(CelestialBody body)
+    {
+        var v = Load("faucon", body, new SphereGround(body));
+        var up = DVec3.UnitX;
+        var north = DVec3.UnitY;
+        // Avion : nez (+Y) à l'horizontale vers le nord, dessus (+Z) vers le haut.
+        v.Attitude = DQuat.FromBasis(north.Cross(up), north, up);
+        var lowest = v.Wheels.Min(w => (w.Part.Position + w.Part.Rotation.Rotate(DVec3.UnitX) * w.Reach - v.CenterOfMassLocal).Z);
+        v.Position = up * (body.Radius - lowest + 0.15);
+        v.Velocity = Vessel.SurfaceVelocity(body, v.Position);
+        return v;
+    }
+
+    [Fact]
+    public void Plane_Rests_On_Its_Wheels_Then_Rolls_And_Brakes()
+    {
+        var moonless = new CelestialBody { Id = "plat", Name = "Plat", Mu = 3.986004418e14, Radius = 6_371_000.0, Color = default };
+        var v = PlaneOnGround(moonless);
+        Run(v, 5.0);
+
+        Assert.False(v.Crashed);
+        Assert.Equal(3, v.GroundedWheels);
+        Assert.Equal(0, v.ContactCount); // la coque ne touche pas : l'avion est sur ses roues
+        Assert.True(v.Landed);
+
+        // Poussé à 10 m/s vers l'avant : il roule librement…
+        var nose = v.Nose;
+        v.Velocity += nose * 10.0;
+        Run(v, 3.0);
+        var rolling = (v.Velocity - Vessel.SurfaceVelocity(moonless, v.Position)).Dot(nose);
+        Assert.InRange(rolling, 8.5, 10.1);
+
+        // … et s'arrête aux freins.
+        v.Brakes = true;
+        Run(v, 6.0);
+        var braked = (v.Velocity - Vessel.SurfaceVelocity(moonless, v.Position)).Length();
+        Assert.True(braked < 0.3, $"encore {braked:0.00} m/s après freinage");
+    }
+
+    [Fact]
+    public void Retracted_Gear_Leaves_The_Plane_On_Its_Belly()
+    {
+        var flat = new CelestialBody { Id = "plat", Name = "Plat", Mu = 3.986004418e14, Radius = 6_371_000.0, Color = default };
+        var v = PlaneOnGround(flat);
+        v.GearDown = false;
+        Run(v, 8.0);
+        Assert.Equal(0, v.GroundedWheels);
+        Assert.True(v.ContactCount > 0, "sans train, la coque doit toucher");
+        Assert.All(v.Wheels, w => Assert.Equal(0.0, w.Extension, 3));
+    }
 }

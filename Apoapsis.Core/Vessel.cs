@@ -548,7 +548,7 @@ public sealed partial class Vessel
             }
         }
 
-        // Sol : ressorts amortis et frottement aux points de contact.
+        // Sol : ressorts amortis et frottement aux points de contact, puis les roues.
         var contact = DVec3.Zero;
         if (near)
         {
@@ -556,11 +556,17 @@ public sealed partial class Vessel
             if (Crashed)
                 return;
             torqueLocal += contactTorque;
+            var (wheelForce, wheelTorque) = WheelForces(h);
+            contact += wheelForce;
+            torqueLocal += wheelTorque;
         }
 
         // Air : traînée des pièces (et leur couple). Externes : attraction des ports.
         var (aero, aeroTorque) = AeroForces();
         torqueLocal += aeroTorque;
+        var (chutes, chuteTorque) = ParachuteForces(h);
+        aero += chutes;
+        torqueLocal += chuteTorque;
         var (external, externalTorque) = ExternalForces();
         aero += external;
         torqueLocal += externalTorque;

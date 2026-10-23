@@ -136,8 +136,10 @@ public sealed partial class Vessel
                 return (DVec3.Zero, DVec3.Zero);
             }
 
-            // Ressort amorti, jamais attractif.
-            var fn = Math.Max(k * depth - c * vn, 0.0);
+            // Ressort amorti, jamais attractif ; une jambe d'atterrissage est un amortisseur.
+            var fn = part.Leg
+                ? Math.Max(k * 0.5 * depth - c * 1.6 * vn, 0.0)
+                : Math.Max(k * depth - c * vn, 0.0);
 
             // Frottement : visqueux à basse vitesse (adhérence), plafonné par Coulomb.
             var vt = v - n * vn;
@@ -171,7 +173,7 @@ public sealed partial class Vessel
     /// <summary>Met à jour l'état « posé » en fin de pas physique.</summary>
     private void UpdateLanded()
     {
-        if (ContactCount == 0)
+        if (ContactCount == 0 && GroundedWheels == 0)
         {
             Landed = false;
             return;

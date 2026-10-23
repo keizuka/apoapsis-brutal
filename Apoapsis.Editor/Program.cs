@@ -216,6 +216,12 @@ public static class Program
 
         if (Edge(window, Glfw.Constants.GLFW_KEY_SPACE))
             game.Stage();
+
+        // Train (G), freins maintenus (F), roues motrices aux flèches quand le RCS est coupé.
+        if (Edge(window, Glfw.Constants.GLFW_KEY_G))
+            v.GearDown = !v.GearDown;
+        v.Brakes = Held(window, Glfw.Constants.GLFW_KEY_F);
+        v.DriveInput = v.RcsOn ? 0.0 : v.Translate.Y;
         if (Edge(window, Glfw.Constants.GLFW_KEY_T))
             v.ToggleSas();
         if (Edge(window, Glfw.Constants.GLFW_KEY_R))

@@ -154,6 +154,9 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `V` | recale la caméra |
 | `M` | carte orbitale |
 | `B` | atelier (VAB) |
+| `G` | train d'atterrissage sorti / rentré |
+| `F` (maintenu) | freins des roues |
+| flèches haut / bas (RCS coupé) | roues motrices (rovers) |
 | `,` / `.` | warp − / + |
 | `Y` | DSKY (AGC) |
 | `F1` | panneau de débogage |

@@ -131,4 +131,45 @@ public class AtmosphereTests(ITestOutputHelper output)
         output.WriteLine(string.Join(" ; ", v.Events));
         Assert.Contains(v.Events, e => e.Contains("surchauffe"));
     }
+
+    [Fact]
+    public void Capsule_Lands_Softly_Under_Parachutes()
+    {
+        var earth = System.GetBody("earth")!;
+        var v = Load("mistral_retour", earth);
+        v.Ground = new SphereGround(earth);
+        var up = DVec3.UnitX;
+        v.Attitude = DQuat.FromTo(DVec3.UnitY, up);
+        v.Position = up * (earth.Radius + 8_000.0);
+        v.Velocity = Vessel.SurfaceVelocity(earth, v.Position) - up * 150.0;
+        v.CurrentStage = v.MaxStage + 1;
+        v.ActivateNextStage(); // arme les parachutes (étage 0)
+
+        var chutes = v.Parts.Select(p => p.Module<ParachuteModule>()).OfType<ParachuteModule>().ToList();
+        Assert.NotEmpty(chutes);
+        Assert.All(chutes, c => Assert.Equal(ParachuteState.Armed, c.State));
+
+        var states = new HashSet<ParachuteState>();
+        var impact = 0.0;
+        for (var t = 0.0; t < 900.0 && !v.Landed && !v.Crashed; t += 1.0 / 30.0)
+        {
+            var before = -(v.Velocity - Vessel.SurfaceVelocity(earth, v.Position)).Dot(v.Position.Normalized());
+            v.StepPhysics(1.0 / 30.0);
+            foreach (var c in chutes)
+                states.Add(c.State);
+            if (v.ContactCount > 0 && impact == 0.0)
+                impact = before;
+        }
+
+        output.WriteLine($"toucher à {impact:0.0} m/s, posé {v.Landed}, écrasé {v.Crashed}, états {string.Join(",", states)}");
+        Assert.Contains(ParachuteState.Drogue, states);
+        Assert.Contains(ParachuteState.Deployed, states);
+        Assert.False(v.Crashed, "la capsule s'est écrasée sous parachute");
+        Assert.InRange(impact, 0.5, 10.0);
+
+        // Posée : les voiles sont larguées.
+        for (var t = 0.0; t < 5.0; t += 1.0 / 30.0)
+            v.StepPhysics(1.0 / 30.0);
+        Assert.All(chutes, c => Assert.Equal(ParachuteState.Cut, c.State));
+    }
 }

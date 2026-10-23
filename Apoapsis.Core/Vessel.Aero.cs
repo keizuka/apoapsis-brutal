@@ -37,6 +37,9 @@ public sealed partial class Vessel
     /// <summary>Force de traînée totale (N).</summary>
     public double DragForce { get; private set; }
 
+    /// <summary>Vent relatif (air vu depuis le vaisseau, repère inertiel), pour orienter les voiles.</summary>
+    public DVec3 RelativeWind { get; private set; }
+
     /// <summary>Pièce la plus proche de sa température limite (rapport T / Tmax).</summary>
     public double HottestRatio { get; private set; }
 
@@ -81,6 +84,7 @@ public sealed partial class Vessel
     {
         var atmosphere = RefBody.Atmosphere;
         var u0 = Velocity - SurfaceVelocity(RefBody, Position);
+        RelativeWind = -u0;
         AirSpeed = u0.Length();
         Mach = atmosphere is null || Density <= 0.0 ? 0.0 : AirSpeed / atmosphere.SpeedOfSound; // pas de Mach dans le vide
         DynamicPressure = 0.5 * Density * AirSpeed * AirSpeed;
@@ -131,6 +135,58 @@ public sealed partial class Vessel
         }
 
         DragForce = force.Length();
+        return (force, Attitude.RotateInverse(torque));
+    }
+
+    /// <summary>
+    /// Parachutes : ouverture automatique (pilote dans l'air dense sous la vitesse
+    /// limite, voile principale près du sol), traînée de la voile appliquée au point
+    /// d'attache (le vaisseau pend dessous), largage une fois posé. Force (inertiel)
+    /// et couple (local).
+    /// </summary>
+    private (DVec3 Force, DVec3 TorqueLocal) ParachuteForces(double h)
+    {
+        var force = DVec3.Zero;
+        var torque = DVec3.Zero;
+        var wind = RelativeWind;
+        var speed = wind.Length();
+        var radar = Ground is { } g ? g.Distance(Position, Ut) : double.PositiveInfinity;
+
+        foreach (var part in Parts)
+        {
+            if (part.Module<ParachuteModule>() is not { } chute)
+                continue;
+
+            switch (chute.State)
+            {
+                case ParachuteState.Armed:
+                    if (PressureAtm > chute.MinPressure && speed < chute.MaxSpeed)
+                        (chute.State, chute.Opening) = (ParachuteState.Drogue, 0.0);
+                    continue;
+                case ParachuteState.Drogue when radar < chute.DeployAltitude:
+                    (chute.State, chute.Opening) = (ParachuteState.Deployed, 0.0);
+                    break;
+                case ParachuteState.Stowed or ParachuteState.Cut:
+                    continue;
+            }
+
+            if (Landed && speed < 0.5)
+            {
+                chute.State = ParachuteState.Cut;
+                Events.Add($"{part.Name} largué");
+                continue;
+            }
+
+            chute.Opening = Math.Min(chute.Opening + h / (chute.State == ParachuteState.Drogue ? 1.5 : 4.0), 1.0);
+            if (speed < 0.01)
+                continue;
+
+            var f = wind / speed * (0.5 * Density * speed * speed * chute.Cd * chute.CurrentArea);
+            var arm = Attitude.Rotate(part.Position - CenterOfMassLocal);
+            force += f;
+            torque += arm.Cross(f);
+        }
+
         return (force, Attitude.RotateInverse(torque));
     }
 

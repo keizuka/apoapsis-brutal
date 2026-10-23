@@ -58,6 +58,9 @@ public sealed class Part
     /// <summary>Vitesse d'impact supportée (m/s).</summary>
     public double CrashTolerance = 8.0;
 
+    /// <summary>Jambe d'atterrissage : appui amorti (ressort plus souple, amortissement fort).</summary>
+    public bool Leg;
+
     public PartModule[] Modules = [];
 
     // — État d'instance (pas dans le modèle) —
@@ -344,4 +347,98 @@ public sealed class CockpitModule : PartModule
     public double TopWindow = 0.22;
 
     public override PartModule Clone() => (CockpitModule)MemberwiseClone();
+}
+
+/// <summary>État d'un parachute.</summary>
+public enum ParachuteState
+{
+    Stowed,
+    Armed,
+    Drogue,
+    Deployed,
+    Cut,
+}
+
+/// <summary>
+/// Parachute (port de parachute_module.gd) : armé à l'activation de son étage, il
+/// s'ouvre seul quand l'air est assez dense et la vitesse assez basse — d'abord en
+/// voile réduite (pilote), puis en grand sous <see cref="DeployAltitude"/> au-dessus
+/// du relief. Largué une fois posé.
+/// </summary>
+public sealed class ParachuteModule : PartModule
+{
+    public override string Type => "parachute";
+
+    public double Area = 450.0;
+    public double DrogueArea = 25.0;
+    public double Cd = 1.2;
+    public double MinPressure = 0.04; // atm
+    public double MaxSpeed = 260.0;   // m/s
+    public double DeployAltitude = 1500.0;
+
+    public ParachuteState State = ParachuteState.Stowed;
+
+    /// <summary>Ouverture progressive (0..1) de l'étape en cours.</summary>
+    public double Opening;
+
+    /// <summary>Surface de voile actuelle (m²).</summary>
+    public double CurrentArea => State switch
+    {
+        ParachuteState.Drogue => DrogueArea * Math.Min(Opening * 2.0, 1.0),
+        ParachuteState.Deployed => DrogueArea + (Area - DrogueArea) * Opening * Opening,
+        _ => 0.0,
+    };
+
+    public bool IsOpen => State is ParachuteState.Drogue or ParachuteState.Deployed;
+
+    public override void OnStage()
+    {
+        if (State == ParachuteState.Stowed)
+            State = ParachuteState.Armed;
+    }
+
+    public override string Status() => State switch
+    {
+        ParachuteState.Stowed => "rangé",
+        ParachuteState.Armed => "armé",
+        ParachuteState.Drogue => "pilote",
+        ParachuteState.Deployed => "ouvert",
+        _ => "largué",
+    };
+
+    public override PartModule Clone() => (ParachuteModule)MemberwiseClone();
+}
+
+/// <summary>
+/// Train d'atterrissage (port de wheel_module.gd) : jambe à amortisseur terminée
+/// par une roue. La pièce est radiale : la jambe sort selon +X de la pièce, la roue
+/// roule selon +Y, son essieu est selon Z. Freins, orientation par le lacet
+/// (roue avant), moteur pour les rovers, rentrée.
+/// </summary>
+public sealed class WheelModule : PartModule
+{
+    public override string Type => "wheel";
+
+    public double WheelRadius = 0.4;
+    public double Strut = 1.0;
+    public double Steer;          // rad
+    public bool Brake = true;
+    public double Friction = 0.9;
+    public double Motor;          // N
+    public double MaxDriveSpeed = 25.0;
+
+    /// <summary>Sortie de la jambe (0 rentrée … 1 sortie), animée.</summary>
+    public double Extension = 1.0;
+
+    // État du dernier pas (affichage, visuel).
+    public bool Grounded;
+    public double Compression;
+    public double Load;
+
+    /// <summary>Longueur de la jambe et de la roue sorties (m).</summary>
+    public double Reach => Strut + WheelRadius;
+
+    public override string Status() => Extension < 0.99 ? "rentré" : Grounded ? $"au sol {Load / 1000.0:0} kN" : "sorti";
+
+    public override PartModule Clone() => (WheelModule)MemberwiseClone();
 }

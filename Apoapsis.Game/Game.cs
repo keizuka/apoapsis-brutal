@@ -445,7 +445,7 @@ public sealed class Game
             return;
 
         // Pas de rails dans l'atmosphère (comme KSP) : l'air doit pouvoir freiner.
-        if (System.WarpIndex > 0 && !Vessel.Landed && !Vessel.Crashed && Vessel.ContactCount == 0
+        if (System.WarpIndex > 0 && !Vessel.Landed && !Vessel.Crashed && Vessel.ContactCount == 0 && Vessel.GroundedWheels == 0
             && Vessel.RefBody.Atmosphere is { } air && Vessel.Position.Length() - Vessel.RefBody.Radius < air.Height)
         {
             System.WarpIndex = 0;
@@ -478,7 +478,7 @@ public sealed class Game
 
         if (rate <= 1.0)
             Vessel.StepPhysics(dt);
-        else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0)
+        else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0 || Vessel.GroundedWheels > 0)
             Vessel.PropagateLanded(delta); // au sol, le warp fait tourner la planète
         else
         {
