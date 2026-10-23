@@ -162,6 +162,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `Y` | DSKY (AGC) |
 | `F1` | panneau de débogage |
 | `F2` | MFD : 0, 1 ou 2 écrans (un s'allume en vue cockpit) |
+| `F5` / `F9` | sauvegarde / chargement rapides (`~/.local/share/apoapsis/saves/rapide.json`) |
 
 Clic droit + glisser = orbite caméra (en cockpit : tourner la tête), molette =
 zoom (distance de poursuite ; en cockpit, champ de vue de 90° à 20°). Les

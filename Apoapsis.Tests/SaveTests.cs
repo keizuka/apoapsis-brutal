@@ -1,0 +1,86 @@
+using Apoapsis.Core;
+using Apoapsis.Game;
+using Xunit;
+
+namespace Apoapsis.Tests;
+
+/// <summary>Sauvegarde de partie : tout revient à l'identique après un aller-retour JSON.</summary>
+public class SaveTests
+{
+    [Fact]
+    public void Game_Round_Trips_Through_A_Save_File()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+        game.Launch("aurore");
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+
+        // État riche : station à côté (cible), ergols entamés, nœud de manœuvre.
+        var station = game.SpawnStation(distance: 120.0)!;
+        var tank = game.Vessel.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>().First();
+        tank.Amount *= 0.37;
+        game.Vessel.Rebuild(); // masse à jour avant la comparaison
+        game.Maneuvers.Nodes.Add(new ManeuverNode { Ut = game.System.Ut + 900.0, Dv = new DVec3(12.5, -3.0, 1.25) });
+
+        var path = Path.Combine(Path.GetTempPath(), $"apoapsis-test-{Guid.NewGuid():N}.json");
+        try
+        {
+            game.Save(path);
+            var loaded = new Apoapsis.Game.Game();
+            Assert.True(loaded.Load(path));
+
+            var a = game.Vessel;
+            var b = loaded.Vessel;
+            Assert.Equal(game.System.Ut, loaded.System.Ut, 6);
+            Assert.Equal("kourou", loaded.Site?.Id);
+            Assert.Equal(a.Parts.Count, b.Parts.Count);
+            Assert.True((a.Position - b.Position).Length() < 1e-6);
+            Assert.True((a.Velocity - b.Velocity).Length() < 1e-9);
+            Assert.True(Math.Abs(a.Attitude.W - b.Attitude.W) < 1e-9);
+            Assert.Equal(a.Mass, b.Mass, 6);
+            Assert.Equal(a.CurrentStage, b.CurrentStage);
+            Assert.Equal(a.Landed, b.Landed);
+            for (var i = 0; i < a.Parts.Count; i++)
+            {
+                Assert.Equal(a.Parts[i].Id, b.Parts[i].Id);
+                Assert.True((a.Parts[i].Position - b.Parts[i].Position).Length() < 1e-9);
+                Assert.Equal(a.Parts.IndexOf(a.Parts[i].Parent!), b.Parts.IndexOf(b.Parts[i].Parent!));
+            }
+            Assert.Equal(tank.Amount, b.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>().First().Amount, 6);
+
+            Assert.Single(loaded.Others);
+            Assert.Equal(station.Parts.Count, loaded.Others[0].Parts.Count);
+            Assert.Same(loaded.Others[0], loaded.Target);
+            Assert.Single(loaded.Maneuvers.Nodes);
+            Assert.Equal(12.5, loaded.Maneuvers.Nodes[0].Dv.X, 9);
+
+            // Le pas de tir de Kourou est rejoué : la fusée reste posée après chargement.
+            for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+                loaded.Update(1.0 / 50.0);
+            Assert.False(b.Crashed);
+            Assert.True(b.Landed);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Corrupted_Save_Leaves_The_Game_Untouched()
+    {
+        var game = new Apoapsis.Game.Game();
+        var vessel = game.Vessel;
+        var path = Path.Combine(Path.GetTempPath(), $"apoapsis-test-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, "{ pas du json");
+        try
+        {
+            Assert.False(game.Load(path));
+            Assert.Same(vessel, game.Vessel);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

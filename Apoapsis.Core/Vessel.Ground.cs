@@ -220,6 +220,13 @@ public sealed partial class Vessel
         Crash(Math.Max(-vn, CrashSpeed));
     }
 
+    /// <summary>État au sol relu d'une sauvegarde.</summary>
+    public void RestoreGroundState(bool landed, bool crashed)
+    {
+        Landed = landed;
+        Crashed = crashed;
+    }
+
     /// <summary>Remise à zéro de l'état de contact (relance, nouveau vaisseau).</summary>
     public void ResetGroundState()
     {

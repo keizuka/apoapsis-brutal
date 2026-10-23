@@ -1,0 +1,176 @@
+using System.Text.Json.Nodes;
+
+namespace Apoapsis.Core;
+
+/// <summary>
+/// Instantané d'un vaisseau pour la sauvegarde : état orbital et d'attitude, et
+/// chaque pièce avec sa position exacte, son arbre, son étage et l'état de ses
+/// modules (ergols, moteurs, découpleurs, parachutes, bouclier, ports, train).
+/// </summary>
+public static class VesselSnapshot
+{
+    public static JsonObject ToJson(Vessel v)
+    {
+        var parts = new JsonArray();
+        foreach (var p in v.Parts)
+        {
+            var modules = new JsonObject();
+            foreach (var m in p.Modules)
+            {
+                switch (m)
+                {
+                    case TankModule t: modules["tank"] = t.Amount; break;
+                    case RcsModule r: modules["rcs"] = r.Amount; break;
+                    case EngineModule e: modules["engine"] = e.Active; break;
+                    case DecouplerModule d: modules["decoupler"] = d.Fired; break;
+                    case ParachuteModule c: modules["parachute"] = new JsonObject { ["state"] = (int)c.State, ["opening"] = c.Opening }; break;
+                    case HeatshieldModule h: modules["heatshield"] = h.Ablator; break;
+                    case WheelModule w: modules["wheel"] = w.Extension; break;
+                    case DockingPortModule dp when dp.DockedTo is { } other:
+                        modules["docked"] = v.Parts.IndexOf(other);
+                        break;
+                }
+            }
+
+            parts.Add(new JsonObject
+            {
+                ["part"] = p.Id,
+                ["pos"] = Vec(p.Position),
+                ["rot"] = Quat(p.Rotation),
+                ["parent"] = p.Parent is null ? -1 : v.Parts.IndexOf(p.Parent),
+                ["stage"] = p.Stage,
+                ["temp"] = Math.Round(p.Temperature, 2),
+                ["modules"] = modules,
+            });
+        }
+
+        return new JsonObject
+        {
+            ["name"] = v.Name,
+            ["body"] = v.RefBody.Id,
+            ["debris"] = v.IsDebris,
+            ["ut"] = v.Ut,
+            ["position"] = Vec(v.Position),
+            ["velocity"] = Vec(v.Velocity),
+            ["attitude"] = Quat(v.Attitude),
+            ["angular"] = Vec(v.AngularVelocity),
+            ["current_stage"] = v.CurrentStage,
+            ["throttle"] = v.Throttle,
+            ["sas"] = v.SasOn,
+            ["sas_mode"] = v.SasMode.ToString(),
+            ["rcs"] = v.RcsOn,
+            ["gear"] = v.GearDown,
+            ["landed"] = v.Landed,
+            ["crashed"] = v.Crashed,
+            ["parts"] = parts,
+        };
+    }
+
+    /// <summary>Reconstruit un vaisseau ; null si une pièce est inconnue du catalogue.</summary>
+    public static Vessel? FromJson(JsonObject o, PartCatalog catalog, SolarSystem system)
+    {
+        if (system.GetBody((string?)o["body"] ?? "") is not { } body)
+            return null;
+
+        var v = new Vessel
+        {
+            Name = (string?)o["name"] ?? "Vaisseau",
+            RefBody = body,
+            IsDebris = (bool?)o["debris"] ?? false,
+            Ut = (double?)o["ut"] ?? system.Ut,
+            Position = ReadVec(o["position"]),
+            Velocity = ReadVec(o["velocity"]),
+            Attitude = ReadQuat(o["attitude"]),
+            AngularVelocity = ReadVec(o["angular"]),
+            CurrentStage = (int?)o["current_stage"] ?? -1,
+            Throttle = (double?)o["throttle"] ?? 0.0,
+            RcsOn = (bool?)o["rcs"] ?? false,
+            GearDown = (bool?)o["gear"] ?? true,
+        };
+
+        var entries = o["parts"]?.AsArray() ?? [];
+        var docked = new List<(DockingPortModule Port, int Other)>();
+        foreach (var node in entries)
+        {
+            if (node is not JsonObject e || catalog.Template((string?)e["part"] ?? "") is not { } template)
+                return null;
+
+            var part = template.Clone();
+            part.Position = ReadVec(e["pos"]);
+            part.Rotation = ReadQuat(e["rot"]);
+            part.Stage = (int?)e["stage"] ?? -1;
+            part.Temperature = (double?)e["temp"] ?? 290.0;
+            var modules = e["modules"] as JsonObject;
+            foreach (var m in part.Modules)
+            {
+                switch (m)
+                {
+                    case TankModule t:
+                        t.Amount = (double?)modules?["tank"] ?? t.Amount;
+                        break;
+                    case RcsModule r:
+                        r.Amount = (double?)modules?["rcs"] ?? r.Amount;
+                        break;
+                    case EngineModule en:
+                        en.Active = (bool?)modules?["engine"] ?? en.Active;
+                        break;
+                    case DecouplerModule d:
+                        d.Fired = (bool?)modules?["decoupler"] ?? d.Fired;
+                        break;
+                    case ParachuteModule c:
+                        if (modules?["parachute"] is JsonObject pc)
+                        {
+                            c.State = (ParachuteState)((int?)pc["state"] ?? 0);
+                            c.Opening = (double?)pc["opening"] ?? 0.0;
+                        }
+                        break;
+                    case HeatshieldModule h:
+                        h.Ablator = (double?)modules?["heatshield"] ?? h.Ablator;
+                        break;
+                    case WheelModule w:
+                        w.Extension = (double?)modules?["wheel"] ?? w.Extension;
+                        break;
+                    case DockingPortModule dp:
+                        if ((int?)modules?["docked"] is { } other)
+                            docked.Add((dp, other));
+                        break;
+                }
+            }
+            v.Parts.Add(part);
+        }
+
+        // Arbre et amarrages, une fois toutes les pièces créées.
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var parent = (int?)entries[i]?["parent"] ?? -1;
+            if (parent < 0 || parent >= v.Parts.Count)
+                continue;
+            v.Parts[i].Parent = v.Parts[parent];
+            v.Parts[i].ParentIndex = parent;
+            v.Parts[parent].Children.Add(v.Parts[i]);
+        }
+        foreach (var (port, other) in docked)
+            if (other >= 0 && other < v.Parts.Count)
+                port.DockedTo = v.Parts[other];
+
+        v.Rebuild();
+        if ((bool?)o["sas"] == true)
+        {
+            v.SetSas(Enum.TryParse<SasMode>((string?)o["sas_mode"], out var mode) ? mode : SasMode.Stability);
+        }
+        v.RestoreGroundState((bool?)o["landed"] ?? false, (bool?)o["crashed"] ?? false);
+        return v;
+    }
+
+    public static JsonArray Vec(DVec3 v) => [v.X, v.Y, v.Z];
+
+    internal static JsonArray Quat(DQuat q) => [q.W, q.X, q.Y, q.Z];
+
+    public static DVec3 ReadVec(JsonNode? n) =>
+        n is JsonArray a && a.Count >= 3 ? new DVec3((double)a[0]!, (double)a[1]!, (double)a[2]!) : DVec3.Zero;
+
+    internal static DQuat ReadQuat(JsonNode? n) =>
+        n is JsonArray a && a.Count >= 4
+            ? new DQuat((double)a[0]!, (double)a[1]!, (double)a[2]!, (double)a[3]!).Normalized()
+            : DQuat.Identity;
+}

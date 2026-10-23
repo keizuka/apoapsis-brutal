@@ -17,7 +17,7 @@ public enum ViewMode
 /// le vaisseau vit « sur rails » (orbite képlérienne analytique, poussée coupée),
 /// comme dans KSP.
 /// </summary>
-public sealed class Game
+public sealed partial class Game
 {
     /// <summary>Altitude de largage sandbox : au-dessus des 140 km d'atmosphère (à 80 km on serait en pleine rentrée).</summary>
     public const double LaunchAltitude = 200e3;

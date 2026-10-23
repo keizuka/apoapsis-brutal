@@ -229,6 +229,33 @@ public sealed class TerrainField
         return level;
     }
 
+    /// <summary>Retouches dans l'ordre (sauvegarde) : creusement ou pas de tir, centre (repère du corps / direction) et rayon.</summary>
+    public IEnumerable<(bool Pad, DVec3 Center, double Radius)> Edits()
+    {
+        var pads = _pads;
+        var p = 0;
+        foreach (var c in _craters)
+        {
+            // Un pas de tir apparaît dans les deux listes : on rend sa direction.
+            if (c.Pad)
+                yield return (true, pads[p++].Center, c.Radius);
+            else
+                yield return (false, c.Center, c.Radius);
+        }
+    }
+
+    /// <summary>Rejoue des retouches sauvegardées (dans l'ordre).</summary>
+    public void Apply(IEnumerable<(bool Pad, DVec3 Center, double Radius)> edits)
+    {
+        foreach (var (pad, center, radius) in edits)
+        {
+            if (pad)
+                FlattenPad(center, radius);
+            else
+                Excavate(center, radius);
+        }
+    }
+
     /// <summary>Retouche : creusement (sphère vidée) ou pas de tir (Center = direction, Level = altitude).</summary>
     private readonly record struct Crater(DVec3 Center, double Radius, bool Pad = false, double Level = 0.0);
 

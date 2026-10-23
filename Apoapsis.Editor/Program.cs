@@ -161,6 +161,12 @@ public static class Program
         if (Edge(window, Glfw.Constants.GLFW_KEY_F2))
             MfdUi.Toggle();
 
+        // Sauvegarde et chargement rapides.
+        if (Edge(window, Glfw.Constants.GLFW_KEY_F5))
+            game.Save(Apoapsis.Game.Game.QuickSavePath);
+        if (Edge(window, Glfw.Constants.GLFW_KEY_F9) && File.Exists(Apoapsis.Game.Game.QuickSavePath))
+            game.Load(Apoapsis.Game.Game.QuickSavePath);
+
         if (Edge(window, Glfw.Constants.GLFW_KEY_Y) && !io.WantCaptureKeyboard && game.Apollo is not null)
             EditorUi.ToggleDsky();
 
