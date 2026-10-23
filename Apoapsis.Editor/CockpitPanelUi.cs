@@ -49,7 +49,7 @@ public static class CockpitPanelUi
             const float ball = 330f;
             var ballOrigin = At(0.0, -0.035) - new float2(ball * 0.5f, ball * 0.5f);
             dl.AddCircleFilled(ballOrigin + new float2(ball * 0.5f, ball * 0.5f), ball * 0.54f, Bezel, 64);
-            FlightUi.DrawAttitude(v, ballOrigin, ball);
+            FlightUi.DrawAttitude(v, game.LiveTarget, ballOrigin, ball);
 
             // Cadrans à aiguille.
             var g = v.ProperAcceleration.Length() / 9.80665;

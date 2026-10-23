@@ -20,7 +20,7 @@ Le projet Godot d'origine reste la référence pour la logique du jeu :
   warp ×1 à ×1 000 000, caméra carte, UI ImGui (télémétrie, rails de
   warp, liste des corps).
 - **Étape 3 (faite)** — vol jouable : caméra poursuite/cockpit, HUD orbital
-  (apoapse/pérapse, Δv, ergols, boule de navigation), atelier d'assemblage
+  (apoapse/pérapse, Δv, ergols, boule de navigation 3D (cap, assiette, roulis, marqueurs prograde/normal/radial/cible/nœud, mode surface ou orbite)), atelier d'assemblage
   (pile de pièces, étagement automatique, plans sauvegardés), mode carte.
 - **Étape 4 (faite)** — DSKY ImGui relié à un vrai AGC (yaAGC + Luminary099) qui
   pilote le vaisseau, et relief des corps (ETOPO5/LOLA/MOLA) maillé autour du
