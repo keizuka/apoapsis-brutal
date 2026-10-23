@@ -58,9 +58,15 @@ public sealed class VoxelTerrain
     private double _horizon;
     private bool _cullHorizon;
 
-    public VoxelTerrain(CelestialBody body)
+    public VoxelTerrain(CelestialBody body) : this(new TerrainField(body))
     {
-        Field = new TerrainField(body);
+    }
+
+    /// <summary>Terrain affichant <paramref name="field"/> (partagé avec la physique du sol).</summary>
+    public VoxelTerrain(TerrainField field)
+    {
+        Field = field;
+        var body = field.Body;
         _rootHalf = body.Radius + Field.MaxHeight + 1000.0;
         _shellLow = body.Radius + Field.MinHeight;
 

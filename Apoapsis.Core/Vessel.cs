@@ -25,10 +25,10 @@ public enum SasMode
 ///   <item>rails (warp supérieur) : orbite képlérienne analytique, comme dans KSP
 ///   (la poussée est coupée pendant l'accélération du temps).</item>
 /// </list>
-/// Port de <c>core/vessel/vessel.gd</c>, sans atmosphère, thermique ni collisions
-/// (étape 4).
+/// Port de <c>core/vessel/vessel.gd</c>, sans atmosphère ni thermique ; le
+/// contact avec le sol est dans <c>Vessel.Ground.cs</c>.
 /// </summary>
-public sealed class Vessel
+public sealed partial class Vessel
 {
     private const double G0 = 9.80665;
 
@@ -256,6 +256,7 @@ public sealed class Vessel
 
         _tankOrder.Clear();
         _tankOrder.AddRange(Parts.OrderByDescending(StageStats.Depth));
+        BuildContactPoints();
     }
 
     // — Position/vitesse absolues ----------------------------------------------
@@ -396,6 +397,7 @@ public sealed class Vessel
             AngularVelocity = AngularVelocity,
             Position = Position,
             Velocity = Velocity,
+            Ground = Ground,
         };
         debris.Parts.AddRange(lower);
         debris.Rebuild();
@@ -435,17 +437,37 @@ public sealed class Vessel
     {
         if (dt <= 0.0 || Parts.Count == 0)
             return;
-        var steps = Math.Clamp((int)Math.Ceiling(dt / 0.02), 1, 64);
-        var h = dt / steps;
-        for (var i = 0; i < steps; i++)
+
+        // L'épave reste où elle est tombée, emportée par la rotation du corps.
+        if (Crashed)
         {
-            Step(h);
+            PropagateLanded(dt);
+            return;
+        }
+
+        // Près du sol, pas courts : les ressorts de contact sont raides.
+        var near = NearGround(dt);
+        var maxStep = near ? ContactStep : 0.02;
+        var steps = Math.Clamp((int)Math.Ceiling(dt / maxStep), 1, 256);
+        var h = dt / steps;
+        for (var i = 0; i < steps && !Crashed; i++)
+        {
+            Step(h, near);
             Ut += h;
+        }
+
+        if (near)
+            UpdateLanded();
+        else
+        {
+            Landed = false;
+            ContactCount = 0;
+            GroundClearance = double.PositiveInfinity;
         }
         Rebuild();
     }
 
-    private void Step(double h)
+    private void Step(double h, bool near)
     {
         UpdateEnvironment();
 
@@ -514,8 +536,18 @@ public sealed class Vessel
             }
         }
 
+        // Sol : ressorts amortis et frottement aux points de contact.
+        var contact = DVec3.Zero;
+        if (near)
+        {
+            (contact, var contactTorque) = ContactForces();
+            if (Crashed)
+                return;
+            torqueLocal += contactTorque;
+        }
+
         var acc = gravity + Attitude.Rotate(new DVec3(0.0, thrust / Mass, 0.0)) +
-                  Attitude.Rotate(rcsForceLocal / Mass);
+                  Attitude.Rotate(rcsForceLocal / Mass) + contact / Mass;
         Position += Velocity * h + acc * (0.5 * h * h);
         Velocity += acc * h;
 

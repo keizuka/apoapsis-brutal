@@ -1,0 +1,139 @@
+using Apoapsis.Core;
+using Apoapsis.Game;
+using Xunit;
+
+namespace Apoapsis.Tests;
+
+/// <summary>
+/// Contact avec le sol : posé en douceur, écrasement, basculement, accélération
+/// du temps au sol, et atterrissage sur le vrai relief lunaire (terrain voxel).
+/// </summary>
+public class GroundTests
+{
+    private static CelestialBody Moon() => new()
+    {
+        Id = "moon",
+        Name = "Lune",
+        Mu = 4.9048695e12,
+        Radius = 1_737_400.0,
+        SpinRate = 2.0 * Math.PI / (27.321661 * 86400.0),
+        Color = new System.Numerics.Vector3(0.6f, 0.6f, 0.58f),
+    };
+
+    private static Vessel Load(string id, CelestialBody body, IGround ground)
+    {
+        var catalog = PartCatalog.LoadEmbedded();
+        var entry = Craft.Catalog().FirstOrDefault(c => c.Id == id);
+        Assert.NotNull(entry.Craft);
+        var v = Vessel.FromCraft(entry.Craft, catalog)!;
+        v.RefBody = body;
+        v.Ground = ground;
+        v.Throttle = 0.0;
+        foreach (var e in v.Parts.Select(p => p.Module<EngineModule>()).OfType<EngineModule>())
+            e.Active = false;
+        return v;
+    }
+
+    /// <summary>Debout, le bas de la pile à <paramref name="height"/> m au-dessus du sol local.</summary>
+    private static void PlaceUpright(Vessel v, DVec3 up, double groundRadius, double height, double verticalSpeed = 0.0)
+    {
+        v.Attitude = DQuat.FromTo(DVec3.UnitY, up);
+        v.Position = up * (groundRadius + height + v.CenterOfMassLocal.Y);
+        v.Velocity = Vessel.SurfaceVelocity(v.RefBody, v.Position) + up * verticalSpeed;
+        v.AngularVelocity = DVec3.Zero;
+    }
+
+    private static void Run(Vessel v, double seconds)
+    {
+        for (var t = 0.0; t < seconds; t += 1.0 / 60.0)
+            v.StepPhysics(1.0 / 60.0);
+    }
+
+    [Fact]
+    public void Lander_Settles_Upright_On_A_Sphere()
+    {
+        var moon = Moon();
+        var v = Load("selene_lm", moon, new SphereGround(moon));
+        var up = new DVec3(0.2, 0.5, 0.84).Normalized();
+        PlaceUpright(v, up, moon.Radius, 3.0);
+
+        Run(v, 20.0);
+
+        Assert.False(v.Crashed);
+        Assert.True(v.Landed, "le module devrait être posé");
+        Assert.InRange(v.GroundClearance, -0.3, 0.05);
+        var relative = v.Velocity - Vessel.SurfaceVelocity(moon, v.Position);
+        Assert.True(relative.Length() < 0.3, $"glisse encore à {relative.Length():0.00} m/s");
+        Assert.True(v.Nose.Dot(v.Position.Normalized()) > 0.99, "le module a basculé");
+    }
+
+    [Fact]
+    public void Hard_Impact_Crashes()
+    {
+        var moon = Moon();
+        var v = Load("selene_lm", moon, new SphereGround(moon));
+        PlaceUpright(v, DVec3.UnitX, moon.Radius, 10.0, verticalSpeed: -40.0);
+
+        Run(v, 2.0);
+
+        Assert.True(v.Crashed);
+        Assert.True(v.ImpactSpeed > Vessel.CrashSpeed);
+        Assert.False(v.Landed);
+    }
+
+    [Fact]
+    public void Rocket_Dropped_On_Its_Side_Ends_Lying_Down()
+    {
+        var moon = Moon();
+        var v = Load("aurore", moon, new SphereGround(moon));
+        var up = DVec3.UnitZ;
+
+        // Couchée : le nez horizontal, à 2 m au-dessus du sol.
+        v.Attitude = DQuat.FromTo(DVec3.UnitY, DVec3.UnitX);
+        v.Position = up * (moon.Radius + 2.0 + v.Parts.Max(p => p.MaxRadius));
+        v.Velocity = Vessel.SurfaceVelocity(moon, v.Position);
+
+        Run(v, 25.0);
+
+        Assert.False(v.Crashed);
+        Assert.True(v.Landed);
+        Assert.True(Math.Abs(v.Nose.Dot(v.Position.Normalized())) < 0.35, "la fusée devrait rester couchée");
+    }
+
+    [Fact]
+    public void Time_Warp_Keeps_A_Landed_Vessel_Fixed_To_The_Ground()
+    {
+        var moon = Moon();
+        var v = Load("selene_lm", moon, new SphereGround(moon));
+        PlaceUpright(v, new DVec3(0.6, 0.0, 0.8), moon.Radius, 1.0);
+        Run(v, 10.0);
+        Assert.True(v.Landed);
+
+        var before = BodyFrame.At(moon, v.Ut).ToBody(v.Position);
+        v.PropagateLanded(5.0 * 86400.0);
+        var after = BodyFrame.At(moon, v.Ut).ToBody(v.Position);
+
+        Assert.True((after - before).Length() < 1e-3, $"dérive de {(after - before).Length():0.000} m dans le repère du corps");
+        Assert.Equal(0.0, (v.Velocity - Vessel.SurfaceVelocity(moon, v.Position)).Length(), 6);
+    }
+
+    [Fact]
+    public void Lander_Touches_Down_On_Real_Lunar_Relief()
+    {
+        var moon = Moon();
+        var ground = new TerrainGround(new TerrainField(moon));
+        var v = Load("selene_lm", moon, ground);
+
+        // Verticale du point choisi, au temps 0 : le repère du corps coïncide avec l'inertiel.
+        var up = new DVec3(-0.4, 0.3, 0.87).Normalized();
+        var groundRadius = moon.Radius + ground.Field.Height(up);
+        PlaceUpright(v, up, groundRadius, 4.0, verticalSpeed: -2.0);
+
+        Run(v, 20.0);
+
+        Assert.False(v.Crashed);
+        Assert.True(v.ContactCount > 0);
+        Assert.True(v.GroundClearance > -0.5 && v.GroundClearance < 0.1, $"garde au sol {v.GroundClearance:0.00} m");
+        Assert.True(ground.HeightAbove(v.Position, v.Ut) > 0.0, "centre de masse sous le relief");
+    }
+}

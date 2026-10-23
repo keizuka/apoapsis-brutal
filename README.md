@@ -32,7 +32,13 @@ Le projet Godot d'origine reste la référence pour la logique du jeu :
   des corps (Blue Marble, LROC, Viking…) sur le terrain et sur les sphères vues
   de loin ; vaisseau et débris dessinés pièce par pièce, flamme des moteurs.
 
-Reste à faire : collisions avec le terrain, atmosphère (diffusion, traînée).
+- **Étape 6 (faite)** — collisions avec le terrain : points de contact sur le
+  bord des pièces, ressorts amortis et frottement contre le champ de distance
+  (creusements compris), basculement, écrasement au-delà de 15 m/s, état
+  « posé » qui suit la rotation du corps pendant l'accélération du temps ;
+  altitude radar et vitesses sol au HUD, caméra calée sur l'horizon près du sol.
+
+Reste à faire : atmosphère (diffusion, traînée, échauffement), pas de tir.
 
 ## Organisation
 
@@ -150,11 +156,26 @@ de la roche nue sur les pentes, le reflet du Soleil sur la mer (Terre) et une
 brume d'épaisseur optique exponentielle (Terre, Mars, Vénus). F1 affiche les
 statistiques (tronçons, niveau LOD, sommets, temps de maillage).
 
+## Contact avec le sol
+
+`Vessel.Ground` (interface `IGround`) donne la distance signée au sol : en jeu
+c'est `TerrainGround`, le même `TerrainField` que le terrain affiché. Chaque
+pièce porte des points de contact (anneaux haut et bas des cylindres, coins des
+boîtes). Près du sol, la physique passe au pas de 4 ms ; chaque point enfoncé
+reçoit un ressort amorti (~2 Hz, amortissement critique) le long de la normale
+et un frottement de Coulomb régularisé (μ = 0,8), appliqués au point : le couple
+fait basculer un vaisseau posé sur une pente trop forte pour sa base. La vitesse
+relative se mesure contre le sol qui tourne (ω × r). Un impact à plus de
+15 m/s le long de la normale détruit le vaisseau (« ÉCRASÉ ») ; immobile, il
+est « POSÉ » et le warp le fait tourner avec la planète au lieu de le mettre sur
+une orbite qui passerait sous terre. Sur rails, une trajectoire qui traverse le
+relief se termine aussi en écrasement.
+
 ## Variables d'environnement (mise au point)
 
 | Variable | Effet |
 | --- | --- |
-| `APOAPSIS_DEPART=lune:3000[:90]` | départ autour d'un autre corps, à 3 000 m au-dessus du relief, décalé de 90° le long de l'orbite |
+| `APOAPSIS_DEPART=lune:3000[:90]` | départ autour d'un autre corps, à 3 000 m au-dessus du relief, décalé de 90° le long de l'orbite ; altitude 0 = posé debout au sol |
 | `APOAPSIS_DEBUG=1` | ouvre le panneau F1 au lancement |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

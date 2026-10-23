@@ -64,7 +64,19 @@ public static class Program
             }
             else
             {
-                flightCamera.GetBasis(game.Vessel, game.VesselPosition(), out camPos, out forward, out up);
+                // Près du sol (altitude radar < 20 km), caméra calée sur l'horizon.
+                DVec3? localUp = game.RadarAltitude < 20_000.0 ? game.Vessel.Position.Normalized() : null;
+                flightCamera.GetBasis(game.Vessel, game.VesselPosition(), out camPos, out forward, out up, localUp);
+
+                // Caméra poursuite sous le relief : on la remonte et on revise le vaisseau.
+                var lifted = game.KeepAboveGround(camPos);
+                if (lifted != camPos && !flightCamera.Cockpit)
+                {
+                    camPos = lifted;
+                    forward = (game.VesselPosition() - camPos).Normalized();
+                    up -= forward * up.Dot(forward);
+                    up = up.LengthSquared() > 1e-12 ? up.Normalized() : DVec3.UnitY;
+                }
             }
 
             var tanFov = (float)Math.Tan(FovDeg * Math.PI / 360.0);

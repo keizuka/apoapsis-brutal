@@ -56,10 +56,32 @@ public sealed class FlightCamera
             Distance = Math.Clamp(Distance * Math.Pow(1.2, -io.MouseWheel), 8.0, 2000.0);
     }
 
-    /// <summary>Position, visée et haut de la caméra, dans le repère racine (m).</summary>
-    public void GetBasis(Vessel vessel, DVec3 vesselAbsolute, out DVec3 position, out DVec3 forward, out DVec3 up)
+    /// <summary>
+    /// Position, visée et haut de la caméra, dans le repère racine (m).
+    /// <paramref name="localUp"/> (verticale locale) passe la poursuite en mode
+    /// « horizon » : près du sol, le haut de l'écran reste le ciel quelle que soit
+    /// l'attitude du vaisseau (comme le mode automatique de KSP).
+    /// </summary>
+    public void GetBasis(Vessel vessel, DVec3 vesselAbsolute, out DVec3 position, out DVec3 forward, out DVec3 up, DVec3? localUp = null)
     {
         var q = vessel.Attitude;
+
+        if (!Cockpit && localUp is { } vertical)
+        {
+            // Nord local : projection du pôle (+Y) sur l'horizon ; azimut compté depuis le sud.
+            var north = DVec3.UnitY - vertical * vertical.Y;
+            north = north.LengthSquared() > 1e-9 ? north.Normalized() : vertical.AnyPerpendicular();
+            var east = north.Cross(vertical);
+            var horizontal = north * -Math.Cos(Yaw) + east * Math.Sin(Yaw);
+            var elevation = Math.Max(Pitch, 0.05f);
+            var offset = horizontal * Math.Cos(elevation) + vertical * Math.Sin(elevation);
+
+            position = vesselAbsolute + offset * Distance;
+            forward = (vesselAbsolute - position).Normalized();
+            up = vertical - forward * vertical.Dot(forward);
+            up = up.LengthSquared() > 1e-12 ? up.Normalized() : north;
+            return;
+        }
 
         if (Cockpit)
         {

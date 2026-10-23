@@ -31,7 +31,7 @@ public sealed class TerrainField
     }
 
     /// <summary>Somme des amplitudes du bruit de détail (m).</summary>
-    public const double DetailAmplitude = 240.0;
+    public const double DetailAmplitude = 218.0;
 
     public CelestialBody Body { get; }
 
@@ -59,12 +59,13 @@ public sealed class TerrainField
         var d = direction;
         var p = d * Radius;
 
-        // Grain fractal en mètres : de 6 km (collines) à 45 m (rochers).
+        // Grain fractal en mètres : de 6 km (collines) à 45 m (bosses). Les
+        // octaves fines restent douces (pentes < ~10°) : on doit pouvoir s'y poser.
         var detail = Signed(p / 6000.0) * 120.0
                    + Signed(p / 1800.0) * 70.0
-                   + Signed(p / 520.0) * 32.0
-                   + Signed(p / 150.0) * 13.0
-                   + Signed(p / 45.0) * 5.0;
+                   + Signed(p / 520.0) * 20.0
+                   + Signed(p / 150.0) * 6.0
+                   + Signed(p / 45.0) * 2.0;
 
         if (_map is not null)
             return _map.SampleDirection(d, 0.0) + detail;

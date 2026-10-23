@@ -43,12 +43,28 @@ public static class FlightUi
 
     private static void BuildOrbitPanel(Vessel v, Apoapsis.Game.Game game)
     {
-        ImGui.SetNextWindowPos(new float2(12f, 12f), ImGuiCond.Always);
+        // Sous la barre du haut (elle masquait la première ligne).
+        ImGui.SetNextWindowPos(new float2(12f, 60f), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new float2(300f, 0f), ImGuiCond.Always);
         if (ImGui.Begin("##orbit"u8, Overlay | ImGuiWindowFlags.AlwaysAutoResize))
         {
             ImGui.Text($"{v.RefBody.Name}   {Dist(v.AltitudeM)}");
             ImGui.Text($"Vitesse   {v.Velocity.Length():0.0} m/s");
+
+            // Près du sol : altitude radar, vitesses par rapport au sol qui tourne.
+            var radar = game.RadarAltitude;
+            if (radar < 50_000.0)
+            {
+                var surface = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);
+                var vertical = surface.Dot(v.Position.Normalized());
+                ImGui.Text($"Sol       {Dist(radar)}");
+                ImGui.Text($"V. sol    {surface.Length():0.0} m/s   V. vert. {vertical:+0.0;-0.0} m/s");
+            }
+
+            if (v.Crashed)
+                ImGui.TextColored(new float4(1f, 0.35f, 0.3f, 1f), $"ÉCRASÉ à {v.ImpactSpeed:0} m/s — B : atelier");
+            else if (v.Landed)
+                ImGui.TextColored(new float4(0.4f, 1f, 0.5f, 1f), "POSÉ"u8);
 
             var apo = v.Apoapsis() - v.RefBody.Radius;
             var peri = v.Periapsis() - v.RefBody.Radius;

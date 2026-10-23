@@ -64,6 +64,53 @@ public sealed class Game
     /// <summary>Le terrain est dessiné cette frame.</summary>
     public bool TerrainVisible { get; private set; }
 
+    // Sol physique par corps : même champ que le terrain affiché (creusements partagés).
+    private readonly Dictionary<CelestialBody, TerrainGround?> _grounds = [];
+
+    /// <summary>Sol du corps (null pour les étoiles et les géantes gazeuses).</summary>
+    public TerrainGround? GroundFor(CelestialBody body)
+    {
+        if (_grounds.TryGetValue(body, out var ground))
+            return ground;
+
+        ground = HasSurface(body) ? new TerrainGround(new TerrainField(body)) : null;
+        _grounds[body] = ground;
+        return ground;
+    }
+
+    private static bool HasSurface(CelestialBody body) =>
+        !body.IsStar && body.Radius > 0.0 && body.Id is not ("jupiter" or "saturn" or "uranus" or "neptune");
+
+    /// <summary>Hauteur du vaisseau au-dessus du relief à la verticale (m), +∞ sans sol.</summary>
+    public double RadarAltitude
+    {
+        get
+        {
+            if (GroundFor(Vessel.RefBody) is not { } ground)
+                return double.PositiveInfinity;
+            if (double.IsFinite(Vessel.GroundClearance))
+                return Math.Max(Vessel.GroundClearance, 0.0);
+            return ground.HeightAbove(Vessel.Position, System.Ut);
+        }
+    }
+
+    /// <summary>Remonte la caméra si elle passe sous le sol (poursuite près du terrain).</summary>
+    public DVec3 KeepAboveGround(DVec3 camPos)
+    {
+        var body = Vessel.RefBody;
+        if (GroundFor(body) is not { } ground)
+            return camPos;
+
+        var bodyAbs = System.AbsolutePosition(body, System.Ut);
+        var rel = camPos - bodyAbs;
+        if (rel.Length() > body.Radius + ground.MaxHeight + 10.0)
+            return camPos;
+
+        var height = ground.HeightAbove(rel, System.Ut);
+        const double margin = 2.0;
+        return height >= margin ? camPos : bodyAbs + rel.Normalized() * (rel.Length() + margin - height);
+    }
+
     public Game()
     {
         // Éphémérides réelles quand les noyaux NAIF sont installés (tools/setup_spice.sh).
@@ -106,9 +153,9 @@ public sealed class Game
 
     /// <summary>
     /// <c>APOAPSIS_DEPART=lune:3000[:90]</c> (corps par identifiant ou nom, altitude
-    /// en mètres au-dessus du relief, décalage optionnel en degrés le long de
-    /// l'orbite) : démarre ailleurs qu'en orbite terrestre, pour regarder le
-    /// terrain de près.
+    /// en mètres au-dessus du relief — 0 : posé au sol —, décalage optionnel en
+    /// degrés le long de l'orbite) : démarre ailleurs qu'en orbite terrestre, pour
+    /// regarder le terrain de près.
     /// </summary>
     private void ReadStartOverride()
     {
@@ -152,6 +199,7 @@ public sealed class Game
             ?? throw new InvalidOperationException("plan de vaisseau vide");
         vessel.RefBody = earth;
         vessel.Ut = System.Ut;
+        vessel.Ground = GroundFor(earth);
 
         // Le bac à sable démarre côté jour : on choisit l'anomalie vraie qui place
         // le vaisseau à 35° à l'ouest du point subsolaire (lumière rasante).
@@ -162,13 +210,22 @@ public sealed class Game
             // Départ imposé : l'altitude se compte depuis le relief sous le vaisseau.
             var start = Orbit.FromElements(earth.Mu, radius, 0.0, LaunchInclination, 0.0, 0.0, anomaly, System.Ut);
             var below = BodyFrame.At(earth, System.Ut).ToBody(start.PositionAt(System.Ut)).Normalized();
-            radius += new TerrainField(earth).Height(below);
+            radius += GroundFor(earth)?.Field.Height(below) ?? 0.0;
         }
         var orbit = Orbit.FromElements(
             earth.Mu, radius, 0.0, LaunchInclination, 0.0, 0.0, anomaly, System.Ut);
         vessel.Position = orbit.PositionAt(System.Ut);
         vessel.Velocity = orbit.VelocityAt(System.Ut);
         vessel.Attitude = ProgradeAttitude(vessel.Position, vessel.Velocity);
+
+        // Altitude nulle : départ posé, debout sur le relief, immobile par rapport au sol.
+        if (LaunchBody is not null && LaunchHeight <= 0.0)
+        {
+            var up = vessel.Position.Normalized();
+            vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
+            vessel.Position = up * (radius - LaunchHeight + 0.3 + vessel.CenterOfMassLocal.Y);
+            vessel.Velocity = Vessel.SurfaceVelocity(earth, vessel.Position);
+        }
 
         // Le premier étage est déjà allumé, poussée coupée : une pression sur
         // espace allume l'étage supérieur et largue le premier (démo d'étagement).
@@ -238,6 +295,8 @@ public sealed class Game
     /// <summary>Active l'étage suivant (barre d'espace).</summary>
     public void Stage()
     {
+        if (Vessel.Crashed)
+            return;
         foreach (var debris in Vessel.ActivateNextStage())
             Debris.Add(debris);
         if (Debris.Count > 12)
@@ -258,16 +317,25 @@ public sealed class Game
         Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
 
         if (rate <= 1.0)
-        {
             Vessel.StepPhysics(dt);
-            foreach (var d in Debris)
-                d.PropagateRails(dt);
-        }
+        else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0)
+            Vessel.PropagateLanded(delta); // au sol, le warp fait tourner la planète
         else
         {
             Vessel.PropagateRails(delta);
-            foreach (var d in Debris)
-                d.PropagateRails(delta);
+            Vessel.CheckRailsImpact();
+        }
+
+        // Les débris restent sur rails ; tombés au sol, ils y restent.
+        foreach (var d in Debris)
+        {
+            if (d.Crashed)
+                d.PropagateLanded(delta);
+            else
+            {
+                d.PropagateRails(rate <= 1.0 ? dt : delta);
+                d.CheckRailsImpact();
+            }
         }
 
         CheckSoi(Vessel);
@@ -282,6 +350,7 @@ public sealed class Game
             return;
         var old = vessel.RefBody.Name;
         vessel.ChangeSoi(System, body, System.Ut);
+        vessel.Ground = GroundFor(body);
         Console.WriteLine($"[apoapsis] changement de SOI ({vessel.Name}) : {old} → {body.Name}");
     }
 
@@ -377,13 +446,13 @@ public sealed class Game
     private void BuildTerrain(DVec3 camPos, double ut, SceneView scene)
     {
         var body = Vessel.RefBody;
-        if (body.IsStar || body.Radius <= 0.0 || body.Id is "jupiter" or "saturn" or "uranus" or "neptune")
+        if (!HasSurface(body))
             return; // pas de sol
 
         if (Terrain?.Body != body)
         {
             Terrain?.Release(scene);
-            Terrain = new VoxelTerrain(body);
+            Terrain = GroundFor(body) is { } ground ? new VoxelTerrain(ground.Field) : new VoxelTerrain(body);
         }
 
         if (_surfaceBody != body)
