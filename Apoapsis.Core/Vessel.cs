@@ -515,10 +515,12 @@ public sealed partial class Vessel
             e.CurrentThrust = t * (got / Math.Max(mdot * h, 1e-12));
             thrust += e.CurrentThrust;
 
-            // Cardan : la poussée inclinée sous le centre de masse crée un couple.
+            // Cardan : la poussée inclinée sous le centre de masse crée un couple. La tuyère
+            // s'oriente pour donner le couple demandé sur chaque axe (tangage X, lacet Z) ;
+            // l'ancien code croisait les axes et faisait basculer la fusée au décollage.
             var lever = (e.Part.Position - CenterOfMassLocal).Length();
             var g = e.CurrentThrust * Math.Sin(e.Gimbal) * lever;
-            torqueLocal += new DVec3(Control.Z * g, 0.0, -Control.X * g);
+            torqueLocal += new DVec3(Control.X * g, 0.0, Control.Z * g);
         }
 
         // RCS : translation et appoint de couple, monergol interne.

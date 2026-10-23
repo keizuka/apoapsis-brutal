@@ -175,7 +175,16 @@ public sealed class TerrainField
     }
 
     /// <summary>Le point est sur la mer (pour la teinte et le reflet de l'eau).</summary>
-    public bool IsWater(DVec3 p) => HasSea && RawHeight(p.Normalized()) <= 0.0;
+    public bool IsWater(DVec3 p)
+    {
+        if (!HasSea)
+            return false;
+        var d = p.Normalized();
+        foreach (var pad in _pads)
+            if ((d - pad.Center).Length() * Radius < pad.Radius)
+                return false; // un pas de tir sur la côte n'est pas de la mer
+        return RawHeight(d) <= 0.0;
+    }
 
     /// <summary>Creuse une sphère de <paramref name="radius"/> m dans le sol.</summary>
     public void Excavate(DVec3 center, double radius)

@@ -207,6 +207,14 @@ est « POSÉ » et le warp le fait tourner avec la planète au lieu de le mettre
 une orbite qui passerait sous terre. Sur rails, une trajectoire qui traverse le
 relief se termine aussi en écrasement.
 
+## Départ depuis le sol
+
+L'atelier propose, à côté de « Lancer », le départ : orbite basse (200 km) ou
+un site réel (sites du jeu Godot : Kourou, Cap Canaveral, Baïkonour… et la mer
+de la Tranquillité, le cratère Jezero). Le vaisseau est posé debout sur un pas
+de tir aplani (45 m) à la latitude / longitude du site ; plein gaz (`Z`) et SAS
+(`T`) suffisent pour décoller droit.
+
 ## Atmosphère
 
 `Atmosphere` (Core) reprend les données du jeu Godot : table de densité de
@@ -288,6 +296,7 @@ d'étage se cliquent directement. Une fenêtre du contexte principal placée hor
 | --- | --- |
 | `APOAPSIS_DEPART=lune:3000[:90]` | départ autour d'un autre corps, à 3 000 m au-dessus du relief, décalé de 90° le long de l'orbite ; altitude 0 = posé debout sur un pas de tir aplani |
 | `APOAPSIS_DEBUG=1` | ouvre le panneau F1 au lancement |
+| `APOAPSIS_SITE=kourou` | départ sur le pas de tir d'un site (kourou, canaveral, baikonour, vandenberg, starbase, wenchang, tanegashima, sriharikota, tranquillite, jezero) |
 | `APOAPSIS_MFD=VOL,ORB` | ouvre les deux MFD au lancement sur ces pages |
 | `APOAPSIS_VAISSEAU=mistral_amarrage` | autre plan au départ (identifiant du catalogue) |
 | `APOAPSIS_STATION=150` | station Héliade à 150 m devant, ciblée (rendez-vous) |

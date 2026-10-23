@@ -249,6 +249,8 @@ public sealed class Game
             Console.WriteLine($"[apoapsis] AGC indisponible : {ex.Message}");
         }
         ReadStartOverride();
+        if (Environment.GetEnvironmentVariable("APOAPSIS_SITE") is { Length: > 0 } siteId)
+            Site = LaunchSite.Find(siteId);
 
         // APOAPSIS_VAISSEAU=mistral_amarrage : autre plan au départ ;
         // APOAPSIS_STATION=150 : station Héliade à 150 m devant (rendez-vous).
@@ -262,6 +264,9 @@ public sealed class Game
         _layerBodies = [.. System.Bodies.Values];
         _layersTask = PlanetTextures.LoadLayersAsync(_layerBodies);
     }
+
+    /// <summary>Site de départ (null : orbite basse) ; choisi dans l'atelier ou par APOAPSIS_SITE.</summary>
+    public LaunchSite? Site { get; set; }
 
     /// <summary>Rayon du pas de tir aplani sous un départ au sol (m).</summary>
     public const double PadRadius = 45.0;
@@ -318,7 +323,7 @@ public sealed class Game
     /// <summary>Place un plan en orbite basse circulaire, nez prograde, SAS actif.</summary>
     public void Launch(Craft craft)
     {
-        var earth = LaunchBody ?? System.GetBody("earth")!;
+        var earth = (Site is { } chosen ? System.GetBody(chosen.BodyId) : null) ?? LaunchBody ?? System.GetBody("earth")!;
         var vessel = Vessel.FromCraft(craft, Catalog)
             ?? throw new InvalidOperationException("plan de vaisseau vide");
         vessel.RefBody = earth;
@@ -342,8 +347,19 @@ public sealed class Game
         vessel.Velocity = orbit.VelocityAt(System.Ut);
         vessel.Attitude = ProgradeAttitude(vessel.Position, vessel.Velocity);
 
-        // Altitude nulle : départ posé, debout sur un pas de tir aplani sous le vaisseau.
-        if (LaunchBody is not null && LaunchHeight <= 0.0)
+        // Site de lancement, ou altitude nulle : départ posé debout sur un pas de tir aplani.
+        if (Site is { } site)
+        {
+            var frame = BodyFrame.At(earth, System.Ut);
+            var up = frame.ToInertial(site.BodyDirection());
+            var level = 0.0;
+            if (GroundFor(earth) is { } ground)
+                level = ground.Field.FlattenPad(site.BodyDirection(), PadRadius);
+            vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
+            vessel.Position = up * (earth.Radius + level + 0.3 + vessel.CenterOfMassLocal.Y);
+            vessel.Velocity = Vessel.SurfaceVelocity(earth, vessel.Position);
+        }
+        else if (LaunchBody is not null && LaunchHeight <= 0.0)
         {
             var up = vessel.Position.Normalized();
             var level = 0.0;

@@ -40,7 +40,7 @@ public static class VabUi
         }
 
         BuildCatalog(designer);
-        BuildPlan(designer, ref launch);
+        BuildPlan(game, designer, ref launch);
     }
 
     // ---------------------------------------------------------------- catalogue
@@ -81,7 +81,7 @@ public static class VabUi
 
     // --------------------------------------------------------------------- plan
 
-    private static void BuildPlan(CraftDesigner designer, ref bool launch)
+    private static void BuildPlan(Apoapsis.Game.Game game, CraftDesigner designer, ref bool launch)
     {
         var io = ImGui.GetIO();
         ImGui.SetNextWindowPos(new float2(io.DisplaySize.X - 430f, 12f), ImGuiCond.FirstUseEver);
@@ -149,6 +149,19 @@ public static class VabUi
             designer.Load("aurore");
 
         ImGui.SameLine();
+        // Départ : orbite basse ou pas de tir d'un site réel.
+        var current = game.Site?.Name ?? "Orbite basse (200 km)";
+        ImGui.SetNextItemWidth(300f);
+        if (ImGui.BeginCombo("Départ"u8, current))
+        {
+            if (ImGui.Selectable("Orbite basse (200 km)"u8, game.Site is null))
+                game.Site = null;
+            foreach (var site in Apoapsis.Game.LaunchSite.All)
+                if (ImGui.Selectable(site.Name, game.Site == site))
+                    game.Site = site;
+            ImGui.EndCombo();
+        }
+
         if (designer.Craft.Parts.Count > 0 && ImGui.Button("Lancer"u8))
             launch = true;
 
