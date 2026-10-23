@@ -47,6 +47,7 @@ public static class EditorUi
         }
 
         DskyUi.Build(game);
+        MfdUi.Build(game);
 
         if (_showDebug)
             BuildDebugWindow(renderer, game);

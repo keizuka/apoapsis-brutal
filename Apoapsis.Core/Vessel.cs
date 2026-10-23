@@ -11,6 +11,9 @@ public enum SasMode
     RadialIn,
     NormalPlus,
     NormalMinus,
+
+    /// <summary>Vise la poussée du nœud de manœuvre (<see cref="Vessel.ManeuverTarget"/>).</summary>
+    Maneuver,
 }
 
 /// <summary>
@@ -79,6 +82,9 @@ public sealed partial class Vessel
 
     // — Environnement (renseigné par la physique) —
     public double AltitudeM;
+
+    /// <summary>Accélération ressentie (m/s², tout sauf la gravité) : les « g » du MFD.</summary>
+    public DVec3 ProperAcceleration { get; private set; }
     public double PressureAtm;
     public double Density;
 
@@ -555,6 +561,7 @@ public sealed partial class Vessel
 
         var acc = gravity + Attitude.Rotate(new DVec3(0.0, thrust / Mass, 0.0)) +
                   Attitude.Rotate(rcsForceLocal / Mass) + (contact + aero) / Mass;
+        ProperAcceleration = acc - gravity;
         Position += Velocity * h + acc * (0.5 * h * h);
         Velocity += acc * h;
 
@@ -613,8 +620,12 @@ public sealed partial class Vessel
         SasMode.RadialIn => -Position.Normalized(),
         SasMode.NormalPlus => TryNormal(),
         SasMode.NormalMinus => -TryNormal(),
+        SasMode.Maneuver => ManeuverTarget is { } m && m.LengthSquared() > 1e-12 ? m.Normalized() : Nose,
         _ => Nose,
     };
+
+    /// <summary>Direction de poussée du nœud de manœuvre courant (repère inertiel), pour le SAS.</summary>
+    public DVec3? ManeuverTarget { get; set; }
 
     private DVec3 TryNormal()
     {
@@ -644,6 +655,11 @@ public sealed partial class Vessel
                 var target = TargetDirection();
                 var axis = nose.Cross(target);
                 var angle = Math.Atan2(axis.Length(), Math.Clamp(nose.Dot(target), -1.0, 1.0));
+
+                // Cible pile à l'opposé : le produit vectoriel est nul, on tourne en tangage.
+                if (axis.Length() < 1e-6 && nose.Dot(target) < 0.0)
+                    axis = Attitude.Rotate(DVec3.UnitX);
+
                 var errWorld = axis.Length() > 1e-9 ? axis.Normalized() * angle : DVec3.Zero;
                 errLocal = Attitude.RotateInverse(errWorld);
                 errLocal = new DVec3(errLocal.X, 0.0, errLocal.Z); // roulis libre

@@ -45,7 +45,12 @@ Le projet Godot d'origine reste la référence pour la logique du jeu :
   diffusion simple (Rayleigh, poussières martiennes), halo du limbe, brume du
   terrain canal par canal ; pas de tir aplani pour les départs au sol.
 
-Reste à faire : MFD (pages VOL, ORB, SYS, PIL, AMR, MAN, TRF du jeu Godot).
+- **Étape 8 (faite)** — MFD : deux écrans ImGui (F2) avec les sept pages du jeu
+  Godot — VOL, ORB, SYS, PIL, AMR (cible), MAN (nœuds de manœuvre exécutés
+  automatiquement), TRF (transferts d'ergols entre groupes de réservoirs).
+
+Reste à faire : ports d'amarrage (la page AMR vise pour l'instant les débris),
+cockpit IVA en 3D.
 
 ## Organisation
 
@@ -134,6 +139,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `,` / `.` | warp − / + |
 | `Y` | DSKY (AGC) |
 | `F1` | panneau de débogage |
+| `F2` | MFD : 0, 1 ou 2 écrans (un s'allume en vue cockpit) |
 
 Clic droit + glisser = orbite caméra, molette = zoom. En mode carte, `Z` / `X`
 changent aussi l'accélération du temps (rails ×1 → ×1 000 000).
@@ -197,11 +203,30 @@ Le ciel est une diffusion simple calculée dans le raytracer (16 échantillons,
 ombre de la planète, transmission solaire de Chapman) : bleu de jour, Soleil
 rougi à l'horizon, halo vu d'orbite, ocre sur Mars, opaque sur Vénus.
 
+## MFD
+
+Port des écrans multifonctions du jeu Godot (`core/cockpit/mfd`), dessinés en
+ImGui (draw list, vert phosphore) :
+
+| Page | Contenu |
+| --- | --- |
+| VOL | rubans vitesse sol / altitude, V/S, Mach, Q, g, radar, tangage, cap, poussée, TWR, chrono de mission |
+| ORB | apoapse, périapse, temps jusqu'aux apsides, inclinaison, excentricité, période, schéma de l'orbite |
+| SYS | étage, ergols par groupe, état des moteurs ; ARMER puis ÉTAGE > |
+| PIL | SAS et ses modes, dont NOEUD (vise la poussée du nœud) |
+| AMR | cible (débris), réticule de visée, distance, vitesse d'approche, écarts |
+| MAN | nœuds à l'apoapse / au périapse, circularisation exacte, réglage PRO/NRM/RAD, exécution automatique (allumage à mi-combustion, fin dosée) |
+| TRF | transferts d'ergols et de monergol entre groupes de réservoirs |
+
+La police par défaut d'ImGui ne couvre que le Latin-1 : les libellés évitent
+`▶`, `Δ`, `Œ`, `→` (remplacés par `>`, `dV`, `OE`, `->`).
+
 ## Variables d'environnement (mise au point)
 
 | Variable | Effet |
 | --- | --- |
 | `APOAPSIS_DEPART=lune:3000[:90]` | départ autour d'un autre corps, à 3 000 m au-dessus du relief, décalé de 90° le long de l'orbite ; altitude 0 = posé debout sur un pas de tir aplani |
 | `APOAPSIS_DEBUG=1` | ouvre le panneau F1 au lancement |
+| `APOAPSIS_MFD=VOL,ORB` | ouvre les deux MFD au lancement sur ces pages |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

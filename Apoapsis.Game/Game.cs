@@ -82,6 +82,39 @@ public sealed class Game
     private static bool HasSurface(CelestialBody body) =>
         !body.IsStar && body.Radius > 0.0 && body.Id is not ("jupiter" or "saturn" or "uranus" or "neptune");
 
+    /// <summary>UT du premier allumage (chrono de mission, MET), −1 avant.</summary>
+    public double MissionStart { get; private set; } = -1.0;
+
+    /// <summary>Nœuds de manœuvre (page MAN).</summary>
+    public ManeuverPlanner Maneuvers { get; } = new();
+
+    /// <summary>Cible (page AMR) : un débris ou un autre vaisseau, ou rien.</summary>
+    public Vessel? Target { get; private set; }
+
+    /// <summary>Transferts de ressources en cours (page TRF).</summary>
+    public List<Transfer> Transfers { get; } = [];
+
+    /// <summary>Passe à la cible suivante (les débris, du plus proche au plus loin), puis à aucune.</summary>
+    public void CycleTarget()
+    {
+        var candidates = Debris.OrderBy(d => (AbsoluteOf(d) - VesselPosition()).Length()).ToList();
+        var i = Target is null ? -1 : candidates.IndexOf(Target);
+        Target = i + 1 < candidates.Count ? candidates[i + 1] : null;
+    }
+
+    /// <summary>Position absolue d'un vaisseau quelconque.</summary>
+    public DVec3 AbsoluteOf(Vessel v) => System.AbsolutePosition(v.RefBody, System.Ut) + v.Position;
+
+    /// <summary>Vitesse absolue d'un vaisseau quelconque.</summary>
+    public DVec3 AbsoluteVelocityOf(Vessel v) => System.AbsoluteVelocity(v.RefBody, System.Ut) + v.Velocity;
+
+    public void StartTransfer(ResourceKind kind, int source, int destination)
+    {
+        if (source == destination)
+            return;
+        Transfers.Add(new Transfer { Kind = kind, Source = source, Destination = destination });
+    }
+
     /// <summary>Messages de vol récents (temps réel de l'événement, texte), les plus récents à la fin.</summary>
     public List<(DateTime At, string Text)> FlightLog { get; } = [];
 
@@ -256,6 +289,10 @@ public sealed class Game
 
         Vessel = vessel;
         Craft = craft;
+        Maneuvers.Nodes.Clear();
+        Transfers.Clear();
+        Target = null;
+        MissionStart = -1.0;
         if (Apollo is not null)
             Apollo.Engaged = false;
         Debris.Clear();
@@ -342,6 +379,12 @@ public sealed class Game
         var delta = dt * rate;
         System.Ut += delta;
 
+        // Manœuvre automatique et transferts (temps réel, à ×1 seulement pour la poussée).
+        Maneuvers.Update(Vessel, rate <= 1.0 ? dt : 0.0);
+        for (var i = Transfers.Count - 1; i >= 0; i--)
+            if (!ResourceTransfer.Step(Vessel, Transfers[i], delta))
+                Transfers.RemoveAt(i);
+
         // L'AGC tourne à vitesse réelle et commande le vaisseau avant l'intégration.
         Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
 
@@ -366,6 +409,9 @@ public sealed class Game
                 d.CheckRailsImpact();
             }
         }
+
+        if (MissionStart < 0.0 && Vessel.ActiveEngines.Any(e => e.CurrentThrust > 0.0))
+            MissionStart = System.Ut;
 
         // Pièces détruites (surchauffe) : leurs morceaux deviennent des débris.
         foreach (var text in Vessel.Events)

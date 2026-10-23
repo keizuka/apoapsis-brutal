@@ -92,7 +92,7 @@ public static class FlightUi
             }
 
             if (v.Crashed)
-                ImGui.TextColored(new float4(1f, 0.35f, 0.3f, 1f), $"ÉCRASÉ à {v.ImpactSpeed:0} m/s — B : atelier");
+                ImGui.TextColored(new float4(1f, 0.35f, 0.3f, 1f), $"ÉCRASÉ à {v.ImpactSpeed:0} m/s - B : atelier");
             else if (v.Landed)
                 ImGui.TextColored(new float4(0.4f, 1f, 0.5f, 1f), "POSÉ"u8);
 
@@ -144,6 +144,7 @@ public static class FlightUi
         SasMode.RadialIn => "radial-",
         SasMode.NormalPlus => "normal+",
         SasMode.NormalMinus => "normal-",
+        SasMode.Maneuver => "noeud",
         _ => "stabilité",
     };
 

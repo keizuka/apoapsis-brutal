@@ -109,6 +109,9 @@ public static class Program
         if (Edge(window, Glfw.Constants.GLFW_KEY_F1))
             EditorUi.ToggleDebug();
 
+        if (Edge(window, Glfw.Constants.GLFW_KEY_F2))
+            MfdUi.Toggle();
+
         if (Edge(window, Glfw.Constants.GLFW_KEY_Y) && !io.WantCaptureKeyboard && game.Apollo is not null)
             EditorUi.ToggleDsky();
 
@@ -169,7 +172,11 @@ public static class Program
         if (Edge(window, Glfw.Constants.GLFW_KEY_R))
             v.RcsOn = !v.RcsOn;
         if (Edge(window, Glfw.Constants.GLFW_KEY_C))
+        {
             flightCamera.ToggleCockpit();
+            if (flightCamera.Cockpit)
+                MfdUi.Open = true; // dans le cockpit, les écrans s'allument
+        }
         if (Edge(window, Glfw.Constants.GLFW_KEY_V))
             flightCamera.Reset();
 
