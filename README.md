@@ -93,6 +93,11 @@ dotnet test Apoapsis.Tests
 dotnet run --project Apoapsis.Editor
 ```
 
+Chaque build Debug écrit aussi `build/dev/apoapsis.x86_64`, un petit lanceur qui
+démarre la sortie fraîche de `bin/` avec le bon `DOTNET_ROOT` : c'est le dossier
+« local » du launcher dev (plus besoin de republier pour essayer). La CI
+(`.github/workflows/build.yml`) compile et lance les tests à chaque push.
+
 Les quatre scripts sont facultatifs : sans eux, le système solaire reste
 képlérien, l'AGC est absent, le relief est procédural et les corps sont unis ; les tests SPICE, AGC
 et terrain passent sans rien vérifier. Rien de ce qu'ils produisent n'est

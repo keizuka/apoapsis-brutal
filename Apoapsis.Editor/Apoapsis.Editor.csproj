@@ -17,4 +17,20 @@
     <PackageReference Include="Ahwoo.Brutal.Glfw" Version="2026.10.4" />
   </ItemGroup>
 
+  <!--
+    Lanceur de développement : à chaque build Debug (Linux), build/dev/apoapsis.x86_64
+    relance la sortie fraîche de bin/ avec le bon DOTNET_ROOT. Le launcher dev pointe
+    dessus (« local ») : plus besoin de republier pour essayer un changement.
+  -->
+  <Target Name="LanceurDev" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' And $([MSBuild]::IsOSPlatform('Linux'))">
+    <PropertyGroup>
+      <LanceurDossier>$(MSBuildProjectDirectory)/../build/dev</LanceurDossier>
+      <LanceurFichier>$(LanceurDossier)/apoapsis.x86_64</LanceurFichier>
+    </PropertyGroup>
+    <MakeDir Directories="$(LanceurDossier)" />
+    <WriteLinesToFile File="$(LanceurFichier)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="#!/bin/sh;# Généré par la build Debug (Apoapsis.Editor.csproj) : lance la dernière build de développement.;export DOTNET_ROOT=&quot;%24{DOTNET_ROOT:-%24HOME/.dotnet}&quot;;exec &quot;$(MSBuildProjectDirectory)/$(OutputPath)Apoapsis.Editor&quot; &quot;%24@&quot;" />
+    <Exec Command="chmod +x &quot;$(LanceurFichier)&quot;" />
+  </Target>
+
 </Project>
