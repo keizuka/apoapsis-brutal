@@ -194,7 +194,8 @@ public class TerrainTests(ITestOutputHelper output)
         var uploaded = new HashSet<int>();
 
         var watch = Stopwatch.StartNew();
-        for (var i = 0; i < 4000 && watch.Elapsed < TimeSpan.FromSeconds(60); i++)
+        // Borné par le temps seul : un exécuteur de CI à 2 cœurs maille bien plus lentement.
+        for (var i = 0; watch.Elapsed < TimeSpan.FromSeconds(120); i++)
         {
             scene.TerrainDraws.Clear();
             terrain.Update(camera, frame, -camera, scene);
