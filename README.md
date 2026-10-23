@@ -49,8 +49,13 @@ Le projet Godot d'origine reste la référence pour la logique du jeu :
   Godot — VOL, ORB, SYS, PIL, AMR (cible), MAN (nœuds de manœuvre exécutés
   automatiquement), TRF (transferts d'ergols entre groupes de réservoirs).
 
-Reste à faire : ports d'amarrage (la page AMR vise pour l'instant les débris),
-cockpit IVA en 3D.
+- **Étape 9 (faite)** — amarrage : ports (capture < 35 cm, 15°, 1 m/s),
+  attraction des ports proches, fusion des deux vaisseaux en un seul (arbre de
+  pièces réenraciné, quantité de mouvement conservée), désamarrage à 0,3 m/s ;
+  autres vaisseaux sur rails (station Héliade) ; page AMR de port à port. SAS
+  refait pour les vaisseaux lourds (Aurore ne pompe plus).
+
+Reste à faire : cockpit IVA en 3D, collisions entre vaisseaux.
 
 ## Organisation
 
@@ -214,12 +219,27 @@ ImGui (draw list, vert phosphore) :
 | ORB | apoapse, périapse, temps jusqu'aux apsides, inclinaison, excentricité, période, schéma de l'orbite |
 | SYS | étage, ergols par groupe, état des moteurs ; ARMER puis ÉTAGE > |
 | PIL | SAS et ses modes, dont NOEUD (vise la poussée du nœud) |
-| AMR | cible (débris), réticule de visée, distance, vitesse d'approche, écarts |
+| AMR | cible (vaisseau ou débris), vue depuis notre port : croix = écart latéral du port cible, losange = désalignement ; distance, approche, vitesses latérales ; STATION (bac à sable), VISER, DESAMARRER |
 | MAN | nœuds à l'apoapse / au périapse, circularisation exacte, réglage PRO/NRM/RAD, exécution automatique (allumage à mi-combustion, fin dosée) |
 | TRF | transferts d'ergols et de monergol entre groupes de réservoirs |
 
 La police par défaut d'ImGui ne couvre que le Latin-1 : les libellés évitent
 `▶`, `Δ`, `Œ`, `→` (remplacés par `>`, `dV`, `OE`, `->`).
+
+## Amarrage
+
+Un port (`docking_port`) a sa face au sommet de la pièce (+Y). Entre le vaisseau
+actif et un autre vaisseau proche, deux ports libres à moins de 1,5 m et 25°
+s'attirent (force et couple d'alignement sur le vaisseau actif ; l'autre reste
+sur rails). Sous les seuils des deux ports (35 cm, 15°, 1 m/s), `Vessel.Merge`
+aligne exactement l'autre vaisseau (faces confondues, axes opposés), réenracine
+son arbre sur son port, l'accroche au nôtre et conserve la quantité de
+mouvement. `Vessel.Undock` sépare la moitié « enfant » avec l'impulsion qui donne
+0,3 m/s de vitesse relative ; les ports ne recapturent pas avant 10 s.
+
+Pour s'entraîner : `APOAPSIS_VAISSEAU=mistral_amarrage APOAPSIS_STATION=60`, ou
+le bouton STATION de la page AMR. Pas encore de collision entre vaisseaux : on
+peut traverser la station.
 
 ## Variables d'environnement (mise au point)
 
@@ -228,5 +248,7 @@ La police par défaut d'ImGui ne couvre que le Latin-1 : les libellés évitent
 | `APOAPSIS_DEPART=lune:3000[:90]` | départ autour d'un autre corps, à 3 000 m au-dessus du relief, décalé de 90° le long de l'orbite ; altitude 0 = posé debout sur un pas de tir aplani |
 | `APOAPSIS_DEBUG=1` | ouvre le panneau F1 au lancement |
 | `APOAPSIS_MFD=VOL,ORB` | ouvre les deux MFD au lancement sur ces pages |
+| `APOAPSIS_VAISSEAU=mistral_amarrage` | autre plan au départ (identifiant du catalogue) |
+| `APOAPSIS_STATION=150` | station Héliade à 150 m devant, ciblée (rendez-vous) |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

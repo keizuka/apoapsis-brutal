@@ -285,3 +285,35 @@ public sealed class HeatshieldModule : PartModule
 
     public override PartModule Clone() => (HeatshieldModule)MemberwiseClone();
 }
+
+/// <summary>
+/// Port d'amarrage (port de docking_port_module.gd) : face d'accostage au sommet
+/// de la pièce (+Y local). La capture et la fusion sont dans
+/// <c>Vessel.Docking.cs</c> et <c>Game/Docking.cs</c>.
+/// </summary>
+public sealed class DockingPortModule : PartModule
+{
+    public override string Type => "docking_port";
+
+    /// <summary>Capture : écart (m), désalignement (rad) et vitesse relative (m/s) maximaux.</summary>
+    public double CaptureRange = 0.35;
+    public double CaptureAngle = 15.0 * Math.PI / 180.0;
+    public double CaptureSpeed = 1.0;
+
+    /// <summary>Port d'en face une fois amarré.</summary>
+    public Part? DockedTo;
+
+    /// <summary>Après un désamarrage, pas de recapture avant ce délai (s).</summary>
+    public double Cooldown;
+
+    public bool IsFree => DockedTo is null && Cooldown <= 0.0;
+
+    public override string Status() => DockedTo is not null ? "amarré" : "libre";
+
+    public override PartModule Clone()
+    {
+        var c = (DockingPortModule)MemberwiseClone();
+        c.DockedTo = null;
+        return c;
+    }
+}

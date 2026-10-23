@@ -199,6 +199,15 @@ public sealed class PartCatalog
                     Crossfeed = Bool(m, "crossfeed", false),
                 };
             }
+            case "docking_port":
+            {
+                return new DockingPortModule
+                {
+                    CaptureRange = Num(m, "capture_range", 0.35),
+                    CaptureAngle = Num(m, "capture_angle", 15.0) * Math.PI / 180.0,
+                    CaptureSpeed = Num(m, "capture_speed", 1.0),
+                };
+            }
             case "heatshield":
             {
                 var h = new HeatshieldModule

@@ -33,6 +33,9 @@ public sealed class Game
 
     public List<Vessel> Debris { get; } = [];
 
+    /// <summary>Autres vaisseaux (stations, moitiés désamarrées) : sur rails, ciblables, amarrables.</summary>
+    public List<Vessel> Others { get; } = [];
+
     public Craft? Craft { get; private set; }
 
     public ViewMode View { get; set; } = ViewMode.Flight;
@@ -94,10 +97,12 @@ public sealed class Game
     /// <summary>Transferts de ressources en cours (page TRF).</summary>
     public List<Transfer> Transfers { get; } = [];
 
-    /// <summary>Passe à la cible suivante (les débris, du plus proche au plus loin), puis à aucune.</summary>
+    /// <summary>Passe à la cible suivante (vaisseaux puis débris, du plus proche au plus loin), puis à aucune.</summary>
     public void CycleTarget()
     {
-        var candidates = Debris.OrderBy(d => (AbsoluteOf(d) - VesselPosition()).Length()).ToList();
+        var candidates = Others.OrderBy(d => (AbsoluteOf(d) - VesselPosition()).Length())
+            .Concat(Debris.OrderBy(d => (AbsoluteOf(d) - VesselPosition()).Length()))
+            .ToList();
         var i = Target is null ? -1 : candidates.IndexOf(Target);
         Target = i + 1 < candidates.Count ? candidates[i + 1] : null;
     }
@@ -107,6 +112,47 @@ public sealed class Game
 
     /// <summary>Vitesse absolue d'un vaisseau quelconque.</summary>
     public DVec3 AbsoluteVelocityOf(Vessel v) => System.AbsoluteVelocity(v.RefBody, System.Ut) + v.Velocity;
+
+    /// <summary>La cible courante existe encore (pas absorbée, pas évincée).</summary>
+    public Vessel? LiveTarget => Target is { } t && (Others.Contains(t) || Debris.Contains(t)) ? t : null;
+
+    /// <summary>
+    /// Fait apparaître une station (plan <paramref name="craftId"/>) sur notre
+    /// orbite, <paramref name="distance"/> m devant, son port supérieur tourné vers
+    /// nous ; elle devient la cible.
+    /// </summary>
+    public Vessel? SpawnStation(string craftId = "station_heliade", double distance = 150.0)
+    {
+        var entry = Craft.Catalog().FirstOrDefault(c => c.Id == craftId);
+        if (entry.Craft is null || Vessel.FromCraft(entry.Craft, Catalog) is not { } station)
+            return null;
+
+        var orbit = Vessel.OsculatingOrbit;
+        var ahead = distance / Math.Max(Vessel.Velocity.Length(), 1.0);
+        station.Name = entry.Craft.Name;
+        station.RefBody = Vessel.RefBody;
+        station.Ground = Vessel.Ground;
+        station.Ut = System.Ut;
+        station.Position = orbit.PositionAt(System.Ut + ahead);
+        station.Velocity = orbit.VelocityAt(System.Ut + ahead);
+        station.CurrentStage = -1;
+        station.Attitude = DQuat.FromTo(DVec3.UnitY, -station.Velocity.Normalized());
+        Others.Add(station);
+        Target = station;
+        Log($"{station.Name} à {distance:0} m devant");
+        return station;
+    }
+
+    /// <summary>Désamarre tous les ports amarrés du vaisseau actif.</summary>
+    public void UndockActive()
+    {
+        foreach (var port in Vessel.Ports.Where(p => p.DockedTo is not null).ToList())
+            if (Vessel.Undock(port) is { } separated)
+            {
+                Others.Add(separated);
+                Target = separated;
+            }
+    }
 
     public void StartTransfer(ResourceKind kind, int source, int destination)
     {
@@ -181,7 +227,15 @@ public sealed class Game
             Console.WriteLine($"[apoapsis] AGC indisponible : {ex.Message}");
         }
         ReadStartOverride();
-        Launch("aurore");
+
+        // APOAPSIS_VAISSEAU=mistral_amarrage : autre plan au départ ;
+        // APOAPSIS_STATION=150 : station Héliade à 150 m devant (rendez-vous).
+        var craft = Environment.GetEnvironmentVariable("APOAPSIS_VAISSEAU");
+        if (string.IsNullOrWhiteSpace(craft) || !Launch(craft))
+            Launch("aurore");
+        if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_STATION"),
+                global::System.Globalization.CultureInfo.InvariantCulture, out var stationDistance))
+            SpawnStation(distance: stationDistance);
 
         _layerBodies = [.. System.Bodies.Values];
         _layersTask = PlanetTextures.LoadLayersAsync(_layerBodies);
@@ -291,6 +345,7 @@ public sealed class Game
         Craft = craft;
         Maneuvers.Nodes.Clear();
         Transfers.Clear();
+        Others.Clear();
         Target = null;
         MissionStart = -1.0;
         if (Apollo is not null)
@@ -388,6 +443,14 @@ public sealed class Game
         // L'AGC tourne à vitesse réelle et commande le vaisseau avant l'intégration.
         Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
 
+        // Amarrage : attraction des ports proches, capture et fusion (à ×1).
+        if (rate <= 1.0 && Docking.Update(Vessel, Others) is { } absorbed)
+        {
+            Others.Remove(absorbed);
+            if (Target == absorbed)
+                Target = null;
+        }
+
         if (rate <= 1.0)
             Vessel.StepPhysics(dt);
         else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0)
@@ -398,8 +461,8 @@ public sealed class Game
             Vessel.CheckRailsImpact();
         }
 
-        // Les débris restent sur rails ; tombés au sol, ils y restent.
-        foreach (var d in Debris)
+        // Débris et autres vaisseaux restent sur rails ; tombés au sol, ils y restent.
+        foreach (var d in Debris.Concat(Others))
         {
             if (d.Crashed)
                 d.PropagateLanded(delta);
@@ -426,7 +489,7 @@ public sealed class Game
             Debris.RemoveAt(0);
 
         CheckSoi(Vessel);
-        foreach (var d in Debris)
+        foreach (var d in Debris.Concat(Others))
             CheckSoi(d);
     }
 
@@ -504,7 +567,7 @@ public sealed class Game
         {
             scene.VesselRadius = 0f;
             VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
-            foreach (var debris in Debris)
+            foreach (var debris in Debris.Concat(Others))
             {
                 var abs = System.AbsolutePosition(debris.RefBody, ut) + debris.Position;
                 if ((abs - camPos).Length() < 50e3)

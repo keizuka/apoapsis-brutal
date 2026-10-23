@@ -386,80 +386,105 @@ public static class MfdUi
     // ------------------------------------------------------------------ AMR
 
     /// <summary>
-    /// Aide au rendez-vous, vue depuis notre nez (x droite, z haut) : croix = écart
-    /// latéral de la cible, colonne de droite = distance, vitesse d'approche, écarts.
+    /// Aide à l'amarrage, vue depuis notre port (x droite, z haut) : croix = écart
+    /// latéral du port cible, losange = désalignement des axes. Sans paire de ports
+    /// libres, la page vise la cible elle-même (direction et distance).
     /// </summary>
     private static void Docking(PageContext p)
     {
         var game = p.Game;
         var v = p.Vessel;
-        var target = game.Target is { } t && game.Debris.Contains(t) ? t : null;
-        p.Text(14f, 28f, $"CIBLE  {target?.Name ?? "aucune"}", 16f, Cyan);
+        var target = game.LiveTarget;
+        p.Text(14f, 26f, $"CIBLE  {target?.Name ?? "aucune"}", 16f, Cyan);
 
         var cx = Width * 0.36f;
-        var cy = Height * 0.47f;
-        var radius = Math.Min(Width * 0.3f, Height * 0.32f);
+        var cy = Height * 0.46f;
+        var radius = Math.Min(Width * 0.3f, Height * 0.3f);
         var center = p.Origin + new float2(cx, cy);
-        p.Dl.AddCircle(center, radius, new ImColor8(45, 128, 70, 255), 64, 2f);
-        p.Dl.AddCircle(center, radius * 0.5f, new ImColor8(30, 90, 55, 255), 48, 1.5f);
-        p.Line(cx - radius, cy, cx + radius, cy, new ImColor8(30, 90, 55, 255));
-        p.Line(cx, cy - radius, cx, cy + radius, new ImColor8(30, 90, 55, 255));
+        var ring = new ImColor8(45, 128, 70, 255);
+        var faint = new ImColor8(30, 90, 55, 255);
+        p.Dl.AddCircle(center, radius, ring, 64, 2f);
+        p.Dl.AddCircle(center, radius * 0.5f, faint, 48, 1.5f);
+        p.Line(cx - radius, cy, cx + radius, cy, faint);
+        p.Line(cx, cy - radius, cx, cy + radius, faint);
 
-        var w = (Width - 50f) / 3f;
-        if (p.Button("CIBLE >", 10f, Height - 52f, w, 42f))
+        // Boutons : cible, RCS, station (bac à sable) ou visée, désamarrage.
+        var docked = v.Ports.Any(port => port.DockedTo is not null);
+        var w = (Width - 50f) / 4f;
+        var by = Height - 50f;
+        if (p.Button("CIBLE >", 10f, by, w, 40f))
             game.CycleTarget();
-        if (p.Button(v.RcsOn ? "RCS : OUI" : "RCS : NON", 20f + w, Height - 52f, w, 42f))
+        if (p.Button(v.RcsOn ? "RCS OUI" : "RCS NON", 20f + w, by, w, 40f))
             v.RcsOn = !v.RcsOn;
-        if (p.Button("VISER", 30f + 2f * w, Height - 52f, w, 42f, target is not null))
+        if (game.Others.Count == 0)
+        {
+            if (p.Button("STATION", 30f + 2f * w, by, w, 40f))
+                game.SpawnStation();
+        }
+        else if (p.Button("VISER", 30f + 2f * w, by, w, 40f, target is not null))
         {
             v.SetSas(SasMode.Maneuver);
             v.ManeuverTarget = game.AbsoluteOf(target!) - game.VesselPosition();
         }
+        if (p.Button("DESAMARRER", 40f + 3f * w, by, w, 40f, docked))
+            game.UndockActive();
 
         if (target is null)
         {
-            p.Text(cx - radius, cy + radius + 24f, "aucune cible : CIBLE > parcourt les débris", 13f, Dim);
+            p.Text(cx - radius, cy + radius + 22f, docked ? "amarré" : "aucune cible : CIBLE > ou STATION", 13f, Dim);
             return;
         }
 
-        // Écart dans le repère du vaisseau : x droite, y nez, z haut.
         var rel = game.AbsoluteOf(target) - game.VesselPosition();
         var relVel = game.AbsoluteVelocityOf(target) - game.VesselVelocity();
-        var local = v.Attitude.RotateInverse(rel);
-        var distance = rel.Length();
-        var closing = distance > 1e-6 ? -relVel.Dot(rel / distance) : 0.0;
-        var lateral = Math.Sqrt(local.X * local.X + local.Z * local.Z);
-        var angle = Math.Atan2(lateral, local.Y) * 180.0 / Math.PI;
+        p.Text(14f, 48f, $"DIST {Dist(rel.Length())}   V.REL {relVel.Length():0.00} m/s", 15f, Green);
 
-        // Échelle du réticule : la direction de la cible (±30° au bord).
-        var scale = radius / 30f;
-        var px = cx + (float)(Math.Atan2(local.X, Math.Max(local.Y, 1e-3)) * 180.0 / Math.PI) * scale;
-        var py = cy - (float)(Math.Atan2(local.Z, Math.Max(local.Y, 1e-3)) * 180.0 / Math.PI) * scale;
-        var offset = new float2(px - cx, py - cy);
-        var len = MathF.Sqrt(offset.X * offset.X + offset.Y * offset.Y);
-        if (len > radius || local.Y <= 0.0)
-            offset = len > 1e-3 ? offset * (radius / len) : new float2(0f, -radius);
-        var color = angle < 2.0 ? Green : Amber;
-        p.Line(cx + offset.X - 12f, cy + offset.Y, cx + offset.X + 12f, cy + offset.Y, color, 3f);
-        p.Line(cx + offset.X, cy + offset.Y - 12f, cx + offset.X, cy + offset.Y + 12f, color, 3f);
-        p.Text(cx - radius, cy + radius + 24f, "échelle ±30°", 12f, Dim);
+        if (Apoapsis.Game.Docking.Approach(v, target) is not { } info)
+        {
+            p.Text(cx - radius, cy + radius + 22f, "pas de port libre des deux côtés", 13f, Dim);
+            return;
+        }
+
+        // Croix : écart latéral du port cible (±2 m au bord, ±0,5 m sous 5 m).
+        var span = info.Distance > 5.0 ? 2.0 : 0.5;
+        var off = info.Offset;
+        var dx = (float)(off.X / span) * radius;
+        var dy = (float)(-off.Z / span) * radius;
+        var len = MathF.Sqrt(dx * dx + dy * dy);
+        if (len > radius)
+            (dx, dy) = (dx * radius / len, dy * radius / len);
+        var lateral = Math.Sqrt(off.X * off.X + off.Z * off.Z);
+        var crossColor = lateral < 0.15 ? Green : Amber;
+        p.Line(cx + dx - 14f, cy + dy, cx + dx + 14f, cy + dy, crossColor, 3f);
+        p.Line(cx + dx, cy + dy - 14f, cx + dx, cy + dy + 14f, crossColor, 3f);
+
+        // Losange : désalignement des axes (±15° au bord).
+        var ax = cx + (float)(info.AxisError.X / 0.26) * radius;
+        var ay = cy - (float)(info.AxisError.Z / 0.26) * radius;
+        var diamond = info.AngleDeg < 5.0 ? Cyan : Amber;
+        p.Line(ax, ay - 10f, ax + 10f, ay, diamond, 2.5f);
+        p.Line(ax + 10f, ay, ax, ay + 10f, diamond, 2.5f);
+        p.Line(ax, ay + 10f, ax - 10f, ay, diamond, 2.5f);
+        p.Line(ax - 10f, ay, ax, ay - 10f, diamond, 2.5f);
+        p.Text(cx - radius, cy + radius + 22f, $"échelle ±{span:0.0} m", 12f, Dim);
 
         var rows = new (string, string, ImColor8)[]
         {
-            ("DIST", Dist(distance), Green),
-            ("APPROCHE", $"{closing:0.00} m/s", closing > 5.0 ? Red : closing < 0.0 ? Amber : Green),
-            ("V. REL", $"{relVel.Length():0.00} m/s", Green),
-            ("ÉCART X", $"{local.X:+0.0;-0.0} m", color),
-            ("ÉCART Z", $"{local.Z:+0.0;-0.0} m", color),
-            ("ANGLE", $"{angle:0.0}°", angle < 5.0 ? Cyan : Amber),
+            ("DIST PORT", $"{info.Distance:0.00} m", Green),
+            ("APPROCHE", $"{info.Closing:0.00} m/s", info.Closing > 1.0 ? Red : info.Closing < 0.0 ? Amber : Green),
+            ("ÉCART X", $"{off.X:+0.00;-0.00} m", crossColor),
+            ("ÉCART Z", $"{off.Z:+0.00;-0.00} m", crossColor),
+            ("V LAT X", $"{-info.RelativeVelocity.X:+0.00;-0.00}", Green),
+            ("V LAT Z", $"{-info.RelativeVelocity.Z:+0.00;-0.00}", Green),
+            ("ANGLE", $"{info.AngleDeg:0.0}°", info.AngleDeg < 5.0 ? Cyan : Amber),
         };
         var x = Width * 0.7f;
-        var y = 64f;
+        var y = 70f;
         foreach (var (label, value, c) in rows)
         {
             p.Text(x, y, label, 12f, Dim);
-            p.Text(x, y + 20f, value, 16f, c);
-            y += 42f;
+            p.Text(x, y + 19f, value, 15f, c);
+            y += 39f;
         }
     }
 

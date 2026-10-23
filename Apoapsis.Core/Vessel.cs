@@ -464,6 +464,7 @@ public sealed partial class Vessel
         }
 
         ApplyDestructions();
+        ClearExternalForces(dt);
 
         if (near)
             UpdateLanded();
@@ -555,9 +556,12 @@ public sealed partial class Vessel
             torqueLocal += contactTorque;
         }
 
-        // Air : traînée des pièces (et leur couple).
+        // Air : traînée des pièces (et leur couple). Externes : attraction des ports.
         var (aero, aeroTorque) = AeroForces();
         torqueLocal += aeroTorque;
+        var (external, externalTorque) = ExternalForces();
+        aero += external;
+        torqueLocal += externalTorque;
 
         var acc = gravity + Attitude.Rotate(new DVec3(0.0, thrust / Mass, 0.0)) +
                   Attitude.Rotate(rcsForceLocal / Mass) + (contact + aero) / Mass;
