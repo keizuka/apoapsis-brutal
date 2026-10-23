@@ -106,6 +106,106 @@ public static class DskyUi
         ImGui.End();
     }
 
+    // ------------------------------------------------------- planche du cockpit
+
+    private static readonly (string Label, DskyKey? Key)[][] KeyRows =
+    [
+        [("VERB", DskyKey.Verb), ("NOUN", DskyKey.Noun), ("+", DskyKey.Plus), ("-", DskyKey.Minus), ("RST", DskyKey.Reset)],
+        [("7", DskyKey.D7), ("8", DskyKey.D8), ("9", DskyKey.D9), ("CLR", DskyKey.Clear), ("ENT", DskyKey.Enter)],
+        [("4", DskyKey.D4), ("5", DskyKey.D5), ("6", DskyKey.D6), ("KEY REL", DskyKey.KeyRel), ("PRO", DskyKey.Pro)],
+        [("1", DskyKey.D1), ("2", DskyKey.D2), ("3", DskyKey.D3), ("0", DskyKey.D0), ("", null)],
+    ];
+
+    /// <summary>
+    /// DSKY intégré à la planche (contexte ImGui de la toile) : voyants et afficheurs
+    /// dans <paramref name="display"/>, clavier cliquable dans <paramref name="keypad"/>,
+    /// chacun dans un cadre de <paramref name="size"/> pixels.
+    /// </summary>
+    public static void DrawPanel(Apoapsis.Game.Game game, ImDrawListPtr dl, float2 display, float2 keypad, float2 size)
+    {
+        var ink = new ImColor8(225, 228, 220, 255);
+        dl.AddRectFilled(display, display + size, Panel, 8f);
+        dl.AddRectFilled(keypad, keypad + size, new ImColor8(48, 50, 52, 255), 8f);
+
+        var agc = game.Apollo;
+        if (agc is null)
+        {
+            Text(dl, display + new float2(24f, 24f), "AGC NON CHARGE", 26f, Amber);
+            Text(dl, display + new float2(24f, 64f), "tools/setup_agc.sh", 20f, Gray);
+            return;
+        }
+        var d = agc.Computer.Dsky;
+
+        // Voyants : deux rangées de pastilles étiquetées.
+        (string, bool, ImColor8)[] lamps =
+        [
+            ("COMP", d.CompActy, Green), ("UPLINK", d.UplinkActy, Green), ("TEMP", d.Temp, Amber),
+            ("KEY REL", d.KeyRel, Amber), ("OPR ERR", d.OprErr, Amber), ("RESTART", d.Restart, Amber),
+            ("STBY", d.Stby, Amber), ("NO ATT", d.NoAtt, Amber),
+            ("GIMBAL", d.GimbalLock, Amber), ("PROG", d.ProgAlarm, Amber), ("TRACKER", d.Tracker, Green),
+            ("ALT", d.Alt, Green), ("VEL", d.Vel, Green), ("NO DAP", d.NoDap, Amber),
+            ("PRIO", d.PrioDisp, Amber), (agc.Engaged ? "AGC CMD" : "MANUEL", agc.Engaged, Green),
+        ];
+        var lampW = (size.X - 24f) / 8f;
+        for (var i = 0; i < lamps.Length; i++)
+        {
+            var (caption, on, color) = lamps[i];
+            var p = display + new float2(12f + (i % 8) * lampW, 10f + (i / 8) * 34f);
+            dl.AddRectFilled(p, p + new float2(lampW - 6f, 28f), on ? color : new ImColor8(36, 40, 38, 255), 3f);
+            Text(dl, p + new float2(4f, 7f), caption, 14f, on ? new ImColor8(15, 15, 10, 255) : Gray);
+        }
+
+        // Afficheurs à sept segments, agrandis.
+        const float s = 1.25f;
+        var x0 = display.X + 22f;
+        var y0 = display.Y + 104f;
+        var label = new ImColor8(90, 130, 105, 255);
+        Text(dl, new float2(x0, y0 - 22f), "PROG", 16f, label);
+        Text(dl, new float2(x0 + 150f, y0 - 22f), "VERB", 16f, label);
+        Text(dl, new float2(x0 + 300f, y0 - 22f), "NOUN", 16f, label);
+        DrawDigits(dl, x0, y0, d.Prog, s);
+        DrawDigits(dl, x0 + 150f, y0, d.Verb, s);
+        DrawDigits(dl, x0 + 300f, y0, d.Noun, s);
+        for (var i = 0; i < 3; i++)
+        {
+            var ry = y0 + 62f + i * 52f;
+            Text(dl, new float2(x0, ry + 12f), $"R{i + 1}", 16f, label);
+            DrawNumber(dl, x0 + 40f, ry, d.Register(i), s);
+        }
+
+        // Clavier : 5 × 4 touches cliquables.
+        var keyW = (size.X - 36f) / 5f;
+        var keyH = (size.Y - 30f) / 4f;
+        for (var row = 0; row < KeyRows.Length; row++)
+        {
+            for (var col = 0; col < KeyRows[row].Length; col++)
+            {
+                var (text, key) = KeyRows[row][col];
+                if (key is not { } k)
+                    continue;
+                var p = keypad + new float2(12f + col * (keyW + 3f), 12f + row * (keyH + 2f));
+                ImGui.SetCursorScreenPos(p);
+                var pressed = ImGui.InvisibleButton($"##dsky{row}{col}", new float2(keyW - 4f, keyH - 4f));
+                var held = ImGui.IsItemActive();
+                var hovered = ImGui.IsItemHovered();
+                dl.AddRectFilled(p, p + new float2(keyW - 4f, keyH - 4f),
+                    held ? new ImColor8(140, 145, 140, 255) : hovered ? new ImColor8(110, 115, 112, 255) : new ImColor8(82, 86, 84, 255), 6f);
+                var fontSize = text.Length > 3 ? 18f : 26f;
+                var w = text.Length * fontSize * 0.55f;
+                Text(dl, p + new float2((keyW - 4f - w) * 0.5f, (keyH - 4f - fontSize) * 0.5f), text, fontSize, ink);
+                if (!pressed)
+                    continue;
+                if (k == DskyKey.Pro)
+                    agc.PressPro();
+                else
+                    agc.Press(k);
+            }
+        }
+    }
+
+    private static void Text(ImDrawListPtr dl, float2 p, string text, float size, ImColor8 color) =>
+        dl.AddText(ImGui.GetFont(), size, p, color, text);
+
     // ------------------------------------------------------------------ voyants
 
     private static void Lamps(Dsky d)
@@ -164,18 +264,18 @@ public static class DskyUi
         }
     }
 
-    private static void DrawDigits(ImDrawListPtr dl, float x, float y, string text)
+    private static void DrawDigits(ImDrawListPtr dl, float x, float y, string text, float s = 1f)
     {
         var cx = x;
         foreach (var c in text)
         {
-            DrawDigit(dl, cx, y, DigitW, DigitH, c);
-            cx += DigitW + DigitGap;
+            DrawDigit(dl, cx, y, DigitW * s, DigitH * s, c);
+            cx += (DigitW + DigitGap) * s;
         }
     }
 
     /// <summary>Signe puis chiffres (« +01234 ») : le signe occupe une demi-cellule.</summary>
-    private static void DrawNumber(ImDrawListPtr dl, float x, float y, string text)
+    private static void DrawNumber(ImDrawListPtr dl, float x, float y, string text, float s = 1f)
     {
         var cx = x;
         for (var i = 0; i < text.Length; i++)
@@ -183,12 +283,12 @@ public static class DskyUi
             var c = text[i];
             if (i == 0 && (c == '+' || c == '-'))
             {
-                DrawSign(dl, cx, y, SignW, DigitH, c);
-                cx += SignW + 3f;
+                DrawSign(dl, cx, y, SignW * s, DigitH * s, c);
+                cx += (SignW + 3f) * s;
                 continue;
             }
-            DrawDigit(dl, cx, y, DigitW, DigitH, c);
-            cx += DigitW + DigitGap;
+            DrawDigit(dl, cx, y, DigitW * s, DigitH * s, c);
+            cx += (DigitW + DigitGap) * s;
         }
     }
 

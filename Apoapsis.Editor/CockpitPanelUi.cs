@@ -45,6 +45,11 @@ public static class CockpitPanelUi
             Screen(game, dl, 3, At(-0.355, 0.0) - new float2(240f, MfdUi.PanelScreenHeight * 0.5f));
             Screen(game, dl, 4, At(0.355, 0.0) - new float2(240f, MfdUi.PanelScreenHeight * 0.5f));
 
+            // DSKY de l'AGC : afficheurs en haut à gauche, clavier en haut à droite.
+            var dskySize = new float2(600f, 350f);
+            DskyUi.DrawPanel(game, dl, origin + new float2(24f, 14f),
+                origin + new float2(SceneView.CanvasWidth - 24f - dskySize.X, 14f), dskySize);
+
             // Boule de navigation au centre.
             const float ball = 330f;
             var ballOrigin = At(0.0, -0.035) - new float2(ball * 0.5f, ball * 0.5f);

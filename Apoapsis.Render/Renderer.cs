@@ -801,7 +801,8 @@ public unsafe sealed partial class Renderer : IDisposable
         CreateLinesPipeline();
         CreateTerrainPipeline();
         CreateMeshPipeline();
-        CreateCockpitPipeline();
+        _cockpitPipeline = CreateCockpitPipeline(glass: false);
+        _cockpitGlassPipeline = CreateCockpitPipeline(glass: true);
     }
 
     private void DestroyPipelines()
@@ -811,6 +812,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.DestroyPipeline(_terrainPipeline, null);
         _device.DestroyPipeline(_meshPipeline, null);
         _device.DestroyPipeline(_cockpitPipeline, null);
+        _device.DestroyPipeline(_cockpitGlassPipeline, null);
     }
 
     private void CreateScenePipeline()

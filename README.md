@@ -292,6 +292,13 @@ contexte : les onglets et boutons des MFD, les interrupteurs SAS/RCS et le bouto
 d'étage se cliquent directement. Une fenêtre du contexte principal placée hors
 écran ne marche pas : ImGui découpe toute fenêtre racine au viewport.
 
+Les hublots ont une vitre (deuxième pipeline, mélange alpha, sans écriture de
+profondeur) avec reflet de Fresnel. La planche porte aussi le **DSKY de l'AGC** :
+voyants et afficheurs à sept segments en haut à gauche, clavier cliquable en haut
+à droite (les touches partent vers l'AGC émulé). La poignée des gaz se **saisit à
+la souris** (clic gauche puis glisser le long de sa course, surbrillance au
+survol), et un réticule vert marque la direction du nez à l'écran (amarrage).
+
 ## Variables d'environnement (mise au point)
 
 | Variable | Effet |

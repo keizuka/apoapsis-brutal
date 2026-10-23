@@ -116,6 +116,14 @@ public static class Program
             var aspect = (float)renderer.Width / renderer.Height;
             var pixelAngle = 2f * tanFov / renderer.Height;
 
+            // Cockpit : manette des gaz saisie à la souris, réticule de visée du nez.
+            FlightUi.Boresight = null;
+            if (inCockpit && game.Cockpit is { } grip)
+            {
+                GrabThrottle(renderer, game, grip, camPos, forward, up, tanFov, aspect);
+                FlightUi.Boresight = ScreenPoint(game.Vessel.Attitude.Rotate(DVec3.UnitY), forward, up, tanFov, aspect);
+            }
+
             renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle, inCockpit));
             EditorUi.Build(renderer, game, mapCamera, flightCamera);
 
@@ -182,20 +190,61 @@ public static class Program
         return best < 14.0 && bestNu is { } found ? orbit.NextTimeAtTrue(found, ut) : null;
     }
 
-    /// <summary>Pixel de la toile sous le curseur (rayon caméra → planche), null hors planche.</summary>
-    private static float2? PanelCursor(Renderer renderer, Apoapsis.Game.Game game, CockpitInterior cockpit,
+    private static bool _throttleWasDown;
+    private static bool _throttleDrag;
+
+    /// <summary>Clic sur la poignée puis glisser : la manette suit le curseur le long de sa course.</summary>
+    private static void GrabThrottle(Renderer renderer, Apoapsis.Game.Game game, CockpitInterior cockpit,
         DVec3 camPos, DVec3 forward, DVec3 up, double tanFov, double aspect)
+    {
+        var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
+        var hit = CursorRay(renderer, forward, up, tanFov, aspect) is { } ray
+            ? cockpit.ThrottleAt(game.Vessel, game.VesselPosition(), camPos, ray)
+            : null;
+        if (leftDown && !_throttleWasDown && hit is { OnHandle: true })
+            _throttleDrag = true;
+        if (!leftDown)
+            _throttleDrag = false;
+        if (_throttleDrag && hit is { } h)
+            game.Vessel.Throttle = Math.Clamp(h.Throttle, 0.0, 1.0);
+        cockpit.ThrottleHot = _throttleDrag || hit is { OnHandle: true };
+        _throttleWasDown = leftDown;
+    }
+
+    /// <summary>Rayon (repère racine) sous le curseur de la souris.</summary>
+    private static DVec3? CursorRay(Renderer renderer, DVec3 forward, DVec3 up, double tanFov, double aspect)
     {
         Glfw.PInvoke.GetCursorPos(renderer.Window, out var mx, out var my);
         var display = ImGui.GetIO().DisplaySize;
         if (display.X <= 0f || display.Y <= 0f)
             return null;
-
         var nx = 2.0 * mx / display.X - 1.0;
         var ny = 2.0 * my / display.Y - 1.0;
         var right = forward.Cross(up).Normalized();
         var camUp = right.Cross(forward);
-        var ray = (forward + right * (nx * tanFov * aspect) - camUp * (ny * tanFov)).Normalized();
+        return (forward + right * (nx * tanFov * aspect) - camUp * (ny * tanFov)).Normalized();
+    }
+
+    /// <summary>Point de l'écran (pixels ImGui) d'une direction, null si elle est derrière la caméra.</summary>
+    private static float2? ScreenPoint(DVec3 direction, DVec3 forward, DVec3 up, double tanFov, double aspect)
+    {
+        var display = ImGui.GetIO().DisplaySize;
+        var z = direction.Dot(forward);
+        if (z <= 1e-3 || display.X <= 0f)
+            return null;
+        var right = forward.Cross(up).Normalized();
+        var camUp = right.Cross(forward);
+        var sx = (direction.Dot(right) / (z * tanFov * aspect) * 0.5 + 0.5) * display.X;
+        var sy = (-direction.Dot(camUp) / (z * tanFov) * 0.5 + 0.5) * display.Y;
+        return new float2((float)sx, (float)sy);
+    }
+
+    /// <summary>Pixel de la toile sous le curseur (rayon caméra → planche), null hors planche.</summary>
+    private static float2? PanelCursor(Renderer renderer, Apoapsis.Game.Game game, CockpitInterior cockpit,
+        DVec3 camPos, DVec3 forward, DVec3 up, double tanFov, double aspect)
+    {
+        if (CursorRay(renderer, forward, up, tanFov, aspect) is not { } ray)
+            return null;
         return cockpit.PanelPixel(game.Vessel, game.VesselPosition(), camPos, ray) is { } pixel
             ? new float2(pixel.X, pixel.Y)
             : null;

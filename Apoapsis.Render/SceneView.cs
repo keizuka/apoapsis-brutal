@@ -235,6 +235,9 @@ public sealed class SceneView
     public uint[] CockpitIndices = [];
     public int CockpitIndexCount;
 
+    /// <summary>Premier indice des vitres (transparentes, dessinées en dernier avec mélange).</summary>
+    public int CockpitGlassStart;
+
     /// <summary>
     /// Coin haut-gauche (coordonnées ImGui) de la fenêtre hors écran qui dessine la
     /// toile ; le renderer rejoue les commandes ImGui de cette zone dans la texture.
@@ -285,6 +288,7 @@ public sealed class SceneView
         MeshIndexCount = 0;
         CockpitVertexCount = 0;
         CockpitIndexCount = 0;
+        CockpitGlassStart = 0;
         CanvasOrigin = null;
         TerrainDraws.Clear();
         VesselRadius = 0f;

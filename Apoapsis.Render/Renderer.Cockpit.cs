@@ -42,6 +42,7 @@ public unsafe sealed partial class Renderer
     private ImGuiContextPtr _mainContext;
 
     private VkPipeline _cockpitPipeline;
+    private VkPipeline _cockpitGlassPipeline;
     private VkShaderModule _cockpitVsModule;
     private VkShaderModule _cockpitFsModule;
     private readonly VkBuffer[] _cockpitBuffers = new VkBuffer[FramesInFlight];
@@ -336,8 +337,11 @@ public unsafe sealed partial class Renderer
         cb.EndRenderPass();
     }
 
-    /// <summary>Pipeline de l'intérieur : sommets en mètres, profondeur inversée (plan proche 2 cm).</summary>
-    private void CreateCockpitPipeline()
+    /// <summary>
+    /// Pipeline de l'intérieur : sommets en mètres, profondeur inversée (plan proche 2 cm).
+    /// Variante vitres : mélange alpha, sans écriture de profondeur.
+    /// </summary>
+    private VkPipeline CreateCockpitPipeline(bool glass)
     {
         var main = "main\0"u8;
         var pMain = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetReference(main));
@@ -376,12 +380,12 @@ public unsafe sealed partial class Renderer
         var multisample = new VkPipelineMultisampleStateCreateInfo { RasterizationSamples = VkSampleCountFlags._1Bit };
         var blendAttachment = new VkPipelineColorBlendAttachmentState
         {
-            BlendEnable = false,
-            SrcColorBlendFactor = VkBlendFactor.One,
-            DstColorBlendFactor = VkBlendFactor.Zero,
+            BlendEnable = glass,
+            SrcColorBlendFactor = glass ? VkBlendFactor.SrcAlpha : VkBlendFactor.One,
+            DstColorBlendFactor = glass ? VkBlendFactor.OneMinusSrcAlpha : VkBlendFactor.Zero,
             ColorBlendOp = VkBlendOp.Add,
             SrcAlphaBlendFactor = VkBlendFactor.One,
-            DstAlphaBlendFactor = VkBlendFactor.Zero,
+            DstAlphaBlendFactor = glass ? VkBlendFactor.OneMinusSrcAlpha : VkBlendFactor.Zero,
             AlphaBlendOp = VkBlendOp.Add,
             ColorWriteMask = VkColorComponentFlags.RBit | VkColorComponentFlags.GBit | VkColorComponentFlags.BBit | VkColorComponentFlags.ABit,
         };
@@ -400,13 +404,13 @@ public unsafe sealed partial class Renderer
         var depthState = new VkPipelineDepthStencilStateCreateInfo
         {
             DepthTestEnable = true,
-            DepthWriteEnable = true,
+            DepthWriteEnable = !glass,
             DepthCompareOp = VkCompareOp.GreaterOrEqual,
             DepthBoundsTestEnable = false,
             StencilTestEnable = false,
         };
 
-        _cockpitPipeline = _device.CreateGraphicsPipeline(
+        return _device.CreateGraphicsPipeline(
             default,
             new VkGraphicsPipelineCreateInfo
             {
@@ -460,6 +464,13 @@ public unsafe sealed partial class Renderer
             VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
             0,
             MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
-        cb.DrawIndexed(indexCount, 1, 0, 0, 0);
+        var glassStart = Math.Clamp(scene.CockpitGlassStart, 0, indexCount);
+        if (glassStart > 0)
+            cb.DrawIndexed(glassStart, 1, 0, 0, 0);
+        if (glassStart < indexCount)
+        {
+            cb.BindPipeline(VkPipelineBindPoint.Graphics, _cockpitGlassPipeline);
+            cb.DrawIndexed(indexCount - glassStart, 1, glassStart, 0, 0);
+        }
     }
 }

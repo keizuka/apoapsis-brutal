@@ -18,6 +18,9 @@ public static class FlightUi
         ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoCollapse |
         ImGuiWindowFlags.NoInputs;
 
+    /// <summary>Réticule de visée (vue cockpit) : direction du nez à l'écran, posée chaque frame.</summary>
+    public static float2? Boresight;
+
     private static double _statsAt = double.NaN;
     private static int _statsStage = -2;
     private static double _dvLeft;
@@ -41,6 +44,7 @@ public static class FlightUi
         {
             BuildCockpitStrip(game, display);
             BuildLog(game, display);
+            DrawBoresight(display);
             return;
         }
 
@@ -48,6 +52,21 @@ public static class FlightUi
         BuildSystemsPanel(game, v);
         BuildAttitude(v, game.LiveTarget, display);
         BuildLog(game, display);
+    }
+
+    /// <summary>Réticule de visée : cercle et croix là où pointe le nez (amarrage, alignement).</summary>
+    private static void DrawBoresight(float2 display)
+    {
+        if (Boresight is not { } p || p.X < 0f || p.Y < 0f || p.X > display.X || p.Y > display.Y)
+            return;
+        var dl = ImGui.GetForegroundDrawList();
+        var col = new ImColor8(120, 255, 150, 200);
+        dl.AddCircle(p, 14f, col, 32, 1.5f);
+        dl.AddLine(p + new float2(-26f, 0f), p + new float2(-8f, 0f), col, 1.5f);
+        dl.AddLine(p + new float2(8f, 0f), p + new float2(26f, 0f), col, 1.5f);
+        dl.AddLine(p + new float2(0f, -26f), p + new float2(0f, -8f), col, 1.5f);
+        dl.AddLine(p + new float2(0f, 8f), p + new float2(0f, 26f), col, 1.5f);
+        dl.AddCircleFilled(p, 1.6f, col);
     }
 
     /// <summary>Bandeau de vol en vue intérieure : altitude, vitesse, gaz, g.</summary>

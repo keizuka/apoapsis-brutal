@@ -29,6 +29,10 @@ public sealed class CockpitInterior
     private readonly List<int> _indices = [];
     private int _staticVertexCount;
     private int _staticIndexCount;
+    private readonly List<(DVec3 A, DVec3 B, DVec3 C, DVec3 D)> _glass = [];
+
+    /// <summary>Le curseur survole la poignée de la manette (surbrillance).</summary>
+    public bool ThrottleHot { get; set; }
 
     public CockpitInterior(Part part, CockpitModule config)
     {
@@ -137,6 +141,8 @@ public sealed class CockpitInterior
                 var d = Pt(i + 1, j);
                 if (IsWindow(i, j))
                 {
+                    // Vitre au ras extérieur de l'embrasure.
+                    _glass.Add((Pt(i, j, Wall), Pt(i + 1, j, Wall), Pt(i + 1, j + 1, Wall), Pt(i, j + 1, Wall)));
                     // Embrasure : relie le bord intérieur à l'extérieur là où le voisin est plein.
                     if (!IsWindow(i - 1, j)) Quad(a, b, Pt(i, j + 1, Wall), Pt(i, j, Wall), frame);
                     if (!IsWindow(i + 1, j)) Quad(d, Pt(i + 1, j, Wall), Pt(i + 1, j + 1, Wall), c2, frame);
@@ -213,15 +219,16 @@ public sealed class CockpitInterior
         Quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), color);   // −Y
     }
 
-    private void Quad(DVec3 a, DVec3 b, DVec3 c, DVec3 d, uint color)
+    /// <summary>Quadrilatère ; <paramref name="flag"/> −2 marque une vitre (transparente).</summary>
+    private void Quad(DVec3 a, DVec3 b, DVec3 c, DVec3 d, uint color, float flag = -1f)
     {
         var n = (b - a).Cross(c - a);
         n = n.LengthSquared() > 1e-18 ? n.Normalized() : DVec3.UnitY;
         var start = _vertices.Count;
-        _vertices.Add((a, n, -1f, -1f, color));
-        _vertices.Add((b, n, -1f, -1f, color));
-        _vertices.Add((c, n, -1f, -1f, color));
-        _vertices.Add((d, n, -1f, -1f, color));
+        _vertices.Add((a, n, flag, flag, color));
+        _vertices.Add((b, n, flag, flag, color));
+        _vertices.Add((c, n, flag, flag, color));
+        _vertices.Add((d, n, flag, flag, color));
         _indices.AddRange([start, start + 1, start + 2, start, start + 2, start + 3]);
     }
 
@@ -255,9 +262,15 @@ public sealed class CockpitInterior
         _vertices.RemoveRange(_staticVertexCount, _vertices.Count - _staticVertexCount);
         _indices.RemoveRange(_staticIndexCount, _indices.Count - _staticIndexCount);
         var (cx, cy, cz) = _consoleAxes;
-        var travel = (vessel.Throttle - 0.5) * 0.24;
-        Box(_consoleCenter + cy * travel + cz * 0.05, _consoleAxes, new DVec3(0.07, 0.035, 0.09), Rgb(0.75, 0.2, 0.15));
+        var travel = (vessel.Throttle - 0.5) * ThrottleTravel;
+        Box(_consoleCenter + cy * travel + cz * 0.05, _consoleAxes, new DVec3(0.07, 0.035, 0.09),
+            ThrottleHot ? Rgb(1.0, 0.45, 0.3) : Rgb(0.75, 0.2, 0.15));
         Box(_consoleCenter + cz * 0.022, _consoleAxes, new DVec3(0.02, 0.26, 0.004), Rgb(0.05, 0.05, 0.05));
+
+        // Vitres en dernier : le renderer les dessine à part, avec mélange.
+        var glassStart = _indices.Count;
+        foreach (var (a, b, c2, d) in _glass)
+            Quad(a, b, c2, d, MeshVertex.Rgba(1f, 1f, 1f), flag: -2f);
 
         var (origin, q) = PartToWorld(vessel, vesselAbs);
         var rel = origin - camPos;
@@ -286,7 +299,40 @@ public sealed class CockpitInterior
                 scene.CockpitIndices[m++] = (uint)index;
         }
         scene.CockpitIndexCount = m - m % 3;
+        scene.CockpitGlassStart = Math.Min(glassStart, scene.CockpitIndexCount);
         scene.CanvasOrigin = CanvasOrigin;
+    }
+
+    /// <summary>Course de la poignée des gaz (m) de 0 à 100 %.</summary>
+    public const double ThrottleTravel = 0.24;
+
+    /// <summary>
+    /// Position des gaz (0..1, non bornée) sous un rayon, dans le plan de la poignée,
+    /// et si le rayon touche la poignée elle-même ; null s'il manque la console.
+    /// </summary>
+    public (double Throttle, bool OnHandle)? ThrottleAt(Vessel vessel, DVec3 vesselAbs, DVec3 rayOrigin, DVec3 rayDirection)
+    {
+        var (origin, q) = PartToWorld(vessel, vesselAbs);
+        var (ax, ay, az) = _consoleAxes;
+        var nx = q.Rotate(ax);
+        var ny = q.Rotate(ay);
+        var nz = q.Rotate(az);
+        var center = origin + q.Rotate(_consoleCenter + az * 0.05);
+
+        var denom = rayDirection.Dot(nz);
+        if (Math.Abs(denom) < 1e-9)
+            return null;
+        var t = (center - rayOrigin).Dot(nz) / denom;
+        if (t <= 0.0 || t > 2.0)
+            return null;
+
+        var hit = rayOrigin + rayDirection * t - center;
+        var x = hit.Dot(nx);
+        var y = hit.Dot(ny);
+        var throttle = y / ThrottleTravel + 0.5;
+        var handle = (vessel.Throttle - 0.5) * ThrottleTravel;
+        var onHandle = Math.Abs(x) < 0.06 && Math.Abs(y - handle) < 0.04;
+        return (throttle, onHandle);
     }
 
     /// <summary>

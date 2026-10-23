@@ -26,6 +26,24 @@ layout(set = 1, binding = 2) uniform sampler2D u_canvas;
 
 void main()
 {
+    vec3 view0 = normalize(-v_pos);
+    if (v_uv.x < -1.5)
+    {
+        // Vitre de hublot : teinte légère, reflet de Fresnel et de la lampe de cabine,
+        // traces discrètes ; le monde extérieur reste visible au travers.
+        vec3 n = normalize(v_normal);
+        if (dot(n, view0) < 0.0)
+            n = -n;
+        float facing = max(dot(n, view0), 0.0);
+        float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
+        float glint = pow(facing, 60.0) * 0.35;
+        vec3 p = v_pos * 9.0;
+        float smudge = fract(sin(dot(floor(p.xy + p.z), vec2(12.9898, 78.233))) * 43758.5453);
+        float alpha = clamp(0.05 + fresnel * 0.3 + glint + smudge * 0.02, 0.0, 0.7);
+        vec3 tint = mix(vec3(0.55, 0.68, 0.75), vec3(1.0, 0.92, 0.8), glint * 2.0);
+        o_color = vec4(tint, alpha);
+        return;
+    }
     if (v_uv.x >= 0.0)
     {
         o_color = vec4(texture(u_canvas, v_uv).rgb, 1.0);
