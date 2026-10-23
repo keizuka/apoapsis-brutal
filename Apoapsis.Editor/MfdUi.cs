@@ -316,6 +316,15 @@ public static class MfdUi
         var nu0 = o.TrueAnomalyAt(ut);
         var r0 = o.RadiusAt(nu0);
         p.Dl.AddCircleFilled(center + new float2((float)(Math.Cos(nu0) * r0 * k), (float)(-Math.Sin(nu0) * r0 * k)), 5f, Amber, 16);
+
+        // Accélération du temps jusqu'à une apside (pas dans l'atmosphère ni au sol).
+        var warping = p.Game.WarpTarget is not null;
+        if (p.Button("WARP AP", 14f, Height - 44f, 100f, 34f, closed && !warping))
+            p.Game.WarpTo(o.NextTimeAtTrue(Math.PI, ut) - 30.0, "l'apoapse");
+        if (p.Button("WARP PE", 122f, Height - 44f, 100f, 34f, !warping))
+            p.Game.WarpTo(o.NextTimeAtTrue(0.0, ut) - 30.0, "le périapse");
+        if (warping && p.Button("STOP", 230f, Height - 44f, 70f, 34f))
+            p.Game.CancelWarp();
         p.Text(cx + (float)(o.Periapsis() * k) + 4f, cy + 4f, "Pe", 13f, Amber);
         if (closed)
             p.Text(cx - (float)(o.Apoapsis() * k) - 22f, cy + 4f, "Ap", 13f, Amber);
@@ -568,6 +577,18 @@ public static class MfdUi
             planner.Remove();
         if (p.Button(planner.Executing ? "EN COURS..." : "EXÉCUTER", rx, y + 80f, rw, 32f, node is not null && !planner.Executing))
             planner.Execute(v);
+
+        // Warp jusqu'au nœud : 30 s avant le début de la combustion (à mi-durée).
+        if (node is not null && p.Button(game.WarpTarget is null ? "WARP NOEUD" : "STOP WARP", 14f, Height - 40f, 160f, 32f))
+        {
+            if (game.WarpTarget is null)
+            {
+                var burn = ManeuverPlanner.BurnTime(v, node.Total);
+                game.WarpTo(node.Ut - (double.IsFinite(burn) ? burn * 0.5 : 0.0) - 30.0, "le nœud");
+            }
+            else
+                game.CancelWarp();
+        }
     }
 
     // ------------------------------------------------------------------ TRF

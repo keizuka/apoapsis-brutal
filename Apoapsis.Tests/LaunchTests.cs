@@ -35,4 +35,28 @@ public class LaunchTests(ITestOutputHelper output)
         Assert.True(v.Nose.Dot(v.Position.Normalized()) > 0.95, "la fusée a basculé pendant l'ascension");
         Assert.DoesNotContain(game.FlightLog, e => e.Text.Contains("détruite"));
     }
+
+    [Fact]
+    public void Warp_To_Target_Stops_Exactly_And_Returns_To_Real_Time()
+    {
+        var game = new Apoapsis.Game.Game(); // orbite basse de 200 km
+        var target = game.System.Ut + 1500.0;
+        game.WarpTo(target, "l'essai");
+
+        var frames = 0;
+        var fastest = 0;
+        while (game.WarpTarget is not null && frames < 5000)
+        {
+            game.Update(1.0 / 60.0);
+            fastest = Math.Max(fastest, game.System.WarpIndex);
+            frames++;
+        }
+
+        output.WriteLine($"{frames} frames, palier max ×{SolarSystem.WarpRails[fastest]}, écart {game.System.Ut - target:0.000} s");
+        Assert.Null(game.WarpTarget);
+        Assert.Equal(0, game.System.WarpIndex);
+        Assert.InRange(game.System.Ut - target, 0.0, 1.0 / 60.0 + 1e-9);
+        Assert.True(frames < 600, $"{frames} frames : le warp n'accélère pas assez");
+        Assert.True(fastest >= 4, "palier trop prudent");
+    }
 }

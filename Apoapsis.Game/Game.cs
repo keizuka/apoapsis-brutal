@@ -183,6 +183,51 @@ public sealed class Game
         Transfers.Add(new Transfer { Kind = kind, Source = source, Destination = destination });
     }
 
+    /// <summary>Accélération du temps automatique jusqu'à cet UT (null : manuelle).</summary>
+    public double? WarpTarget { get; private set; }
+
+    /// <summary>Accélère le temps jusqu'à <paramref name="ut"/> puis revient à ×1 (Δ ignoré si déjà passé).</summary>
+    public void WarpTo(double ut, string what)
+    {
+        if (ut <= System.Ut + 1.0)
+            return;
+        WarpTarget = ut;
+        Log($"Accélération jusqu'à {what}");
+    }
+
+    public void CancelWarp()
+    {
+        WarpTarget = null;
+        System.WarpIndex = 0;
+    }
+
+    /// <summary>
+    /// Palier de warp vers la cible : le plus grand qui laisse au moins trois frames
+    /// avant elle, pour ralentir progressivement et s'arrêter pile.
+    /// </summary>
+    private void SteerWarp(double dt)
+    {
+        if (WarpTarget is not { } target)
+            return;
+        var remaining = target - System.Ut;
+        if (remaining <= 0.0)
+        {
+            WarpTarget = null;
+            System.WarpIndex = 0;
+            return;
+        }
+        var index = 0;
+        for (var i = SolarSystem.WarpRails.Length - 1; i > 0; i--)
+        {
+            if (SolarSystem.WarpRails[i] * Math.Max(dt, 1e-3) * 3.0 <= remaining)
+            {
+                index = i;
+                break;
+            }
+        }
+        System.WarpIndex = index;
+    }
+
     /// <summary>Messages de vol récents (temps réel de l'événement, texte), les plus récents à la fin.</summary>
     public List<(DateTime At, string Text)> FlightLog { get; } = [];
 
@@ -465,11 +510,15 @@ public sealed class Game
             && Vessel.RefBody.Atmosphere is { } air && Vessel.Position.Length() - Vessel.RefBody.Radius < air.Height)
         {
             System.WarpIndex = 0;
+            WarpTarget = null;
             Log("Accélération du temps impossible dans l'atmosphère");
         }
 
+        SteerWarp(dt);
         var rate = System.WarpRate();
         var delta = dt * rate;
+        if (rate > 1.0 && WarpTarget is { } stop && System.Ut + delta > stop)
+            delta = Math.Max(stop - System.Ut, 0.0); // pas de dépassement de la cible
         System.Ut += delta;
 
         // Manœuvre automatique et transferts (temps réel, à ×1 seulement pour la poussée).
