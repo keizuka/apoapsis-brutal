@@ -129,4 +129,36 @@ public class VesselTests
         var w = v.AngularVelocity.Length();
         Assert.True(w < 0.15);
     }
+
+    [Fact]
+    public void SAS_Turns_A_Heavy_Rocket_Without_Oscillating()
+    {
+        // Aurore (310 t, 44 m) en orbite, nez à l'opposé du prograde : SAS prograde.
+        var earth = new SolarSystem().GetBody("earth")!;
+        var v = Load("aurore");
+        v.RefBody = earth;
+        var orbit = Orbit.FromElements(earth.Mu, earth.Radius + 300e3, 0.0, 0.3, 0.0, 0.0, 0.0, 0.0);
+        v.Position = orbit.PositionAt(0.0);
+        v.Velocity = orbit.VelocityAt(0.0);
+        v.Attitude = Apoapsis.Game.Game.ProgradeAttitude(v.Position, -v.Velocity);
+        v.SetSas(SasMode.Prograde);
+
+        double Angle() => Math.Acos(Math.Clamp(v.Nose.Dot(v.Velocity.Normalized()), -1.0, 1.0)) * 180.0 / Math.PI;
+
+        var settled = double.NaN;
+        var worstAfter = 0.0;
+        for (var t = 0.0; t < 240.0; t += 1.0 / 50.0)
+        {
+            v.StepPhysics(1.0 / 50.0);
+            var a = Angle();
+            if (double.IsNaN(settled) && a < 2.0)
+                settled = t;
+            else if (!double.IsNaN(settled))
+                worstAfter = Math.Max(worstAfter, a);
+        }
+
+        Assert.False(double.IsNaN(settled), $"jamais aligné (angle final {Angle():0.0}°)");
+        Assert.True(settled < 150.0, $"aligné seulement après {settled:0} s");
+        Assert.True(worstAfter < 3.0, $"dépassement de {worstAfter:0.0}° après l'alignement");
+    }
 }

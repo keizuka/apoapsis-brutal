@@ -696,6 +696,15 @@ public sealed partial class Vessel
         Math.Clamp(v.Z, -1.0, 1.0));
 
     /// <summary>Asservissement proportionnel-dérivé identique au jeu Godot.</summary>
+    /// <summary>
+    /// Asservissement d'attitude par axe, pensé pour un actionneur saturé :
+    /// la vitesse angulaire de consigne est plafonnée par ce que le couple peut
+    /// freiner (√(2·a·|erreur|), avec 40 % de marge), puis une boucle de vitesse
+    /// la suit. La pulsation propre s'adapte à l'autorité réelle (couple / inertie) :
+    /// une grande fusée tourne lentement mais sans dépasser, une capsule vite.
+    /// (L'ancienne loi PD imposait un gain minimal : sur Aurore elle demandait
+    /// 50 fois le couple disponible et oscillait en butée.)
+    /// </summary>
     private DVec3 Pd(DVec3 err, DVec3 w, DVec3 torqueMax)
     {
         var output = DVec3.Zero;
@@ -703,9 +712,11 @@ public sealed partial class Vessel
         {
             var tm = Math.Max(torqueMax[i], 1.0);
             var amax = tm / Math.Max(Inertia[i], 1.0);
-            var kp = Math.Clamp(amax * 2.0, 0.2, 8.0);
-            var kd = 2.0 * Math.Sqrt(kp);
-            var alpha = kp * err[i] - kd * w[i];
+            var omega = Math.Clamp(Math.Sqrt(amax) * 1.5, 0.05, 3.0);
+            var e = err[i];
+            var brake = Math.Sqrt(2.0 * 0.6 * amax * Math.Abs(e));
+            var wDesired = Math.Sign(e) * Math.Min(omega * Math.Abs(e), brake);
+            var alpha = 4.0 * omega * (wDesired - w[i]);
             var c = Math.Clamp(alpha / amax, -1.0, 1.0);
             output = i switch
             {
