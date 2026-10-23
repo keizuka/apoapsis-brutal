@@ -454,12 +454,14 @@ public sealed partial class Vessel
 
         // Près du sol, pas courts : les ressorts de contact sont raides.
         var near = NearGround(dt);
-        var maxStep = near ? ContactStep : 0.02;
+        var nearVessel = NearVessel(dt);
+        VesselContacts = 0;
+        var maxStep = near || nearVessel ? ContactStep : 0.02;
         var steps = Math.Clamp((int)Math.Ceiling(dt / maxStep), 1, 256);
         var h = dt / steps;
         for (var i = 0; i < steps && !Crashed; i++)
         {
-            Step(h, near);
+            Step(h, near, nearVessel);
             Ut += h;
         }
 
@@ -477,7 +479,7 @@ public sealed partial class Vessel
         Rebuild();
     }
 
-    private void Step(double h, bool near)
+    private void Step(double h, bool near, bool nearVessel = false)
     {
         UpdateEnvironment();
 
@@ -562,6 +564,12 @@ public sealed partial class Vessel
         var (external, externalTorque) = ExternalForces();
         aero += external;
         torqueLocal += externalTorque;
+        if (nearVessel)
+        {
+            var (bump, bumpTorque) = VesselContactForces(h);
+            aero += bump;
+            torqueLocal += bumpTorque;
+        }
 
         var acc = gravity + Attitude.Rotate(new DVec3(0.0, thrust / Mass, 0.0)) +
                   Attitude.Rotate(rcsForceLocal / Mass) + (contact + aero) / Mass;

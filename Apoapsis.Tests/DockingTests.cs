@@ -111,4 +111,72 @@ public class DockingTests(ITestOutputHelper output)
         Assert.Equal(0.5, info.Value.Closing, 3);
         Assert.True(info.Value.AngleDeg < 0.01);
     }
+
+    /// <summary>Capsule à côté du flanc de la station, filant vers elle latéralement.</summary>
+    private static (Vessel Capsule, Vessel Station, DVec3 Side) SideApproach(double gap, double speed)
+    {
+        var (capsule, station) = Rendezvous(gap: 0.0, closing: 0.0);
+        var axis = station.PortAxis(station.Ports.First(p => p.Part.Parent is null));
+        var side = axis.AnyPerpendicular().Normalized();
+
+        // Centre de la station (module habitable) + rayon + écart, capsule couchée le long.
+        capsule.Attitude = DQuat.FromTo(DVec3.UnitY, axis);
+        capsule.Position = station.Position + side * (2.6 + 2.0 + gap);
+        capsule.Velocity = station.Velocity - side * speed;
+        capsule.AngularVelocity = DVec3.Zero;
+        return (capsule, station, side);
+    }
+
+    [Fact]
+    public void Capsule_Bounces_Off_The_Station_Hull()
+    {
+        var (capsule, station, side) = SideApproach(gap: 2.0, speed: 1.0);
+        capsule.Neighbors = [station];
+        var touched = false;
+        for (var t = 0.0; t < 20.0; t += 1.0 / 50.0)
+        {
+            Assert.Null(Docking.Update(capsule, [station]));
+            capsule.StepPhysics(1.0 / 50.0);
+            station.PropagateRails(1.0 / 50.0);
+            touched |= capsule.VesselContacts > 0;
+        }
+
+        var separating = (capsule.Velocity - station.Velocity).Dot(side);
+        output.WriteLine($"contact {touched}, vitesse d'éloignement {separating:0.00} m/s, pièces {capsule.Parts.Count}");
+        Assert.True(touched, "aucun contact");
+        Assert.True(separating > 0.0, "la capsule devrait repartir");
+        Assert.Equal(12, capsule.Parts.Count); // rien de cassé à 1 m/s
+        Assert.True(station.ShapeDistance(capsule.Position) > 0.0, "la capsule a traversé la coque");
+    }
+
+    [Fact]
+    public void Fast_Collision_Breaks_Parts()
+    {
+        var (capsule, station, _) = SideApproach(gap: 1.0, speed: 20.0);
+        capsule.Neighbors = [station];
+        var before = capsule.Parts.Count;
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+        {
+            capsule.StepPhysics(1.0 / 50.0);
+            station.PropagateRails(1.0 / 50.0);
+        }
+        output.WriteLine(string.Join(" ; ", capsule.Events));
+        Assert.True(capsule.Parts.Count < before || capsule.NewDebris.Count > 0, "un choc à 20 m/s devrait casser des pièces");
+        Assert.Contains(capsule.Events, e => e.Contains("collision"));
+    }
+
+    [Fact]
+    public void Docking_Still_Works_With_Collisions_On()
+    {
+        var (capsule, station) = Rendezvous(gap: 3.0, closing: 0.15, lateral: 0.12);
+        capsule.Neighbors = [station];
+        Vessel? absorbed = null;
+        for (var t = 0.0; t < 60.0 && absorbed is null; t += 1.0 / 50.0)
+        {
+            absorbed = Docking.Update(capsule, [station]);
+            capsule.StepPhysics(1.0 / 50.0);
+            station.PropagateRails(1.0 / 50.0);
+        }
+        Assert.Same(station, absorbed);
+    }
 }

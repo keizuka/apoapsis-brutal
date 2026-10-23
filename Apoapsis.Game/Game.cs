@@ -451,6 +451,9 @@ public sealed class Game
                 Target = null;
         }
 
+        // Collisions : vaisseaux et débris proches (la coque des autres repousse la nôtre).
+        Vessel.Neighbors = [.. Others.Concat(Debris).Where(o => (o.Position - Vessel.Position).Length() < 2_000.0)];
+
         if (rate <= 1.0)
             Vessel.StepPhysics(dt);
         else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0)

@@ -55,7 +55,11 @@ Le projet Godot d'origine reste la référence pour la logique du jeu :
   autres vaisseaux sur rails (station Héliade) ; page AMR de port à port. SAS
   refait pour les vaisseaux lourds (Aurore ne pompe plus).
 
-Reste à faire : cockpit IVA en 3D, collisions entre vaisseaux.
+- **Collisions entre vaisseaux** — champ de distance des coques (troncs de cône,
+  boîtes), contacts dans les deux sens, réaction transmise aux vaisseaux sur
+  rails, pièces cassées au-delà de leur tolérance.
+
+Reste à faire : cockpit IVA en 3D.
 
 ## Organisation
 
@@ -237,9 +241,14 @@ son arbre sur son port, l'accroche au nôtre et conserve la quantité de
 mouvement. `Vessel.Undock` sépare la moitié « enfant » avec l'impulsion qui donne
 0,3 m/s de vitesse relative ; les ports ne recapturent pas avant 10 s.
 
+Les coques se repoussent (`Vessel.Collision.cs`) : chaque vaisseau expose une
+distance signée à ses pièces ; les points de contact de l'un enfoncés dans
+l'autre reçoivent un ressort amorti sur la masse réduite et un frottement, la
+réaction change la vitesse (donc l'orbite) de l'autre vaisseau ; au-delà de la
+tolérance d'impact, la pièce est détruite.
+
 Pour s'entraîner : `APOAPSIS_VAISSEAU=mistral_amarrage APOAPSIS_STATION=60`, ou
-le bouton STATION de la page AMR. Pas encore de collision entre vaisseaux : on
-peut traverser la station.
+le bouton STATION de la page AMR.
 
 ## Variables d'environnement (mise au point)
 
