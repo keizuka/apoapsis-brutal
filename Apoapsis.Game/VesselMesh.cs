@@ -23,6 +23,8 @@ public static class VesselMesh
         var com = vessel.CenterOfMassLocal;
         var thrusting = vessel.ActiveEngines.Select(e => e.Part).ToHashSet();
 
+        AddPlasma(vessel, origin, scene);
+
         foreach (var part in vessel.Parts)
         {
             var q = vessel.Attitude * part.Rotation;
@@ -59,10 +61,18 @@ public static class VesselMesh
                 var power = engine.Solid ? 1.0 : vessel.Throttle;
                 if (power <= 0.01)
                     continue;
-                var length = part.Height * (1.2 + 2.5 * power);
+                // Dans le vide, le jet n'est plus contenu par l'air : il s'évase et s'allonge.
+                var vacuum = Math.Clamp(1.0 - vessel.PressureAtm, 0.0, 1.0);
+                var length = part.Height * (1.2 + 2.5 * power) * (1.0 + 0.8 * vacuum);
+                var spread = part.Radius * (0.8 + 1.4 * vacuum);
                 var flameCenter = center + q.Rotate(new DVec3(0.0, -(part.Height + length) * 0.5, 0.0));
                 var flame = MeshVertex.Rgba(1f, 0.62f + 0.2f * (float)power, 0.25f, 0f);
-                AddFrustum(scene, flameCenter, q, 0.05, part.Radius * 0.8, length, flame);
+                AddFrustum(scene, flameCenter, q, spread * 0.15, part.Radius * 0.8, length, flame);
+
+                // Cœur blanc, court, au ras de la tuyère.
+                var core = length * 0.35;
+                var coreCenter = center + q.Rotate(new DVec3(0.0, -(part.Height + core) * 0.5, 0.0));
+                AddFrustum(scene, coreCenter, q, 0.02, part.Radius * 0.45, core, MeshVertex.Rgba(1f, 0.97f, 0.85f, 0f));
             }
         }
     }
@@ -84,6 +94,32 @@ public static class VesselMesh
             part.Cg + (hot.G - part.Cg) * t,
             part.Cb + (hot.B - part.Cb) * t,
             glow > 0.4 ? 0f : 1f);
+    }
+
+    /// <summary>
+    /// Plasma de rentrée : traînées émissives dans le sens du vent autour de la face
+    /// exposée, d'autant plus longues et chaudes que le flux thermique est fort.
+    /// </summary>
+    private static void AddPlasma(Vessel vessel, DVec3 origin, SceneView scene)
+    {
+        var flux = vessel.Parts.Count == 0 ? 0.0 : vessel.Parts.Max(p => p.HeatFlux / Math.Max(p.SideArea() + p.FrontalArea(false), 1.0));
+        var intensity = Math.Clamp((flux - 2e4) / 3e5, 0.0, 1.0); // W/m² : sensible au-delà de ~20 kW/m²
+        if (intensity <= 0.0 || vessel.RelativeWind.LengthSquared() < 1.0)
+            return;
+
+        var downstream = vessel.RelativeWind.Normalized();
+        var q = DQuat.FromTo(DVec3.UnitY, downstream);
+        var radius = vessel.Parts.Max(p => p.MaxRadius) * (1.05 + 0.25 * intensity);
+        var length = radius * (2.0 + 8.0 * intensity);
+        var side = downstream.AnyPerpendicular().Normalized();
+        var other = downstream.Cross(side);
+        var hot = MeshVertex.Rgba(1f, (float)(0.5 + 0.35 * intensity), (float)(0.18 + 0.2 * intensity), 0f);
+        for (var k = 0; k < 10; k++)
+        {
+            var (s, c) = Math.SinCos(k * Math.PI / 5.0);
+            var start = origin + (side * c + other * s) * radius;
+            AddFrustum(scene, start + downstream * (length * 0.5), q, 0.12 * radius * intensity + 0.05, 0.01, length, hot);
+        }
     }
 
     /// <summary>Voile de parachute : dôme (trois troncs de cône) et huit suspentes.</summary>
