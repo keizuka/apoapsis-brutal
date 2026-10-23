@@ -101,7 +101,8 @@ public sealed class ElevationMap
         return (0, 0);
     }
 
-    private static IEnumerable<string> CandidateDirectories(string id)
+    /// <summary>Dossiers où chercher les données d'un corps : $APOAPSIS_TERRAIN puis data/&lt;corps&gt; en remontant.</summary>
+    internal static IEnumerable<string> CandidateDirectories(string id)
     {
         var env = Environment.GetEnvironmentVariable("APOAPSIS_TERRAIN");
         if (!string.IsNullOrWhiteSpace(env))
@@ -140,6 +141,106 @@ public sealed class ElevationMap
         var lon = Math.Atan2(-d.Z, d.X) - spinAngle;
         lon = (lon * 180.0 / Math.PI + 540.0) % 360.0 - 180.0;
         return Sample(lat, lon);
+    }
+
+    // Pyramide min/max : la cellule (x, y) du niveau k couvre les texels
+    // [x·2^k, (x+1)·2^k] (bornes incluses, support de l'interpolation bilinéaire).
+    private (float[] Min, float[] Max, int Width, int Height)[]? _pyramid;
+    private readonly object _pyramidLock = new();
+
+    /// <summary>
+    /// Altitudes extrêmes (m) sur une boîte de latitude/longitude en degrés —
+    /// la longitude peut déborder de ±180°. Coût constant : au plus 3 × 3 cellules
+    /// du niveau de pyramide adapté à la taille de la boîte.
+    /// </summary>
+    public (float Min, float Max) RangeOver(double latMin, double latMax, double lonMin, double lonMax)
+    {
+        var pyramid = Pyramid();
+
+        var fx0 = (lonMin + 180.0) / 360.0 * Width - 0.5;
+        var fx1 = (lonMax + 180.0) / 360.0 * Width - 0.5;
+        var fy0 = (90.0 - latMax) / 180.0 * Height - 0.5;
+        var fy1 = (90.0 - latMin) / 180.0 * Height - 0.5;
+        var span = Math.Max(Math.Max(fx1 - fx0, fy1 - fy0), 1.0);
+        var level = Math.Clamp((int)Math.Ceiling(Math.Log2(span)), 0, pyramid.Length - 1);
+        var (mins, maxs, w, h) = pyramid[level];
+        var scale = 1.0 / (1 << level);
+
+        var x0 = (int)Math.Floor(fx0 * scale);
+        var x1 = (int)Math.Floor(fx1 * scale);
+        var y0 = Math.Clamp((int)Math.Floor(fy0 * scale), 0, h - 1);
+        var y1 = Math.Clamp((int)Math.Floor(fy1 * scale), 0, h - 1);
+        if (x1 - x0 >= w)
+            (x0, x1) = (0, w - 1);
+
+        var (min, max) = (float.MaxValue, float.MinValue);
+        for (var y = y0; y <= y1; y++)
+        {
+            for (var x = x0; x <= x1; x++)
+            {
+                var i = y * w + ((x % w) + w) % w;
+                if (mins[i] < min) min = mins[i];
+                if (maxs[i] > max) max = maxs[i];
+            }
+        }
+        return (min, max);
+    }
+
+    private (float[] Min, float[] Max, int Width, int Height)[] Pyramid()
+    {
+        if (_pyramid is { } ready)
+            return ready;
+
+        lock (_pyramidLock)
+        {
+            if (_pyramid is { } built)
+                return built;
+
+            var levels = new List<(float[] Min, float[] Max, int Width, int Height)>();
+            var mins = new float[Width * Height];
+            var maxs = new float[Width * Height];
+            for (var y = 0; y < Height; y++)
+            {
+                for (var x = 0; x < Width; x++)
+                {
+                    float a = At(x, y), b = At(x + 1, y), c = At(x, y + 1), d = At(x + 1, y + 1);
+                    mins[y * Width + x] = Math.Min(Math.Min(a, b), Math.Min(c, d));
+                    maxs[y * Width + x] = Math.Max(Math.Max(a, b), Math.Max(c, d));
+                }
+            }
+            levels.Add((mins, maxs, Width, Height));
+
+            while (levels[^1].Width > 1 || levels[^1].Height > 1)
+            {
+                var (pmin, pmax, pw, ph) = levels[^1];
+                int w = (pw + 1) / 2, h = (ph + 1) / 2;
+                var nmin = new float[w * h];
+                var nmax = new float[w * h];
+                for (var y = 0; y < h; y++)
+                {
+                    for (var x = 0; x < w; x++)
+                    {
+                        var (lo, hi) = (float.MaxValue, float.MinValue);
+                        for (var j = 0; j < 2; j++)
+                        {
+                            for (var i = 0; i < 2; i++)
+                            {
+                                var sx = Math.Min(x * 2 + i, pw - 1);
+                                var sy = Math.Min(y * 2 + j, ph - 1);
+                                lo = Math.Min(lo, pmin[sy * pw + sx]);
+                                hi = Math.Max(hi, pmax[sy * pw + sx]);
+                            }
+                        }
+                        nmin[y * w + x] = lo;
+                        nmax[y * w + x] = hi;
+                    }
+                }
+                levels.Add((nmin, nmax, w, h));
+            }
+
+            _pyramid = [.. levels];
+            return _pyramid;
+        }
     }
 
     private float At(int x, int y)

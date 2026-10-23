@@ -63,7 +63,7 @@ public sealed class FlightCamera
 
         if (Cockpit)
         {
-            position = vesselAbsolute + q.Rotate(vessel.CockpitLocal);
+            position = vesselAbsolute + q.Rotate(vessel.CockpitLocal - vessel.CenterOfMassLocal);
             forward = q.Rotate(DVec3.UnitY);   // le nez du vaisseau
             up = q.Rotate(DVec3.UnitZ);        // le haut local
             return;

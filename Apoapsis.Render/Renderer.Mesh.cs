@@ -1,0 +1,277 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Brutal;
+using Brutal.Pointers;
+using Brutal.ShaderCApi;
+using Brutal.StbApi;
+using Brutal.VulkanApi;
+using Brutal.VulkanApi.Abstractions;
+
+namespace Apoapsis.Render;
+
+/// <summary>
+/// Maillage simple reconstruit chaque frame (vaisseau, débris) et capture d'écran
+/// en PNG (<see cref="RequestCapture"/>), pour vérifier le rendu sans regarder l'écran.
+/// </summary>
+public unsafe sealed partial class Renderer
+{
+    private VkPipeline _meshPipeline;
+    private VkShaderModule _meshVsModule;
+    private VkShaderModule _meshFsModule;
+    private readonly VkBuffer[] _meshBuffers = new VkBuffer[FramesInFlight];
+    private readonly VkDeviceMemory[] _meshMemory = new VkDeviceMemory[FramesInFlight];
+    private readonly Ptr<MeshVertex>[] _meshMapped = new Ptr<MeshVertex>[FramesInFlight];
+    private readonly VkBuffer[] _meshIndexBuffers = new VkBuffer[FramesInFlight];
+    private readonly VkDeviceMemory[] _meshIndexMemory = new VkDeviceMemory[FramesInFlight];
+    private readonly Ptr<uint>[] _meshIndexMapped = new Ptr<uint>[FramesInFlight];
+
+    private string? _capturePath;
+
+    /// <summary>Écrit la prochaine image rendue dans <paramref name="path"/> (PNG).</summary>
+    public void RequestCapture(string path) => _capturePath = path;
+
+    /// <summary>Dernière capture terminée (null tant qu'aucune n'est écrite).</summary>
+    public string? LastCapture { get; private set; }
+
+    private void CreateMeshResources()
+    {
+        var baseDir = AppContext.BaseDirectory;
+        var vs = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "mesh.vert"), ShaderKind.VertexShader);
+        var fs = ShaderCompiler.CompileToSpirV(Path.Combine(baseDir, "shaders", "mesh.frag"), ShaderKind.FragmentShader);
+        fixed (byte* pVs = vs)
+        fixed (byte* pFs = fs)
+        {
+            var vsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)vs.Length, Code = (int*)pVs };
+            var fsInfo = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)fs.Length, Code = (int*)pFs };
+            _meshVsModule = _device.CreateShaderModule(in vsInfo, null);
+            _meshFsModule = _device.CreateShaderModule(in fsInfo, null);
+        }
+
+        var vertexSize = (ByteSize)(SceneView.MaxMeshVertices * MeshVertex.Stride);
+        var indexSize = (ByteSize)(SceneView.MaxMeshIndices * sizeof(uint));
+        for (var i = 0; i < FramesInFlight; i++)
+        {
+            (_meshBuffers[i], _meshMemory[i]) = CreateCoherentBuffer(vertexSize, VkBufferUsageFlags.VertexBufferBit);
+            _meshMapped[i] = _device.MapMemory<MeshVertex>(_meshMemory[i]);
+            (_meshIndexBuffers[i], _meshIndexMemory[i]) = CreateCoherentBuffer(indexSize, VkBufferUsageFlags.IndexBufferBit);
+            _meshIndexMapped[i] = _device.MapMemory<uint>(_meshIndexMemory[i]);
+        }
+    }
+
+    private void DestroyMeshResources()
+    {
+        _device.DestroyShaderModule(_meshVsModule, null);
+        _device.DestroyShaderModule(_meshFsModule, null);
+        for (var i = 0; i < FramesInFlight; i++)
+        {
+            _device.DestroyBuffer(_meshBuffers[i], null);
+            _device.FreeMemory(_meshMemory[i], null);
+            _device.DestroyBuffer(_meshIndexBuffers[i], null);
+            _device.FreeMemory(_meshIndexMemory[i], null);
+        }
+    }
+
+    /// <summary>Pipeline du maillage simple : opaque, test et écriture de profondeur inversée.</summary>
+    private void CreateMeshPipeline()
+    {
+        var main = "main\0"u8;
+        var pMain = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetReference(main));
+
+        VkPipelineShaderStageCreateInfo* stages = stackalloc VkPipelineShaderStageCreateInfo[2];
+        stages[0] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.VertexBit, Module = _meshVsModule, Name = pMain };
+        stages[1] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.FragmentBit, Module = _meshFsModule, Name = pMain };
+
+        VkVertexInputBindingDescription binding = new()
+        {
+            Binding = 0,
+            Stride = (ByteSize32)MeshVertex.Stride,
+            InputRate = VkVertexInputRate.Vertex,
+        };
+        VkVertexInputAttributeDescription* attributes = stackalloc VkVertexInputAttributeDescription[3];
+        attributes[0] = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
+        attributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)12 };
+        attributes[2] = new VkVertexInputAttributeDescription { Location = 2, Binding = 0, Format = VkFormat.R8G8B8A8UNorm, Offset = (ByteSize32)24 };
+        var vertexInput = new VkPipelineVertexInputStateCreateInfo
+        {
+            VertexBindingDescriptionCount = 1,
+            VertexBindingDescriptions = &binding,
+            VertexAttributeDescriptionCount = 3,
+            VertexAttributeDescriptions = attributes,
+        };
+        var inputAssembly = new VkPipelineInputAssemblyStateCreateInfo { Topology = VkPrimitiveTopology.TriangleList };
+        var viewportState = new VkPipelineViewportStateCreateInfo { ViewportCount = 1, ScissorCount = 1 };
+        var rasterization = new VkPipelineRasterizationStateCreateInfo
+        {
+            PolygonMode = VkPolygonMode.Fill,
+            CullMode = VkCullModeFlags.None,
+            FrontFace = VkFrontFace.CounterClockwise,
+            LineWidth = 1.0f,
+        };
+        var multisample = new VkPipelineMultisampleStateCreateInfo { RasterizationSamples = VkSampleCountFlags._1Bit };
+        var blendAttachment = new VkPipelineColorBlendAttachmentState
+        {
+            BlendEnable = false,
+            SrcColorBlendFactor = VkBlendFactor.One,
+            DstColorBlendFactor = VkBlendFactor.Zero,
+            ColorBlendOp = VkBlendOp.Add,
+            SrcAlphaBlendFactor = VkBlendFactor.One,
+            DstAlphaBlendFactor = VkBlendFactor.Zero,
+            AlphaBlendOp = VkBlendOp.Add,
+            ColorWriteMask = VkColorComponentFlags.RBit | VkColorComponentFlags.GBit | VkColorComponentFlags.BBit | VkColorComponentFlags.ABit,
+        };
+        var colorBlend = new VkPipelineColorBlendStateCreateInfo
+        {
+            LogicOp = VkLogicOp.Copy,
+            AttachmentCount = 1,
+            Attachments = &blendAttachment,
+        };
+        VkDynamicState* dynamicStates = stackalloc VkDynamicState[2]
+        {
+            VkDynamicState.Viewport,
+            VkDynamicState.Scissor,
+        };
+        var dynamicState = new VkPipelineDynamicStateCreateInfo { DynamicStateCount = 2, DynamicStates = dynamicStates };
+        var depthState = new VkPipelineDepthStencilStateCreateInfo
+        {
+            DepthTestEnable = true,
+            DepthWriteEnable = true,
+            DepthCompareOp = VkCompareOp.GreaterOrEqual,
+            DepthBoundsTestEnable = false,
+            StencilTestEnable = false,
+        };
+
+        _meshPipeline = _device.CreateGraphicsPipeline(
+            default,
+            new VkGraphicsPipelineCreateInfo
+            {
+                StageCount = 2,
+                Stages = stages,
+                VertexInputState = &vertexInput,
+                InputAssemblyState = &inputAssembly,
+                ViewportState = &viewportState,
+                RasterizationState = &rasterization,
+                MultisampleState = &multisample,
+                DepthStencilState = &depthState,
+                ColorBlendState = &colorBlend,
+                DynamicState = &dynamicState,
+                Layout = _sceneLayout,
+                RenderPass = _renderPass,
+                Subpass = 0,
+                BasePipelineIndex = -1,
+            },
+            null);
+    }
+
+    private void RecordMesh(CommandBuffer cb, int slot)
+    {
+        var scene = _scene;
+        var vertexCount = scene?.MeshVertexCount ?? 0;
+        var indexCount = scene?.MeshIndexCount ?? 0;
+        if (vertexCount == 0 || indexCount == 0)
+            return;
+
+        scene!.MeshVertices.AsSpan(0, vertexCount).CopyTo(_meshMapped[slot].AsSpan(vertexCount));
+        scene.MeshIndices.AsSpan(0, indexCount).CopyTo(_meshIndexMapped[slot].AsSpan(indexCount));
+
+        cb.BindPipeline(VkPipelineBindPoint.Graphics, _meshPipeline);
+        VkBuffer vertexBuffer = _meshBuffers[slot];
+        cb.BindVertexBuffers(0, [vertexBuffer], [(ByteSize64)0]);
+        cb.BindIndexBuffer(_meshIndexBuffers[slot], (ByteSize64)0, VkIndexType.UInt32);
+
+        var push = BuildPush(scene);
+        cb.PushConstants(
+            _sceneLayout,
+            VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
+            0,
+            MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
+        cb.DrawIndexed(indexCount, 1, 0, 0, 0);
+    }
+
+    // ------------------------------------------------------------------
+    //  Capture
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Copie l'image de swapchain qui vient d'être rendue vers un tampon lisible
+    /// (enregistré après le render pass, avant la présentation).
+    /// </summary>
+    private (VkBuffer Buffer, VkDeviceMemory Memory)? RecordCapture(CommandBuffer cb, int imageIndex)
+    {
+        if (_capturePath is null)
+            return null;
+
+        var size = (ByteSize)((long)_extent.Width * _extent.Height * 4);
+        var target = CreateCoherentBuffer(size, VkBufferUsageFlags.TransferDstBit);
+        var image = _swapImages[imageIndex];
+        var range = new VkImageSubresourceRange { AspectMask = VkImageAspectFlags.ColorBit, LevelCount = 1, LayerCount = 1 };
+
+        cb.PipelineBarrier(
+            VkPipelineStageFlags.ColorAttachmentOutputBit,
+            VkPipelineStageFlags.TransferBit,
+            VkDependencyFlags.None,
+            [], [],
+            [
+                new VkImageMemoryBarrier
+                {
+                    SrcAccessMask = VkAccessFlags.ColorAttachmentWriteBit,
+                    DstAccessMask = VkAccessFlags.TransferReadBit,
+                    OldLayout = VkImageLayout.PresentSrcKHR,
+                    NewLayout = VkImageLayout.TransferSrcOptimal,
+                    SrcQueueFamilyIndex = VK.QUEUE_FAMILY_IGNORED,
+                    DstQueueFamilyIndex = VK.QUEUE_FAMILY_IGNORED,
+                    Image = image,
+                    SubresourceRange = range,
+                },
+            ]);
+        cb.CopyImageToBuffer(image, VkImageLayout.TransferSrcOptimal, target.Buffer,
+        [
+            new VkBufferImageCopy
+            {
+                ImageSubresource = new VkImageSubresourceLayers { AspectMask = VkImageAspectFlags.ColorBit, LayerCount = 1 },
+                ImageExtent = new VkExtent3D { Width = _extent.Width, Height = _extent.Height, Depth = 1 },
+            },
+        ]);
+        cb.PipelineBarrier(
+            VkPipelineStageFlags.TransferBit,
+            VkPipelineStageFlags.BottomOfPipeBit,
+            VkDependencyFlags.None,
+            [], [],
+            [
+                new VkImageMemoryBarrier
+                {
+                    SrcAccessMask = VkAccessFlags.TransferReadBit,
+                    DstAccessMask = VkAccessFlags.None,
+                    OldLayout = VkImageLayout.TransferSrcOptimal,
+                    NewLayout = VkImageLayout.PresentSrcKHR,
+                    SrcQueueFamilyIndex = VK.QUEUE_FAMILY_IGNORED,
+                    DstQueueFamilyIndex = VK.QUEUE_FAMILY_IGNORED,
+                    Image = image,
+                    SubresourceRange = range,
+                },
+            ]);
+        return target;
+    }
+
+    /// <summary>Attend la frame, convertit en RGBA et écrit le PNG.</summary>
+    private void FinishCapture((VkBuffer Buffer, VkDeviceMemory Memory) target, int slot)
+    {
+        _device.WaitForFence(_fences[slot], -1);
+        var count = _extent.Width * _extent.Height * 4;
+        var pixels = _device.MapMemory<byte>(target.Memory).AsSpan(count).ToArray();
+        _device.UnmapMemory(target.Memory);
+        _device.DestroyBuffer(target.Buffer, null);
+        _device.FreeMemory(target.Memory, null);
+
+        if (_surfaceFormat.Format is VkFormat.B8G8R8A8UNorm or VkFormat.B8G8R8A8SRGB)
+            for (var i = 0; i < count; i += 4)
+                (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+        for (var i = 3; i < count; i += 4)
+            pixels[i] = 255;
+
+        var path = _capturePath!;
+        _capturePath = null;
+        Stb.WritePng(path, _extent.Width, _extent.Height, 4, pixels, _extent.Width * 4);
+        LastCapture = path;
+        Console.WriteLine($"[apoapsis] capture : {path}");
+    }
+}

@@ -26,8 +26,13 @@ Le projet Godot d'origine reste la référence pour la logique du jeu :
   pilote le vaisseau, et relief des corps (ETOPO5/LOLA/MOLA) maillé autour du
   vaisseau, avec test de profondeur.
 
-Reste à faire : terrain voxel (champ de distance + Surface Nets + LOD), puis
-collisions et atmosphère.
+- **Étape 5 (faite)** — terrain voxel : champ de distance signée (relief réel +
+  bruit fractal + creusements), maillé par Surface Nets dans un octree LOD
+  jusqu'à des cellules de 2 m, tronçons persistants sur le GPU ; vraies textures
+  des corps (Blue Marble, LROC, Viking…) sur le terrain et sur les sphères vues
+  de loin ; vaisseau et débris dessinés pièce par pièce, flamme des moteurs.
+
+Reste à faire : collisions avec le terrain, atmosphère (diffusion, traînée).
 
 ## Organisation
 
@@ -50,14 +55,15 @@ export PATH="$HOME/.dotnet:$PATH"
 tools/setup_spice.sh    # libcspice.so + noyaux NAIF (data/spice)
 tools/setup_agc.sh      # libyaagc.so + Luminary099/Comanche055 (data/agc)
 tools/setup_terrain.sh  # liens vers le relief du projet Godot (data/<corps>)
+tools/setup_textures.sh # textures d'albédo des corps (data/<corps>/albedo.jpg)
 
 dotnet build apoapsis.sln
 dotnet test Apoapsis.Tests
 dotnet run --project Apoapsis.Editor
 ```
 
-Les trois scripts sont facultatifs : sans eux, le système solaire reste
-képlérien, l'AGC est absent et le relief est procédural ; les tests SPICE, AGC
+Les quatre scripts sont facultatifs : sans eux, le système solaire reste
+képlérien, l'AGC est absent, le relief est procédural et les corps sont unis ; les tests SPICE, AGC
 et terrain passent sans rien vérifier. Rien de ce qu'ils produisent n'est
 versionné (`native/build`, `native/linux-x64`, `data/`).
 
@@ -70,6 +76,10 @@ Licences : CSPICE est libre de droits (NAIF) ; les cordes Luminary/Comanche sont
 dans le domaine public ; yaAGC (`agc_engine.c`) est sous **GPL v2**, ce qui
 compte si le jeu est un jour distribué : `tools/publier.sh` joint donc le texte
 de la GPL et un `licences/LISEZMOI.txt` à l'archive.
+
+Textures : Terre (Blue Marble) et Lune (CGI Moon Kit, LROC) sont de la NASA,
+domaine public ; Mars et les autres corps viennent de Solar System Scope
+(CC BY 4.0, d'après NASA/USGS) — crédit repris dans `licences/LISEZMOI.txt`.
 
 ## Publication
 
@@ -117,13 +127,34 @@ changent aussi l'accélération du temps (rails ×1 → ×1 000 000).
 
 ## Terrain
 
-Chaque frame, un carré de relief de 96 × 96 sommets est construit sous le
-vaisseau (25 km à 900 km de côté selon l'altitude), projeté sur la sphère du
-corps et dessiné avec son propre pipeline (test et écriture de profondeur). Les
-sommets sont stockés dans le repère du corps puis ramenés en kilomètres relatifs
-à la caméra, ce qui garde la précision à l'échelle planétaire. Les triangles qui
-traversent le plan proche sont retirés côté CPU. Au-delà de 700 km d'altitude,
-seule la sphère du raytracer est dessinée.
+Le sol est un **volume** : `TerrainField` donne une distance signée (négative
+dans la roche) = r − (R + h), où h vient du relief réel (ETOPO5, LOLA, MOLA)
+plus cinq octaves de bruit de 6 km à 45 m ; les creusements (`Excavate`) sont
+soustraits en CSG, ce qu'une carte de hauteur ne permettrait pas.
 
-Ce n'est pas encore du voxel : la hauteur sert de point de départ au champ de
-distance qui alimentera Surface Nets (étape suivante).
+`VoxelTerrain` pose un octree sur le corps, dans son repère tournant : un nœud se
+subdivise quand la caméra est à moins de 2 fois sa taille, jusqu'à des cellules
+de ~2 m. Seuls les nœuds qui coupent la coquille locale du relief (pyramide
+min/max de la carte) et qui ne sont pas sous l'horizon sont visités. Chaque
+tronçon fait 32³ cellules (+ une de recouvrement qui masque les fissures entre
+niveaux) ; il est échantillonné via une grille 2D de hauteurs en projection
+gnomonique puis maillé par `SurfaceNets` sur le pool de threads. Le maillage
+part une fois sur le GPU, dans une arène (vertex buffer 16 o/sommet + index
+16 bits) ; chaque frame ne pousse que la position du tronçon relative à la
+caméra. Tant que les enfants d'un nœud ne sont pas prêts, le parent reste
+affiché. Profondeur inversée à plan lointain infini (D32).
+
+Le shader lit la texture du corps en latitude/longitude (pleine résolution pour
+le corps survolé, couche 2048 × 1024 pour les autres), ajoute du grain de près,
+de la roche nue sur les pentes, le reflet du Soleil sur la mer (Terre) et une
+brume d'épaisseur optique exponentielle (Terre, Mars, Vénus). F1 affiche les
+statistiques (tronçons, niveau LOD, sommets, temps de maillage).
+
+## Variables d'environnement (mise au point)
+
+| Variable | Effet |
+| --- | --- |
+| `APOAPSIS_DEPART=lune:3000[:90]` | départ autour d'un autre corps, à 3 000 m au-dessus du relief, décalé de 90° le long de l'orbite |
+| `APOAPSIS_DEBUG=1` | ouvre le panneau F1 au lancement |
+| `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
+| `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

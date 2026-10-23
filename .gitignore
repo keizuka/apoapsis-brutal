@@ -26,10 +26,8 @@ native/linux-x64/
 data/agc/
 data/spice/
 
-# Relief (tools/setup_terrain.sh)
-data/earth/
-data/moon/
-data/mars/
+# Relief et textures (tools/setup_terrain.sh, tools/setup_textures.sh)
+data/*/
 
 # Publication (tools/publier.sh)
 build/

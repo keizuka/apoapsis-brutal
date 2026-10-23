@@ -26,6 +26,12 @@ public static class Program
 
         var last = Stopwatch.GetTimestamp();
 
+        // APOAPSIS_CAPTURE=chemin.png : capture après APOAPSIS_CAPTURE_DELAY s (15 par défaut), puis quitte.
+        var capturePath = Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE");
+        var captureDelay = double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE_DELAY"),
+            System.Globalization.CultureInfo.InvariantCulture, out var delay) ? delay : 15.0;
+        var started = Stopwatch.GetTimestamp();
+
         while (!renderer.WindowShouldClose)
         {
             renderer.PollEvents();
@@ -68,6 +74,14 @@ public static class Program
             renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle));
             EditorUi.Build(renderer, game, mapCamera, flightCamera);
             renderer.RenderFrame();
+
+            if (capturePath is not null)
+            {
+                if (renderer.LastCapture is not null)
+                    renderer.RequestClose();
+                else if (Stopwatch.GetElapsedTime(started).TotalSeconds > captureDelay)
+                    renderer.RequestCapture(capturePath);
+            }
 
             // Contrat « life-span of one frame » des ImString interpolés.
             ImString.SharedStorage.Reset();

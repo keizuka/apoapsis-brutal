@@ -2,14 +2,17 @@ namespace Apoapsis.Render;
 
 /// <summary>
 /// Corps pour le storage buffer de scène — miroir C# du <c>struct BodyGpu</c> du
-/// shader (std430 : deux vec4, stride 32 octets). Positions en km, relatives à la caméra.
+/// shader (std430 : trois vec4, stride 48 octets). Positions en km, relatives à la caméra.
 /// </summary>
 public struct SceneBody
 {
     public float Px, Py, Pz, Radius;
     public float Cr, Cg, Cb, IsStar;
 
-    public const int Stride = 32;
+    /// <summary>Couche de la texture d'albédo (−1 : couleur unie) et rotation propre (cos, sin).</summary>
+    public float Layer, SpinCos, SpinSin, _pad;
+
+    public const int Stride = 48;
 }
 
 /// <summary>
@@ -27,9 +30,8 @@ public struct LineVertex
 }
 
 /// <summary>
-/// Sommet de terrain — stride 28 (aucun remplissage : 7 champs de 4 octets) :
-/// position et normale en float, couleur RGBA8 déballée en float4.
-/// Positions en km relatives à la caméra.
+/// Sommet de maillage simple (vaisseau, débris) — stride 28 : position en km
+/// relative à la caméra, normale, couleur RGBA8 (alpha 0 = émissif : flammes).
 /// </summary>
 public struct MeshVertex
 {
@@ -39,7 +41,110 @@ public struct MeshVertex
 
     public const int Stride = 28;
 
-    public static uint Rgb(byte r, byte g, byte b) => r | (uint)(g << 8) | (uint)(b << 16) | 0xFF000000u;
+    public static uint Rgba(float r, float g, float b, float a = 1f) =>
+        (uint)Math.Clamp(r * 255f, 0f, 255f)
+        | (uint)Math.Clamp(g * 255f, 0f, 255f) << 8
+        | (uint)Math.Clamp(b * 255f, 0f, 255f) << 16
+        | (uint)Math.Clamp(a * 255f, 0f, 255f) << 24;
+}
+
+/// <summary>
+/// Sommet de terrain voxel — stride 16 : position en float (mètres, repère du
+/// corps, relative au centre du tronçon), normale en trois SNORM8 et un octet de
+/// matière (0 roche, 1 eau), déballés en vec4 par le format R8G8B8A8SNorm.
+/// </summary>
+public struct TerrainVertex
+{
+    public float X, Y, Z;
+    public uint Packed; // offset 12 : nx, ny, nz, matière
+
+    public const int Stride = 16;
+
+    public static TerrainVertex Create(float x, float y, float z, float nx, float ny, float nz, byte material)
+    {
+        var len = MathF.Sqrt(nx * nx + ny * ny + nz * nz);
+        if (len < 1e-12f)
+            (nx, ny, nz, len) = (0f, 1f, 0f, 1f);
+
+        static uint Snorm(float v) => (uint)(byte)(sbyte)Math.Clamp(MathF.Round(v * 127f), -127f, 127f);
+        return new TerrainVertex
+        {
+            X = x,
+            Y = y,
+            Z = z,
+            Packed = Snorm(nx / len) | Snorm(ny / len) << 8 | Snorm(nz / len) << 16 | (uint)Math.Min((int)material, 127) << 24,
+        };
+    }
+}
+
+/// <summary>Maillage d'un tronçon de terrain à téléverser une fois (il reste sur le GPU).</summary>
+public sealed class TerrainChunkUpload
+{
+    public required int Id { get; init; }
+    public required TerrainVertex[] Vertices { get; init; }
+    public required ushort[] Indices { get; init; }
+}
+
+/// <summary>Un tronçon à dessiner cette frame.</summary>
+public struct TerrainDraw
+{
+    public int ChunkId;
+
+    /// <summary>Centre du tronçon relatif à la caméra (km, repère inertiel).</summary>
+    public float Ox, Oy, Oz;
+
+    /// <summary>Centre du tronçon dans le repère du corps (km) : sert aux coordonnées de texture.</summary>
+    public float Cx, Cy, Cz;
+}
+
+/// <summary>Texture équirectangulaire RGBA8 (lignes de +90° à −90°, colonnes de −180° à +180°).</summary>
+public sealed class PlanetImage
+{
+    public required int Width { get; init; }
+    public required int Height { get; init; }
+    public required byte[] Rgba { get; init; }
+
+    /// <summary>Niveaux de mip 1 … n (moitié de taille à chaque fois), null tant que pas construits.</summary>
+    public byte[][]? Mips { get; private set; }
+
+    public static int MipCount(int width, int height) => (int)Math.Floor(Math.Log2(Math.Max(width, height))) + 1;
+
+    /// <summary>Construit la chaîne de mips par moyenne 2 × 2 (à appeler hors du thread de rendu).</summary>
+    public void BuildMips()
+    {
+        if (Mips is not null)
+            return;
+
+        var count = MipCount(Width, Height) - 1;
+        var mips = new byte[count][];
+        var src = Rgba;
+        int w = Width, h = Height;
+        for (var level = 0; level < count; level++)
+        {
+            int nw = Math.Max(w / 2, 1), nh = Math.Max(h / 2, 1);
+            var dst = new byte[nw * nh * 4];
+            var (sw, sh, s) = (w, h, src);
+            Parallel.For(0, nh, y =>
+            {
+                var y0 = Math.Min(y * 2, sh - 1);
+                var y1 = Math.Min(y * 2 + 1, sh - 1);
+                for (var x = 0; x < nw; x++)
+                {
+                    var x0 = Math.Min(x * 2, sw - 1);
+                    var x1 = Math.Min(x * 2 + 1, sw - 1);
+                    for (var c = 0; c < 4; c++)
+                    {
+                        var sum = s[(y0 * sw + x0) * 4 + c] + s[(y0 * sw + x1) * 4 + c]
+                                + s[(y1 * sw + x0) * 4 + c] + s[(y1 * sw + x1) * 4 + c];
+                        dst[(y * nw + x) * 4 + c] = (byte)((sum + 2) / 4);
+                    }
+                }
+            });
+            mips[level] = dst;
+            (src, w, h) = (dst, nw, nh);
+        }
+        Mips = mips;
+    }
 }
 
 /// <summary>
@@ -55,9 +160,19 @@ public sealed class SceneView
     /// <summary>Capacité du vertex buffer de lignes (64k sommets × 16o = 1 Mo).</summary>
     public const int MaxLineVertices = 65536;
 
-    /// <summary>Capacité du maillage de terrain (16k sommets × 28o, 64k indices).</summary>
-    public const int MaxMeshVertices = 16384;
-    public const int MaxMeshIndices = 65536;
+    /// <summary>
+    /// Arène GPU des tronçons de terrain : 4 M sommets × 16 o et 24 M indices × 2 o
+    /// (Surface Nets : un quad, donc six indices, par sommet environ). Le jeu reste
+    /// sous les budgets ; la marge absorbe la fragmentation.
+    /// </summary>
+    public const int TerrainArenaVertices = 4 << 20;
+    public const int TerrainArenaIndices = 24 << 20;
+    public const int TerrainVertexBudget = 3 << 20;
+    public const int TerrainIndexBudget = 18 << 20;
+
+    /// <summary>Couches de la texture des corps (vue globale, 2048 × 1024).</summary>
+    public const int PlanetLayerWidth = 2048;
+    public const int PlanetLayerHeight = 1024;
 
     // Base caméra dans le repère monde (double).
     public double CamX, CamY, CamZ;
@@ -75,10 +190,43 @@ public sealed class SceneView
     public LineVertex[] Lines = [];
     public int LineVertexCount;
 
+    /// <summary>Capacité du maillage simple (vaisseau, débris), reconstruit chaque frame.</summary>
+    public const int MaxMeshVertices = 65536;
+    public const int MaxMeshIndices = 196608;
+
     public MeshVertex[] MeshVertices = [];
     public int MeshVertexCount;
     public uint[] MeshIndices = [];
     public int MeshIndexCount;
+
+    // — Terrain voxel : tronçons persistants côté GPU, dessinés par référence —
+    public List<TerrainChunkUpload> TerrainUploads { get; } = [];
+    public List<int> TerrainFrees { get; } = [];
+    public List<TerrainDraw> TerrainDraws { get; } = [];
+
+    /// <summary>Rotation propre du corps survolé (repère du corps → inertiel).</summary>
+    public float TerrainSpinCos = 1f, TerrainSpinSin;
+
+    /// <summary>Rayon du corps survolé (km) et présence d'un océan (reflets).</summary>
+    public float TerrainRadius;
+    public bool TerrainHasSea;
+
+    /// <summary>Couche du corps survolé dans la texture globale, et texture du sol prête.</summary>
+    public float TerrainLayer = -1f;
+    public bool TerrainSurfaceReady;
+
+    /// <summary>Brume du corps survolé : couleur RVB et densité au sol (1/km), 0 sans atmosphère.</summary>
+    public System.Numerics.Vector4 TerrainHaze;
+
+    /// <summary>Hauteur d'échelle de l'atmosphère du corps survolé (km).</summary>
+    public float TerrainHazeScale = 8f;
+
+    // — Textures (consommées une fois par le renderer, puis remises à null) —
+    /// <summary>Une image par couche de la texture des corps (null : couleur unie).</summary>
+    public PlanetImage?[]? PlanetLayers;
+
+    /// <summary>Texture pleine résolution du sol survolé.</summary>
+    public PlanetImage? SurfaceImage;
 
     // Vaisseau (km relatifs caméra) ; VesselRadius ≤ 0 → absent.
     public float Vx, Vy, Vz, VesselRadius;
@@ -89,6 +237,7 @@ public sealed class SceneView
         LineVertexCount = 0;
         MeshVertexCount = 0;
         MeshIndexCount = 0;
+        TerrainDraws.Clear();
         VesselRadius = 0f;
     }
 }

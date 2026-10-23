@@ -45,11 +45,24 @@ public sealed class Game
 
     // Scène réutilisée d'une frame à l'autre (pas d'allocation par frame).
     private readonly SceneView _scene = new();
-    private readonly Dictionary<string, PlanetTerrain> _terrains = [];
     private bool _arraysReady;
 
-    /// <summary>Terrain du corps survolé (null au-delà de 700 km d'altitude).</summary>
-    public PlanetTerrain? Terrain { get; private set; }
+    // Textures : couches globales (une fois), puis sol du corps survolé.
+    private readonly List<CelestialBody> _layerBodies;
+    private Task<PlanetImage?[]>? _layersTask;
+    private Task<PlanetImage?>? _surfaceTask;
+    private CelestialBody? _surfaceBody;
+    private bool _surfaceReady;
+    private bool _layersDelivered;
+
+    /// <summary>Le terrain voxel s'affiche sous cette altitude (au-delà, la sphère texturée suffit).</summary>
+    public const double TerrainCeiling = 700e3;
+
+    /// <summary>Terrain voxel du corps survolé (gardé en cache tant qu'on reste dans sa SOI).</summary>
+    public VoxelTerrain? Terrain { get; private set; }
+
+    /// <summary>Le terrain est dessiné cette frame.</summary>
+    public bool TerrainVisible { get; private set; }
 
     public Game()
     {
@@ -75,7 +88,50 @@ public sealed class Game
         {
             Console.WriteLine($"[apoapsis] AGC indisponible : {ex.Message}");
         }
+        ReadStartOverride();
         Launch("aurore");
+
+        _layerBodies = [.. System.Bodies.Values];
+        _layersTask = PlanetTextures.LoadLayersAsync(_layerBodies);
+    }
+
+    /// <summary>Corps du départ en orbite (la Terre par défaut).</summary>
+    public CelestialBody? LaunchBody { get; set; }
+
+    /// <summary>Altitude du départ (m) ; au-dessus du sol local quand un corps est imposé.</summary>
+    public double LaunchHeight { get; set; } = LaunchAltitude;
+
+    /// <summary>Décalage (rad) du point de départ le long de l'orbite, depuis le côté jour.</summary>
+    public double LaunchPhase { get; set; }
+
+    /// <summary>
+    /// <c>APOAPSIS_DEPART=lune:3000[:90]</c> (corps par identifiant ou nom, altitude
+    /// en mètres au-dessus du relief, décalage optionnel en degrés le long de
+    /// l'orbite) : démarre ailleurs qu'en orbite terrestre, pour regarder le
+    /// terrain de près.
+    /// </summary>
+    private void ReadStartOverride()
+    {
+        var value = Environment.GetEnvironmentVariable("APOAPSIS_DEPART");
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+
+        var parts = value.Split(':', 3);
+        var body = System.Bodies.Values.FirstOrDefault(b =>
+            string.Equals(b.Id, parts[0], StringComparison.OrdinalIgnoreCase)
+            || string.Equals(b.Name, parts[0], StringComparison.OrdinalIgnoreCase));
+        if (body is null || body.IsStar)
+        {
+            Console.WriteLine($"[apoapsis] APOAPSIS_DEPART : corps inconnu « {parts[0]} »");
+            return;
+        }
+
+        LaunchBody = body;
+        if (parts.Length > 1 && double.TryParse(parts[1], global::System.Globalization.CultureInfo.InvariantCulture, out var height))
+            LaunchHeight = height;
+        if (parts.Length > 2 && double.TryParse(parts[2], global::System.Globalization.CultureInfo.InvariantCulture, out var degrees))
+            LaunchPhase = degrees * Math.PI / 180.0;
+        Console.WriteLine($"[apoapsis] départ : {body.Name}, {LaunchHeight:0} m au-dessus du sol");
     }
 
     /// <summary>Sélectionne et lance un plan du catalogue (fourni ou joueur).</summary>
@@ -91,7 +147,7 @@ public sealed class Game
     /// <summary>Place un plan en orbite basse circulaire, nez prograde, SAS actif.</summary>
     public void Launch(Craft craft)
     {
-        var earth = System.GetBody("earth")!;
+        var earth = LaunchBody ?? System.GetBody("earth")!;
         var vessel = Vessel.FromCraft(craft, Catalog)
             ?? throw new InvalidOperationException("plan de vaisseau vide");
         vessel.RefBody = earth;
@@ -99,9 +155,17 @@ public sealed class Game
 
         // Le bac à sable démarre côté jour : on choisit l'anomalie vraie qui place
         // le vaisseau à 35° à l'ouest du point subsolaire (lumière rasante).
-        var anomaly = DaySideAnomaly(earth, LaunchInclination);
+        var anomaly = DaySideAnomaly(earth, LaunchInclination) + LaunchPhase;
+        var radius = earth.Radius + LaunchHeight;
+        if (LaunchBody is not null)
+        {
+            // Départ imposé : l'altitude se compte depuis le relief sous le vaisseau.
+            var start = Orbit.FromElements(earth.Mu, radius, 0.0, LaunchInclination, 0.0, 0.0, anomaly, System.Ut);
+            var below = BodyFrame.At(earth, System.Ut).ToBody(start.PositionAt(System.Ut)).Normalized();
+            radius += new TerrainField(earth).Height(below);
+        }
         var orbit = Orbit.FromElements(
-            earth.Mu, earth.Radius + LaunchAltitude, 0.0, LaunchInclination, 0.0, 0.0, anomaly, System.Ut);
+            earth.Mu, radius, 0.0, LaunchInclination, 0.0, 0.0, anomaly, System.Ut);
         vessel.Position = orbit.PositionAt(System.Ut);
         vessel.Velocity = orbit.VelocityAt(System.Ut);
         vessel.Attitude = ProgradeAttitude(vessel.Position, vessel.Velocity);
@@ -249,16 +313,22 @@ public sealed class Game
         var ut = System.Ut;
         var km = 1.0 / 1000.0;
 
+        DeliverTextures(scene);
+
         // — Corps célestes (le Soleil reste en tête : le shader lit la première étoile) —
         foreach (var body in System.Bodies.Values)
         {
             var rel = (System.AbsolutePosition(body, ut) - camPos) * km;
+            var frame = BodyFrame.At(body, ut);
             scene.Bodies[scene.BodyCount++] = new SceneBody
             {
                 Px = (float)rel.X, Py = (float)rel.Y, Pz = (float)rel.Z,
                 Radius = (float)(body.Radius * km),
                 Cr = body.Color.X, Cg = body.Color.Y, Cb = body.Color.Z,
                 IsStar = body.IsStar ? 1f : 0f,
+                Layer = LayerOf(body),
+                SpinCos = (float)frame.Cos,
+                SpinSin = (float)frame.Sin,
             };
         }
 
@@ -267,14 +337,25 @@ public sealed class Game
         scene.Vx = (float)vrel.X; scene.Vy = (float)vrel.Y; scene.Vz = (float)vrel.Z;
         scene.VesselRadius = 0.002f;
 
-        // — Vue vol : le vaisseau est la caméra, on affiche le relief du corps —
+        // — Vue vol : vaisseau et débris maillés pièce par pièce, terrain voxel —
+        TerrainVisible = false;
         if (View == ViewMode.Flight)
         {
             scene.VesselRadius = 0f;
-            BuildTerrain(camPos, camForward, ut);
+            VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
+            foreach (var debris in Debris)
+            {
+                var abs = System.AbsolutePosition(debris.RefBody, ut) + debris.Position;
+                if ((abs - camPos).Length() < 50e3)
+                    VesselMesh.Append(debris, abs, camPos, scene);
+            }
+            BuildTerrain(camPos, ut, scene);
         }
 
-        // — Lignes d'orbite : corps autour de leur parent, puis orbite du vaisseau —
+        // — Lignes d'orbite (vue carte seulement, comme KSP) : corps autour de leur parent, puis vaisseau —
+        if (View != ViewMode.Map)
+            return scene;
+
         foreach (var body in System.Bodies.Values)
         {
             if (body.Orbit is null || body.Parent is null)
@@ -292,27 +373,80 @@ public sealed class Game
         return scene;
     }
 
-    /// <summary>Relief du corps survolé, maillé en km relatifs à la caméra.</summary>
-    private void BuildTerrain(DVec3 camPos, DVec3 camForward, double ut)
+    /// <summary>Terrain voxel du corps survolé : LOD autour de la caméra, tronçons persistants.</summary>
+    private void BuildTerrain(DVec3 camPos, double ut, SceneView scene)
     {
-        var altitude = Vessel.AltitudeM;
-        if (altitude > 700e3 || Vessel.RefBody.Radius <= 0.0)
-        {
-            Terrain = null;
-            return;
-        }
-
         var body = Vessel.RefBody;
-        if (!_terrains.TryGetValue(body.Id, out var terrain))
+        if (body.IsStar || body.Radius <= 0.0 || body.Id is "jupiter" or "saturn" or "uranus" or "neptune")
+            return; // pas de sol
+
+        if (Terrain?.Body != body)
         {
-            terrain = new PlanetTerrain(body);
-            _terrains[body.Id] = terrain;
+            Terrain?.Release(scene);
+            Terrain = new VoxelTerrain(body);
         }
 
-        Terrain = terrain;
-        terrain.Update(Vessel.Position.Normalized(), ut, altitude);
-        terrain.Fill(camPos - System.AbsolutePosition(body, ut), camForward, _scene);
+        if (_surfaceBody != body)
+        {
+            _surfaceBody = body;
+            _surfaceReady = false;
+            _surfaceTask = PlanetTextures.LoadSurfaceAsync(body);
+        }
+
+        if (Vessel.AltitudeM > TerrainCeiling)
+            return;
+
+        var bodyAbs = System.AbsolutePosition(body, ut);
+        var frame = BodyFrame.At(body, ut);
+        Terrain.Update(frame.ToBody(camPos - bodyAbs), frame, bodyAbs - camPos, scene);
+
+        scene.TerrainSpinCos = (float)frame.Cos;
+        scene.TerrainSpinSin = (float)frame.Sin;
+        scene.TerrainRadius = (float)(body.Radius / 1000.0);
+        scene.TerrainHasSea = Terrain.Field.HasSea;
+        scene.TerrainLayer = LayerOf(body);
+        scene.TerrainSurfaceReady = _surfaceReady;
+        (scene.TerrainHaze, scene.TerrainHazeScale) = HazeOf(body);
+        TerrainVisible = true;
     }
+
+    /// <summary>Brume au sol : couleur, densité (1/km) et hauteur d'échelle (km) ; nulle sans atmosphère.</summary>
+    private static (System.Numerics.Vector4 Haze, float ScaleHeight) HazeOf(CelestialBody body) => body.Id switch
+    {
+        "earth" => (new(0.55f, 0.68f, 0.88f, 1f / 80f), 8.5f),
+        "mars" => (new(0.78f, 0.6f, 0.45f, 1f / 120f), 11.1f),
+        "venus" => (new(0.85f, 0.72f, 0.45f, 1f / 4f), 15.9f),
+        _ => (default, 8f),
+    };
+
+    /// <summary>Remet au renderer les textures dès que leur décodage est fini.</summary>
+    private void DeliverTextures(SceneView scene)
+    {
+        if (_layersTask is { IsCompleted: true } layers)
+        {
+            _layersTask = null;
+            if (layers.IsCompletedSuccessfully)
+            {
+                scene.PlanetLayers = layers.Result;
+                _layersDelivered = true;
+            }
+            else
+                Console.WriteLine($"[apoapsis] textures des corps : {layers.Exception?.GetBaseException().Message}");
+        }
+
+        if (_surfaceTask is { IsCompleted: true } surface)
+        {
+            _surfaceTask = null;
+            if (surface.IsCompletedSuccessfully && surface.Result is { } image)
+            {
+                scene.SurfaceImage = image;
+                _surfaceReady = true;
+            }
+        }
+    }
+
+    /// <summary>Couche du corps dans la texture globale (−1 avant le chargement ou sans image).</summary>
+    private float LayerOf(CelestialBody body) => _layersDelivered ? _layerBodies.IndexOf(body) : -1f;
 
     /// <summary>Ajoute une polyligne (segments consécutifs) en LineList, en km relatifs caméra.</summary>
     private static void AddLineLoop(DVec3[] pts, DVec3 originRelCam, uint color, SceneView scene)

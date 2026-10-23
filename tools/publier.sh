@@ -8,7 +8,7 @@
 #   shaders/               GLSL compilés au lancement
 #   libcspice.so, libyaagc.so
 #   data/spice, data/agc   éphémérides et cordes Apollo (si présents)
-#   data/<corps>           relief réel ETOPO5/LOLA/MOLA (si présent)
+#   data/<corps>           relief réel ETOPO5/LOLA/MOLA et textures (si présents)
 #   licences/              licences des composants redistribués
 #
 # Le launcher extrait le zip dans <données du launcher>/jeux/<id>/<version>/ et
@@ -42,7 +42,7 @@ mv "$sortie/Apoapsis.Editor" "$sortie/apoapsis.x86_64"
 rm -f "$sortie"/*.pdb
 
 if [[ "$donnees" == 1 ]]; then
-    echo "→ Données (éphémérides, cordes, relief)…"
+    echo "→ Données (éphémérides, cordes, relief, textures)…"
     mkdir -p "$sortie/data"
     for dossier in spice agc; do
         if [[ -d "$racine/data/$dossier" ]]; then
@@ -57,6 +57,13 @@ if [[ "$donnees" == 1 ]]; then
         mkdir -p "$sortie/data/$corps"
         cp -L "$src/elevation.f32" "$sortie/data/$corps/"
         [[ -f "$src/elevation.json" ]] && cp -L "$src/elevation.json" "$sortie/data/$corps/"
+    done
+    # Textures des corps (tools/setup_textures.sh).
+    for src in "$racine"/data/*/albedo.jpg "$racine"/data/*/surface.jpg; do
+        [[ -f "$src" ]] || continue
+        corps="$(basename "$(dirname "$src")")"
+        mkdir -p "$sortie/data/$corps"
+        cp -L "$src" "$sortie/data/$corps/"
     done
 fi
 
@@ -74,6 +81,9 @@ Composants redistribués avec Apoapsis (portage BRUTAL)
   l'auteur de ce paquet sur demande, et en ligne dans le dépôt ci-dessus.
 - Cordes Luminary099 (LM Apollo 11) et Comanche055 (CM) : domaine public (NASA).
 - ETOPO5 (Terre), LOLA (Lune), MOLA (Mars) : données publiques (NOAA / NASA).
+- Textures : Terre NASA Blue Marble, Lune NASA SVS CGI Moon Kit (LROC), domaine
+  public ; Mars, Mercure, Vénus, Soleil et planètes géantes : Solar System Scope
+  (https://www.solarsystemscope.com/textures/), CC BY 4.0, d'après NASA/USGS.
 - .NET, BRUTAL, GLFW, shaderc : licences respectives (MIT / Apache / zlib).
 EOF
 

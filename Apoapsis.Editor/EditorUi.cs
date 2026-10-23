@@ -12,7 +12,7 @@ namespace Apoapsis.Editor;
 public static class EditorUi
 {
     private static CraftDesigner? _designer;
-    private static bool _showDebug;
+    private static bool _showDebug = Environment.GetEnvironmentVariable("APOAPSIS_DEBUG") == "1";
     private static float _smoothedFps;
 
     public static CraftDesigner Designer(Apoapsis.Game.Game game) =>
@@ -167,6 +167,17 @@ public static class EditorUi
             ImGui.Separator();
             ImGui.Text($"UT : {game.System.Ut:0} s depuis J2000");
             ImGui.Text($"SAS : {game.Vessel.SasMode}");
+
+            if (game.Terrain is { } terrain)
+            {
+                ImGui.Separator();
+                ImGui.Text($"Terrain voxel : {terrain.Body.Name} ({(game.TerrainVisible ? "affiché" : "masqué")})");
+                ImGui.Text($"Relief : {terrain.Field.Source}");
+                ImGui.Text($"Tronçons : {terrain.DrawnChunks} dessinés, {terrain.GpuChunks} sur le GPU, {terrain.PendingJobs} en attente");
+                ImGui.Text($"LOD : niveau {terrain.DeepestDrawnLevel} / {terrain.MaxLevel}");
+                ImGui.Text($"Sommets : {terrain.GpuVertices / 1000} k, indices {terrain.GpuIndices / 1000} k (arène {renderer.TerrainArenaUsage * 100f:0} %)");
+                ImGui.Text($"Maillage : {terrain.JobsDone} tâches, {terrain.MeshMilliseconds / Math.Max(terrain.JobsDone, 1):0.0} ms/tâche");
+            }
 
             ImGui.Separator();
             if (ImGui.Button("Quitter"u8))

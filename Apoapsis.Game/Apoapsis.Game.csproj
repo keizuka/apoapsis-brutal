@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Apoapsis.Game</RootNamespace>
+    <!-- Optimisé même en Debug : le maillage du terrain voxel y est 3 à 4 fois plus lent sinon. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,6 +14,11 @@
     <ProjectReference Include="../Apoapsis.Render/Apoapsis.Render.csproj" />
     <ProjectReference Include="..\Apoapsis.Spice\Apoapsis.Spice.csproj" />
     <ProjectReference Include="..\Apoapsis.Agc\Apoapsis.Agc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Décodeur d'images officiel BRUTAL (stb_image) pour les textures des corps. -->
+    <PackageReference Include="Ahwoo.Brutal.Stb" Version="2026.10.2" />
   </ItemGroup>
 
 </Project>
