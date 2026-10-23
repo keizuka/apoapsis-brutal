@@ -31,12 +31,8 @@ public static class VesselMesh
             if (part.Module<AeroSurfaceModule>() is { IsControl: true } control)
                 q *= DQuat.FromAxisAngle(DVec3.UnitX, control.Deflection); // gouverne braquée
             var center = origin + vessel.Attitude.Rotate(part.Position - com);
-            var color = PartColor(part);
-
-            if (part.Shape is "box" or "wing")
-                AddBox(scene, center, q, part.SizeX, part.SizeY, part.SizeZ, color);
-            else
-                AddFrustum(scene, center, q, part.Radius, part.RadiusTop, part.Height, color);
+            var model = PartModel.For(part);
+            AddModel(scene, model, center, q, Glow(part));
 
             // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
             if (part.Module<WheelModule>() is { Extension: > 0.02 } wheel)
@@ -55,7 +51,7 @@ public static class VesselMesh
             if (part.Module<ParachuteModule>() is { IsOpen: true } chute)
                 AddCanopy(scene, center, vessel.RelativeWind, chute.CurrentArea);
 
-            // Flamme : cône orange sous la tuyère, longueur selon la poussée.
+            // Flamme : cône orange sous chaque tuyère, longueur selon la poussée.
             if (thrusting.Contains(part) && part.Module<EngineModule>() is { } engine)
             {
                 var power = engine.Solid ? 1.0 : vessel.Throttle;
@@ -63,37 +59,60 @@ public static class VesselMesh
                     continue;
                 // Dans le vide, le jet n'est plus contenu par l'air : il s'évase et s'allonge.
                 var vacuum = Math.Clamp(1.0 - vessel.PressureAtm, 0.0, 1.0);
-                var length = part.Height * (1.2 + 2.5 * power) * (1.0 + 0.8 * vacuum);
-                var spread = part.Radius * (0.8 + 1.4 * vacuum);
-                var flameCenter = center + q.Rotate(new DVec3(0.0, -(part.Height + length) * 0.5, 0.0));
                 var flame = MeshVertex.Rgba(1f, 0.62f + 0.2f * (float)power, 0.25f, 0f);
-                AddFrustum(scene, flameCenter, q, spread * 0.15, part.Radius * 0.8, length, flame);
+                var nozzles = model.Nozzles.Count > 0
+                    ? model.Nozzles
+                    : [new PartModel.Nozzle(new DVec3(0.0, -part.Height * 0.5, 0.0), part.Radius * 0.8)];
+                foreach (var nozzle in nozzles)
+                {
+                    var scale = Math.Max(nozzle.Radius, 0.1);
+                    var length = scale * (3.0 + 6.0 * power) * (1.0 + 0.8 * vacuum);
+                    var spread = scale * (1.0 + 1.6 * vacuum);
+                    var exit = center + q.Rotate(nozzle.Exit);
+                    AddFrustum(scene, exit - q.Rotate(DVec3.UnitY) * (length * 0.5), q, spread * 0.2, scale * 0.95, length, flame);
 
-                // Cœur blanc, court, au ras de la tuyère.
-                var core = length * 0.35;
-                var coreCenter = center + q.Rotate(new DVec3(0.0, -(part.Height + core) * 0.5, 0.0));
-                AddFrustum(scene, coreCenter, q, 0.02, part.Radius * 0.45, core, MeshVertex.Rgba(1f, 0.97f, 0.85f, 0f));
+                    // Cœur blanc, court, au ras de la tuyère.
+                    var core = length * 0.35;
+                    AddFrustum(scene, exit - q.Rotate(DVec3.UnitY) * (core * 0.5), q, 0.02, scale * 0.55, core,
+                        MeshVertex.Rgba(1f, 0.97f, 0.85f, 0f));
+                }
             }
         }
     }
 
     /// <summary>
-    /// Couleur de la pièce ; chauffée au-delà de 700 K, elle rougeoie (émissive
-    /// au-delà de 40 % du chemin vers sa température limite) : la rentrée se voit.
+    /// Échauffement de la pièce (0..1) : au-delà de 700 K elle rougeoie, émissive au-delà
+    /// de 40 % du chemin vers sa température limite — la rentrée se voit.
     /// </summary>
-    private static uint PartColor(Part part)
-    {
-        var glow = Math.Clamp((part.Temperature - 700.0) / Math.Max(part.MaxTemp - 700.0, 100.0), 0.0, 1.0);
-        if (glow <= 0.0)
-            return MeshVertex.Rgba(part.Cr, part.Cg, part.Cb);
+    private static double Glow(Part part) =>
+        Math.Clamp((part.Temperature - 700.0) / Math.Max(part.MaxTemp - 700.0, 100.0), 0.0, 1.0);
 
+    private static uint Heat(uint color, double glow)
+    {
+        if (glow <= 0.0)
+            return color;
+        var r = (color & 0xFF) / 255f;
+        var g = ((color >> 8) & 0xFF) / 255f;
+        var b = ((color >> 16) & 0xFF) / 255f;
+        var a = (color >> 24) / 255f;
         var hot = (R: 1f, G: 0.35f + 0.45f * (float)glow, B: 0.1f + 0.3f * (float)glow);
         var t = (float)Math.Min(glow * 1.5, 1.0);
-        return MeshVertex.Rgba(
-            part.Cr + (hot.R - part.Cr) * t,
-            part.Cg + (hot.G - part.Cg) * t,
-            part.Cb + (hot.B - part.Cb) * t,
-            glow > 0.4 ? 0f : 1f);
+        return MeshVertex.Rgba(r + (hot.R - r) * t, g + (hot.G - g) * t, b + (hot.B - b) * t, glow > 0.4 ? 0f : a);
+    }
+
+    /// <summary>Recopie le modèle détaillé d'une pièce (repère de la pièce → km relatifs à la caméra).</summary>
+    public static void AddModel(SceneView scene, PartModel model, DVec3 center, DQuat q, double glow = 0.0)
+    {
+        var count = model.Positions.Count;
+        if (scene.MeshVertexCount + count > SceneView.MaxMeshVertices
+            || scene.MeshIndexCount + model.Indices.Count > SceneView.MaxMeshIndices)
+            return;
+
+        var start = scene.MeshVertexCount;
+        for (var i = 0; i < count; i++)
+            Add(scene, center, q, model.Positions[i], model.Normals[i], Heat(model.Colors[i], glow));
+        foreach (var index in model.Indices)
+            scene.MeshIndices[scene.MeshIndexCount++] = (uint)(start + index);
     }
 
     /// <summary>

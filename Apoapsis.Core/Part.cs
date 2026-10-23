@@ -36,6 +36,14 @@ public sealed class Part
 
     public float Cr = 0.8f, Cg = 0.8f, Cb = 0.8f;
 
+    /// <summary>Apparence (modèle 3D) : couleur d'accent, motif, profil, métal, aile trapézoïdale.</summary>
+    public float Ar = -1f, Ag, Ab;
+    public string Pattern = "";
+    public string Profile = "";
+    public double Metallic = 0.2;
+    public double TipChord = -1.0;
+    public double Sweep;
+
     // — Aérothermique (port de part.gd) —
     /// <summary>Cd axial, air venant du haut (nez).</summary>
     public double Drag = 0.5;

@@ -1,0 +1,640 @@
+using Apoapsis.Core;
+using Apoapsis.Render;
+
+namespace Apoapsis.Game;
+
+/// <summary>Finition d'une surface (codée dans l'alpha de la couleur, lue par mesh.frag).</summary>
+public enum Finish { Paint, Metal, Matte, Glass, Emissive }
+
+/// <summary>
+/// Modèle 3D détaillé d'une pièce, construit une fois par type de pièce dans son
+/// repère (mètres, axe +Y = nez, centre de la pièce à l'origine) puis mis en cache :
+/// tuyères en cloche (intérieur sombre) et grappes de moteurs, chambres et
+/// turbopompes, anneaux de jonction des réservoirs, segments de propulseurs à
+/// poudre, ogives en loi de puissance, capsules à hublots et tunnel, ports
+/// d'amarrage à pétales, ailes trapézoïdales à profil, réacteurs avec soufflante,
+/// blocs RCS, pieds, conteneurs de parachute, panneaux solaires.
+/// </summary>
+public sealed class PartModel
+{
+    /// <summary>Sortie d'une tuyère : centre (repère de la pièce) et rayon, pour placer la flamme.</summary>
+    public readonly record struct Nozzle(DVec3 Exit, double Radius);
+
+    public readonly List<DVec3> Positions = [];
+    public readonly List<DVec3> Normals = [];
+    public readonly List<uint> Colors = [];
+    public readonly List<int> Indices = [];
+    public readonly List<Nozzle> Nozzles = [];
+
+    private static readonly Dictionary<string, PartModel> Cache = [];
+    private static readonly object CacheLock = new();
+
+    /// <summary>Modèle de la pièce (mis en cache par identifiant de pièce).</summary>
+    public static PartModel For(Part part)
+    {
+        var key = part.Id.Length > 0 ? part.Id : $"{part.Shape}:{part.Height}:{part.Radius}:{part.RadiusTop}:{part.SizeX}:{part.SizeY}:{part.SizeZ}";
+        lock (CacheLock)
+        {
+            if (Cache.TryGetValue(key, out var model))
+                return model;
+            model = Build(part);
+            Cache[key] = model;
+            return model;
+        }
+    }
+
+    public static uint Color(double r, double g, double b, Finish finish = Finish.Paint) =>
+        MeshVertex.Rgba((float)r, (float)g, (float)b, finish switch
+        {
+            Finish.Paint => 1f,
+            Finish.Metal => 0.85f,
+            Finish.Matte => 0.66f,
+            Finish.Glass => 0.55f,
+            _ => 0f,
+        });
+
+    // ------------------------------------------------------------------ par type
+
+    public static PartModel Build(Part p)
+    {
+        var m = new PartModel();
+        var metal = p.Metallic >= 0.5;
+        var body = Color(p.Cr, p.Cg, p.Cb, metal ? Finish.Metal : Finish.Paint);
+        var accent = p.Ar >= 0f
+            ? Color(p.Ar, p.Ag, p.Ab)
+            : Color(p.Cr * 0.45, p.Cg * 0.45, p.Cb * 0.45, Finish.Matte);
+        var h = p.Height * 0.5;
+
+        if (p.Shape == "wing" || (p.Shape == "box" && p.Module<AeroSurfaceModule>() is not null))
+        {
+            m.Wing(p, body, accent);
+            return m;
+        }
+
+        if (p.Shape == "box")
+        {
+            if (p.Module<ParachuteModule>() is not null)
+                m.ChuteCanister(p, body);
+            else if (p.Module<RcsModule>() is not null)
+                m.RcsBlock(p, body);
+            else if (p.Leg)
+                m.LandingLeg(p, body);
+            else if (p.Module<WheelModule>() is not null)
+                m.Box(DVec3.Zero, Axes, new DVec3(p.SizeX, p.SizeY, p.SizeZ) * 0.6, body);
+            else if (p.SizeZ < 0.12 * Math.Min(p.SizeX, p.SizeY))
+                m.Panel(p, body);
+            else
+                m.Box(DVec3.Zero, Axes, new DVec3(p.SizeX, p.SizeY, p.SizeZ), body);
+            return m;
+        }
+
+        var engine = p.Module<EngineModule>();
+        if (engine is { AirBreathing: true })
+            m.JetEngine(p, body);
+        else if (engine is not null && p.Module<TankModule>() is not null)
+            m.SolidBooster(p, body, accent);
+        else if (engine is not null)
+            m.LiquidEngine(p, body);
+        else if (p.Module<HeatshieldModule>() is not null)
+            m.Heatshield(p);
+        else if (p.Module<DockingPortModule>() is not null)
+            m.DockingPort(p, body);
+        else if (p.Module<DecouplerModule>() is not null)
+            m.Decoupler(p, body, accent);
+        else if (p.Module<CockpitModule>() is not null && p.RadiusTop < p.Radius * 0.8)
+            m.Capsule(p, body, accent);
+        else if (p.Profile == "ogive")
+            m.Ogive(p, body);
+        else if (p.Module("intake") is not null)
+            m.Intake(p, body);
+        else if (p.Module<TankModule>() is not null)
+            m.Tank(p, body, accent);
+        else
+            m.Lathe([(p.Radius * 0.97, -h), (p.Radius, -h + Bevel(p)), (p.RadiusTop, h - Bevel(p)), (p.RadiusTop * 0.97, h)], body, caps: true);
+        return m;
+    }
+
+    private static readonly (DVec3 X, DVec3 Y, DVec3 Z) Axes = (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ);
+
+    private static double Bevel(Part p) => Math.Min(0.06, p.Height * 0.08);
+
+    private static double Lerp(double a, double b, double t) => a + (b - a) * t;
+
+    private void Tank(Part p, uint body, uint accent)
+    {
+        var h = p.Height * 0.5;
+        var band = Math.Min(0.18, p.Height * 0.05);
+        Lathe([(p.Radius * 0.97, -h), (p.Radius, -h + 0.03), (p.RadiusTop, h - 0.03), (p.RadiusTop * 0.97, h)], body, caps: true);
+
+        // Anneaux de jonction en haut et en bas, et cerclages intermédiaires.
+        var ring = Color(0.42, 0.43, 0.45, Finish.Metal);
+        Band(-h + band * 0.5 + 0.03, band, p.Radius * 1.012, ring);
+        Band(h - band * 0.5 - 0.03, band, p.RadiusTop * 1.012, ring);
+        var spacing = Math.Max(2.5, p.Radius * 2.5);
+        var count = (int)Math.Floor(p.Height / spacing);
+        for (var i = 1; i < count; i++)
+        {
+            var y = -h + p.Height * i / count;
+            var r = Lerp(p.Radius, p.RadiusTop, (y + h) / p.Height);
+            Band(y, band * 0.5, r * 1.006, accent);
+        }
+
+        // Conduite d'ergols le long du flanc (les grands réservoirs).
+        if (p.Height > 4.0 && p.Radius > 0.9)
+        {
+            var r = p.Radius * 1.03 + 0.08;
+            Lathe([(0.09, -h + band), (0.09, h - band)], Color(0.6, 0.6, 0.62, Finish.Metal), segs: 10,
+                offset: new DVec3(r, 0.0, 0.0));
+        }
+    }
+
+    private void SolidBooster(Part p, uint body, uint accent)
+    {
+        var h = p.Height * 0.5;
+        var nozzleH = Math.Min(p.Height * 0.1, p.Radius * 1.4);
+        var bottom = -h + nozzleH;
+        Lathe([(p.Radius * 0.9, bottom), (p.Radius, bottom + 0.1), (p.RadiusTop, h - 0.04), (p.RadiusTop * 0.97, h)], body, caps: true);
+
+        // Joints de segments et jupe arrière.
+        for (var i = 1; i < 4; i++)
+            Band(Lerp(bottom, h, i / 4.0), Math.Min(0.25, p.Height * 0.02), p.Radius * 1.01, accent);
+        Lathe([(p.Radius * 1.08, bottom), (p.Radius * 1.02, bottom + nozzleH * 0.7)], accent, caps: false);
+
+        Bell(DVec3.Zero, bottom, -h, p.Radius * 0.42, p.Radius * 0.78, Color(0.2, 0.19, 0.18, Finish.Matte), 28);
+    }
+
+    private void LiquidEngine(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var metalDark = Color(0.24, 0.24, 0.26, Finish.Metal);
+        var pipe = Color(0.72, 0.6, 0.38, Finish.Metal); // cuivre des conduites
+
+        // Structure de poussée : plaque puis cône vers les chambres.
+        var plate = Math.Min(0.12, p.Height * 0.06);
+        Lathe([(p.RadiusTop * 0.98, h), (p.RadiusTop, h - plate)], body, caps: true);
+        var mountBottom = h - p.Height * 0.16;
+
+        // Grappe : nombre lu dans la description (« grappe de 5 »), sinon selon la taille.
+        var count = 1;
+        var words = p.Description.ToLowerInvariant();
+        var at = words.IndexOf("grappe de ", StringComparison.Ordinal);
+        if (at >= 0 && int.TryParse(new string(words[(at + 10)..].TakeWhile(char.IsDigit).ToArray()), out var n) && n is > 1 and <= 9)
+            count = n;
+        else if (p.Radius >= 1.5)
+            count = 5;
+
+        var offsets = new List<(DVec3 Offset, double Exit)>();
+        if (count == 1)
+            offsets.Add((DVec3.Zero, p.Radius * 0.94));
+        else
+        {
+            var ring = count - 1;
+            var exit = Math.Min(p.Radius * 0.36, p.Radius * Math.Sin(Math.PI / ring) * 0.55);
+            offsets.Add((DVec3.Zero, exit));
+            for (var i = 0; i < ring; i++)
+            {
+                var a = 2.0 * Math.PI * i / ring + Math.PI / 4.0;
+                offsets.Add((new DVec3(Math.Cos(a), 0.0, Math.Sin(a)) * (p.Radius - exit * 1.05), exit));
+            }
+        }
+
+        Lathe([(p.RadiusTop, h - plate), (Math.Max(p.Radius * 0.35, offsets.Max(o => o.Offset.Length() + o.Exit * 0.3)), mountBottom)],
+            metalDark, caps: true, segs: 24);
+
+        foreach (var (offset, exit) in offsets)
+        {
+            var chamberTop = mountBottom;
+            var throat = mountBottom - p.Height * 0.16;
+            var chamberR = exit * 0.3;
+            Lathe([(chamberR * 0.7, chamberTop), (chamberR, chamberTop - p.Height * 0.03), (chamberR, throat + p.Height * 0.04), (chamberR * 0.55, throat)],
+                body, segs: 18, offset: offset);
+
+            // Turbopompe et conduites le long de la chambre.
+            var side = offset.LengthSquared() > 1e-6 ? offset.Normalized() : DVec3.UnitX;
+            var pump = offset + side * (chamberR * 1.9);
+            Lathe([(chamberR * 0.55, chamberTop - p.Height * 0.02), (chamberR * 0.55, throat + p.Height * 0.05)], metalDark, segs: 12, caps: true, offset: pump);
+            Lathe([(chamberR * 0.18, chamberTop), (chamberR * 0.18, throat - p.Height * 0.03)], pipe, segs: 8,
+                offset: offset + side.Cross(DVec3.UnitY).Normalized() * (chamberR * 1.2));
+
+            Bell(offset, throat, -h, chamberR * 0.55, exit, body, count == 1 ? 32 : 22);
+        }
+    }
+
+    /// <summary>Cloche de tuyère : profil parabolique, extérieur métal, intérieur sombre, lèvre claire.</summary>
+    private void Bell(DVec3 offset, double yThroat, double yExit, double rThroat, double rExit, uint outer, int segs)
+    {
+        const int slices = 8;
+        // Profil en cloche : croissance rapide près du col, puis presque droite.
+        var profile = new List<(double R, double Y)>();
+        for (var i = 0; i <= slices; i++)
+        {
+            var t = (double)i / slices;
+            profile.Add((rThroat + (rExit - rThroat) * (1.0 - Math.Pow(1.0 - t, 2.2)), Lerp(yThroat, yExit, t)));
+        }
+
+        Lathe(profile, outer, segs: segs, offset: offset);
+        var inside = profile.Select(q => (q.R * 0.97, q.Y)).ToList();
+        Lathe(inside, Color(0.06, 0.05, 0.05, Finish.Matte), segs: segs, offset: offset, inward: true);
+        Band(yExit + 0.02, 0.04, rExit * 1.01, Color(0.55, 0.55, 0.58, Finish.Metal), offset, segs);
+        Nozzles.Add(new Nozzle(offset + new DVec3(0.0, yExit, 0.0), rExit));
+    }
+
+    private void JetEngine(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var rIn = p.RadiusTop;
+        var rOut = p.Radius;
+        // Nacelle : lèvre d'entrée arrondie, corps, tuyère convergente.
+        Lathe([
+            (rIn * 0.86, h), (rIn * 0.98, h - 0.04), (rIn, h - p.Height * 0.1),
+            (Lerp(rIn, rOut, 0.5), 0.0), (rOut, -h + p.Height * 0.2), (rOut * 0.82, -h),
+        ], body, segs: 32);
+        // Intérieur de l'entrée, soufflante et cône central.
+        Lathe([(rIn * 0.86, h), (rIn * 0.84, h - p.Height * 0.12)], Color(0.1, 0.1, 0.11, Finish.Matte), segs: 32, inward: true);
+        Disc(h - p.Height * 0.12, 0.0, rIn * 0.85, up: true, Color(0.2, 0.2, 0.22, Finish.Metal));
+        Lathe([(rIn * 0.28, h - p.Height * 0.12), (rIn * 0.2, h - p.Height * 0.06), (0.0, h - p.Height * 0.02)],
+            Color(0.75, 0.76, 0.78, Finish.Metal), segs: 20);
+        for (var i = 0; i < 18; i++)
+        {
+            var a = 2.0 * Math.PI * i / 18.0;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            var tangent = DVec3.UnitY.Cross(dir);
+            var bladeY = (DVec3.UnitY + tangent * 0.6).Normalized();
+            Box(dir * (rIn * 0.55) + DVec3.UnitY * (h - p.Height * 0.13), (dir, bladeY, bladeY.Cross(dir)),
+                new DVec3(rIn * 0.56, 0.02, p.Height * 0.04), Color(0.45, 0.46, 0.5, Finish.Metal));
+        }
+        // Sortie : fond sombre et cône d'échappement.
+        Disc(-h + 0.05, 0.0, rOut * 0.8, up: false, Color(0.08, 0.07, 0.07, Finish.Matte));
+        Lathe([(rOut * 0.35, -h + 0.05), (0.02, -h - p.Height * 0.08)], Color(0.3, 0.28, 0.27, Finish.Metal), segs: 16);
+        Nozzles.Add(new Nozzle(new DVec3(0.0, -h, 0.0), rOut * 0.8));
+    }
+
+    private void Intake(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        Lathe([(p.Radius, -h), (p.RadiusTop * 1.02, h - 0.06), (p.RadiusTop * 0.9, h)], body, segs: 32);
+        Lathe([(p.RadiusTop * 0.9, h), (p.RadiusTop * 0.85, h - p.Height * 0.3)], Color(0.08, 0.08, 0.09, Finish.Matte), segs: 32, inward: true);
+        Disc(h - p.Height * 0.3, 0.0, p.RadiusTop * 0.86, up: true, Color(0.12, 0.12, 0.13, Finish.Matte));
+        Lathe([(p.RadiusTop * 0.45, h - p.Height * 0.3), (0.0, h + p.Height * 0.05)], Color(0.6, 0.6, 0.63, Finish.Metal), segs: 20);
+    }
+
+    private void Ogive(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        const int rings = 16;
+        var profile = new List<(double R, double Y)>();
+        for (var i = rings; i >= 0; i--)
+        {
+            var t = (double)i / rings; // 1 = base, 0 = pointe
+            profile.Add((Lerp(p.RadiusTop, p.Radius, Math.Pow(t, 0.62)), h - t * p.Height));
+        }
+        Lathe(profile, body, caps: true, segs: 32, smooth: true);
+    }
+
+    private void Capsule(Part p, uint body, uint accent)
+    {
+        var h = p.Height * 0.5;
+        // Flancs légèrement bombés, épaulement, tunnel d'amarrage au sommet.
+        var shoulder = h - p.Height * 0.12;
+        var profile = new List<(double R, double Y)>();
+        for (var i = 0; i <= 6; i++)
+        {
+            var t = i / 6.0;
+            var r = Lerp(p.Radius, p.RadiusTop * 1.15, t) + Math.Sin(t * Math.PI) * p.Radius * 0.025;
+            profile.Add((r, Lerp(-h + 0.05, shoulder, t)));
+        }
+        Lathe([(p.Radius * 0.96, -h), (p.Radius, -h + 0.05)], accent, segs: 40);
+        Lathe(profile, body, segs: 40, smooth: true);
+        Lathe([(p.RadiusTop * 1.15, shoulder), (p.RadiusTop, shoulder + 0.03), (p.RadiusTop, h - 0.04), (p.RadiusTop * 0.9, h)],
+            Color(0.6, 0.61, 0.63, Finish.Metal), segs: 32, caps: true);
+
+        // Hublots (avant = −Z) et écoutille.
+        var glass = Color(0.05, 0.08, 0.12, Finish.Glass);
+        foreach (var angle in new[] { -35.0, 35.0, -95.0, 95.0 })
+            Window(p, angle, Lerp(-h, shoulder, 0.68), 0.28, 0.22, glass);
+        Window(p, 180.0, Lerp(-h, shoulder, 0.5), 0.55, 0.7, Color(p.Cr * 0.75, p.Cg * 0.75, p.Cb * 0.75, Finish.Matte));
+
+        // Blocs RCS sur le pourtour.
+        for (var i = 0; i < 4; i++)
+        {
+            var a = Math.PI / 4.0 + i * Math.PI / 2.0;
+            var y = Lerp(-h, shoulder, 0.82);
+            var r = Lerp(p.Radius, p.RadiusTop * 1.15, 0.82) + 0.02;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            Box(dir * r + DVec3.UnitY * y, (DVec3.UnitY.Cross(dir), DVec3.UnitY, dir), new DVec3(0.16, 0.16, 0.06), accent);
+        }
+    }
+
+    /// <summary>Hublot plat posé sur la coque, à l'azimut donné (0 = avant, −Z).</summary>
+    private void Window(Part p, double azimuthDeg, double y, double width, double height, uint color)
+    {
+        var a = azimuthDeg * Math.PI / 180.0;
+        var outward = new DVec3(Math.Sin(a), 0.0, -Math.Cos(a));
+        var t = (y + p.Height * 0.5) / p.Height;
+        var r = Lerp(p.Radius, p.RadiusTop, t);
+        var slope = (p.Radius - p.RadiusTop) / p.Height;
+        var normal = (outward + DVec3.UnitY * slope).Normalized();
+        var up = (DVec3.UnitY - normal * normal.Y).Normalized();
+        var right = up.Cross(normal);
+        Box(outward * (r + 0.01) + DVec3.UnitY * y, (right, up, normal), new DVec3(width, height, 0.03), color);
+    }
+
+    private void Heatshield(Part p)
+    {
+        var h = p.Height * 0.5;
+        var ablator = Color(p.Cr, p.Cg, p.Cb, Finish.Matte);
+        Lathe([(p.RadiusTop * 0.98, h), (p.Radius, h - p.Height * 0.4), (p.Radius * 0.92, -h + p.Height * 0.15)], ablator, segs: 40);
+        var dome = new List<(double R, double Y)>();
+        for (var i = 0; i <= 6; i++)
+        {
+            var t = i / 6.0;
+            dome.Add((p.Radius * 0.92 * Math.Cos(t * Math.PI / 2.0), -h + p.Height * 0.15 - p.Height * 0.15 * Math.Sin(t * Math.PI / 2.0)));
+        }
+        Lathe(dome, ablator, segs: 40, smooth: true);
+        Disc(h, 0.0, p.RadiusTop * 0.98, up: true, Color(0.4, 0.4, 0.42, Finish.Metal));
+    }
+
+    private void DockingPort(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        Lathe([(p.Radius, -h), (p.Radius, -h + p.Height * 0.4), (p.RadiusTop, -h + p.Height * 0.5)], body, caps: true, segs: 32);
+        // Anneau de capture et trois pétales de guidage.
+        Band(-h + p.Height * 0.72, p.Height * 0.18, p.RadiusTop * 1.02, Color(0.82, 0.82, 0.84, Finish.Metal));
+        Disc(-h + p.Height * 0.81, p.RadiusTop * 0.55, p.RadiusTop * 1.02, up: true, Color(0.25, 0.25, 0.27, Finish.Matte));
+        for (var i = 0; i < 3; i++)
+        {
+            var a = 2.0 * Math.PI * i / 3.0;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            var tilt = (DVec3.UnitY - dir * 0.35).Normalized();
+            Box(dir * (p.RadiusTop * 0.8) + DVec3.UnitY * (h - p.Height * 0.05), (DVec3.UnitY.Cross(dir), tilt, tilt.Cross(DVec3.UnitY.Cross(dir))),
+                new DVec3(p.RadiusTop * 0.55, p.Height * 0.45, 0.03), Color(0.7, 0.7, 0.72, Finish.Metal));
+        }
+    }
+
+    private void Decoupler(Part p, uint body, uint accent)
+    {
+        var h = p.Height * 0.5;
+        Lathe([(p.Radius, -h), (p.Radius, h - p.Height * 0.15), (p.RadiusTop * 0.96, h)], body, caps: true, segs: 32);
+        Band(0.0, p.Height * 0.25, p.Radius * 1.01, Color(0.85, 0.75, 0.2)); // bande de séparation pyrotechnique
+        var n = Math.Clamp((int)(p.Radius * 8.0), 6, 24);
+        for (var i = 0; i < n; i++)
+        {
+            var a = 2.0 * Math.PI * (i + 0.5) / n;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            Box(dir * (p.Radius * 1.02) + DVec3.UnitY * (-h + p.Height * 0.2), (DVec3.UnitY.Cross(dir), DVec3.UnitY, dir),
+                new DVec3(0.06, p.Height * 0.2, 0.04), accent);
+        }
+    }
+
+    private void Wing(Part p, uint body, uint accent)
+    {
+        var span = p.SizeX;
+        var root = p.SizeY;
+        var tip = p.TipChord > 0.0 ? p.TipChord : (p.Shape == "wing" ? root : root);
+        var sweep = p.Sweep;
+        var thick = p.SizeZ;
+        var tipThick = thick * Math.Clamp(tip / Math.Max(root, 0.01), 0.3, 1.0);
+        var orbiter = p.Pattern == "orbiter";
+        var top = orbiter && p.Ar >= 0f ? Color(p.Ar, p.Ag, p.Ab) : body;
+        var bottom = orbiter ? Color(p.Cr, p.Cg, p.Cb, Finish.Matte) : body;
+
+        // Profil d'aile symétrique (NACA 00xx) en 14 points de chaque côté, du bord
+        // d'attaque (+Y) au bord de fuite ; loft emplanture → saumon.
+        const int n = 14;
+        DVec3 Section(double x, double chord, double lead, double t, int i, int sideSign)
+        {
+            var u = (double)i / n;                           // 0 = attaque, 1 = fuite
+            var c = 0.5 - 0.5 * Math.Cos(u * Math.PI);       // resserré aux bords
+            var yt = 5.0 * (t / Math.Max(chord, 1e-6)) * (0.2969 * Math.Sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c * c * c - 0.1036 * c * c * c * c);
+            return new DVec3(x, lead - c * chord, sideSign * yt * chord);
+        }
+
+        var x0 = -span * 0.5;
+        var x1 = span * 0.5;
+        var lead0 = root * 0.5;
+        var lead1 = root * 0.5 - sweep;
+        foreach (var sideSign in new[] { 1, -1 })
+        {
+            var start = Positions.Count;
+            for (var i = 0; i <= n; i++)
+            {
+                var a = Section(x0, root, lead0, thick, i, sideSign);
+                var b = Section(x1, tip, lead1, tipThick, i, sideSign);
+                var a2 = Section(x0, root, lead0, thick, Math.Min(i + 1, n), sideSign) - Section(x0, root, lead0, thick, Math.Max(i - 1, 0), sideSign);
+                var normal = (b - a).Cross(a2).Normalized() * (sideSign > 0 ? 1.0 : -1.0);
+                if (normal.Z * sideSign < 0.0)
+                    normal = -normal;
+                Vertex(a, normal, sideSign > 0 ? top : bottom);
+                Vertex(b, normal, sideSign > 0 ? top : bottom);
+            }
+            for (var i = 0; i < n; i++)
+            {
+                var k = start + i * 2;
+                Quad(k, k + 2, k + 3, k + 1);
+            }
+        }
+        // Flancs d'emplanture et de saumon.
+        foreach (var (x, chord, lead, t, sign) in new[] { (x0, root, lead0, thick, -1.0), (x1, tip, lead1, tipThick, 1.0) })
+        {
+            var start = Positions.Count;
+            for (var i = 0; i <= n; i++)
+            {
+                Vertex(Section(x, chord, lead, t, i, 1), DVec3.UnitX * sign, accent);
+                Vertex(Section(x, chord, lead, t, i, -1), DVec3.UnitX * sign, accent);
+            }
+            for (var i = 0; i < n; i++)
+            {
+                var k = start + i * 2;
+                Quad(k, k + 2, k + 3, k + 1);
+            }
+        }
+
+        // Feux de navigation en bout d'aile (avions) : un petit plot émissif.
+        if (p.Shape == "wing" && !orbiter && span > 3.0)
+            Box(new DVec3(x1 + 0.04, lead1 - tip * 0.3, 0.0), Axes, new DVec3(0.08, 0.15, 0.08), Color(1.0, 0.95, 0.85, Finish.Emissive));
+    }
+
+    private void ChuteCanister(Part p, uint body)
+    {
+        var r = Math.Min(p.SizeX, p.SizeZ) * 0.5;
+        var h = p.SizeY * 0.5;
+        Lathe([(r * 0.95, -h), (r, -h + 0.05), (r, h * 0.4)], Color(0.82, 0.82, 0.8, Finish.Paint), caps: true, segs: 20);
+        var dome = new List<(double R, double Y)>();
+        for (var i = 0; i <= 5; i++)
+        {
+            var t = i / 5.0;
+            dome.Add((r * Math.Cos(t * Math.PI / 2.0), h * 0.4 + (h * 0.6) * Math.Sin(t * Math.PI / 2.0)));
+        }
+        Lathe(dome, body, segs: 20, smooth: true);
+    }
+
+    private void RcsBlock(Part p, uint body)
+    {
+        Box(DVec3.Zero, Axes, new DVec3(p.SizeX * 0.7, p.SizeY * 0.7, p.SizeZ * 0.8), body);
+        var nozzle = Color(0.2, 0.2, 0.22, Finish.Metal);
+        foreach (var dir in new[] { DVec3.UnitX, -DVec3.UnitX, DVec3.UnitY, -DVec3.UnitY })
+        {
+            var extent = Math.Abs(dir.X) > 0 ? p.SizeX * 0.35 : p.SizeY * 0.35;
+            var q = DQuat.FromTo(DVec3.UnitY, dir);
+            Lathe([(0.025, 0.0), (0.06, 0.09)], nozzle, segs: 10, offset: dir * extent, rotation: q);
+        }
+    }
+
+    private void LandingLeg(Part p, uint body)
+    {
+        var h = p.SizeY * 0.5;
+        var r = Math.Min(p.SizeX, p.SizeZ) * 0.25;
+        Lathe([(r * 1.4, h), (r * 1.4, h * 0.2)], body, segs: 12, caps: true);           // fourreau
+        Lathe([(r * 0.9, h * 0.2), (r * 0.9, -h + 0.08)], Color(0.75, 0.76, 0.78, Finish.Metal), segs: 12); // piston
+        Lathe([(r * 0.6, -h + 0.08), (r * 3.0, -h + 0.02), (r * 3.0, -h)], Color(0.35, 0.35, 0.37, Finish.Metal), segs: 16, caps: true); // patin
+    }
+
+    private void Panel(Part p, uint body)
+    {
+        // Panneau : cellules sombres dans un cadre métallique.
+        var frame = Color(0.7, 0.7, 0.72, Finish.Metal);
+        Box(DVec3.Zero, Axes, new DVec3(p.SizeX, p.SizeY, p.SizeZ * 0.6), body);
+        foreach (var (c, s) in new[]
+                 {
+                     (new DVec3(0, p.SizeY * 0.5, 0), new DVec3(p.SizeX, 0.05, p.SizeZ)),
+                     (new DVec3(0, -p.SizeY * 0.5, 0), new DVec3(p.SizeX, 0.05, p.SizeZ)),
+                     (new DVec3(p.SizeX * 0.5, 0, 0), new DVec3(0.05, p.SizeY, p.SizeZ)),
+                     (new DVec3(-p.SizeX * 0.5, 0, 0), new DVec3(0.05, p.SizeY, p.SizeZ)),
+                 })
+            Box(c, Axes, s, frame);
+        var cells = Math.Max(2, (int)(p.SizeX / 1.0));
+        for (var i = 1; i < cells; i++)
+            Box(new DVec3(-p.SizeX * 0.5 + p.SizeX * i / cells, 0, 0), Axes, new DVec3(0.03, p.SizeY, p.SizeZ * 0.8), frame);
+    }
+
+    // ------------------------------------------------------------------ primitives
+
+    /// <summary>
+    /// Surface de révolution d'axe Y (profil (rayon, y) dans l'ordre). Arêtes vives
+    /// entre segments du profil, sauf <paramref name="smooth"/> (normales moyennées).
+    /// <paramref name="inward"/> : normales vers l'axe (intérieur d'une tuyère).
+    /// </summary>
+    private void Lathe(IReadOnlyList<(double R, double Y)> profile, uint color, int segs = 32, bool caps = false,
+        DVec3 offset = default, DQuat? rotation = null, bool inward = false, bool smooth = false)
+    {
+        var q = rotation ?? DQuat.Identity;
+        DVec3 Normal2D(int i)
+        {
+            var a = profile[Math.Max(i, 0)];
+            var b = profile[Math.Min(i + 1, profile.Count - 1)];
+            var (dr, dy) = (b.R - a.R, b.Y - a.Y);
+            var nr = dy;
+            var ny = -dr;
+            if (nr < 0.0 || (Math.Abs(nr) < 1e-9 && ny * (b.Y - a.Y) > 0))
+                (nr, ny) = (-nr, -ny);
+            var l = Math.Sqrt(nr * nr + ny * ny);
+            return l < 1e-12 ? new DVec3(1, 0, 0) : new DVec3(nr / l, ny / l, 0.0);
+        }
+
+        for (var s = 0; s + 1 < profile.Count; s++)
+        {
+            var n0 = Normal2D(s);
+            var na = smooth && s > 0 ? (Normal2D(s - 1) + n0).Normalized() : n0;
+            var nb = smooth && s + 2 < profile.Count ? (Normal2D(s + 1) + n0).Normalized() : n0;
+            var start = Positions.Count;
+            for (var k = 0; k <= segs; k++)
+            {
+                var a = 2.0 * Math.PI * k / segs;
+                var (sin, cos) = Math.SinCos(a);
+                foreach (var (pt, nn) in new[] { (profile[s], na), (profile[s + 1], nb) })
+                {
+                    var pos = new DVec3(cos * pt.R, pt.Y, sin * pt.R);
+                    var normal = new DVec3(cos * nn.X, nn.Y, sin * nn.X);
+                    if (inward)
+                        normal = -normal;
+                    Vertex(offset + q.Rotate(pos), q.Rotate(normal), color);
+                }
+            }
+            for (var k = 0; k < segs; k++)
+            {
+                var i = start + k * 2;
+                Quad(i, i + 2, i + 3, i + 1);
+            }
+        }
+
+        if (!caps)
+            return;
+        var first = profile[0];
+        var last = profile[^1];
+        var down = first.Y < last.Y;
+        CapDisc(first.Y, first.R, !down, color, segs, offset, q);
+        CapDisc(last.Y, last.R, down, color, segs, offset, q);
+    }
+
+    private void CapDisc(double y, double r, bool up, uint color, int segs, DVec3 offset, DQuat q)
+    {
+        if (r < 1e-3)
+            return;
+        var normal = q.Rotate(up ? DVec3.UnitY : -DVec3.UnitY);
+        var hub = Positions.Count;
+        Vertex(offset + q.Rotate(new DVec3(0.0, y, 0.0)), normal, color);
+        for (var k = 0; k <= segs; k++)
+        {
+            var (s, c) = Math.SinCos(2.0 * Math.PI * k / segs);
+            Vertex(offset + q.Rotate(new DVec3(c * r, y, s * r)), normal, color);
+        }
+        for (var k = 0; k < segs; k++)
+            Tri(hub, hub + 1 + k, hub + 2 + k);
+    }
+
+    private void Disc(double y, double rInner, double rOuter, bool up, uint color, int segs = 32)
+    {
+        var normal = up ? DVec3.UnitY : -DVec3.UnitY;
+        var start = Positions.Count;
+        for (var k = 0; k <= segs; k++)
+        {
+            var (s, c) = Math.SinCos(2.0 * Math.PI * k / segs);
+            Vertex(new DVec3(c * rInner, y, s * rInner), normal, color);
+            Vertex(new DVec3(c * rOuter, y, s * rOuter), normal, color);
+        }
+        for (var k = 0; k < segs; k++)
+        {
+            var i = start + k * 2;
+            Quad(i, i + 2, i + 3, i + 1);
+        }
+    }
+
+    /// <summary>Anneau saillant (bande cylindrique fermée) centré en y.</summary>
+    private void Band(double y, double height, double radius, uint color, DVec3 offset = default, int segs = 32) =>
+        Lathe([(radius * 0.985, y - height * 0.5), (radius, y - height * 0.3), (radius, y + height * 0.3), (radius * 0.985, y + height * 0.5)],
+            color, segs: segs, offset: offset);
+
+    private void Box(DVec3 center, (DVec3 X, DVec3 Y, DVec3 Z) axes, DVec3 size, uint color)
+    {
+        var (ax, ay, az) = axes;
+        var hx = ax * (size.X * 0.5);
+        var hy = ay * (size.Y * 0.5);
+        var hz = az * (size.Z * 0.5);
+        foreach (var (n, u, v) in new[] { (hx, hy, hz), (-hx, hz, hy), (hy, hz, hx), (-hy, hx, hz), (hz, hx, hy), (-hz, hy, hx) })
+        {
+            var normal = n.Normalized();
+            var c = center + n;
+            var start = Positions.Count;
+            Vertex(c - u - v, normal, color);
+            Vertex(c + u - v, normal, color);
+            Vertex(c + u + v, normal, color);
+            Vertex(c - u + v, normal, color);
+            Quad(start, start + 1, start + 2, start + 3);
+        }
+    }
+
+    private void Vertex(DVec3 p, DVec3 n, uint c)
+    {
+        Positions.Add(p);
+        Normals.Add(n);
+        Colors.Add(c);
+    }
+
+    private void Tri(int a, int b, int c) => Indices.AddRange([a, b, c]);
+
+    private void Quad(int a, int b, int c, int d)
+    {
+        Tri(a, b, c);
+        Tri(a, c, d);
+    }
+}

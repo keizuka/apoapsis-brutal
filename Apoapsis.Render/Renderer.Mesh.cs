@@ -180,6 +180,8 @@ public unsafe sealed partial class Renderer
         cb.BindIndexBuffer(_meshIndexBuffers[slot], (ByteSize64)0, VkIndexType.UInt32);
 
         var push = BuildPush(scene);
+        push.Ox = scene.SkyUp.X; push.Oy = scene.SkyUp.Y; push.Oz = scene.SkyUp.Z;
+        push.HazeR = scene.SkyAmbient.X; push.HazeG = scene.SkyAmbient.Y; push.HazeB = scene.SkyAmbient.Z;
         cb.PushConstants(
             _sceneLayout,
             VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,

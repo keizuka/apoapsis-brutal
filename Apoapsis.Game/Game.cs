@@ -693,6 +693,18 @@ public sealed partial class Game
         scene.Vx = (float)vrel.X; scene.Vy = (float)vrel.Y; scene.Vz = (float)vrel.Z;
         scene.VesselRadius = 0.002f;
 
+        // Lumière du ciel : couleur de l'atmosphère, selon la densité de l'air et la hauteur du Soleil.
+        var skyUp = Vessel.Position.Normalized();
+        scene.SkyUp = new System.Numerics.Vector3((float)skyUp.X, (float)skyUp.Y, (float)skyUp.Z);
+        scene.SkyAmbient = default;
+        if (Vessel.RefBody.Atmosphere is { } skyAir && System.GetBody("sun") is { } sunBody)
+        {
+            var toSunDir = (System.AbsolutePosition(sunBody, ut) - VesselPosition()).Normalized();
+            var day = Math.Clamp(skyUp.Dot(toSunDir) * 3.0 + 0.25, 0.0, 1.0);
+            var thick = Math.Sqrt(Math.Clamp(Vessel.Density / skyAir.Density, 0.0, 1.0));
+            scene.SkyAmbient = skyAir.Color * (float)(0.45 * day * thick);
+        }
+
         // — Vue vol : vaisseau et débris maillés pièce par pièce, terrain voxel —
         TerrainVisible = false;
         if (View == ViewMode.Flight)

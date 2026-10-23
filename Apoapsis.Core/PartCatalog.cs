@@ -87,7 +87,14 @@ public sealed class PartCatalog
                 SkinMass = Num(r, "skin_mass", 15.0),
                 CrashTolerance = Num(r, "crash_tolerance", 8.0),
                 Leg = Bool(r, "leg", false),
+                Pattern = Str(r, "pattern", ""),
+                Profile = Str(r, "profile", ""),
+                Metallic = Num(r, "metallic", 0.2),
+                TipChord = Num(r, "tip_chord", -1.0),
+                Sweep = Num(r, "sweep", 0.0),
             };
+            if (r.TryGetProperty("accent", out var accent) && accent.ValueKind == JsonValueKind.Array && accent.GetArrayLength() >= 3)
+                (part.Ar, part.Ag, part.Ab) = ((float)accent[0].GetDouble(), (float)accent[1].GetDouble(), (float)accent[2].GetDouble());
 
             if (r.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Array && size.GetArrayLength() >= 3)
             {

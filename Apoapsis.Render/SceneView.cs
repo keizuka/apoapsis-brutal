@@ -214,8 +214,8 @@ public sealed class SceneView
     public int LineVertexCount;
 
     /// <summary>Capacité du maillage simple (vaisseau, débris), reconstruit chaque frame.</summary>
-    public const int MaxMeshVertices = 65536;
-    public const int MaxMeshIndices = 196608;
+    public const int MaxMeshVertices = 262144;
+    public const int MaxMeshIndices = 786432;
 
     public MeshVertex[] MeshVertices = [];
     public int MeshVertexCount;
@@ -279,6 +279,10 @@ public sealed class SceneView
 
     // Vaisseau (km relatifs caméra) ; VesselRadius ≤ 0 → absent.
     public float Vx, Vy, Vz, VesselRadius;
+
+    /// <summary>Lumière du ciel pour les maillages : verticale locale et couleur ambiante (nulle dans le vide).</summary>
+    public System.Numerics.Vector3 SkyUp = System.Numerics.Vector3.UnitY;
+    public System.Numerics.Vector3 SkyAmbient;
 
     public void Reset()
     {

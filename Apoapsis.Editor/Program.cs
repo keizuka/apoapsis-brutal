@@ -43,6 +43,17 @@ public static class Program
             flightCamera.HeadPitch = pitchDeg * Math.PI / 180.0;
         }
 
+        // APOAPSIS_CAMERA=distance,lacet,tangage (m, degrés) : caméra poursuite au départ.
+        if (Environment.GetEnvironmentVariable("APOAPSIS_CAMERA")?.Split(',') is [var distText, var camYaw, var camPitch]
+            && double.TryParse(distText, System.Globalization.CultureInfo.InvariantCulture, out var camDist)
+            && float.TryParse(camYaw, System.Globalization.CultureInfo.InvariantCulture, out var camYawDeg)
+            && float.TryParse(camPitch, System.Globalization.CultureInfo.InvariantCulture, out var camPitchDeg))
+        {
+            flightCamera.Distance = camDist;
+            flightCamera.Yaw = camYawDeg * MathF.PI / 180f;
+            flightCamera.Pitch = camPitchDeg * MathF.PI / 180f;
+        }
+
         var last = Stopwatch.GetTimestamp();
 
         // APOAPSIS_CAPTURE=chemin.png : capture après APOAPSIS_CAPTURE_DELAY s (15 par défaut), puis quitte.
