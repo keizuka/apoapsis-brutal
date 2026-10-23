@@ -77,6 +77,16 @@ public sealed class ManeuverPlanner
         return node;
     }
 
+    /// <summary>Ajoute un nœud vide à l'instant donné (clic sur l'orbite dans la carte).</summary>
+    public ManeuverNode AddAt(double ut)
+    {
+        var node = new ManeuverNode { Ut = ut };
+        Nodes.Add(node);
+        Nodes.Sort((a, b) => a.Ut.CompareTo(b.Ut));
+        Selected = Nodes.IndexOf(node);
+        return node;
+    }
+
     /// <summary>Nœud de circularisation à l'apoapse (ou au périapse) : Δv prograde exact.</summary>
     public ManeuverNode? Circularize(Vessel vessel, bool apoapsis)
     {

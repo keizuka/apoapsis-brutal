@@ -130,7 +130,30 @@ public static class EditorUi
             ImGui.Text($"Périapse : {(v.Periapsis() - v.RefBody.Radius) / 1000.0:0.0} km");
             ImGui.Text($"Période : {v.Period() / 60.0:0.00} min");
 
+            // Prédictions : plus proche approche de la cible, rencontre de SOI.
+            if (game.TargetApproach is { } approach && game.LiveTarget is { } target)
+            {
+                ImGui.Separator();
+                ImGui.TextColored(new float4(1f, 0.35f, 0.86f, 1f), $"Cible : {target.Name}");
+                ImGui.Text($"Approche min : {Dist(approach.Distance)} dans {Duration(approach.Ut - ut)}");
+                ImGui.Text($"Vitesse relative alors : {approach.RelativeSpeed:0.0} m/s");
+            }
+            if (game.NextEncounter is { } encounter)
+            {
+                ImGui.Separator();
+                ImGui.TextColored(new float4(1f, 0.9f, 0.25f, 1f), $"Rencontre : {encounter.Body.Name} dans {Duration(encounter.Ut - ut)}");
+                ImGui.Text(encounter.PeriapsisAltitude < 0.0
+                    ? $"Trajectoire d'impact ({Dist(encounter.PeriapsisAltitude)})"
+                    : $"Périapse prévu : {Dist(encounter.PeriapsisAltitude)}");
+            }
+            if (game.Maneuvers.Current is { } node)
+            {
+                ImGui.Separator();
+                ImGui.TextColored(new float4(0.3f, 0.8f, 1f, 1f), $"Noeud dans {Duration(node.Ut - ut)} : {node.Total:0.0} m/s (MFD MAN pour régler)");
+            }
+
             ImGui.Separator();
+            ImGui.TextDisabled("Clic gauche sur l'orbite : poser un noeud de manoeuvre."u8);
             ImGui.Text($"Distance caméra : {camera.Distance / 1000.0:0.###} km");
             ImGui.TextDisabled("Glisser bouton droit : orbite. Molette : zoom."u8);
             if (ImGui.Button("Recentrer (V)"u8))
@@ -150,6 +173,19 @@ public static class EditorUi
             }
         }
         ImGui.End();
+    }
+
+    private static string Dist(double meters) => Math.Abs(meters) switch
+    {
+        < 10_000.0 => $"{meters:0} m",
+        < 10_000_000.0 => $"{meters / 1000.0:0.0} km",
+        _ => $"{meters / 1e6:0.0} Mm",
+    };
+
+    private static string Duration(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(seconds, 0.0));
+        return t.TotalDays >= 1.0 ? $"{(int)t.TotalDays} j {t:hh\\:mm}" : $"{t:hh\\:mm\\:ss}";
     }
 
     // ------------------------------------------------------------------ debug

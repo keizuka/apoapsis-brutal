@@ -41,7 +41,7 @@ public class LaunchTests(ITestOutputHelper output)
     {
         var game = new Apoapsis.Game.Game(); // orbite basse de 200 km
         var target = game.System.Ut + 1500.0;
-        game.WarpTo(target, "l'essai");
+        game.WarpTo(target, "essai");
 
         var frames = 0;
         var fastest = 0;

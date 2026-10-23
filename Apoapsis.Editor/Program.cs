@@ -25,6 +25,13 @@ public static class Program
         var game = new Apoapsis.Game.Game();
         var mapCamera = new MapCamera();
         var flightCamera = new FlightCamera();
+        // APOAPSIS_VUE=carte : démarre sur la carte (mise au point).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "carte")
+        {
+            game.View = ViewMode.Map;
+            mapCamera.Distance = 2.5e7;
+        }
+
         // APOAPSIS_COCKPIT=1 : démarre en vue intérieure (mise au point).
         flightCamera.Cockpit = Environment.GetEnvironmentVariable("APOAPSIS_COCKPIT") == "1";
         // APOAPSIS_TETE=lacet,tangage (degrés) : tête tournée au départ.
@@ -73,6 +80,13 @@ public static class Program
             {
                 mapCamera.GetBasis(game.Vessel.RelativePosition(ut), out var camRel, out forward, out up);
                 camPos = refAbs + camRel;
+
+                // Clic gauche près de l'orbite : nœud de manœuvre à ce point.
+                var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
+                if (leftDown && !_leftWasDown && !ImGui.GetIO().WantCaptureMouse
+                    && PickOrbit(renderer, game, camPos, forward, up, Math.Tan(FovDeg * Math.PI / 360.0), (double)renderer.Width / renderer.Height) is { } pickUt)
+                    game.Maneuvers.AddAt(pickUt);
+                _leftWasDown = leftDown;
             }
             else if (flightCamera.Cockpit && game.View == ViewMode.Flight && game.Cockpit is { } cockpit)
             {
@@ -128,6 +142,44 @@ public static class Program
             // Contrat « life-span of one frame » des ImString interpolés.
             ImString.SharedStorage.Reset();
         }
+    }
+
+    private static bool _leftWasDown;
+
+    /// <summary>Instant de l'orbite du vaisseau le plus proche du curseur à l'écran (moins de 14 px), ou null.</summary>
+    private static double? PickOrbit(Renderer renderer, Apoapsis.Game.Game game, DVec3 camPos, DVec3 forward, DVec3 up,
+        double tanFov, double aspect)
+    {
+        Glfw.PInvoke.GetCursorPos(renderer.Window, out var mx, out var my);
+        var display = ImGui.GetIO().DisplaySize;
+        if (display.X <= 0f || display.Y <= 0f)
+            return null;
+
+        var v = game.Vessel;
+        var ut = game.System.Ut;
+        var orbit = v.OsculatingOrbit;
+        var refAbs = game.System.AbsolutePosition(v.RefBody, ut);
+        var right = forward.Cross(up).Normalized();
+        var camUp = right.Cross(forward);
+        var span = orbit.E < 1.0 ? Math.PI : orbit.MaxTrueAnomaly() - 0.05;
+
+        var best = double.PositiveInfinity;
+        double? bestNu = null;
+        for (var i = 0; i <= 720; i++)
+        {
+            var nu = -span + 2.0 * span * i / 720.0;
+            var p = refAbs + orbit.PositionAtTrue(nu) - camPos;
+            var z = p.Dot(forward);
+            if (z <= 0.0)
+                continue;
+            var sx = (p.Dot(right) / (z * tanFov * aspect) * 0.5 + 0.5) * display.X;
+            var sy = (-p.Dot(camUp) / (z * tanFov) * 0.5 + 0.5) * display.Y;
+            var d = Math.Sqrt((sx - mx) * (sx - mx) + (sy - my) * (sy - my));
+            if (d < best)
+                (best, bestNu) = (d, nu);
+        }
+
+        return best < 14.0 && bestNu is { } found ? orbit.NextTimeAtTrue(found, ut) : null;
     }
 
     /// <summary>Pixel de la toile sous le curseur (rayon caméra → planche), null hors planche.</summary>

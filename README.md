@@ -303,5 +303,6 @@ d'étage se cliquent directement. Une fenêtre du contexte principal placée hor
 | `APOAPSIS_VAISSEAU=mistral_amarrage` | autre plan au départ (identifiant du catalogue) |
 | `APOAPSIS_STATION=150` | station Héliade à 150 m devant, ciblée (rendez-vous) |
 | `APOAPSIS_COCKPIT=1` | démarre en vue intérieure (cockpit IVA) |
+| `APOAPSIS_VUE=carte` | démarre sur la carte |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

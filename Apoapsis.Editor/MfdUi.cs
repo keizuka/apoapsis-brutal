@@ -320,9 +320,9 @@ public static class MfdUi
         // Accélération du temps jusqu'à une apside (pas dans l'atmosphère ni au sol).
         var warping = p.Game.WarpTarget is not null;
         if (p.Button("WARP AP", 14f, Height - 44f, 100f, 34f, closed && !warping))
-            p.Game.WarpTo(o.NextTimeAtTrue(Math.PI, ut) - 30.0, "l'apoapse");
+            p.Game.WarpTo(o.NextTimeAtTrue(Math.PI, ut) - 30.0, "apoapse");
         if (p.Button("WARP PE", 122f, Height - 44f, 100f, 34f, !warping))
-            p.Game.WarpTo(o.NextTimeAtTrue(0.0, ut) - 30.0, "le périapse");
+            p.Game.WarpTo(o.NextTimeAtTrue(0.0, ut) - 30.0, "périapse");
         if (warping && p.Button("STOP", 230f, Height - 44f, 70f, 34f))
             p.Game.CancelWarp();
         p.Text(cx + (float)(o.Periapsis() * k) + 4f, cy + 4f, "Pe", 13f, Amber);
@@ -584,7 +584,7 @@ public static class MfdUi
             if (game.WarpTarget is null)
             {
                 var burn = ManeuverPlanner.BurnTime(v, node.Total);
-                game.WarpTo(node.Ut - (double.IsFinite(burn) ? burn * 0.5 : 0.0) - 30.0, "le nœud");
+                game.WarpTo(node.Ut - (double.IsFinite(burn) ? burn * 0.5 : 0.0) - 30.0, "noeud de manoeuvre");
             }
             else
                 game.CancelWarp();

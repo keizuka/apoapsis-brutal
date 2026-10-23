@@ -229,7 +229,7 @@ public sealed partial class Game
         if (ut <= System.Ut + 1.0)
             return;
         WarpTarget = ut;
-        Log($"Accélération jusqu'à {what}");
+        Log($"Accélération du temps : {what}");
     }
 
     public void CancelWarp()
@@ -727,7 +727,58 @@ public sealed partial class Game
         var orbitPts = Vessel.OsculatingOrbit.SamplePoints(256, Vessel.RefBody.Soi);
         AddLineLoop(orbitPts, refAbs - camPos, LineVertex.Rgb(50, 230, 90), scene);
 
+        // Nœud de manœuvre : orbite prévue après l'impulsion (cyan) et marque du nœud.
+        var markSize = (camPos - VesselPosition()).Length() * 0.015;
+        if (Maneuvers.Current is { } node)
+        {
+            var after = ManeuverPlanner.OrbitAfter(Vessel.OsculatingOrbit, node);
+            AddLineLoop(after.SamplePoints(256, Vessel.RefBody.Soi), refAbs - camPos, LineVertex.Rgb(70, 200, 255), scene);
+            AddCross(refAbs + Vessel.OsculatingOrbit.PositionAt(node.Ut) - camPos, markSize, LineVertex.Rgb(70, 200, 255), scene);
+        }
+
+        // Cible : son orbite (orange) et la plus proche approche (magenta, sur les deux trajectoires).
+        TargetApproach = null;
+        if (LiveTarget is { } target)
+        {
+            var targetAbs = System.AbsolutePosition(target.RefBody, ut);
+            AddLineLoop(target.OsculatingOrbit.SamplePoints(256, target.RefBody.Soi), targetAbs - camPos, LineVertex.Rgb(255, 150, 40), scene);
+            var approach = Navigation.ClosestApproach(System, Vessel, target, ut);
+            TargetApproach = approach;
+            AddCross(Navigation.PositionAt(System, Vessel, approach.Ut) - camPos, markSize, LineVertex.Rgb(255, 80, 220), scene);
+            AddCross(Navigation.PositionAt(System, target, approach.Ut) - camPos, markSize, LineVertex.Rgb(255, 80, 220), scene);
+        }
+
+        // Rencontre : trajectoire d'arrivée dans la SOI du satellite (jaune), à sa position d'alors.
+        NextEncounter = Navigation.NextEncounter(System, Vessel, ut);
+        if (NextEncounter is { } encounter)
+        {
+            var childAt = refAbs + System.PositionBetween(encounter.Body, Vessel.RefBody, encounter.Ut);
+            AddLineLoop(encounter.Arrival.SamplePoints(256, encounter.Body.Soi), childAt - camPos, LineVertex.Rgb(255, 230, 60), scene);
+            AddCross(refAbs + Vessel.OsculatingOrbit.PositionAt(encounter.Ut) - camPos, markSize, LineVertex.Rgb(255, 230, 60), scene);
+        }
+
         return scene;
+    }
+
+    /// <summary>Plus proche approche de la cible (vue carte), null sans cible.</summary>
+    public Approach? TargetApproach { get; private set; }
+
+    /// <summary>Prochaine entrée dans la SOI d'un satellite (vue carte), null si aucune.</summary>
+    public Encounter? NextEncounter { get; private set; }
+
+    /// <summary>Croix de trois segments (km relatifs caméra) autour d'un point (m relatifs caméra).</summary>
+    private static void AddCross(DVec3 pointRelCam, double size, uint color, SceneView scene)
+    {
+        var km = 1.0 / 1000.0;
+        foreach (var axis in new[] { DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ })
+        {
+            if (scene.LineVertexCount + 2 > SceneView.MaxLineVertices)
+                return;
+            var a = (pointRelCam - axis * size) * km;
+            var b = (pointRelCam + axis * size) * km;
+            scene.Lines[scene.LineVertexCount++] = new LineVertex { X = (float)a.X, Y = (float)a.Y, Z = (float)a.Z, Color = color };
+            scene.Lines[scene.LineVertexCount++] = new LineVertex { X = (float)b.X, Y = (float)b.Y, Z = (float)b.Z, Color = color };
+        }
     }
 
     /// <summary>Terrain voxel du corps survolé : LOD autour de la caméra, tronçons persistants.</summary>
