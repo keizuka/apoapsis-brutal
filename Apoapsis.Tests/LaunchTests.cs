@@ -59,4 +59,28 @@ public class LaunchTests(ITestOutputHelper output)
         Assert.True(frames < 600, $"{frames} frames : le warp n'accélère pas assez");
         Assert.True(fastest >= 4, "palier trop prudent");
     }
+
+    [Fact]
+    public void Switching_Vessels_Puts_The_Previous_One_On_Rails_As_Target()
+    {
+        var game = new Apoapsis.Game.Game();
+        var first = game.Vessel;
+        var station = game.SpawnStation(distance: 300.0)!;
+
+        game.SwitchVessel(1);
+        Assert.Same(station, game.Vessel);
+        Assert.Contains(first, game.Others);
+        Assert.DoesNotContain(station, game.Others);
+        Assert.Same(first, game.Target);
+
+        // Les deux continuent leur orbite (l'ancien sur rails).
+        for (var t = 0.0; t < 2.0; t += 1.0 / 60.0)
+            game.Update(1.0 / 60.0);
+        var gap = (game.AbsoluteOf(first) - game.VesselPosition()).Length();
+        Assert.InRange(gap, 250.0, 350.0);
+
+        game.SwitchVessel(-1);
+        Assert.Same(first, game.Vessel);
+        Assert.Contains(station, game.Others);
+    }
 }

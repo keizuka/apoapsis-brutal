@@ -165,6 +165,43 @@ public sealed class Game
         return station;
     }
 
+    /// <summary>Vaisseaux pilotables : l'actif, les autres vaisseaux, les débris qui ont un poste de commande.</summary>
+    public List<Vessel> Controllable =>
+        [Vessel, .. Others, .. Debris.Where(d => d.Parts.Any(p => p.Module<CommandModule>() is not null))];
+
+    /// <summary>
+    /// Prend les commandes du vaisseau suivant (<paramref name="step"/> = ±1) : l'actuel
+    /// passe sur rails parmi les autres vaisseaux et devient la cible.
+    /// </summary>
+    public void SwitchVessel(int step)
+    {
+        var list = Controllable;
+        if (list.Count < 2)
+            return;
+        var next = list[((list.IndexOf(Vessel) + step) % list.Count + list.Count) % list.Count];
+        if (next == Vessel)
+            return;
+
+        var previous = Vessel;
+        previous.Throttle = 0.0;
+        previous.UserControl = DVec3.Zero;
+        Others.Remove(next);
+        Debris.Remove(next);
+        next.IsDebris = false;
+        Others.Add(previous);
+
+        Vessel = next;
+        Vessel.Ground = GroundFor(Vessel.RefBody);
+        Target = previous;
+        Maneuvers.Nodes.Clear();
+        Transfers.Clear();
+        WarpTarget = null;
+        System.WarpIndex = 0;
+        if (Apollo is not null)
+            Apollo.Engaged = false;
+        Log($"Aux commandes : {Vessel.Name}");
+    }
+
     /// <summary>Désamarre tous les ports amarrés du vaisseau actif.</summary>
     public void UndockActive()
     {

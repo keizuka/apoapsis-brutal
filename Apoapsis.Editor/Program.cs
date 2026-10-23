@@ -217,6 +217,10 @@ public static class Program
         if (Edge(window, Glfw.Constants.GLFW_KEY_SPACE))
             game.Stage();
 
+        // Tab / Maj+Tab : vaisseau suivant / précédent.
+        if (Edge(window, Glfw.Constants.GLFW_KEY_TAB))
+            game.SwitchVessel(Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) ? -1 : 1);
+
         // Train (G), freins maintenus (F), roues motrices aux flèches quand le RCS est coupé.
         if (Edge(window, Glfw.Constants.GLFW_KEY_G))
             v.GearDown = !v.GearDown;
