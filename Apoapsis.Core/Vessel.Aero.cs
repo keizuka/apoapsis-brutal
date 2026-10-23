@@ -105,6 +105,15 @@ public sealed partial class Vessel
 
             // Vent relatif (air vu depuis la pièce), décomposé selon l'axe de la pièce.
             var wind = -AirVelocityAt(arm, wWorld);
+
+            // Aile ou gouverne : portance de plaque mince à la place de la traînée générique.
+            if (p.Module<AeroSurfaceModule>() is { } surface)
+            {
+                var lift = SurfaceForce(surface, q, wind, k);
+                force += lift;
+                torque += arm.Cross(lift);
+                continue;
+            }
             var along = wind.Dot(axis);
             var va = axis * along;
             var vn = wind - va;
@@ -136,6 +145,89 @@ public sealed partial class Vessel
 
         DragForce = force.Length();
         return (force, Attitude.RotateInverse(torque));
+    }
+
+    /// <summary>
+    /// Force d'une surface portante (plaque mince) : normale à la surface braquée,
+    /// coefficient linéaire 2π·0,85·sin α jusqu'au décrochage (≈ 15°), puis plaque
+    /// plane ; frottement le long du vent. <paramref name="k"/> = ½ρ·facteur de Mach.
+    /// </summary>
+    private static DVec3 SurfaceForce(AeroSurfaceModule surface, DQuat q, DVec3 wind, double k)
+    {
+        var speed = wind.Length();
+        if (speed < 0.5)
+            return DVec3.Zero;
+
+        // Normale : Z de la pièce, tournée du braquage autour de l'envergure (X).
+        var n = (q * DQuat.FromAxisAngle(DVec3.UnitX, surface.Deflection)).Rotate(DVec3.UnitZ);
+        var sinA = Math.Clamp(wind.Dot(n) / speed, -1.0, 1.0);
+        var alpha = Math.Asin(sinA);
+        var linear = 2.0 * Math.PI * 0.85 * sinA;
+        var plate = 2.0 * sinA * Math.Abs(sinA) + 0.6 * sinA;
+        var t = Math.Clamp((Math.Abs(alpha) - 0.22) / 0.13, 0.0, 1.0);
+        t = t * t * (3.0 - 2.0 * t);
+        var cn = linear + (plate - linear) * t;
+
+        var qs = k * speed * speed * surface.Area;
+        return n * (qs * cn) + wind / speed * (qs * 0.012);
+    }
+
+    /// <summary>
+    /// Gouvernes : braquage vers la commande, pondéré par l'efficacité de chaque
+    /// gouverne sur chaque axe (signe et part du couple qu'un braquage positif
+    /// produit autour de cet axe, d'après sa place par rapport au centre de masse).
+    /// </summary>
+    private void UpdateControlSurfaces(double h)
+    {
+        var wWorld = Attitude.Rotate(AngularVelocity);
+        foreach (var p in Parts)
+        {
+            if (p.Module<AeroSurfaceModule>() is not { IsControl: true } surface)
+                continue;
+
+            var gain = ControlGain(p, surface, wWorld);
+            var want = Math.Clamp(Control.X * Math.Clamp(gain.X * 2.0, -1.0, 1.0)
+                                + Control.Y * Math.Clamp(gain.Y * 2.0, -1.0, 1.0)
+                                + Control.Z * Math.Clamp(gain.Z * 2.0, -1.0, 1.0), -1.0, 1.0) * surface.MaxDeflection;
+            var rate = 150.0 * Math.PI / 180.0 * h;
+            surface.Deflection += Math.Clamp(want - surface.Deflection, -rate, rate);
+        }
+    }
+
+    /// <summary>Efficacité d'une gouverne sur les axes du vaisseau (tangage X, roulis Y, lacet Z), dans −1..1.</summary>
+    private DVec3 ControlGain(Part p, AeroSurfaceModule surface, DVec3 wWorld)
+    {
+        var q = Attitude * p.Rotation;
+        var n = q.Rotate(DVec3.UnitZ);
+        var s = q.Rotate(DVec3.UnitX);
+        var arm = Attitude.Rotate(p.Position - CenterOfMassLocal);
+        var lever = Math.Max(arm.Length(), 0.5);
+
+        // Écoulement vu par la surface ; à l'arrêt, on suppose un vol nez en avant.
+        var u = AirVelocityAt(arm, wWorld) * -1.0;
+        u = u.Length() > 2.0 ? u.Normalized() : -Nose;
+        var g = u.Dot(s.Cross(n));
+        var t = Attitude.RotateInverse(arm.Cross(n) * (g / lever));
+        return new DVec3(Math.Clamp(t.X, -1.0, 1.0), Math.Clamp(t.Y, -1.0, 1.0), Math.Clamp(t.Z, -1.0, 1.0));
+    }
+
+    /// <summary>Couple que les gouvernes peuvent fournir (N·m, par axe local) à la pression dynamique courante.</summary>
+    private DVec3 AeroControlAuthority()
+    {
+        if (DynamicPressure <= 0.0)
+            return DVec3.Zero;
+        var wWorld = Attitude.Rotate(AngularVelocity);
+        var total = DVec3.Zero;
+        foreach (var p in Parts)
+        {
+            if (p.Module<AeroSurfaceModule>() is not { IsControl: true } surface)
+                continue;
+            var lever = Math.Max((p.Position - CenterOfMassLocal).Length(), 0.5);
+            var gain = ControlGain(p, surface, wWorld);
+            var full = DynamicPressure * surface.Area * 3.5 * surface.MaxDeflection * lever;
+            total += new DVec3(Math.Abs(gain.X), Math.Abs(gain.Y), Math.Abs(gain.Z)) * full;
+        }
+        return total;
     }
 
     /// <summary>

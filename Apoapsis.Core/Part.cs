@@ -442,3 +442,26 @@ public sealed class WheelModule : PartModule
 
     public override PartModule Clone() => (WheelModule)MemberwiseClone();
 }
+
+/// <summary>
+/// Surface portante (aile, aileron, gouverne ; port de aero_surface_module.gd).
+/// Repère de la pièce radiale : X = envergure, Y = corde (le long du vaisseau),
+/// portance selon Z. Avec <see cref="MaxDeflection"/>, c'est une gouverne : elle
+/// pivote autour de son envergure, et son rôle (profondeur, aileron, direction)
+/// se déduit de sa place par rapport au centre de masse, comme dans KSP.
+/// </summary>
+public sealed class AeroSurfaceModule : PartModule
+{
+    public override string Type => "aero_surface";
+
+    public double Chord = 2.0;
+    public double Span = 1.0;
+    public double MaxDeflection; // rad
+    public double Deflection;    // rad, braquage courant
+
+    public double Area => Chord * Span;
+
+    public bool IsControl => MaxDeflection > 0.0;
+
+    public override PartModule Clone() => (AeroSurfaceModule)MemberwiseClone();
+}

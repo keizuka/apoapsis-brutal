@@ -26,6 +26,8 @@ public static class VesselMesh
         foreach (var part in vessel.Parts)
         {
             var q = vessel.Attitude * part.Rotation;
+            if (part.Module<AeroSurfaceModule>() is { IsControl: true } control)
+                q *= DQuat.FromAxisAngle(DVec3.UnitX, control.Deflection); // gouverne braquée
             var center = origin + vessel.Attitude.Rotate(part.Position - com);
             var color = PartColor(part);
 

@@ -8,7 +8,7 @@ namespace Apoapsis.Tests;
 /// Contact avec le sol : posé en douceur, écrasement, basculement, accélération
 /// du temps au sol, et atterrissage sur le vrai relief lunaire (terrain voxel).
 /// </summary>
-public class GroundTests
+public class GroundTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private static CelestialBody Moon() => new()
     {
@@ -223,5 +223,38 @@ public class GroundTests
         Assert.Equal(0, v.GroundedWheels);
         Assert.True(v.ContactCount > 0, "sans train, la coque doit toucher");
         Assert.All(v.Wheels, w => Assert.Equal(0.0, w.Extension, 3));
+    }
+
+    [Fact]
+    public void Plane_Takes_Off_From_A_Runway()
+    {
+        var earth = new SolarSystem().GetBody("earth")!;
+        var v = PlaneOnGround(earth);
+        v.CurrentStage = v.MaxStage + 1;
+        v.ActivateNextStage();
+        Run(v, 2.0);
+        Assert.Equal(3, v.GroundedWheels);
+
+        v.Throttle = 1.0;
+        var liftoff = double.NaN;
+        var maxHeight = 0.0;
+        for (var t = 0.0; t < 90.0 && !v.Crashed; t += 1.0 / 50.0)
+        {
+            var air = v.AirSpeed;
+            // Rotation à 75 m/s, puis maintien d'une assiette de +10° (pilote simple).
+            var pitch = Math.Asin(Math.Clamp(v.Nose.Dot(v.Position.Normalized()), -1.0, 1.0)) * 180.0 / Math.PI;
+            var stick = air > 75.0 ? Math.Clamp((10.0 - pitch) * 0.08 - v.AngularVelocity.X * 2.0, -1.0, 1.0) : 0.0;
+            v.UserControl = new DVec3(stick, 0.0, 0.0);
+            v.StepPhysics(1.0 / 50.0);
+            var height = v.Position.Length() - earth.Radius;
+            maxHeight = Math.Max(maxHeight, height);
+            if (double.IsNaN(liftoff) && v.GroundedWheels == 0 && v.ContactCount == 0 && air > 50.0)
+                liftoff = t;
+        }
+
+        output.WriteLine($"décollage à t={liftoff:0.0} s, hauteur max {maxHeight:0} m, vitesse {v.AirSpeed:0} m/s, écrasé {v.Crashed}");
+        Assert.False(double.IsNaN(liftoff), "l'avion n'a jamais quitté le sol");
+        Assert.False(v.Crashed);
+        Assert.True(maxHeight > 100.0, $"monté à {maxHeight:0} m seulement");
     }
 }

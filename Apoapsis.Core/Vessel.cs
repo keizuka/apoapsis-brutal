@@ -488,6 +488,7 @@ public sealed partial class Vessel
 
         UpdateSas(h);
 
+        UpdateControlSurfaces(h);
         var throttle = Math.Clamp(Throttle, 0.0, 1.0);
         var thrust = 0.0;
         var wheels = ReactionWheelTorque();
@@ -761,7 +762,7 @@ public sealed partial class Vessel
             var g = e.CurrentThrust * Math.Sin(e.Gimbal) * lever;
             t += new DVec3(g, 0.0, g);
         }
-        return t;
+        return t + AeroControlAuthority();
     }
 
     /// <summary>Couple des roues de réaction et postes de commande (N·m, par axe).</summary>

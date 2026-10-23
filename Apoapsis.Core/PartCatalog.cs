@@ -200,6 +200,15 @@ public sealed class PartCatalog
                     Crossfeed = Bool(m, "crossfeed", false),
                 };
             }
+            case "aero_surface":
+            {
+                return new AeroSurfaceModule
+                {
+                    Chord = Num(m, "chord", 2.0),
+                    Span = Num(m, "span", 1.0),
+                    MaxDeflection = Num(m, "control", 0.0) * Math.PI / 180.0,
+                };
+            }
             case "wheel":
             {
                 return new WheelModule
