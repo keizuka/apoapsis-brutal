@@ -153,7 +153,8 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `C` | vue cockpit (IVA) / poursuite |
 | `V` | recale la caméra |
 | `M` | carte orbitale |
-| `B` | atelier (VAB) |
+| `B` | atelier (VAB / hangar) |
+| `Échap` | menu principal (pause) ; depuis le menu, reprend le vol |
 | `Tab` / `Maj+Tab` | vaisseau suivant / précédent (stations, modules séparés) |
 | `G` | train d'atterrissage sorti / rentré |
 | `F` (maintenu) | freins des roues |
@@ -209,13 +210,59 @@ est « POSÉ » et le warp le fait tourner avec la planète au lieu de le mettre
 une orbite qui passerait sous terre. Sur rails, une trajectoire qui traverse le
 relief se termine aussi en écrasement.
 
+## Menu principal
+
+Au lancement (sans variable de mise au point), la Terre défile vue de l'orbite
+haute et le menu propose : reprendre le vol, charger la sauvegarde rapide,
+assembler une fusée (VAB), construire un avion (hangar), vol rapide (un plan du
+catalogue et un départ), options (volume, MFD), quitter. `Échap` y revient en
+pause à tout moment.
+
+## VAB et hangar
+
+`VabEditor` (interface) et `CraftEditor` (logique, testée) : le vaisseau se monte
+en 3D dans son bâtiment — le VAB (hall de 110 m, plateforme, passerelles) pour
+les fusées, debout ; le hangar pour les avions, à l'horizontale. Une pièce prise
+dans le catalogue suit le curseur et s'accroche au point d'attache vert le plus
+proche (haut et bas de chaque pièce en pile, face extérieure d'une pièce
+radiale) ; une pièce radiale (aileron, aile, train, booster sur découpleur
+radial) se pose sur la surface visée, en symétrie 1, 2, 3, 4, 6 ou 8 autour de
+l'axe du parent (`X`). Cliquer une pièce posée la reprend avec tout ce qui y est
+accroché (et ses copies symétriques) ; `Suppr` la jette. Le bilan (masse, Δv
+vide/mer, TWR, étages) suit chaque changement ; l'étagement est automatique.
+Les plans s'enregistrent au format 2 du jeu Godot (`editor: "hangar"` pour un
+avion), en culture invariante.
+
 ## Départ depuis le sol
 
-L'atelier propose, à côté de « Lancer », le départ : orbite basse (200 km) ou
-un site réel (sites du jeu Godot : Kourou, Cap Canaveral, Baïkonour… et la mer
-de la Tranquillité, le cratère Jezero). Le vaisseau est posé debout sur un pas
-de tir aplani (45 m) à la latitude / longitude du site ; plein gaz (`Z`) et SAS
-(`T`) suffisent pour décoller droit.
+Le départ se choisit au VAB ou dans le vol rapide : orbite basse (200 km) ou un
+site réel (Kourou, Cap Canaveral, Baïkonour… et la mer de la Tranquillité, le
+cratère Jezero). Chaque site a un **complexe de lancement** (`LaunchComplex`) :
+dalle de béton de 80 m, carneau, tour ombilicale en treillis avec ses bras,
+paratonnerres, mâts de projecteurs, blockhaus. Sur Terre s'y ajoute une **piste**
+de 2,6 km × 45 m à 3 km du pas de tir, du côté le plus plat et le plus sec :
+marquages, numéros 09/27, bandes de seuil, balisage lumineux (bords, seuils
+verts, extrémités rouges, rampe d'approche, PAPI), aire de stationnement,
+hangar, tour de contrôle et manche à air. Le sol y est aplani en zones
+permanentes, avec un « tablier » de 30 cm pour les collisions. La nuit, les
+feux grossissent avec la distance pour rester visibles, les obstacles
+clignotent et les projecteurs éclairent le lanceur. Une fusée part debout sur la
+dalle ; un avion (plan du hangar) part en bout de piste, nez à l'est, sur ses
+roues.
+
+## Modèles des pièces
+
+`PartModel` construit une fois par type de pièce un modèle détaillé : tuyères
+en cloche (intérieur sombre, lèvre) et grappes de moteurs (« grappe de 5 »),
+chambres, turbopompes et conduites, anneaux de jonction et cerclages des
+réservoirs, segments et jupe des propulseurs à poudre, ogives en loi de
+puissance, capsules à hublots, tunnel et blocs RCS, ports d'amarrage à pétales,
+ailes trapézoïdales à profil NACA, réacteurs avec soufflante et cône
+d'échappement, pieds, conteneurs de parachute, panneaux solaires. La finition
+(peinture à jointures, métal, mat, verre, émissif) est codée dans l'alpha des
+sommets ; une lumière de ciel (couleur de l'atmosphère, selon l'heure) éclaire
+les faces à l'ombre. Les modèles sont figés en tableaux float et recopiés avec
+une matrice par pièce (≈ 0,3 ms par frame pour un lanceur).
 
 ## Atmosphère
 
@@ -323,6 +370,8 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_STATION=150` | station Héliade à 150 m devant, ciblée (rendez-vous) |
 | `APOAPSIS_SON=0` | coupe le son |
 | `APOAPSIS_COCKPIT=1` | démarre en vue intérieure (cockpit IVA) |
-| `APOAPSIS_VUE=carte` | démarre sur la carte |
+| `APOAPSIS_VUE=carte` | démarre sur la carte (`menu` : force le menu ; `atelier` / `hangar` : l'éditeur) |
+| `APOAPSIS_CAMERA=60,40,-10` | caméra poursuite au départ : distance (m), lacet et tangage (degrés) |
+| `APOAPSIS_PROFIL=1` | temps moyens par image (scène, interface, rendu, physique) dans la console |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

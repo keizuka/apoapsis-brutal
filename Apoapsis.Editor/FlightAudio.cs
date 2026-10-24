@@ -50,6 +50,20 @@ public sealed class FlightAudio : IDisposable
         }
     }
 
+    private double _volume = 1.0;
+
+    /// <summary>Volume général (0..1), appliqué à l'auditeur.</summary>
+    public double Volume
+    {
+        get => _volume;
+        set
+        {
+            _volume = Math.Clamp(value, 0.0, 1.0);
+            if (_loops.Length > 0)
+                Al.Listener.Gain = (float)_volume;
+        }
+    }
+
     public void Update(Apoapsis.Game.Game game, bool cockpit, double dt)
     {
         if (_loops.Length == 0)

@@ -9,6 +9,7 @@ public enum ViewMode
     Flight,
     Map,
     Vab,
+    Menu,
 }
 
 /// <summary>
@@ -723,7 +724,7 @@ public sealed partial class Game
         // — Vaisseau actif (point en vue carte) —
         var vrel = (VesselPosition() - camPos) * km;
         scene.Vx = (float)vrel.X; scene.Vy = (float)vrel.Y; scene.Vz = (float)vrel.Z;
-        scene.VesselRadius = 0.002f;
+        scene.VesselRadius = View == ViewMode.Menu ? 0f : 0.002f;
 
         // Lumière du ciel : couleur de l'atmosphère, selon la densité de l'air et la hauteur du Soleil.
         var skyUp = Vessel.Position.Normalized();

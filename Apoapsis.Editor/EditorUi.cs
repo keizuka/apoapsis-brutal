@@ -41,6 +41,7 @@ public static class EditorUi
                 {
                     game.Launch(Vab(game).Craft.ToCraft());
                     game.View = Apoapsis.Game.ViewMode.Flight;
+                    MenuUi.FlightStarted = true;
                 }
                 break;
         }
@@ -70,6 +71,8 @@ public static class EditorUi
             ModeButton(game, "Carte"u8, Apoapsis.Game.ViewMode.Map);
             ImGui.SameLine();
             ModeButton(game, "Atelier"u8, Apoapsis.Game.ViewMode.Vab);
+            ImGui.SameLine();
+            ModeButton(game, "Menu"u8, Apoapsis.Game.ViewMode.Menu);
 
             ImGui.SameLine();
             if (game.Apollo is not null)

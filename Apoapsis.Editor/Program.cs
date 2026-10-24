@@ -32,6 +32,15 @@ public static class Program
             mapCamera.Distance = 2.5e7;
         }
         // APOAPSIS_VUE=atelier (VAB) ou hangar (le Faucon) : démarre dans l'éditeur.
+        // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
+        string[] debugStart = ["APOAPSIS_SITE", "APOAPSIS_VAISSEAU", "APOAPSIS_DEPART", "APOAPSIS_COCKPIT", "APOAPSIS_VUE",
+            "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE"];
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "menu"
+            || debugStart.All(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v))))
+            game.View = ViewMode.Menu;
+        else
+            MenuUi.FlightStarted = true;
+
         var editorView = Environment.GetEnvironmentVariable("APOAPSIS_VUE");
         if (editorView is "atelier" or "hangar")
         {
@@ -94,7 +103,7 @@ public static class Program
             else if (game.View == ViewMode.Flight)
                 flightCamera.Update(renderer.Window);
 
-            game.Paused = game.View == ViewMode.Vab;
+            game.Paused = game.View is ViewMode.Vab or ViewMode.Menu;
             var tUpdate = Stopwatch.GetTimestamp();
             game.Update(dt);
             _updateMs = (Stopwatch.GetTimestamp() - tUpdate) * 1000.0 / Stopwatch.Frequency;
@@ -103,7 +112,11 @@ public static class Program
             var refAbs = game.System.AbsolutePosition(game.Vessel.RefBody, ut);
 
             DVec3 camPos, forward, up;
-            if (game.View == ViewMode.Map)
+            if (game.View == ViewMode.Menu)
+            {
+                MenuUi.Camera(game, Stopwatch.GetElapsedTime(started).TotalSeconds, out camPos, out forward, out up);
+            }
+            else if (game.View == ViewMode.Map)
             {
                 mapCamera.GetBasis(game.Vessel.RelativePosition(ut), out var camRel, out forward, out up);
                 camPos = refAbs + camRel;
@@ -163,7 +176,10 @@ public static class Program
             else
                 renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle, inCockpit));
             var t1 = Stopwatch.GetTimestamp();
-            EditorUi.Build(renderer, game, mapCamera, flightCamera);
+            if (game.View == ViewMode.Menu)
+                MenuUi.Build(game, renderer, audio);
+            else
+                EditorUi.Build(renderer, game, mapCamera, flightCamera);
 
             // Cockpit : la planche se dessine dans le contexte ImGui de la toile, avec
             // pour souris le curseur projeté sur la planche 3D.
@@ -321,6 +337,21 @@ public static class Program
 
         if (Edge(window, Glfw.Constants.GLFW_KEY_F1))
             EditorUi.ToggleDebug();
+
+        // Échap : menu principal (pause) ; depuis le menu, retour au vol en cours. Au VAB, Échap lâche la pièce.
+        if (Edge(window, Glfw.Constants.GLFW_KEY_ESCAPE) && !io.WantCaptureKeyboard)
+        {
+            if (game.View is ViewMode.Flight or ViewMode.Map)
+                game.View = ViewMode.Menu;
+            else if (game.View == ViewMode.Menu && MenuUi.FlightStarted)
+                game.View = ViewMode.Flight;
+        }
+        if (game.View == ViewMode.Menu)
+        {
+            game.Vessel.UserControl = DVec3.Zero;
+            game.Vessel.Translate = DVec3.Zero;
+            return;
+        }
 
         if (Edge(window, Glfw.Constants.GLFW_KEY_F2))
             MfdUi.Toggle();

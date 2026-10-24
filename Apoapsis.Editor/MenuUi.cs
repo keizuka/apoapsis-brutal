@@ -1,0 +1,241 @@
+using Apoapsis.Core;
+using Apoapsis.Game;
+using Apoapsis.Render;
+using Brutal.ImGuiApi;
+using Brutal.Numerics;
+
+namespace Apoapsis.Editor;
+
+/// <summary>
+/// Menu principal (au lancement et sur Échap) : la Terre vue de l'orbite défile en
+/// fond ; à gauche le titre et les choix — reprendre le vol, charger la sauvegarde
+/// rapide, assembler une fusée (VAB) ou un avion (hangar), vol rapide (un plan, un
+/// site, et c'est parti), options, quitter.
+/// </summary>
+public static class MenuUi
+{
+    private enum Page { Main, QuickFlight, Options }
+
+    private static Page _page = Page.Main;
+    private static string _craftId = "aurore";
+
+    /// <summary>Un vol est en cours (lancé ou chargé) : « Reprendre » est proposé.</summary>
+    public static bool FlightStarted;
+
+    private static readonly ImColor8 Accent = new(110, 170, 255, 255);
+
+    public static void Build(Apoapsis.Game.Game game, Renderer renderer, FlightAudio audio)
+    {
+        var display = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowPos(new float2(0f, 0f), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(display, ImGuiCond.Always);
+        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings
+                                       | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoMove;
+        if (!ImGui.Begin("##menu"u8, flags))
+        {
+            ImGui.End();
+            return;
+        }
+
+        var dl = ImGui.GetWindowDrawList();
+        var panel = Math.Clamp(display.X * 0.34f, 340f, 560f);
+
+        // Voile sombre à gauche, en dégradé horizontal, pour la lisibilité.
+        var dark = new ImColor8(4, 8, 16, 215);
+        var clear = new ImColor8(4, 8, 16, 0);
+        dl.AddRectFilled(new float2(0f, 0f), new float2(panel * 0.55f, display.Y), dark);
+        dl.AddRectFilledMultiColor(new float2(panel * 0.55f, 0f), new float2(panel * 1.25f, display.Y), dark, clear, clear, dark);
+
+        // Titre.
+        var left = 56f;
+        var top = display.Y * 0.14f;
+        dl.AddText(ImGui.GetFont(), 76f, new float2(left, top), new ImColor8(240, 244, 250, 255), "APOAPSIS");
+        dl.AddLine(new float2(left, top + 92f), new float2(left + 300f, top + 92f), Accent, 2f);
+        dl.AddText(ImGui.GetFont(), 20f, new float2(left, top + 104f), new ImColor8(170, 185, 205, 255),
+            "Le vrai système solaire, de la rampe à la Lune");
+
+        ImGui.SetCursorPos(new float2(left, top + 160f));
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 6f);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new float2(10f, 12f));
+        ImGui.BeginGroup();
+        switch (_page)
+        {
+            case Page.Main:
+                MainPage(game, renderer, left);
+                break;
+            case Page.QuickFlight:
+                QuickFlightPage(game, left);
+                break;
+            case Page.Options:
+                OptionsPage(audio, left);
+                break;
+        }
+        ImGui.EndGroup();
+        ImGui.PopStyleVar(2);
+
+        dl.AddText(new float2(left, display.Y - 34f), new ImColor8(120, 130, 145, 255),
+            "Apoapsis (BRUTAL)  -  Échap : menu   B : atelier   M : carte   F5/F9 : sauvegarde rapide");
+        ImGui.End();
+    }
+
+    private static bool Big(string label)
+    {
+        ImGui.SetCursorPosX(56f);
+        return ImGui.Button(label, new float2(330f, 46f));
+    }
+
+    private static void MainPage(Apoapsis.Game.Game game, Renderer renderer, float left)
+    {
+        if (FlightStarted && Big("Reprendre le vol"))
+            game.View = ViewMode.Flight;
+
+        if (File.Exists(Apoapsis.Game.Game.QuickSavePath) && Big("Charger la sauvegarde rapide"))
+        {
+            if (game.Load(Apoapsis.Game.Game.QuickSavePath))
+            {
+                FlightStarted = true;
+                game.View = ViewMode.Flight;
+            }
+        }
+
+        if (Big("Assembler une fusée (VAB)"))
+        {
+            var vab = EditorUi.Vab(game);
+            if (vab.Hangar)
+                vab.Craft.Mode = "";
+            vab.Frame();
+            game.View = ViewMode.Vab;
+        }
+
+        if (Big("Construire un avion (hangar)"))
+        {
+            var vab = EditorUi.Vab(game);
+            if (!vab.Hangar)
+            {
+                if (Craft.Catalog().FirstOrDefault(c => c.Id == "faucon").Craft is { } faucon)
+                    vab.Craft.Load(faucon);
+                vab.Craft.Mode = "hangar";
+            }
+            vab.Frame();
+            game.Site ??= LaunchSite.Find("kourou");
+            game.View = ViewMode.Vab;
+        }
+
+        if (Big("Vol rapide"))
+            _page = Page.QuickFlight;
+        if (Big("Options"))
+            _page = Page.Options;
+        if (Big("Quitter"))
+            renderer.RequestClose();
+    }
+
+    private static void QuickFlightPage(Apoapsis.Game.Game game, float left)
+    {
+        ImGui.SetCursorPosX(left);
+        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "VOL RAPIDE"u8);
+
+        ImGui.SetCursorPosX(left);
+        ImGui.Text("Vaisseau"u8);
+        ImGui.SetCursorPosX(left);
+        if (ImGui.BeginListBox("##vaisseaux"u8, new float2(330f, 230f)))
+        {
+            foreach (var (id, craft, source) in Craft.Catalog())
+            {
+                var tag = craft.Editor == "hangar" ? "  [avion]" : "";
+                if (ImGui.Selectable($"{craft.Name}{tag}{(source != "fourni" ? "  *" : "")}##{id}", _craftId == id))
+                    _craftId = id;
+                if (ImGui.IsItemHovered() && craft.Description.Length > 0)
+                    ImGui.SetTooltip(craft.Description);
+            }
+            ImGui.EndListBox();
+        }
+
+        ImGui.SetCursorPosX(left);
+        ImGui.Text("Départ"u8);
+        ImGui.SetCursorPosX(left);
+        ImGui.SetNextItemWidth(330f);
+        var current = game.Site?.Name ?? "Orbite basse (200 km)";
+        if (ImGui.BeginCombo("##depart"u8, current))
+        {
+            if (ImGui.Selectable("Orbite basse (200 km)"u8, game.Site is null))
+                game.Site = null;
+            foreach (var site in LaunchSite.All)
+                if (ImGui.Selectable(site.Name, game.Site == site))
+                    game.Site = site;
+            ImGui.EndCombo();
+        }
+
+        var plane = Craft.Catalog().FirstOrDefault(c => c.Id == _craftId).Craft?.Editor == "hangar";
+        if (plane && game.Site is null)
+        {
+            ImGui.SetCursorPosX(left);
+            ImGui.TextDisabled("Un avion part d'une piste : Kourou par défaut."u8);
+        }
+
+        if (Big(plane ? "Rouler jusqu'à la piste" : "Lancer"))
+        {
+            if (plane)
+                game.Site ??= LaunchSite.Find("kourou");
+            if (game.Launch(_craftId))
+            {
+                FlightStarted = true;
+                game.View = ViewMode.Flight;
+                _page = Page.Main;
+            }
+        }
+        if (Big("Retour"))
+            _page = Page.Main;
+    }
+
+    private static void OptionsPage(FlightAudio audio, float left)
+    {
+        ImGui.SetCursorPosX(left);
+        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "OPTIONS"u8);
+
+        ImGui.SetCursorPosX(left);
+        var volume = (float)audio.Volume;
+        ImGui.SetNextItemWidth(330f);
+        if (ImGui.SliderFloat("Volume"u8, ref volume, 0f, 1f, "%.2f"u8))
+            audio.Volume = volume;
+
+        ImGui.SetCursorPosX(left);
+        var mfd = MfdUi.Open;
+        if (ImGui.Checkbox("Écrans multifonctions (F2)"u8, ref mfd))
+            MfdUi.Open = mfd;
+
+        ImGui.SetCursorPosX(left);
+        ImGui.TextDisabled("Commandes : W/S tangage, A/D lacet, Q/E roulis,"u8);
+        ImGui.SetCursorPosX(left);
+        ImGui.TextDisabled("Maj/Ctrl gaz, Espace étage, T SAS, R RCS, G train,"u8);
+        ImGui.SetCursorPosX(left);
+        ImGui.TextDisabled("C cockpit, M carte, , et . accéléré."u8);
+
+        if (Big("Retour"))
+            _page = Page.Main;
+    }
+
+    /// <summary>
+    /// Caméra du fond : en orbite haute côté jour, la Terre en bas à droite avec son
+    /// limbe et son atmosphère, qui tourne lentement.
+    /// </summary>
+    public static void Camera(Apoapsis.Game.Game game, double time, out DVec3 position, out DVec3 forward, out DVec3 up)
+    {
+        var earth = game.System.GetBody("earth")!;
+        var sun = game.System.GetBody("sun")!;
+        var ut = game.System.Ut;
+        var center = game.System.AbsolutePosition(earth, ut);
+        var toSun = (game.System.AbsolutePosition(sun, ut) - center).Normalized();
+
+        // Côté jour, un peu vers le terminateur, en dérive lente.
+        var flat = new DVec3(toSun.X, 0.0, toSun.Z).Normalized();
+        var yaw = DQuat.FromAxisAngle(DVec3.UnitY, -0.9 + 0.12 * Math.Sin(time * 0.02) + time * 0.004);
+        var dir = (yaw.Rotate(flat) + DVec3.UnitY * 0.22).Normalized();
+        position = center + dir * (earth.Radius * 1.55);
+
+        var tangent = DVec3.UnitY.Cross(dir).Normalized();
+        var look = center + DVec3.UnitY * (earth.Radius * 0.62) + tangent * (earth.Radius * 0.55);
+        forward = (look - position).Normalized();
+        var right = forward.Cross(DVec3.UnitY).Normalized();
+        up = right.Cross(forward);
+    }
+}
