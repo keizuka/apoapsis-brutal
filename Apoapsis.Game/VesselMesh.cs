@@ -213,8 +213,7 @@ public static class VesselMesh
     /// </summary>
     private static void AddPlasma(Vessel vessel, DVec3 origin, SceneView scene)
     {
-        var flux = vessel.Parts.Count == 0 ? 0.0 : vessel.Parts.Max(p => p.HeatFlux / Math.Max(p.SideArea() + p.FrontalArea(false), 1.0));
-        var intensity = Math.Clamp((flux - 2e4) / 3e5, 0.0, 1.0); // W/m² : sensible au-delà de ~20 kW/m²
+        var intensity = vessel.PlasmaIntensity;
         if (intensity <= 0.0 || vessel.RelativeWind.LengthSquared() < 1.0)
             return;
 

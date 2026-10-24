@@ -110,8 +110,8 @@ public sealed class CommNetwork
         // Les relais des autres joueurs servent à tout le monde (réseau partagé en coop).
         foreach (var v in new[] { game.Vessel }.Concat(game.Others).Concat(game.Remote))
         {
-            if (v.IsDebris || v.Crashed || !Electric.Powered(v))
-                continue; // sans courant, l'antenne se tait
+            if (v.IsDebris || v.Crashed || !Electric.Powered(v) || v.RadioBlackout)
+                continue; // sans courant, l'antenne se tait ; dans le plasma de rentrée, elle n'émet plus
             var power = Power(v, relayOnly: false);
             if (power <= 0.0)
                 continue;

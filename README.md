@@ -372,6 +372,11 @@ derrière les vrais hublots du modèle NASA.
 de 6 kg d'azote) sort à côté du poste habité. Au sol il marche (flèches, 1,4 m/s) et
 saute (Page↑) ; `H` près d'un vaisseau habité le fait remonter à bord.
 
+**Rentrée** : dans la gaine de plasma (flux thermique fort), la radio est coupée
+(« Signal coupé : plasma de rentrée ») : une sonde n'obéit plus jusqu'à la sortie du
+plasma. Au-delà de Mach 2, une capsule à bouclier émoussé porte (finesse 0,3) du côté
+de son axe Z : en roulant, on dirige sa dérive latérale ou on allonge/raccourcit la rentrée.
+
 **Contrats** (`F7`) : une suite de jalons du premier saut à Mars (Kármán, orbite,
 vol habité, amarrage, géostationnaire, Lune : survol, orbite, alunissage, retour ;
 sortie extravéhiculaire, colonie, Mars), chacun proposé quand le précédent est rempli,

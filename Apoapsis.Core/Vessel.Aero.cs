@@ -37,6 +37,29 @@ public sealed partial class Vessel
     /// <summary>Force de traînée totale (N).</summary>
     public double DragForce { get; private set; }
 
+    /// <summary>Finesse d'une capsule à bouclier émoussé en rentrée hypersonique.</summary>
+    public const double CapsuleLiftToDrag = 0.3;
+
+    /// <summary>
+    /// Intensité du plasma de rentrée (0–1), d'après le flux thermique surfacique de la
+    /// pièce la plus exposée : sensible au-delà de ~20 kW/m². Au-delà de
+    /// <see cref="BlackoutPlasma"/>, la gaine ionisée coupe les liaisons radio.
+    /// </summary>
+    public double PlasmaIntensity
+    {
+        get
+        {
+            var flux = 0.0;
+            foreach (var p in Parts)
+                flux = Math.Max(flux, p.HeatFlux / Math.Max(p.SideArea() + p.FrontalArea(false), 1.0));
+            return Math.Clamp((flux - 2e4) / 3e5, 0.0, 1.0);
+        }
+    }
+
+    public const double BlackoutPlasma = 0.3;
+
+    public bool RadioBlackout => PlasmaIntensity > BlackoutPlasma;
+
     /// <summary>Vent relatif (air vu depuis le vaisseau, repère inertiel), pour orienter les voiles.</summary>
     public DVec3 RelativeWind { get; private set; }
 
@@ -144,6 +167,17 @@ public sealed partial class Vessel
                 var center = arm + axis * p.BluntOffset;
                 var windAtCenter = -AirVelocityAt(center, wWorld);
                 var fBlunt = windAtCenter * (windAtCenter.Length() * k * cd * area);
+                // Centre de masse décalé (Apollo, Soyouz) : la capsule vole inclinée et
+                // porte (finesse ≈ 0,3) du côté de son axe Z ; on la dirige en roulis.
+                // Au-delà de Mach 2 seulement : sous parachutes elle redescend droit.
+                if (Mach > 2.0)
+                {
+                    var liftAxis = q.Rotate(DVec3.UnitZ);
+                    var w = windAtCenter.Normalized();
+                    var dir = liftAxis - w * liftAxis.Dot(w);
+                    if (dir.LengthSquared() > 1e-6)
+                        force += dir.Normalized() * (fBlunt.Length() * CapsuleLiftToDrag * Math.Clamp((Mach - 2.0) / 3.0, 0.0, 1.0));
+                }
                 force += fBlunt + fN;
                 torque += center.Cross(fBlunt) + arm.Cross(fN);
                 continue;

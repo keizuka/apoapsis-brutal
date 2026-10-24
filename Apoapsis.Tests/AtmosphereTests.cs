@@ -113,6 +113,40 @@ public class AtmosphereTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Reentry_Blacks_Out_The_Radio_And_Lift_Steers_By_Roll()
+    {
+        var earth = System.GetBody("earth")!;
+        var up = DVec3.UnitX;
+        var east = DVec3.UnitZ;
+        var dir = (east * Math.Cos(-0.026) + up * Math.Sin(-0.026)).Normalized();
+
+        // Deux capsules identiques, l'une roulée de 180° : la portance les écarte.
+        (DVec3 Position, bool Blackout, bool StartsClear) Fly(double roll)
+        {
+            var v = Load("mistral_retour", earth);
+            v.Position = up * (earth.Radius + 75_000.0);
+            v.Velocity = dir * 7_600.0;
+            v.Attitude = DQuat.FromAxisAngle(-dir, roll) * DQuat.FromTo(DVec3.UnitY, -dir);
+            var startsClear = !v.RadioBlackout;
+            var blackout = false;
+            for (var t = 0.0; t < 200.0 && !v.Crashed; t += 1.0 / 30.0)
+            {
+                v.StepPhysics(1.0 / 30.0);
+                blackout |= v.RadioBlackout;
+            }
+            return (v.Position, blackout, startsClear);
+        }
+
+        var a = Fly(0.0);
+        var b = Fly(Math.PI);
+        var spread = (a.Position - b.Position).Length();
+        output.WriteLine($"écart entre les deux trajectoires : {spread / 1000:0.0} km");
+        Assert.True(a.StartsClear);
+        Assert.True(a.Blackout, "la gaine de plasma devrait couper la radio");
+        Assert.True(spread > 5_000.0, $"la portance devrait écarter les trajectoires ({spread:0} m)");
+    }
+
+    [Fact]
     public void Unprotected_Rocket_Burns_Up_On_Reentry()
     {
         var earth = System.GetBody("earth")!;

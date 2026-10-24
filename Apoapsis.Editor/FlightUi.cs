@@ -124,6 +124,8 @@ public static class FlightUi
             var link = game.Network.ConnectionOf(v);
             if (game.IsPassenger)
                 ImGui.TextColored(new float4(0.5f, 0.85f, 1f, 1f), $"Passager    {v.Owner} pilote (Tab : changer de vaisseau)");
+            else if (v.RadioBlackout)
+                ImGui.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée");
             else if (link.Connected)
             {
                 var s = (float)link.Strength;
