@@ -327,6 +327,15 @@ portes de soute), le réservoir externe et les propulseurs d'appoint ont les leu
 les autres pièces de l'orbiteur gardent leur physique (ailes, gouvernes, dérive,
 OMS) sans être dessinées. Sans `data/models`, tout reste procédural.
 
+Une **Saturn V** jouable vient du modèle NASA découpé par tranches de hauteur
+(`"clip"`) : S-IC, S-II, S-IVB (avec la case à équipements et l'adaptateur), module
+de service, module de commande (bouclier, parachutes) et tour de sauvetage, avec
+leurs masses, ergols, poussées et Isp réels et une flamme par moteur (`"nozzles"`).
+Les décalques sur fond uni (drapeaux, inscriptions) laissent voir la couleur du
+matériau. À **Cap Canaveral**, le vrai VAB, une table de lancement mobile et un
+transporteur sont posés à 5 km à l'ouest-sud-ouest du pas de tir 39A ; la station
+MILA de Merritt Island relaie le signal.
+
 Le **poste de pilotage de la navette** (`style: "navette"`) est à part : cabine de
 2,7 m, quatre hublots avant et deux latéraux sous l'auvent, hublots de plafond et
 arrière (sur la soute), tableau avant MEDS à six écrans (deux écrans de vol

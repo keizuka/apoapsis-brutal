@@ -37,6 +37,7 @@ public sealed class CommNetwork
         new("Madrid", "earth", 40.4314, -4.2481, 2.5e11),
         new("Canberra", "earth", -35.4014, 148.9817, 2.5e11),
         new("Kourou", "earth", 5.2514, -52.8047, 1e11),
+        new("Merritt Island (MILA)", "earth", 28.508, -80.693, 1e11),
     ];
 
     private sealed class Node

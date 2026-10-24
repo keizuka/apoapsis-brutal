@@ -31,6 +31,14 @@ public sealed class LaunchComplex
     private readonly List<Light> _padLights = [];
     private readonly List<Light> _runwayLights = [];
 
+    /// <summary>Bâtiment ou engin modélisé (glTF NASA) posé sur une zone aplanie : fichier, échelle, lacet.</summary>
+    private sealed record Showpiece(string File, double Scale, double YawDeg, DVec3 Direction, double Level, DVec3 Lift)
+    {
+        public PartModel? Model;
+    }
+
+    private readonly List<Showpiece> _showpieces = [];
+
     public LaunchSite Site { get; }
     public CelestialBody Body { get; }
 
@@ -50,6 +58,15 @@ public sealed class LaunchComplex
         PadDirection = site.BodyDirection();
         PadLevel = field.FlattenZone(PadDirection, DVec3.Zero, 0.0, PadRadius, PadSlab);
         BuildPad();
+
+        // Cap Canaveral : le vrai bâtiment d'assemblage (VAB), une table de lancement mobile
+        // et un transporteur, à 5 km à l'ouest-sud-ouest du pas de tir 39A (modèles NASA).
+        if (site.Id == "canaveral")
+        {
+            AddShowpiece(field, "vab.glb", 11.7, 90.0, east: -4600.0, south: 2400.0, radius: 260.0, lift: 2.9);
+            AddShowpiece(field, "mobile_launcher.glb", 48.0, 0.0, east: -4380.0, south: 2160.0, radius: 90.0, lift: 0.0);
+            AddShowpiece(field, "crawler.glb", 4.5, 0.0, east: -4380.0, south: 2040.0, radius: 40.0, lift: 0.2);
+        }
 
         if (field.HasSea)
         {
@@ -83,6 +100,18 @@ public sealed class LaunchComplex
             RunwayLevel = field.FlattenZone(runway, RunwayAxis, RunwayZoneHalfLength, RunwayZoneRadius, RunwayHalfWidth + 8.0);
             BuildRunway();
         }
+    }
+
+    private void AddShowpiece(TerrainField field, string file, double scale, double yawDeg, double east, double south, double radius, double lift)
+    {
+        if (Models.ModelLibrary.PathOf(file) is null)
+            return; // modèles NASA absents : rien à montrer
+        var up = PadDirection;
+        var e = DVec3.UnitY.Cross(up).Normalized();
+        var s = e.Cross(up);
+        var dir = (up * field.Radius + e * east + s * south).Normalized();
+        var level = field.FlattenZone(dir, DVec3.Zero, 0.0, radius, 0.0);
+        _showpieces.Add(new Showpiece(file, scale, yawDeg, dir, level, new DVec3(0.0, lift * scale, 0.0)));
     }
 
     // ------------------------------------------------------------------ pas de tir
@@ -304,6 +333,19 @@ public sealed class LaunchComplex
         AppendSite(scene, frame, bodyAbs, camPos, PadDirection, PadLevel, null, _padModel, _padLights, night, time);
         if (RunwayDirection is { } runway)
             AppendSite(scene, frame, bodyAbs, camPos, runway, RunwayLevel, RunwayAxis, _runwayModel, _runwayLights, night, time);
+
+        foreach (var piece in _showpieces)
+        {
+            var (origin, q) = Place(frame, bodyAbs, piece.Direction, piece.Level, null);
+            var rel = origin - camPos;
+            if (rel.Length() > 60e3)
+                continue;
+            if (piece.Model is null && Models.ModelLibrary.File(piece.File) is { } source)
+                piece.Model = Models.ModelLibrary.Place(source.Mesh, piece.Scale,
+                    DQuat.FromAxisAngle(DVec3.UnitY, piece.YawDeg * Math.PI / 180.0), piece.Lift);
+            if (piece.Model is { } model)
+                VesselMesh.AddModel(scene, model, rel, q);
+        }
     }
 
     /// <summary>Position et base (est/axe, verticale, sud) d'une installation dans le repère racine.</summary>
