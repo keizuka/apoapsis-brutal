@@ -28,22 +28,22 @@ public sealed class Missions
 
     public static readonly Contract[] All =
     [
-        new("saut", "Premier saut", "Dépasser 10 km d'altitude.", 5_000, (_, v) => v.RefBody.Id == "earth" && Altitude(v) > 10e3),
-        new("karman", "Ligne de Kármán", "Franchir 100 km : l'espace.", 15_000, (_, v) => v.RefBody.Id == "earth" && Altitude(v) > 100e3, "saut"),
-        new("orbite", "Mise en orbite", "Orbite terrestre au périapse de plus de 140 km.", 40_000, (_, v) => Orbiting(v, "earth", 140e3), "karman"),
-        new("orbite_habitee", "Vol orbital habité", "Un équipage en orbite terrestre.", 60_000, (_, v) => v.IsCrewed && Orbiting(v, "earth", 140e3), "orbite"),
-        new("amarrage", "Rendez-vous et amarrage", "Amarrer deux vaisseaux.", 50_000, (_, v) => v.Ports.Any(p => p.DockedTo is not null), "orbite"),
-        new("geo", "Orbite géostationnaire", "Périapse et apoapse à 35 786 km (± 500 km).", 80_000,
+        new("saut", "Premier saut", "Dépasser 10 km d'altitude.", 40_000, (_, v) => v.RefBody.Id == "earth" && Altitude(v) > 10e3),
+        new("karman", "Ligne de Kármán", "Franchir 100 km : l'espace.", 120_000, (_, v) => v.RefBody.Id == "earth" && Altitude(v) > 100e3, "saut"),
+        new("orbite", "Mise en orbite", "Orbite terrestre au périapse de plus de 140 km.", 320_000, (_, v) => Orbiting(v, "earth", 140e3), "karman"),
+        new("orbite_habitee", "Vol orbital habité", "Un équipage en orbite terrestre.", 480_000, (_, v) => v.IsCrewed && Orbiting(v, "earth", 140e3), "orbite"),
+        new("amarrage", "Rendez-vous et amarrage", "Amarrer deux vaisseaux.", 400_000, (_, v) => v.Ports.Any(p => p.DockedTo is not null), "orbite"),
+        new("geo", "Orbite géostationnaire", "Périapse et apoapse à 35 786 km (± 500 km).", 640_000,
             (_, v) => Orbiting(v, "earth", 35_286e3) && v.OsculatingOrbit.Apoapsis() - v.RefBody.Radius < 36_286e3, "orbite"),
-        new("lune_survol", "Vers la Lune", "Entrer dans la sphère d'influence de la Lune.", 100_000, (_, v) => v.RefBody.Id == "moon", "orbite"),
-        new("lune_orbite", "Orbite lunaire", "Se placer en orbite autour de la Lune (périapse > 15 km).", 120_000, (_, v) => Orbiting(v, "moon", 15e3), "lune_survol"),
-        new("lune_sol", "Alunissage", "Se poser sur la Lune.", 200_000, (_, v) => v.RefBody.Id == "moon" && v.Landed && !v.Crashed, "lune_survol"),
-        new("lune_retour", "Retour de la Lune", "Un équipage allé sur la Lune revient se poser sur Terre.", 300_000,
+        new("lune_survol", "Vers la Lune", "Entrer dans la sphère d'influence de la Lune.", 800_000, (_, v) => v.RefBody.Id == "moon", "orbite"),
+        new("lune_orbite", "Orbite lunaire", "Se placer en orbite autour de la Lune (périapse > 15 km).", 960_000, (_, v) => Orbiting(v, "moon", 15e3), "lune_survol"),
+        new("lune_sol", "Alunissage", "Se poser sur la Lune.", 1_600_000, (_, v) => v.RefBody.Id == "moon" && v.Landed && !v.Crashed, "lune_survol"),
+        new("lune_retour", "Retour de la Lune", "Un équipage allé sur la Lune revient se poser sur Terre.", 2_400_000,
             (g, v) => v.IsCrewed && v.RefBody.Id == "earth" && v.Landed && !v.Crashed && g.Missions.CrewedVisits.Contains("moon"), "lune_sol"),
-        new("eva", "Sortie extravéhiculaire", "Sortir un astronaute du vaisseau.", 40_000, (_, v) => v.Parts.Any(p => p.Id == "astronaute"), "orbite_habitee"),
-        new("colonie", "Première colonie", "Fonder une colonie.", 250_000, (g, _) => g.Colonies.Any(), "lune_sol"),
-        new("mars_survol", "Vers Mars", "Entrer dans la sphère d'influence de Mars.", 400_000, (_, v) => v.RefBody.Id == "mars", "lune_orbite"),
-        new("mars_sol", "Se poser sur Mars", "Se poser sur Mars sans casse.", 800_000, (_, v) => v.RefBody.Id == "mars" && v.Landed && !v.Crashed, "mars_survol"),
+        new("eva", "Sortie extravéhiculaire", "Sortir un astronaute du vaisseau.", 320_000, (_, v) => v.Parts.Any(p => p.Id == "astronaute"), "orbite_habitee"),
+        new("colonie", "Première colonie", "Fonder une colonie.", 2_000_000, (g, _) => g.Colonies.Any(), "lune_sol"),
+        new("mars_survol", "Vers Mars", "Entrer dans la sphère d'influence de Mars.", 3_200_000, (_, v) => v.RefBody.Id == "mars", "lune_orbite"),
+        new("mars_sol", "Se poser sur Mars", "Se poser sur Mars sans casse.", 6_400_000, (_, v) => v.RefBody.Id == "mars" && v.Landed && !v.Crashed, "mars_survol"),
     ];
 
     public bool Available(Contract c) => !Done.Contains(c.Id) && (c.Requires is null || Done.Contains(c.Requires));

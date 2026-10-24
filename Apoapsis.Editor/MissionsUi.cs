@@ -21,6 +21,24 @@ public static class MissionsUi
             return;
         }
         ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Crédits : {missions.Funds:N0}   ({missions.Done.Count} / {Missions.All.Length} contrats)");
+        if (game.Career)
+        {
+            if (game.CanRecover)
+            {
+                if (ImGui.Button($"Récupérer {game.Vessel.Name} (+{game.RecoveryValue(game.Vessel):N0} cr.)"))
+                {
+                    var before = game.Vessel;
+                    game.Recover();
+                    if (game.Vessel == before)
+                    {
+                        MenuUi.FlightStarted = false;
+                        game.View = ViewMode.Menu;
+                    }
+                }
+            }
+            else
+                ImGui.TextDisabled("Récupération : vaisseau posé sur Terre."u8);
+        }
         ImGui.Separator();
         ImGui.Text("Proposés"u8);
         foreach (var c in missions.Offered)

@@ -57,6 +57,7 @@ public sealed partial class Game
             {
                 ["done"] = new JsonArray([.. Missions.Done.Select(d => (JsonNode)d)]),
                 ["funds"] = Missions.Funds,
+                ["career"] = Career,
                 ["visits"] = new JsonArray([.. Missions.CrewedVisits.Select(d => (JsonNode)d)]),
             },
             ["target"] = Target is null ? -1 : all.IndexOf(Target),
@@ -113,6 +114,7 @@ public sealed partial class Game
             foreach (var b in (o["scanned"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
                 ScannedBodies.Add(b);
             Missions = new Missions { Funds = (double?)o["missions"]?["funds"] ?? 0.0 };
+            Career = (bool?)o["missions"]?["career"] ?? false;
             foreach (var d in (o["missions"]?["done"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
                 Missions.Done.Add(d);
             foreach (var d in (o["missions"]?["visits"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())

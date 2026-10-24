@@ -103,6 +103,16 @@ public static class MenuUi
             }
         }
 
+        if (!game.Career && Big("Nouvelle carrière"))
+        {
+            game.StartCareer();
+            var vab = EditorUi.Vab(game);
+            vab.Craft.Mode = "";
+            vab.Frame();
+            game.Site ??= LaunchSite.Find("canaveral");
+            game.View = ViewMode.Vab;
+        }
+
         if (Big("Assembler une fusée (VAB)"))
         {
             var vab = EditorUi.Vab(game);

@@ -262,7 +262,9 @@ public sealed class VabEditor
             foreach (var part in parts)
             {
                 var held = Craft.Held?.PartId == part.Id;
-                if (ImGui.Selectable($"{part.Name}##{part.Id}", held))
+                if (!_game.Unlocked(part))
+                    ImGui.TextDisabled($"  {part.Name} (verrouillée)");
+                else if (ImGui.Selectable(_game.Career ? $"{part.Name}   {PartCost.Of(part):N0} cr.##{part.Id}" : $"{part.Name}##{part.Id}", held))
                     Craft.Grab(part.Id);
                 if (ImGui.IsItemHovered())
                     ImGui.SetTooltip(Tooltip(part));
@@ -273,7 +275,9 @@ public sealed class VabEditor
 
     private static string Tooltip(Part p)
     {
-        var lines = new List<string> { p.Name, p.Description, "" };
+        var lines = new List<string> { p.Name, p.Description, "", $"Prix {PartCost.Of(p):N0} crédits" };
+        if (PartCost.UnlockedBy(p) is { } unlock)
+            lines.Add($"Carrière : débloquée par « {Apoapsis.Game.Missions.All.FirstOrDefault(c => c.Id == unlock)?.Title} »");
         lines.Add(p.Shape is "box" or "wing"
             ? $"{p.SizeX:0.##} x {p.SizeY:0.##} x {p.SizeZ:0.##} m, {p.DryMass / 1000.0:0.###} t"
             : $"Hauteur {p.Height:0.##} m, diamètre {p.Radius * 2.0:0.##} m, {p.DryMass / 1000.0:0.###} t");
@@ -394,6 +398,12 @@ public sealed class VabEditor
         UpdateStats();
         ImGui.Text($"{_stats.Count} pièces   {_stats.Mass / 1000.0:0.0} t   hauteur {_stats.Height:0.0} m");
         ImGui.Text($"Delta-v {_stats.DvVac / 1000.0:0.00} km/s (vide), {_stats.DvAsl / 1000.0:0.00} km/s (mer)");
+        if (_game.Career)
+        {
+            var cost = _game.CostOf(Craft.ToCraft());
+            ImGui.TextColored(cost <= _game.Missions.Funds ? new float4(1f, 0.85f, 0.4f, 1f) : new float4(1f, 0.45f, 0.35f, 1f),
+                $"Prix {cost:N0} cr.   (crédits : {_game.Missions.Funds:N0})");
+        }
         var twrColor = _stats.Twr >= 1.15 || Hangar ? new float4(0.6f, 1f, 0.6f, 1f) : new float4(1f, 0.45f, 0.35f, 1f);
         ImGui.TextColored(twrColor, $"TWR au décollage {_stats.Twr:0.00}");
 

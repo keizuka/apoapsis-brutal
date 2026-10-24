@@ -379,6 +379,13 @@ derrière les vrais hublots du modèle NASA.
 
 ## Modèles des pièces
 
+**Mode carrière** (menu → Nouvelle carrière, 100 000 crédits) : chaque pièce a un
+prix (`"cost"` dans son JSON, sinon calculé : masse sèche, poussée, ergols, places,
+équipements) et un palier qui la débloque (contrats « Premier saut », « Ligne de
+Kármán », « Mise en orbite », « Vers la Lune ») ; le VAB affiche le prix du vaisseau et
+grise les pièces verrouillées, le lancement se paie, et un vaisseau posé sur Terre se
+**récupère** à 80 % de son prix (F7). Hors carrière, tout reste libre et gratuit.
+
 **Sortie extravéhiculaire** (`H`) : un astronaute (modèle NASA, 220 kg, jetpack RCS
 de 6 kg d'azote) sort à côté du poste habité. Au sol il marche (flèches, 1,4 m/s) et
 saute (Page↑) ; `H` près d'un vaisseau habité le fait remonter à bord.

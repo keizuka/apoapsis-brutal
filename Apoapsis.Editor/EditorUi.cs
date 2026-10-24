@@ -50,8 +50,10 @@ public static class EditorUi
                     }
                     else
                     {
-                        game.Launch(Vab(game).Craft.ToCraft());
-                        game.View = Apoapsis.Game.ViewMode.Flight;
+                        if (game.Launch(Vab(game).Craft.ToCraft()))
+                            game.View = Apoapsis.Game.ViewMode.Flight;
+                        else
+                            Vab(game).Status = game.FlightLog.Count > 0 ? game.FlightLog[^1].Text : "";
                     }
                     MenuUi.FlightStarted = true;
                 }

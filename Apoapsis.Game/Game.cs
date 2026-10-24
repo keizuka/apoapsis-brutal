@@ -500,13 +500,21 @@ public sealed partial class Game
         var entry = Craft.Catalog().FirstOrDefault(c => c.Id == craftId);
         if (entry.Craft is null)
             return false;
-        Launch(entry.Craft);
-        return true;
+        return Launch(entry.Craft);
     }
 
     /// <summary>Place un plan en orbite basse circulaire, nez prograde, SAS actif.</summary>
-    public void Launch(Craft craft)
+    public bool Launch(Craft craft)
     {
+        // Carrière : pièces débloquées et crédits suffisants, puis on paie.
+        if (CareerRefusal(craft) is { Length: > 0 } refusal)
+        {
+            Log(refusal);
+            return false;
+        }
+        if (Career)
+            Missions.Funds -= CostOf(craft);
+
         var earth = (Site is { } chosen ? System.GetBody(chosen.BodyId) : null) ?? LaunchBody ?? System.GetBody("earth")!;
         var vessel = Vessel.FromCraft(craft, Catalog)
             ?? throw new InvalidOperationException("plan de vaisseau vide");
@@ -586,6 +594,7 @@ public sealed partial class Game
         Debris.Clear();
         System.WarpIndex = 0;
         Paused = false;
+        return true;
     }
 
     /// <summary>

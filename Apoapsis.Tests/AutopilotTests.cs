@@ -35,6 +35,6 @@ public class AutopilotTests(ITestOutputHelper output)
         // Contrats remplis en chemin.
         Assert.Contains("karman", game.Missions.Done);
         Assert.Contains("orbite", game.Missions.Done);
-        Assert.True(game.Missions.Funds >= 60_000);
+        Assert.True(game.Missions.Funds >= 480_000);
     }
 }

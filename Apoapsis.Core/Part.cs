@@ -45,6 +45,9 @@ public sealed class Part
     public double Sweep;
 
     /// <summary>Modèle glTF (data/models) qui remplace le dessin procédural : fichier, échelle, axes, décalage.</summary>
+    /// <summary>Prix imposé (crédits) ; 0 = calculé par <see cref="PartCost"/>.</summary>
+    public double Cost;
+
     public string ModelFile = "";
     public double ModelScale = 1.0;
     public DQuat ModelAxes = DQuat.Identity;
