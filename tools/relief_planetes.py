@@ -72,21 +72,19 @@ def blend(lat, lon):
     strips = struct.unpack_from("<Q", tags[273][2])[0]
     scale = struct.unpack("<3d", get_range(BLEND, struct.unpack_from("<Q", tags[33550][2])[0], 24))
     tie = struct.unpack("<6d", get_range(BLEND, struct.unpack_from("<Q", tags[33922][2])[0], 48))
-    # Repère en mètres (équirectangulaire) : degrés = mètres / (rayon · π/180).
-    radius = 3396190.0
-    m_per_deg = radius * 3.141592653589793 / 180.0
-    left_lon = tie[3] / m_per_deg
-    top_lat = tie[4] / m_per_deg
-    per_deg = m_per_deg / scale[0]
-    print(f"[relief] Mars : {width}x{height}, {scale[0]:.1f} m/px, origine {top_lat:.2f}°N {left_lon:.2f}°E")
+    # Repère géographique (degrés) : origine au coin nord-ouest, pas en °/px.
+    left_lon, top_lat = tie[3], tie[4]
+    per_deg = 1.0 / scale[0]
+    print(f"[relief] Mars : {width}x{height}, {scale[0] * 59274.6:.0f} m/px, origine {top_lat:.2f}°N {left_lon:.2f}°E")
 
     def read(r0, r1, c0, c1):
         offsets = struct.unpack(f"<{r1 - r0}Q", get_range(BLEND, strips + r0 * 8, (r1 - r0) * 8))
-        out = []
-        for o in offsets:
-            vals = struct.unpack(f"<{c1 - c0}h", get_range(BLEND, o + c0 * 2, (c1 - c0) * 2))
-            out.append([float(v) for v in vals])
-        return out
+        row = width * 2
+        if all(o - offsets[0] == i * row for i, o in enumerate(offsets)):
+            # Bandes contiguës : une seule requête.
+            data = get_range(BLEND, offsets[0], (r1 - r0) * row)
+            return [[float(v) for v in struct.unpack_from(f"<{c1 - c0}h", data, i * row + c0 * 2)] for i in range(r1 - r0)]
+        return [[float(v) for v in struct.unpack(f"<{c1 - c0}h", get_range(BLEND, o + c0 * 2, (c1 - c0) * 2))] for o in offsets]
 
     return window(read, per_deg, top_lat, per_deg, left_lon, lat, lon)
 

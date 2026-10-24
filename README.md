@@ -187,7 +187,10 @@ d'altitude Terrarium (AWS Open Data / Tilezen : SRTM, NED, GMTED…) à ~35 m su
 autour de chaque site terrestre et écrit `data/earth/local/<site>.f32` ; `LocalRelief`
 les fond dans ETOPO5 (fondu sur le dernier cinquième du bord) en éteignant presque tout
 le bruit fractal : la côte de Canaveral, ses lagunes et ses îles barrières au lieu
-d'un archipel.
+d'un archipel. Sur la **Lune** et **Mars**, `tools/relief_planetes.py`
+lit par plages d'octets le DEM LOLA à 512 px/° (~60 m, PDS) autour de la Mer de la
+Tranquillité et la mosaïque HRSC/MOLA à 200 m (USGS) autour de Jezero : quelques
+dizaines de Mo lus au lieu de fichiers de 2 et 11 Go.
 
 `VoxelTerrain` pose un octree sur le corps, dans son repère tournant : un nœud se
 subdivise quand la caméra est à moins de 2 fois sa taille, jusqu'à des cellules
