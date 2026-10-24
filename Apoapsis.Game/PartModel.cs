@@ -33,7 +33,7 @@ public sealed class PartModel
     /// <summary>Matériaux procéduraux de mesh.frag.</summary>
     public static class Mat
     {
-        public const uint Plain = 0, Panels = 1, Foam = 2, Orbiter = 3, Brushed = 5, Ablator = 6, Solar = 7, Nozzle = 8, Tire = 9;
+        public const uint Plain = 0, Panels = 1, Foam = 2, Orbiter = 3, Brushed = 5, Ablator = 6, Solar = 7, Nozzle = 8, Tire = 9, Smoke = 11;
 
         /// <summary>Bit posé à la recopie : face tournée vers le ventre du vaisseau (tuiles d'orbiteur).</summary>
         public const uint BellyBit = 0x100;

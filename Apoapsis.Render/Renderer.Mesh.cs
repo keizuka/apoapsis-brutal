@@ -16,6 +16,7 @@ namespace Apoapsis.Render;
 public unsafe sealed partial class Renderer
 {
     private VkPipeline _meshPipeline;
+    private VkPipeline _meshBlendPipeline; // fumée : mélange alpha, profondeur testée sans écriture
     private VkShaderModule _meshVsModule;
     private VkShaderModule _meshFsModule;
     private readonly VkBuffer[] _meshBuffers = new VkBuffer[FramesInFlight];
@@ -163,6 +164,33 @@ public unsafe sealed partial class Renderer
                 BasePipelineIndex = -1,
             },
             null);
+
+        blendAttachment.BlendEnable = true;
+        blendAttachment.SrcColorBlendFactor = VkBlendFactor.SrcAlpha;
+        blendAttachment.DstColorBlendFactor = VkBlendFactor.OneMinusSrcAlpha;
+        blendAttachment.SrcAlphaBlendFactor = VkBlendFactor.Zero;
+        blendAttachment.DstAlphaBlendFactor = VkBlendFactor.One;
+        depthState.DepthWriteEnable = false;
+        _meshBlendPipeline = _device.CreateGraphicsPipeline(
+            default,
+            new VkGraphicsPipelineCreateInfo
+            {
+                StageCount = 2,
+                Stages = stages,
+                VertexInputState = &vertexInput,
+                InputAssemblyState = &inputAssembly,
+                ViewportState = &viewportState,
+                RasterizationState = &rasterization,
+                MultisampleState = &multisample,
+                DepthStencilState = &depthState,
+                ColorBlendState = &colorBlend,
+                DynamicState = &dynamicState,
+                Layout = _sceneLayout,
+                RenderPass = _renderPass,
+                Subpass = 0,
+                BasePipelineIndex = -1,
+            },
+            null);
     }
 
     private void RecordMesh(CommandBuffer cb, int slot)
@@ -187,7 +215,15 @@ public unsafe sealed partial class Renderer
             VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
             0,
             MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
-        cb.DrawIndexed(indexCount, 1, 0, 0, 0);
+        var opaque = scene.MeshOpaqueCount;
+        if (opaque > 0)
+            cb.DrawIndexed(opaque, 1, 0, 0, 0);
+        if (indexCount > opaque)
+        {
+            // Fumée : par-dessus, mêmes constantes.
+            cb.BindPipeline(VkPipelineBindPoint.Graphics, _meshBlendPipeline);
+            cb.DrawIndexed(indexCount - opaque, 1, opaque, 0, 0);
+        }
     }
 
     // ------------------------------------------------------------------

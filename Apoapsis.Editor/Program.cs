@@ -95,6 +95,9 @@ public static class Program
         // APOAPSIS_CAPTURE=chemin.png : capture après APOAPSIS_CAPTURE_DELAY s (15 par défaut), puis quitte.
         var capturePath = Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE");
         var evaDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") is "1" or "drapeau";
+        // APOAPSIS_AUTO=orbite : pilote automatique engagé dès le départ (captures du décollage).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_AUTO") == "orbite")
+            game.Autopilot.StartAscent(200e3);
         var flagDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") == "drapeau";
         var roverDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") == "lrv";
         var captureDelay = double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE_DELAY"),

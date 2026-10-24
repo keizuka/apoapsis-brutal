@@ -466,6 +466,14 @@ lois, pas le code de Luminary. Depuis 15 km d'orbite, le LM se pose en ~13 min.
 **Rendez-vous et amarrage** avec la cible (moins de ~50 km) : approche au moteur puis
 au RCS, alignement sur le port libre le plus proche, accostage à 0,1–0,8 m/s.
 
+**Fumée et vapeur** (`Smoke`) : particules dessinées en dernier dans une passe
+transparente (mélange alpha, profondeur testée sans écriture, triées de loin en près) :
+nuage qui roule autour du pas de tir au décollage (poussière qui retombe sur un corps
+sans air), traînée de condensation dans l'atmosphère (épaisse pour la poudre), sillage
+de plasma lumineux en rentrée. **Ciel** : la Voie lactée suit le vrai plan galactique
+(pôle et centre J2000 convertis dans le repère écliptique du jeu), renflée et dorée vers
+le Sagittaire, avec ses bandes de poussière.
+
 **Ombres projetées** : avant la passe principale, une carte de profondeur de 2048²
 vue du Soleil (orthographique, centrée sur le vaisseau, élargie au pas de tir quand
 il est posé) ; `mesh.frag` la lit avec un filtrage 3 × 3. Le repère d'ombre voyage

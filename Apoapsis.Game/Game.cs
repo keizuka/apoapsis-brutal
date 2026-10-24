@@ -762,6 +762,7 @@ public sealed partial class Game
 
         UpdateColonies(delta);
         UpdateSuits(delta);
+        Smoke.Update(this, dt, rate <= 1.0 && !Paused);
         UpdateLifeSupport(delta);
         Network.Update(this, dt);
 
@@ -921,6 +922,8 @@ public sealed partial class Game
                 if ((abs - camPos).Length() < 50e3)
                     VesselMesh.Append(debris, abs, camPos, scene);
             }
+            // Fumée et vapeur : passe transparente, après tous les maillages opaques.
+            Smoke.Append(scene, System.AbsolutePosition(Vessel.RefBody, ut), camPos);
             var tTerrain = global::System.Diagnostics.Stopwatch.GetTimestamp();
             BuildTerrain(camPos, ut, scene);
             var tEnd = global::System.Diagnostics.Stopwatch.GetTimestamp();

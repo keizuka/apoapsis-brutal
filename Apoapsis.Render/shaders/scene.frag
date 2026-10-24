@@ -166,13 +166,38 @@ float hash(vec3 p)
     return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
 
+float vnoise(vec3 p)
+{
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+// Pôle nord et centre galactiques (J2000) dans le repère du jeu (écliptique, Y = nord).
+const vec3 GAL_POLE = vec3(-0.86767, 0.49715, 0.00035);
+const vec3 GAL_CENTER = vec3(-0.05488, -0.09648, 0.99382);
+
 vec3 stars(vec3 dir)
 {
     vec3 cell = floor(dir * 300.0);
     float h = hash(cell);
-    float star = smoothstep(0.9985, 1.0, h);
-    float band = exp(-abs(dir.z) * 6.0) * 0.03; // voie lactée approximative (plan z ≈ 0)
-    return vec3(star) * mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.9, 0.7), hash(cell + 7.0)) + vec3(band * 0.8, band * 0.85, band);
+
+    // Voie lactée : bande sur le plan galactique, renflée et plus brillante vers le
+    // centre (Sagittaire), grain d'étoiles et bandes de poussière sombres.
+    float sinB = dot(dir, GAL_POLE);
+    float cosL = dot(normalize(dir - GAL_POLE * sinB), GAL_CENTER);
+    float bulge = 0.5 + 0.5 * cosL;
+    float width = 0.09 + 0.12 * bulge * bulge;
+    float band = exp(-sinB * sinB / (width * width));
+    float grain = vnoise(dir * 40.0) * 0.6 + vnoise(dir * 140.0) * 0.4;
+    float dust = smoothstep(0.35, 0.75, vnoise(dir * 18.0 + 3.0)) * exp(-sinB * sinB / 0.0025);
+    float glow = band * (0.35 + 0.65 * bulge * bulge) * (0.55 + 0.45 * grain) * (1.0 - 0.75 * dust) * 0.1;
+    vec3 milky = glow * mix(vec3(0.75, 0.82, 1.0), vec3(1.0, 0.88, 0.7), bulge);
+
+    // Étoiles : plus nombreuses dans la bande.
+    float star = smoothstep(0.9985 - 0.0012 * band, 1.0, h);
+    return vec3(star) * mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.9, 0.7), hash(cell + 7.0)) + milky;
 }
 
 void main()

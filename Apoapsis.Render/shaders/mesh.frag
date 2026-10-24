@@ -63,7 +63,7 @@ layout(push_constant) uniform Scene
 
 // Matériaux (MeshVertex.Material, PartModel.Mat).
 const uint M_PLAIN = 0u, M_PANELS = 1u, M_FOAM = 2u, M_ORBITER = 3u, M_BRUSHED = 5u,
-           M_ABLATOR = 6u, M_SOLAR = 7u, M_NOZZLE = 8u, M_TIRE = 9u, M_CANOPY = 10u;
+           M_ABLATOR = 6u, M_SOLAR = 7u, M_NOZZLE = 8u, M_TIRE = 9u, M_CANOPY = 10u, M_SMOKE = 11u;
 
 const float PI = 3.14159265;
 
@@ -106,6 +106,33 @@ vec2 unwrap(vec3 p)
 
 void main()
 {
+    if ((v_material & 0xFFu) == M_SMOKE)
+    {
+        // Bouffée de fumée (panneau face à la caméra) : disque doux et grumeleux,
+        // opacité dans l'alpha de la couleur ; éclairée par le Soleil et le ciel.
+        vec2 q = v_tex.xy * 2.0 - 1.0;
+        float d = length(q);
+        float lumps = noise(vec3(v_tex.xy * 5.0, v_local.x));
+        float a = v_color.a * smoothstep(1.0, 0.35, d + 0.25 * (lumps - 0.5));
+        if (a < 0.003)
+            discard;
+        if (v_local.y > 0.5)
+        {
+            // Plasma : lumineux par lui-même, plus chaud au cœur.
+            o_color = vec4(v_color.rgb * (1.2 + 0.8 * (1.0 - d)), a);
+            return;
+        }
+        vec3 sp = u_scene.bodies[0].pos_radius.xyz;
+        vec3 ts = length(sp) > 1e-6 ? normalize(sp - v_viewPos) : vec3(0.0, 1.0, 0.0);
+        // Faux volume : le côté tourné vers le Soleil plus clair.
+        float lit = (0.55 + 0.45 * dot(normalize(v_normal), ts)) * sunVisibility(v_viewPos);
+        vec3 col = v_color.rgb * (u.sky.rgb * 1.2 + vec3(0.06) + vec3(1.0, 0.97, 0.92) * lit * 0.95);
+        if (u.padLight.w > 0.0)
+            col += v_color.rgb * vec3(1.0, 0.85, 0.65) * u.padLight.w / (1.0 + pow(length(u.padLight.xyz - v_viewPos) * 1000.0, 2.0) / 6400.0);
+        o_color = vec4(col, a);
+        return;
+    }
+
     vec3 n = normalize(v_normal);
     vec3 view = normalize(-v_viewPos);
     if (dot(n, view) < -0.02)

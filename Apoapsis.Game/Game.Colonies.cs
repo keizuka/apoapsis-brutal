@@ -22,6 +22,9 @@ public sealed partial class Game
     /// <summary>Contrats du programme spatial et crédits.</summary>
     public Missions Missions { get; private set; } = new();
 
+    /// <summary>Fumée au décollage et traînées de condensation.</summary>
+    public Smoke Smoke { get; } = new();
+
     /// <summary>Pilote automatique (ascension, atterrissage).</summary>
     public Autopilot Autopilot { get; } = new();
 

@@ -244,6 +244,12 @@ public sealed class SceneView
     /// <summary>Premier indice des vitres (transparentes, dessinées en dernier avec mélange).</summary>
     public int CockpitGlassStart;
 
+    /// <summary>Premier indice des maillages transparents (fumée), dessinés en dernier avec mélange ; −1 : aucun.</summary>
+    public int MeshBlendStart = -1;
+
+    /// <summary>Indices des maillages opaques (ceux qui projettent une ombre).</summary>
+    public int MeshOpaqueCount => MeshBlendStart >= 0 ? MeshBlendStart : MeshIndexCount;
+
     /// <summary>
     /// Coin haut-gauche (coordonnées ImGui) de la fenêtre hors écran qui dessine la
     /// toile ; le renderer rejoue les commandes ImGui de cette zone dans la texture.
@@ -333,6 +339,7 @@ public sealed class SceneView
         CockpitVertexCount = 0;
         CockpitIndexCount = 0;
         CockpitGlassStart = 0;
+        MeshBlendStart = -1;
         ShadowExtent = 0f;
         ShadowFrame = default;
         CanvasOrigin = null;

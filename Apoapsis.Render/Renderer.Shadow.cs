@@ -213,7 +213,7 @@ public unsafe sealed partial class Renderer
             ClearValues = &clear,
         }, VkSubpassContents.Inline);
 
-        var indexCount = scene?.MeshIndexCount ?? 0;
+        var indexCount = scene?.MeshOpaqueCount ?? 0;
         if (scene is not null && scene.ShadowExtent > 0f && indexCount > 0)
         {
             cb.BindPipeline(VkPipelineBindPoint.Graphics, _shadowPipeline);

@@ -815,6 +815,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.DestroyPipeline(_linesPipeline, null);
         _device.DestroyPipeline(_terrainPipeline, null);
         _device.DestroyPipeline(_meshPipeline, null);
+        _device.DestroyPipeline(_meshBlendPipeline, null);
         _device.DestroyPipeline(_shadowPipeline, null);
         _device.DestroyPipeline(_cockpitPipeline, null);
         _device.DestroyPipeline(_cockpitGlassPipeline, null);
