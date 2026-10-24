@@ -209,4 +209,26 @@ public class MultiplayerTests
                 Directory.Delete(dir, recursive: true);
         }
     }
+
+    [Fact]
+    public void Players_Meet_Through_A_Relay_Without_Inbound_Connections()
+    {
+        using var relay = new Relay(port: 0);
+        var alice = new Apoapsis.Game.Game();
+        alice.Launch("aurore");
+        var bob = new Apoapsis.Game.Game();
+        bob.Launch("faucon");
+        var faucon = bob.Vessel.Id;
+
+        using var host = Multiplayer.HostViaRelay("Alice", $"127.0.0.1:{relay.Port}");
+        for (var i = 0; i < 200 && !host.Status.StartsWith("Salon ouvert"); i++)
+            Thread.Sleep(10);
+        Assert.StartsWith("Salon ouvert", host.Status);
+
+        using var client = Multiplayer.Join("Bob", $"{host.RoomCode.ToLowerInvariant()}@127.0.0.1:{relay.Port}");
+        Pump(alice, host, bob, client, 5.0, () => client.Welcomed && alice.Remote.Any(r => r.Id == faucon));
+        Assert.True(client.Welcomed);
+        Assert.Contains(alice.Remote, r => r.Id == faucon);
+        Assert.Contains(bob.Remote, r => r.Owner == "Alice");
+    }
 }

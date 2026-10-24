@@ -17,6 +17,7 @@ public static class MultiplayerUi
 
     private static readonly ImInputString PlayerName = new(32);
     private static readonly ImInputString Address = new(64);
+    private static readonly ImInputString RelayAddress = new(64);
     private static readonly ImInputString Message = new(200);
     private static int _port = Multiplayer.DefaultPort;
     private static string _error = "";
@@ -104,9 +105,28 @@ public static class MultiplayerUi
             }
         }
 
+        // Par Internet sans ouvrir de port : un relais (Apoapsis.Editor --relais sur un VPS).
         ImGui.SetCursorPosX(left);
         ImGui.SetNextItemWidth(330f);
-        if (ImGui.InputTextWithHint("##adresse"u8, "Adresse de l'hôte (IP ou IP:port)"u8, Address.Buffer, ImGuiInputTextFlags.None))
+        if (ImGui.InputTextWithHint("##relais"u8, "Relais (adresse[:port]) pour jouer par Internet"u8, RelayAddress.Buffer, ImGuiInputTextFlags.None))
+            RelayAddress.EvaluateLength();
+        ImGui.SetCursorPosX(left);
+        if (ImGui.Button("Héberger via le relais"u8, new float2(330f, 32f)) && Text(RelayAddress).Length > 0)
+        {
+            try
+            {
+                game.Session = Multiplayer.HostViaRelay(Text(PlayerName), Text(RelayAddress));
+                _error = "";
+            }
+            catch (Exception e)
+            {
+                _error = $"Relais injoignable : {e.Message}";
+            }
+        }
+
+        ImGui.SetCursorPosX(left);
+        ImGui.SetNextItemWidth(330f);
+        if (ImGui.InputTextWithHint("##adresse"u8, "IP de l'hôte, ou CODE@relais"u8, Address.Buffer, ImGuiInputTextFlags.None))
             Address.EvaluateLength();
         ImGui.SetCursorPosX(left);
         if (ImGui.Button("Rejoindre"u8, new float2(330f, 40f)))

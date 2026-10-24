@@ -33,6 +33,7 @@ public sealed class Multiplayer : IDisposable
     private readonly List<Peer> _peers = [];
     private readonly object _peersLock = new();
     private TcpListener? _listener;
+    private TcpClient? _relayControl;
     private Peer? _server;
     private volatile bool _disposed;
 
@@ -75,9 +76,87 @@ public sealed class Multiplayer : IDisposable
         return m;
     }
 
-    /// <summary>Rejoint l'hôte <paramref name="address"/> (nom ou IP, « hôte:port » accepté).</summary>
+    /// <summary>Code du salon sur le relais (hôte via relais), sinon vide.</summary>
+    public string RoomCode { get; private set; } = "";
+
+    private static (string Host, int Port) Split(string address, int port)
+    {
+        var host = address.Trim();
+        var colon = host.LastIndexOf(':');
+        if (colon > 0 && int.TryParse(host[(colon + 1)..], out var p))
+            (host, port) = (host[..colon], p);
+        return (host, port);
+    }
+
+    /// <summary>
+    /// Héberge par un relais (<see cref="Relay"/>) : aucune connexion entrante chez nous.
+    /// Les invités rejoignent avec « CODE@relais ».
+    /// </summary>
+    public static Multiplayer HostViaRelay(string name, string relayAddress)
+    {
+        var (host, port) = Split(relayAddress, Relay.DefaultPort);
+        var m = new Multiplayer(name, host: true);
+        m.RoomCode = string.Concat(Enumerable.Range(0, 6).Select(_ => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Random.Shared.Next(32)]));
+        var control = new TcpClient();
+        control.Connect(host, port);
+        control.NoDelay = true;
+        m._relayControl = control;
+        var stream = control.GetStream();
+        Relay.WriteLine(stream, $"HOTE {m.RoomCode}");
+        m.Port = port;
+        m.Status = $"Connexion au relais {host}:{port}…";
+        m.Players.Add(new PlayerInfo(name, "", ""));
+        new Thread(() =>
+        {
+            try
+            {
+                while (!m._disposed && Relay.ReadLine(stream) is { } line)
+                {
+                    if (line == "OK")
+                        m.Status = $"Salon ouvert : les invités rejoignent « {m.RoomCode}@{host}:{port} »";
+                    else if (line == "PRIS")
+                        m.Status = "Code de salon déjà pris sur ce relais : réessayer";
+                    else if (line.StartsWith("INVITE ") && int.TryParse(line[7..], out var id))
+                    {
+                        // Une connexion sortante par invité, raccordée par le relais.
+                        var guest = new TcpClient();
+                        guest.Connect(host, port);
+                        Relay.WriteLine(guest.GetStream(), $"ACCEPTE {m.RoomCode} {id}");
+                        var peer = new Peer(guest, m._inbox);
+                        lock (m._peersLock)
+                            m._peers.Add(peer);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            if (!m._disposed)
+                m.Status = "Relais perdu : plus personne ne peut rejoindre";
+        }) { IsBackground = true, Name = "apoapsis-net relais" }.Start();
+        return m;
+    }
+
+    /// <summary>
+    /// Rejoint l'hôte <paramref name="address"/> (nom ou IP, « hôte:port » accepté), ou
+    /// par un relais avec « CODE@relais[:port] ».
+    /// </summary>
     public static Multiplayer Join(string name, string address, int port = DefaultPort)
     {
+        if (address.Split('@') is [var room, var relayAddress])
+        {
+            var (relayHost, relayPort) = Split(relayAddress, Relay.DefaultPort);
+            var r = new Multiplayer(name, host: false);
+            var relayClient = new TcpClient();
+            relayClient.Connect(relayHost, relayPort);
+            Relay.WriteLine(relayClient.GetStream(), $"REJOINDRE {room.Trim().ToUpperInvariant()}");
+            r._server = new Peer(relayClient, r._inbox);
+            r._server.Send(new JsonObject { ["type"] = "hello", ["name"] = name, ["version"] = ProtocolVersion });
+            r.Port = relayPort;
+            r.HostAddress = $"{room.Trim().ToUpperInvariant()}@{relayHost}:{relayPort}";
+            r.Status = $"Connexion au salon {room} par le relais {relayHost}:{relayPort}…";
+            return r;
+        }
         var m = new Multiplayer(name, host: false);
         var host = address.Trim();
         var colon = host.LastIndexOf(':');
@@ -626,6 +705,7 @@ public sealed class Multiplayer : IDisposable
         try
         {
             _listener?.Stop();
+            _relayControl?.Close();
         }
         catch (Exception)
         {

@@ -303,7 +303,11 @@ liaisons (du rouge au vert) et les stations.
 
 Un joueur **héberge** (menu → Multijoueur → Héberger, port TCP 27450 par défaut ;
 par Internet, ouvrir ce port sur la box), les autres le **rejoignent** par son
-adresse IP. Univers partagé : chacun pilote et simule ses propres vaisseaux et les
+adresse IP. **Sans ouvrir de port** : un relais tourne sur une machine joignable
+(VPS, serveur d'un ami) avec `Apoapsis.Editor --relais [port]` (27451 par défaut,
+sans fenêtre) ; l'hôte choisit « Héberger via le relais », reçoit un code de salon
+et les invités rejoignent avec `CODE@relais[:port]`. Tout le monde se connecte en
+sortie ; le relais raccorde les connexions sans lire le jeu. Univers partagé : chacun pilote et simule ses propres vaisseaux et les
 diffuse (état du vaisseau actif 10 fois par seconde, plan complet quand ses pièces
 changent, colonies et stations chaque seconde) ; l'hôte relaie tout, tient l'heure
 de l'univers et l'**accéléré, qui suit le joueur le plus lent**. Les vaisseaux des

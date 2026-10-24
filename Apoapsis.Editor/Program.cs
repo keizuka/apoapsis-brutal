@@ -19,8 +19,17 @@ public static class Program
 
     private static readonly HashSet<int> Down = [];
 
-    public static void Main()
+    public static void Main(string[] args)
     {
+        // --relais [port] : relais multijoueur sans fenêtre (sur une machine joignable).
+        if (args is ["--relais", ..])
+        {
+            var port = args.Length > 1 && int.TryParse(args[1], out var p) ? p : Apoapsis.Game.Net.Relay.DefaultPort;
+            using var relay = new Apoapsis.Game.Net.Relay(port);
+            Console.WriteLine($"[relais] Apoapsis : relais à l'écoute sur le port {relay.Port} (Ctrl+C pour arrêter)");
+            Thread.Sleep(Timeout.Infinite);
+            return;
+        }
         using var renderer = new Renderer("Apoapsis", 1600, 900);
         var game = new Apoapsis.Game.Game();
         var mapCamera = new MapCamera();
