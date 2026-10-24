@@ -1,0 +1,288 @@
+using System.Text.Json;
+
+namespace Apoapsis.Core;
+
+/// <summary>Ressources des colonies (identifiants et libellés).</summary>
+public static class Resources
+{
+    public const string Ice = "glace", Regolith = "regolithe", Metals = "metaux", Helium3 = "helium3";
+    public const string Propellant = "ergols", Materials = "materiaux";
+
+    /// <summary>Ressources brutes extraites du sol par les foreuses.</summary>
+    public static readonly string[] Raw = [Ice, Regolith, Metals, Helium3];
+
+    /// <summary>Toutes, dans l'ordre d'affichage.</summary>
+    public static readonly string[] All = [Ice, Regolith, Metals, Helium3, Propellant, Materials];
+
+    public static string Label(string id) => id switch
+    {
+        Ice => "Glace d'eau",
+        Regolith => "Régolithe",
+        Metals => "Métaux",
+        Helium3 => "Hélium-3",
+        Propellant => "Ergols",
+        Materials => "Matériaux",
+        _ => id,
+    };
+
+    public static bool IsRaw(string id) => Array.IndexOf(Raw, id) >= 0;
+}
+
+/// <summary>
+/// Stockage : un conteneur de « brut » accepte toutes les ressources brutes dans sa
+/// capacité commune ; sinon une seule ressource (matériaux…).
+/// </summary>
+public sealed class StorageModule : PartModule
+{
+    public override string Type => "storage";
+
+    public string Kind = "brut";
+    public double Capacity = 1000.0;
+    public Dictionary<string, double> Contents = [];
+
+    public double Total => Contents.Values.Sum();
+
+    public bool Accepts(string resource) => Kind == "brut" ? Resources.IsRaw(resource) : Kind == resource;
+
+    public override double ExtraMass => Total;
+
+    public override string Status() => $"{Total / 1000.0:0.0} / {Capacity / 1000.0:0.0} t";
+
+    public override PartModule Clone()
+    {
+        var c = (StorageModule)MemberwiseClone();
+        c.Contents = new Dictionary<string, double>(Contents);
+        return c;
+    }
+}
+
+/// <summary>Foreuse : extrait le mélange brut du sol sous elle quand le vaisseau est posé.</summary>
+public sealed class DrillModule : PartModule
+{
+    public override string Type => "drill";
+
+    /// <summary>Débit total de matière remuée (kg/s) ; la part utile dépend du gisement.</summary>
+    public double Rate = 0.5;
+    public bool On = true;
+
+    /// <summary>Masse utile extraite depuis la pose (kg) et rayon du trou creusé (m).</summary>
+    public double Extracted;
+    public double HoleRadius;
+    public double Dug;
+
+    /// <summary>Débits du dernier pas (kg/s), par ressource.</summary>
+    public Dictionary<string, double> LastRates = [];
+    public string State = "";
+
+    public override string Status() => On ? State : "arrêtée";
+
+    public override PartModule Clone()
+    {
+        var c = (DrillModule)MemberwiseClone();
+        c.LastRates = [];
+        return c;
+    }
+}
+
+/// <summary>Convertisseur (raffinerie, usine) : entrées → sorties en kg/s.</summary>
+public sealed class ConverterModule : PartModule
+{
+    public override string Type => "converter";
+
+    public Dictionary<string, double> Inputs = [];
+    public Dictionary<string, double> Outputs = [];
+    public bool On = true;
+
+    /// <summary>Fraction du débit nominal tenue au dernier pas (0 : à l'arrêt, faute d'entrée ou de place).</summary>
+    public double Load;
+    public string State = "";
+
+    public override string Status() => On ? State : "arrêté";
+
+    public override PartModule Clone()
+    {
+        var c = (ConverterModule)MemberwiseClone();
+        c.Inputs = new Dictionary<string, double>(Inputs);
+        c.Outputs = new Dictionary<string, double>(Outputs);
+        return c;
+    }
+}
+
+/// <summary>Cœur de colonie : un vaisseau qui le porte peut être fondé en colonie (nom, date).</summary>
+public sealed class ColonyCoreModule : PartModule
+{
+    public override string Type => "colony_core";
+
+    public bool Founded;
+    public string ColonyName = "";
+    public double FoundedUt;
+
+    public override string Status() => Founded ? ColonyName : "non fondée";
+
+    public override PartModule Clone() => (ColonyCoreModule)MemberwiseClone();
+}
+
+/// <summary>Module sans état : chantier (construction sur place), aire de lancement, spectromètre.</summary>
+public sealed class FlagModule(string type) : PartModule
+{
+    public override string Type { get; } = type;
+
+    public override PartModule Clone() => (FlagModule)MemberwiseClone();
+}
+
+/// <summary>
+/// Économie d'un vaisseau : ses stocks (réservoirs = ergols, conteneurs = brut ou
+/// matériaux), ses foreuses et ses convertisseurs. Marche aussi loin du joueur et en
+/// accéléré (pas de 10 min au plus).
+/// </summary>
+public static class ColonyEconomy
+{
+    public const double MaxStep = 600.0;
+
+    public static double Available(Vessel v, string resource)
+    {
+        if (resource == Resources.Propellant)
+            return v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>().Sum(t => t.Amount);
+        return v.Parts.Select(p => p.Module<StorageModule>()).OfType<StorageModule>()
+            .Sum(s => s.Contents.GetValueOrDefault(resource));
+    }
+
+    public static double Space(Vessel v, string resource)
+    {
+        if (resource == Resources.Propellant)
+            return v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>().Sum(t => Math.Max(t.Capacity - t.Amount, 0.0));
+        return v.Parts.Select(p => p.Module<StorageModule>()).OfType<StorageModule>()
+            .Where(s => s.Accepts(resource)).Sum(s => Math.Max(s.Capacity - s.Total, 0.0));
+    }
+
+    /// <summary>Range jusqu'à <paramref name="amount"/> kg ; renvoie ce qui a été rangé.</summary>
+    public static double Add(Vessel v, string resource, double amount)
+    {
+        var left = amount;
+        if (resource == Resources.Propellant)
+        {
+            foreach (var t in v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>())
+            {
+                var put = Math.Min(left, Math.Max(t.Capacity - t.Amount, 0.0));
+                t.Amount += put;
+                left -= put;
+            }
+            return amount - left;
+        }
+        foreach (var s in v.Parts.Select(p => p.Module<StorageModule>()).OfType<StorageModule>().Where(s => s.Accepts(resource)))
+        {
+            var put = Math.Min(left, Math.Max(s.Capacity - s.Total, 0.0));
+            if (put <= 0.0)
+                continue;
+            s.Contents[resource] = s.Contents.GetValueOrDefault(resource) + put;
+            left -= put;
+        }
+        return amount - left;
+    }
+
+    /// <summary>Prélève jusqu'à <paramref name="amount"/> kg ; renvoie ce qui a été pris.</summary>
+    public static double Take(Vessel v, string resource, double amount)
+    {
+        var left = amount;
+        if (resource == Resources.Propellant)
+        {
+            foreach (var t in v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>())
+            {
+                var take = Math.Min(left, t.Amount);
+                t.Amount -= take;
+                left -= take;
+            }
+            return amount - left;
+        }
+        foreach (var s in v.Parts.Select(p => p.Module<StorageModule>()).OfType<StorageModule>())
+        {
+            var have = s.Contents.GetValueOrDefault(resource);
+            var take = Math.Min(left, have);
+            if (take <= 0.0)
+                continue;
+            s.Contents[resource] = have - take;
+            left -= take;
+        }
+        return amount - left;
+    }
+
+    /// <summary>
+    /// Fait tourner foreuses et convertisseurs pendant <paramref name="dt"/> s.
+    /// <paramref name="ground"/> : concentrations du sol sous le vaisseau (fraction
+    /// massique par ressource brute), null s'il n'est pas posé.
+    /// </summary>
+    public static void Step(Vessel v, double dt, IReadOnlyDictionary<string, double>? ground)
+    {
+        var drills = v.Parts.Select(p => p.Module<DrillModule>()).OfType<DrillModule>().ToList();
+        var converters = v.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>().ToList();
+        if (drills.Count == 0 && converters.Count == 0)
+            return;
+
+        var moved = false;
+        for (var done = 0.0; done < dt - 1e-9;)
+        {
+            var h = Math.Min(MaxStep, dt - done);
+            done += h;
+
+            foreach (var d in drills)
+            {
+                d.LastRates.Clear();
+                if (!d.On)
+                    continue;
+                if (ground is null)
+                {
+                    d.State = "pas au sol";
+                    continue;
+                }
+                var stored = 0.0;
+                foreach (var (resource, concentration) in ground)
+                {
+                    var put = Add(v, resource, d.Rate * concentration * h);
+                    d.LastRates[resource] = put / h;
+                    stored += put;
+                }
+                d.Extracted += stored;
+                moved |= stored > 0.0;
+                d.Dug += d.Rate * h; // matière remuée : elle creuse le trou
+                d.State = stored > 0.0 ? $"{stored / h * 3600.0:0} kg/h" : "stockage plein";
+            }
+
+            foreach (var c in converters)
+            {
+                c.Load = 0.0;
+                if (!c.On)
+                    continue;
+                var f = 1.0;
+                foreach (var (resource, rate) in c.Inputs)
+                    f = Math.Min(f, Available(v, resource) / (rate * h));
+                foreach (var (resource, rate) in c.Outputs)
+                    f = Math.Min(f, Space(v, resource) / (rate * h));
+                if (f <= 1e-6)
+                {
+                    c.State = c.Inputs.Keys.Any(r => Available(v, r) <= 1e-6) ? "en attente d'entrée" : "stockage plein";
+                    continue;
+                }
+                foreach (var (resource, rate) in c.Inputs)
+                    Take(v, resource, rate * h * f);
+                foreach (var (resource, rate) in c.Outputs)
+                    Add(v, resource, rate * h * f);
+                c.Load = f;
+                moved = true;
+                c.State = $"{f * 100.0:0} %";
+            }
+        }
+        if (moved)
+            v.Rebuild(); // les masses ont changé
+    }
+
+    /// <summary>Lecture d'une table « ressource : kg/h » du JSON, convertie en kg/s.</summary>
+    public static Dictionary<string, double> PerHour(JsonElement m, string name)
+    {
+        var table = new Dictionary<string, double>();
+        if (m.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.Object)
+            foreach (var prop in e.EnumerateObject())
+                if (prop.Value.ValueKind == JsonValueKind.Number)
+                    table[prop.Name] = prop.Value.GetDouble() / 3600.0;
+        return table;
+    }
+}

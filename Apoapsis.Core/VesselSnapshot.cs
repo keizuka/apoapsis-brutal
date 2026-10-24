@@ -26,6 +26,18 @@ public static class VesselSnapshot
                     case ParachuteModule c: modules["parachute"] = new JsonObject { ["state"] = (int)c.State, ["opening"] = c.Opening }; break;
                     case HeatshieldModule h: modules["heatshield"] = h.Ablator; break;
                     case WheelModule w: modules["wheel"] = w.Extension; break;
+                    case StorageModule st:
+                        modules["storage"] = new JsonObject(st.Contents.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value)));
+                        break;
+                    case DrillModule dr:
+                        modules["drill"] = new JsonObject { ["on"] = dr.On, ["dug"] = dr.Dug, ["hole"] = dr.HoleRadius, ["extracted"] = dr.Extracted };
+                        break;
+                    case ConverterModule cv:
+                        modules["converter"] = cv.On;
+                        break;
+                    case ColonyCoreModule cc:
+                        modules["colony"] = new JsonObject { ["founded"] = cc.Founded, ["name"] = cc.ColonyName, ["ut"] = cc.FoundedUt };
+                        break;
                     case FairingModule f:
                         var fairing = new JsonObject { ["deployed"] = f.Deployed, ["half"] = f.Half };
                         if (f.Half != 0)
@@ -150,6 +162,30 @@ public static class VesselSnapshot
                         break;
                     case WheelModule w:
                         w.Extension = (double?)modules?["wheel"] ?? w.Extension;
+                        break;
+                    case StorageModule st:
+                        if (modules?["storage"] is JsonObject contents)
+                            st.Contents = contents.Where(kv => kv.Value is not null).ToDictionary(kv => kv.Key, kv => (double)kv.Value!);
+                        break;
+                    case DrillModule dr:
+                        if (modules?["drill"] is JsonObject drill)
+                        {
+                            dr.On = (bool?)drill["on"] ?? true;
+                            dr.Dug = (double?)drill["dug"] ?? 0.0;
+                            dr.HoleRadius = (double?)drill["hole"] ?? 0.0;
+                            dr.Extracted = (double?)drill["extracted"] ?? 0.0;
+                        }
+                        break;
+                    case ConverterModule cv:
+                        cv.On = (bool?)modules?["converter"] ?? true;
+                        break;
+                    case ColonyCoreModule cc:
+                        if (modules?["colony"] is JsonObject colony)
+                        {
+                            cc.Founded = (bool?)colony["founded"] ?? false;
+                            cc.ColonyName = (string?)colony["name"] ?? "";
+                            cc.FoundedUt = (double?)colony["ut"] ?? 0.0;
+                        }
                         break;
                     case FairingModule f when f.Half == 0:
                         f.Deployed = (bool?)modules?["fairing"]?["deployed"] ?? false;

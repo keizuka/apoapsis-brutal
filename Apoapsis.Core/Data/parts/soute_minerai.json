@@ -2,7 +2,7 @@
 	"id": "soute_minerai",
 	"name": "Soute à minerai SM-2",
 	"category": "Colonie",
-	"description": "Petite soute radiale : 2 t de minerai, pour les vaisseaux miniers.",
+	"description": "Petite soute radiale : 2 t de ressources brutes, pour les vaisseaux miniers.",
 	"mass": 200,
 	"shape": "box",
 	"size": [
@@ -19,7 +19,7 @@
 	"modules": [
 		{
 			"type": "storage",
-			"resource": "minerai",
+			"resource": "brut",
 			"capacity": 2000
 		}
 	]

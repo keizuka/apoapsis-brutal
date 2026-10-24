@@ -35,6 +35,12 @@ public sealed class VabEditor
     private (double Mass, double Height, double DvVac, double DvAsl, double Twr, List<StageInfo> Stages, int Count) _stats;
     private string _status = "";
 
+    /// <summary>Message affiché sous le bouton de lancement (erreur de construction…).</summary>
+    public string Status { get => _status; set => _status = value; }
+
+    /// <summary>Colonie à chantier choisie comme départ : le vaisseau y sera construit.</summary>
+    public Vessel? BuildColony { get; private set; }
+
     public CraftEditor Craft { get; }
 
     public VabEditor(Apoapsis.Game.Game game)
@@ -396,20 +402,31 @@ public sealed class VabEditor
         }
 
         ImGui.Separator();
-        var current = _game.Site?.Name ?? (Hangar ? "Kourou (piste)" : "Orbite basse (200 km)");
+        var current = BuildColony is { } c ? $"Colonie {Apoapsis.Game.Game.ColonyName(c)}"
+            : _game.Site?.Name ?? (Hangar ? "Kourou (piste)" : "Orbite basse (200 km)");
         ImGui.SetNextItemWidth(-1f);
         if (ImGui.BeginCombo("##site"u8, current))
         {
-            if (!Hangar && ImGui.Selectable("Orbite basse (200 km)"u8, _game.Site is null))
-                _game.Site = null;
+            if (!Hangar && ImGui.Selectable("Orbite basse (200 km)"u8, _game.Site is null && BuildColony is null))
+                (_game.Site, BuildColony) = (null, null);
             foreach (var site in LaunchSite.All)
-                if (ImGui.Selectable(site.Name, _game.Site == site))
-                    _game.Site = site;
+                if (ImGui.Selectable(site.Name, _game.Site == site && BuildColony is null))
+                    (_game.Site, BuildColony) = (site, null);
+            // Colonies à chantier : construction sur place, payée en matériaux et ergols.
+            foreach (var colony in _game.Colonies.Where(x => x.Parts.Any(p => p.Module("shipyard") is not null)))
+                if (ImGui.Selectable($"Colonie {Apoapsis.Game.Game.ColonyName(colony)} ({colony.RefBody.Name})##col{colony.GetHashCode()}", BuildColony == colony))
+                    BuildColony = colony;
             ImGui.EndCombo();
         }
-        if (Craft.Root is not null && ImGui.Button(Hangar ? "Rouler jusqu'à la piste"u8 : "Lancer"u8, new float2(-1f, 36f)))
+        if (BuildColony is { } at && Craft.Root is not null)
         {
-            if (Hangar && _game.Site is null)
+            var (materials, propellant) = _game.BuildCost(Craft.ToCraft());
+            ImGui.TextDisabled($"Coût : {materials / 1000.0:0.0} t de matériaux ({ColonyEconomy.Available(at, Resources.Materials) / 1000.0:0.0} t en stock),");
+            ImGui.TextDisabled($"ergols {propellant / 1000.0:0.0} t ({ColonyEconomy.Available(at, Resources.Propellant) / 1000.0:0.0} t en stock)");
+        }
+        if (Craft.Root is not null && ImGui.Button(BuildColony is not null ? "Construire à la colonie"u8 : Hangar ? "Rouler jusqu'à la piste"u8 : "Lancer"u8, new float2(-1f, 36f)))
+        {
+            if (Hangar && _game.Site is null && BuildColony is null)
                 _game.Site = LaunchSite.Find("kourou");
             launch = true;
         }

@@ -2,7 +2,7 @@
 	"id": "foreuse_fm1",
 	"name": "Foreuse FM-1",
 	"category": "Colonie",
-	"description": "Extrait 2 t/h de minerai quand la colonie est posée (selon la richesse du sol).",
+	"description": "Extrait 2 t/h de matière du sol quand le vaisseau est posé : glace, régolithe, métaux et hélium-3 selon le gisement. Elle creuse vraiment le terrain.",
 	"mass": 900,
 	"shape": "box",
 	"size": [

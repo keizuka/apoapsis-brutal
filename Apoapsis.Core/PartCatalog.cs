@@ -292,6 +292,29 @@ public sealed class PartCatalog
                 h.Ablator = Num(m, "amount", h.Capacity);
                 return h;
             }
+            case "storage":
+            {
+                var s = new StorageModule
+                {
+                    Kind = Str(m, "resource", "brut") is "minerai" ? "brut" : Str(m, "resource", "brut"),
+                    Capacity = Num(m, "capacity", 1000.0),
+                };
+                return s;
+            }
+            case "drill":
+                return new DrillModule { Rate = Num(m, "rate", 2000.0) / 3600.0 };
+            case "converter":
+                return new ConverterModule
+                {
+                    Inputs = ColonyEconomy.PerHour(m, "inputs"),
+                    Outputs = ColonyEconomy.PerHour(m, "outputs"),
+                };
+            case "colony_core":
+                return new ColonyCoreModule();
+            case "shipyard":
+            case "launch_pad":
+            case "scanner":
+                return new FlagModule(type);
             default:
                 // cockpit, aero_surface, parachute, docking, colonie…
                 // reconnus plus tard (étape 4+) : on les ignore proprement.

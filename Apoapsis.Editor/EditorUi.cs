@@ -40,8 +40,19 @@ public static class EditorUi
                 Vab(game).BuildUi(out var launch);
                 if (launch)
                 {
-                    game.Launch(Vab(game).Craft.ToCraft());
-                    game.View = Apoapsis.Game.ViewMode.Flight;
+                    // Départ d'une colonie à chantier : construit sur place, à ses frais.
+                    if (Vab(game).BuildColony is { } colony)
+                    {
+                        var error = game.BuildAt(colony, Vab(game).Craft.ToCraft());
+                        Vab(game).Status = error;
+                        if (error.Length == 0)
+                            game.View = Apoapsis.Game.ViewMode.Flight;
+                    }
+                    else
+                    {
+                        game.Launch(Vab(game).Craft.ToCraft());
+                        game.View = Apoapsis.Game.ViewMode.Flight;
+                    }
                     MenuUi.FlightStarted = true;
                 }
                 break;
@@ -49,6 +60,8 @@ public static class EditorUi
 
         DskyUi.Build(game);
         MfdUi.Build(game);
+        if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
+            ColonyUi.Build(game);
 
         if (_showDebug)
             BuildDebugWindow(renderer, game);

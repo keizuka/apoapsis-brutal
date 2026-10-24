@@ -633,14 +633,16 @@ public sealed partial class Game
         // Débris et autres vaisseaux restent sur rails ; tombés au sol, ils y restent.
         foreach (var d in Debris.Concat(Others))
         {
-            if (d.Crashed)
-                d.PropagateLanded(delta);
+            if (d.Crashed || d.Landed)
+                d.PropagateLanded(delta); // posés (colonies) : ils tournent avec le sol
             else
             {
                 d.PropagateRails(rate <= 1.0 ? dt : delta);
                 d.CheckRailsImpact();
             }
         }
+
+        UpdateColonies(delta);
 
         if (MissionStart < 0.0 && Vessel.ActiveEngines.Any(e => e.CurrentThrust > 0.0))
             MissionStart = System.Ut;

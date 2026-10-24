@@ -50,6 +50,7 @@ public sealed partial class Game
             ["vessel"] = VesselSnapshot.ToJson(Vessel),
             ["others"] = new JsonArray([.. Others.Select(o => (JsonNode)VesselSnapshot.ToJson(o))]),
             ["debris"] = new JsonArray([.. Debris.Select(d => (JsonNode)VesselSnapshot.ToJson(d))]),
+            ["scanned"] = new JsonArray([.. ScannedBodies.Select(b => (JsonNode)b)]),
             ["target"] = Target is null ? -1 : all.IndexOf(Target),
             ["nodes"] = new JsonArray([.. Maneuvers.Nodes.Select(n => (JsonNode)new JsonObject { ["ut"] = n.Ut, ["dv"] = VesselSnapshot.Vec(n.Dv) })]),
             ["terrain"] = bodies,
@@ -98,6 +99,9 @@ public sealed partial class Game
             WarpTarget = null;
             Site = (string?)o["site"] is { } siteId ? LaunchSite.Find(siteId) : null;
             MissionStart = (double?)o["mission_start"] ?? -1.0;
+            ScannedBodies.Clear();
+            foreach (var b in (o["scanned"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
+                ScannedBodies.Add(b);
 
             Vessel = active;
             Others.Clear();

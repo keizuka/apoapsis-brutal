@@ -356,6 +356,8 @@ public static class Program
 
         if (Edge(window, Glfw.Constants.GLFW_KEY_F2))
             MfdUi.Toggle();
+        if (Edge(window, Glfw.Constants.GLFW_KEY_F3))
+            ColonyUi.Open = !ColonyUi.Open;
 
         // Sauvegarde et chargement rapides.
         if (Edge(window, Glfw.Constants.GLFW_KEY_F5))

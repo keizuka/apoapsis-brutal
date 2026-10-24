@@ -2,7 +2,7 @@
 	"id": "raffinerie_r1",
 	"name": "Raffinerie ISRU R-1",
 	"category": "Colonie",
-	"description": "Transforme le minerai en ergols : 1 000 kg/h → 800 kg/h.",
+	"description": "Électrolyse et méthanation : 1 000 kg/h de glace d'eau donnent 850 kg/h d'ergols.",
 	"mass": 3000,
 	"height": 2.5,
 	"radius": 1.0,
@@ -16,10 +16,10 @@
 		{
 			"type": "converter",
 			"inputs": {
-				"minerai": 1000
+				"glace": 1000
 			},
 			"outputs": {
-				"ergols": 800
+				"ergols": 850
 			}
 		}
 	]

@@ -1,8 +1,8 @@
 {
 	"id": "conteneur_minerai",
-	"name": "Conteneur de minerai CM-10",
+	"name": "Conteneur de minerai brut CM-10",
 	"category": "Colonie",
-	"description": "Stocke 10 t de minerai.",
+	"description": "Stocke 10 t de ressources brutes (glace, régolithe, métaux, hélium-3).",
 	"mass": 800,
 	"height": 2.5,
 	"radius": 1.0,
@@ -14,7 +14,7 @@
 	"modules": [
 		{
 			"type": "storage",
-			"resource": "minerai",
+			"resource": "brut",
 			"capacity": 10000
 		}
 	]
