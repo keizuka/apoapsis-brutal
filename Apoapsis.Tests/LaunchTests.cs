@@ -83,4 +83,27 @@ public class LaunchTests(ITestOutputHelper output)
         Assert.Same(first, game.Vessel);
         Assert.Contains(station, game.Others);
     }
+
+    [Fact]
+    public void Shuttle_Waits_On_The_Pad_Then_Lifts_Off_On_Ignition()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+        Assert.True(game.Launch("navette"));
+        var v = game.Vessel;
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.True(v.Landed, "les propulseurs à poudre ne doivent pas s'allumer tout seuls");
+        Assert.True((v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length() < 0.5);
+
+        // Allumage : SSME et propulseurs d'appoint ensemble, SAS en stabilité.
+        v.Throttle = 1.0;
+        v.SetSas(SasMode.Stability);
+        game.Stage();
+        for (var t = 0.0; t < 40.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        output.WriteLine($"après 40 s : {v.AltitudeM / 1000:0.0} km, {v.AirSpeed:0} m/s, nez·haut {v.Nose.Dot(v.Position.Normalized()):0.000}");
+        Assert.False(v.Crashed);
+        Assert.True(v.AltitudeM > 2_000.0, $"seulement {v.AltitudeM:0} m");
+        Assert.True(v.Nose.Dot(v.Position.Normalized()) > 0.9, "la navette a basculé");
+    }
 }

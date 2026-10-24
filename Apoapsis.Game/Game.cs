@@ -496,8 +496,11 @@ public sealed partial class Game
 
         // Le premier étage est déjà allumé, poussée coupée : une pression sur
         // espace allume l'étage supérieur et largue le premier (démo d'étagement).
+        // Sauf s'il porte des propulseurs à poudre (navette) : impossibles à couper,
+        // ils attendent la première pression sur espace.
         vessel.CurrentStage = vessel.MaxStage + 1;
-        if (vessel.MaxStage >= 0)
+        var firstHasSolids = vessel.Parts.Any(p => p.Stage == vessel.MaxStage && p.Module<EngineModule>() is { Solid: true });
+        if (vessel.MaxStage >= 0 && !firstHasSolids)
             vessel.ActivateNextStage();
 
         Vessel = vessel;
