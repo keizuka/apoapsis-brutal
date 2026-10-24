@@ -53,6 +53,12 @@ public sealed partial class Game
             // Multijoueur (hôte) : vaisseaux des autres joueurs, rendus à chacun quand il revient.
             ["remote"] = new JsonArray([.. Remote.Select(r => (JsonNode)VesselSnapshot.ToJson(r))]),
             ["scanned"] = new JsonArray([.. ScannedBodies.Select(b => (JsonNode)b)]),
+            ["missions"] = new JsonObject
+            {
+                ["done"] = new JsonArray([.. Missions.Done.Select(d => (JsonNode)d)]),
+                ["funds"] = Missions.Funds,
+                ["visits"] = new JsonArray([.. Missions.CrewedVisits.Select(d => (JsonNode)d)]),
+            },
             ["target"] = Target is null ? -1 : all.IndexOf(Target),
             ["nodes"] = new JsonArray([.. Maneuvers.Nodes.Select(n => (JsonNode)new JsonObject { ["ut"] = n.Ut, ["dv"] = VesselSnapshot.Vec(n.Dv) })]),
             ["terrain"] = bodies,
@@ -106,6 +112,11 @@ public sealed partial class Game
             ScannedBodies.Clear();
             foreach (var b in (o["scanned"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
                 ScannedBodies.Add(b);
+            Missions = new Missions { Funds = (double?)o["missions"]?["funds"] ?? 0.0 };
+            foreach (var d in (o["missions"]?["done"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
+                Missions.Done.Add(d);
+            foreach (var d in (o["missions"]?["visits"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
+                Missions.CrewedVisits.Add(d);
 
             Vessel = active;
             Others.Clear();

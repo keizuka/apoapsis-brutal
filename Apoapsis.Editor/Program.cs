@@ -370,6 +370,8 @@ public static class Program
             MultiplayerUi.Open = !MultiplayerUi.Open;
         if (Edge(window, Glfw.Constants.GLFW_KEY_F6))
             AutopilotUi.Open = !AutopilotUi.Open;
+        if (Edge(window, Glfw.Constants.GLFW_KEY_F7))
+            MissionsUi.Open = !MissionsUi.Open;
 
         // Sauvegarde et chargement rapides.
         // Invité : F5 garde nos vaisseaux pour cet hôte ; pas de chargement (le monde est à l'hôte).

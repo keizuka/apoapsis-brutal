@@ -19,6 +19,9 @@ public sealed partial class Game
     public static string? ColonyName(Vessel v) =>
         v.Parts.Select(p => p.Module<ColonyCoreModule>()).FirstOrDefault(c => c is { Founded: true })?.ColonyName;
 
+    /// <summary>Contrats du programme spatial et crédits.</summary>
+    public Missions Missions { get; private set; } = new();
+
     /// <summary>Pilote automatique (ascension, atterrissage).</summary>
     public Autopilot Autopilot { get; } = new();
 

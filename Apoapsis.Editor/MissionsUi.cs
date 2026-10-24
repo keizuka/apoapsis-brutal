@@ -1,0 +1,40 @@
+using Apoapsis.Game;
+using Brutal.ImGuiApi;
+using Brutal.Numerics;
+
+namespace Apoapsis.Editor;
+
+/// <summary>Fenêtre des contrats (F7) : proposés, remplis, crédits.</summary>
+public static class MissionsUi
+{
+    public static bool Open;
+
+    public static void Build(Apoapsis.Game.Game game)
+    {
+        if (!Open)
+            return;
+        var missions = game.Missions;
+        ImGui.SetNextWindowSize(new float2(440f, 420f), ImGuiCond.FirstUseEver);
+        if (!ImGui.Begin("Contrats (F7)"u8, ref Open))
+        {
+            ImGui.End();
+            return;
+        }
+        ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Crédits : {missions.Funds:N0}   ({missions.Done.Count} / {Missions.All.Length} contrats)");
+        ImGui.Separator();
+        ImGui.Text("Proposés"u8);
+        foreach (var c in missions.Offered)
+        {
+            ImGui.Bullet();
+            ImGui.TextWrapped($"{c.Title}  -  {c.Reward:N0} cr.");
+            ImGui.Indent();
+            ImGui.TextDisabled(c.Description);
+            ImGui.Unindent();
+        }
+        ImGui.Separator();
+        ImGui.Text("Remplis"u8);
+        foreach (var c in Missions.All.Where(c => missions.Done.Contains(c.Id)))
+            ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"  {c.Title}");
+        ImGui.End();
+    }
+}

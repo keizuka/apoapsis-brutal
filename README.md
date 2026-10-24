@@ -166,6 +166,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `F3` | fenêtre Colonie (gisement, stocks, machines, fondation, carte des ressources) |
 | `F4` | multijoueur : joueurs et chat |
 | `F6` | pilote automatique : mise en orbite, atterrissage |
+| `F7` | contrats et crédits |
 | `F5` / `F9` | sauvegarde / chargement rapides (`~/.local/share/apoapsis/saves/rapide.json`) |
 
 Clic droit + glisser = orbite caméra (en cockpit : tourner la tête), molette =
@@ -365,6 +366,11 @@ sièges et leurs manches, manette de poussée à gauche du commandant ; l'œil e
 derrière les vrais hublots du modèle NASA.
 
 ## Modèles des pièces
+
+**Contrats** (`F7`) : une suite de jalons du premier saut à Mars (Kármán, orbite,
+vol habité, amarrage, géostationnaire, Lune : survol, orbite, alunissage, retour ;
+sortie extravéhiculaire, colonie, Mars), chacun proposé quand le précédent est rempli,
+vérifié chaque seconde sur le vaisseau actif et payé en crédits (sauvegardés).
 
 **Gouvernes animées** : les élevons et la gouverne de direction sont découpés dans le
 modèle NASA de l'orbiteur (`model_cut` : boîte et charnière dans le repère de la gouverne ;

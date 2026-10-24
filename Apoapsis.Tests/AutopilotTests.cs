@@ -32,5 +32,9 @@ public class AutopilotTests(ITestOutputHelper output)
         Assert.False(v.Crashed);
         Assert.Equal(AutopilotMode.Off, game.Autopilot.Mode);
         Assert.True(peri > 150e3, $"périapse {peri / 1000:0} km");
+        // Contrats remplis en chemin.
+        Assert.Contains("karman", game.Missions.Done);
+        Assert.Contains("orbite", game.Missions.Done);
+        Assert.True(game.Missions.Funds >= 60_000);
     }
 }
