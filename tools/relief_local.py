@@ -99,6 +99,18 @@ def build(name, lat, lon, out_dir, cache):
         for col in range(SIZE):
             lo = lon0 + (col + 0.5) / SIZE * (lon1 - lon0)
             grid.append(height(*tile_xy(la, lo)))
+    # Pixels aberrants des tuiles (trous à -10 000 m) : remplacés par la médiane voisine.
+    fixed = 0
+    for i in range(len(grid)):
+        r, c = divmod(i, SIZE)
+        around = sorted(grid[rr * SIZE + cc] for rr in range(max(r - 1, 0), min(r + 2, SIZE))
+                        for cc in range(max(c - 1, 0), min(c + 2, SIZE)) if (rr, cc) != (r, c))
+        median = around[len(around) // 2]
+        if abs(grid[i] - median) > 300.0:
+            grid[i] = median
+            fixed += 1
+    if fixed:
+        print(f"[relief] {name} : {fixed} pixels aberrants corrigés")
     with open(os.path.join(out_dir, f"{name}.f32"), "wb") as f:
         f.write(struct.pack(f"<{len(grid)}f", *grid))
     json.dump({"lat0": lat0, "lat1": lat1, "lon0": lon0, "lon1": lon1, "width": SIZE, "height": SIZE},
