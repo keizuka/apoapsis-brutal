@@ -1,0 +1,78 @@
+{
+	"id": "saturn_s2",
+	"name": "Saturn V : deuxième étage S-II",
+	"category": "Saturn V",
+	"description": "Deuxième étage : 5 moteurs J-2 (hydrogène et oxygène liquides), 444 t d'ergols. Modèle NASA.",
+	"mass": 40600,
+	"height": 24.108,
+	"radius": 5.05,
+	"radius_top": 5.05,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"model": {
+		"file": "saturn_v.glb",
+		"scale": 8.61,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"clip": [
+			4.95,
+			7.75
+		],
+		"offset": [
+			0.077,
+			-54.673,
+			-6.406
+		]
+	},
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 444000
+		},
+		{
+			"type": "engine",
+			"thrust_vac": 5115,
+			"isp_vac": 421,
+			"isp_sl": 200,
+			"gimbal": 7
+		}
+	],
+	"nozzles": [
+		[
+			0,
+			-11.753999999999998,
+			0,
+			1.0
+		],
+		[
+			2.1,
+			-11.753999999999998,
+			2.1,
+			1.0
+		],
+		[
+			2.1,
+			-11.753999999999998,
+			-2.1,
+			1.0
+		],
+		[
+			-2.1,
+			-11.753999999999998,
+			2.1,
+			1.0
+		],
+		[
+			-2.1,
+			-11.753999999999998,
+			-2.1,
+			1.0
+		]
+	]
+}

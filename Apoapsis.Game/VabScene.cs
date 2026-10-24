@@ -183,7 +183,7 @@ public sealed class VabScene
     private static PartModel BuildVab()
     {
         var m = new PartModel();
-        const double half = 40.0, height = 110.0;
+        const double half = 40.0, height = 150.0;
         var floor = PartModel.Color(0.42, 0.42, 0.41, Finish.Matte);
         var wall = PartModel.Color(0.7, 0.71, 0.72, Finish.Paint);
         var beam = PartModel.Color(0.3, 0.32, 0.36, Finish.Metal);
@@ -207,7 +207,7 @@ public sealed class VabScene
                 m.Box(new DVec3(x, height * 0.5, z), PartModel.Axes, new DVec3(0.8, height, 0.8), beam);
                 m.Box(new DVec3(z, height * 0.5, x), PartModel.Axes, new DVec3(0.8, height, 0.8), beam);
             }
-        foreach (var y in new[] { 30.0, 55.0, 80.0 })
+        foreach (var y in new[] { 30.0, 55.0, 80.0, 105.0, 125.0 })
             foreach (var s in new[] { -1.0, 1.0 })
             {
                 m.Box(new DVec3(s * 20.0, y, 0.0), PartModel.Axes, new DVec3(3.0, 0.4, 2.0 * half - 2.0), beam);

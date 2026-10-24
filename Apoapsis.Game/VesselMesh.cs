@@ -79,9 +79,11 @@ public static class VesselMesh
                 // Dans le vide, le jet n'est plus contenu par l'air : il s'évase et s'allonge.
                 var vacuum = Math.Clamp(1.0 - vessel.PressureAtm, 0.0, 1.0);
                 var flame = MeshVertex.Rgba(1f, 0.62f + 0.2f * (float)power, 0.25f, 0f);
-                var nozzles = model.Nozzles.Count > 0
-                    ? model.Nozzles
-                    : [new PartModel.Nozzle(new DVec3(0.0, -part.Height * 0.5, 0.0), part.Radius * 0.8)];
+                var nozzles = part.Nozzles.Count > 0
+                    ? part.Nozzles.Select(n => new PartModel.Nozzle(n.Exit, n.Radius)).ToList()
+                    : model.Nozzles.Count > 0
+                        ? model.Nozzles
+                        : [new PartModel.Nozzle(new DVec3(0.0, -part.Height * 0.5, 0.0), part.Radius * 0.8)];
                 foreach (var nozzle in nozzles)
                 {
                     var scale = Math.Max(nozzle.Radius, 0.1);

@@ -104,8 +104,12 @@ void main()
 
     vec3 baseColor = v_color.rgb;
     // Modèle glTF texturé : la texture module la couleur de base du matériau.
+    // Alpha : les décalques (drapeaux, inscriptions) laissent voir la couleur du matériau.
     if (v_tex.z >= 0.0)
-        baseColor *= texture(u_models, v_tex).rgb;
+    {
+        vec4 t = texture(u_models, v_tex);
+        baseColor = mix(baseColor, baseColor * t.rgb, t.a);
+    }
     float shine = 1.0;   // module le reflet
     vec3 p = v_local;
     vec2 uv = unwrap(p);

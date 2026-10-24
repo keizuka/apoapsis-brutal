@@ -106,7 +106,7 @@ public static class Gltf
                     var indices = (int?)prim["indices"] is { } iAcc ? reader.Indices(iAcc) : Enumerable.Range(0, positions.Length / 3).ToArray();
 
                     // Matériau : couleur de base et texture.
-                    var color = (r: 0.8, g: 0.8, b: 0.8);
+                    var color = (r: 1.0, g: 1.0, b: 1.0); // valeur par défaut de glTF
                     var layer = -1;
                     if ((int?)prim["material"] is { } matIndex && json["materials"]?[matIndex] is JsonObject material)
                     {

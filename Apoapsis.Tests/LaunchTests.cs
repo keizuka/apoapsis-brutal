@@ -106,4 +106,27 @@ public class LaunchTests(ITestOutputHelper output)
         Assert.True(v.AltitudeM > 2_000.0, $"seulement {v.AltitudeM:0} m");
         Assert.True(v.Nose.Dot(v.Position.Normalized()) > 0.9, "la navette a basculé");
     }
+
+    [Fact]
+    public void Saturn_V_Climbs_And_Drops_Its_First_Stage()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+        Assert.True(game.Launch("saturn_v"));
+        var v = game.Vessel;
+        Assert.InRange(v.Mass, 2.8e6, 3.1e6);
+        v.SetSas(SasMode.Stability);
+        v.Throttle = 1.0;
+        for (var t = 0.0; t < 60.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        output.WriteLine($"Saturn V après 60 s : {v.AltitudeM / 1000:0.0} km, {v.AirSpeed:0} m/s");
+        Assert.False(v.Crashed);
+        Assert.True(v.AltitudeM > 3_000.0, $"seulement {v.AltitudeM:0} m");
+        Assert.True(v.Nose.Dot(v.Position.Normalized()) > 0.95);
+
+        // Séparation du S-IC : le S-II prend le relais.
+        var before = v.Parts.Count;
+        game.Stage();
+        Assert.True(v.Parts.Count < before);
+        Assert.Contains(v.ActiveEngines, e => e.Part.Id == "saturn_s2");
+    }
 }

@@ -1,0 +1,16 @@
+{
+	"id": "apollo_separation",
+	"name": "Séparation CSM / module de commande",
+	"category": "Saturn V",
+	"description": "Séparation du module de commande et du module de service avant la rentrée.",
+	"mass": 50,
+	"height": 0.05,
+	"radius": 1.95,
+	"hidden": true,
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 3000
+		}
+	]
+}

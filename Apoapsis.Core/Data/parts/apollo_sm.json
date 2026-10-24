@@ -1,0 +1,60 @@
+{
+	"id": "apollo_sm",
+	"name": "Module de service Apollo",
+	"category": "Saturn V",
+	"description": "Module de service : moteur SPS de 91 kN, 18 t d'ergols, blocs RCS. Modèle NASA.",
+	"mass": 6100,
+	"height": 4.305,
+	"radius": 1.95,
+	"radius_top": 1.95,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"model": {
+		"file": "saturn_v.glb",
+		"scale": 8.61,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"clip": [
+			10.95,
+			11.45
+		],
+		"offset": [
+			0.077,
+			-96.432,
+			-6.406
+		]
+	},
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 18400
+		},
+		{
+			"type": "engine",
+			"thrust_vac": 91,
+			"isp_vac": 314,
+			"isp_sl": 150,
+			"gimbal": 6
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.45,
+			"isp": 290,
+			"propellant": 600
+		}
+	],
+	"nozzles": [
+		[
+			0,
+			-2.5524999999999998,
+			0,
+			1.2
+		]
+	]
+}

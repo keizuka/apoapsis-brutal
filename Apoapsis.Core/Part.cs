@@ -50,6 +50,12 @@ public sealed class Part
     public DQuat ModelAxes = DQuat.Identity;
     public DVec3 ModelOffset;
 
+    /// <summary>Tranche du modèle gardée (hauteur Y dans les unités du fichier) : un étage d'un lanceur entier.</summary>
+    public (double Min, double Max)? ModelClip;
+
+    /// <summary>Tuyères pour les flammes (repère de la pièce) : sortie et rayon ; vide = celles du modèle procédural.</summary>
+    public List<(DVec3 Exit, double Radius)> Nozzles = [];
+
     /// <summary>Pièce non dessinée : couverte par le modèle d'une autre (orbiteur entier sur son nez).</summary>
     public bool Hidden;
 

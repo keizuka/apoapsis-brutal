@@ -43,7 +43,7 @@ public static class ModelLibrary
                     model = Gltf.Load(path);
                     var first = Images.Count;
                     foreach (var image in model.Images)
-                        Images.Add(Resize(image, LayerSize));
+                        Images.Add(Resize(KeyBackground(image), LayerSize));
                     var tex = model.Mesh.Tex;
                     for (var i = 0; i < tex.Count; i++)
                         if (tex[i].Layer >= 0f)
@@ -79,7 +79,7 @@ public static class ModelLibrary
         {
             if (File(file) is not { } source)
                 continue;
-            placed = Place(source.Mesh, part.ModelScale, part.ModelAxes, part.ModelOffset, placed);
+            placed = Place(source.Mesh, part.ModelScale, part.ModelAxes, part.ModelOffset, placed, part.ModelClip);
         }
         lock (Lock)
             Parts[part.Id] = placed;
@@ -87,7 +87,8 @@ public static class ModelLibrary
     }
 
     /// <summary>Copie mise à l'échelle, tournée et décalée.</summary>
-    public static PartModel Place(PartModel source, double scale, DQuat axes, DVec3 offset, PartModel? into = null)
+    public static PartModel Place(PartModel source, double scale, DQuat axes, DVec3 offset, PartModel? into = null,
+        (double Min, double Max)? clip = null)
     {
         var m = into ?? new PartModel();
         var first = m.Positions.Count;
@@ -98,8 +99,40 @@ public static class ModelLibrary
                 source.Materials[i]);
         }
         for (var i = 0; i + 2 < source.Indices.Count; i += 3)
-            m.AddTriangle(first + source.Indices[i], first + source.Indices[i + 1], first + source.Indices[i + 2]);
+        {
+            int a = source.Indices[i], b = source.Indices[i + 1], c = source.Indices[i + 2];
+            // Tranche : le triangle appartient à la pièce si son centre y est.
+            if (clip is { } k)
+            {
+                var y = (source.Positions[a].Y + source.Positions[b].Y + source.Positions[c].Y) / 3.0;
+                if (y < k.Min || y >= k.Max)
+                    continue;
+            }
+            m.AddTriangle(first + a, first + b, first + c);
+        }
         return m;
+    }
+
+    /// <summary>
+    /// Décalque sur fond uni (drapeaux sur bleu marine de la Saturn V, inscriptions sur blanc) :
+    /// si la couleur du coin couvre plus de 85 % de l'image, elle devient transparente et
+    /// laisse voir la couleur du matériau. Les vraies textures (tuiles, panneaux) restent intactes.
+    /// </summary>
+    private static PlanetImage KeyBackground(PlanetImage image)
+    {
+        var rgba = image.Rgba;
+        var (r, g, b) = (rgba[0], rgba[1], rgba[2]);
+        var count = 0;
+        for (var i = 0; i < rgba.Length; i += 4)
+            if (Math.Abs(rgba[i] - r) <= 3 && Math.Abs(rgba[i + 1] - g) <= 3 && Math.Abs(rgba[i + 2] - b) <= 3)
+                count++;
+        if (count < rgba.Length / 4 * 0.85)
+            return image;
+        var keyed = (byte[])rgba.Clone();
+        for (var i = 0; i < keyed.Length; i += 4)
+            if (Math.Abs(keyed[i] - r) <= 3 && Math.Abs(keyed[i + 1] - g) <= 3 && Math.Abs(keyed[i + 2] - b) <= 3)
+                keyed[i + 3] = 0;
+        return new PlanetImage { Width = image.Width, Height = image.Height, Rgba = keyed };
     }
 
     /// <summary>Redimensionnement bilinéaire en carré (les coordonnées de texture restent normalisées).</summary>

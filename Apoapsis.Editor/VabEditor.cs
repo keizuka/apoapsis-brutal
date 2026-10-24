@@ -70,7 +70,7 @@ public sealed class VabEditor
         if (_cameraLocked)
         {
             var (lo, hi, _, _) = Craft.Bounds();
-            _focusY = Math.Clamp(VabScene.PlatformTop + (hi - lo) * 0.5, 4.0, 80.0);
+            _focusY = Math.Clamp(VabScene.PlatformTop + (hi - lo) * 0.5, 4.0, 110.0);
             return;
         }
         var (minY, maxY, radius, _) = Craft.Bounds();
@@ -83,8 +83,8 @@ public sealed class VabEditor
         }
         else
         {
-            _focusY = Math.Clamp(VabScene.PlatformTop + (maxY - minY) * 0.5, 8.0, 80.0);
-            _distance = Math.Clamp(size * 1.15 + 12.0, 15.0, 75.0);
+            _focusY = Math.Clamp(VabScene.PlatformTop + (maxY - minY) * 0.5, 8.0, 110.0);
+            _distance = Math.Clamp(size * 1.15 + 12.0, 15.0, 120.0);
             _pitch = 0.1;
         }
     }
@@ -97,7 +97,7 @@ public sealed class VabEditor
         var pos = target + new DVec3(cp * sy, sp, cp * cy) * _distance;
 
         // La caméra reste dans le bâtiment.
-        var (hx, hz, h) = Hangar ? (57.0, 47.0, 30.0) : (38.0, 38.0, 106.0);
+        var (hx, hz, h) = Hangar ? (57.0, 47.0, 30.0) : (38.0, 38.0, 146.0);
         pos = new DVec3(Math.Clamp(pos.X, -hx, hx), Math.Clamp(pos.Y, 1.0, h), Math.Clamp(pos.Z, -hz, hz));
         _camPos = pos;
         _forward = (target - pos).Normalized();
@@ -138,7 +138,7 @@ public sealed class VabEditor
             _pitch = Math.Clamp(_pitch + (my - _lastY) * 0.006, -0.3, 1.45);
         }
         if (_panning)
-            _focusY = Math.Clamp(_focusY + (my - _lastY) * _distance * 0.002, 1.0, Hangar ? 25.0 : 100.0);
+            _focusY = Math.Clamp(_focusY + (my - _lastY) * _distance * 0.002, 1.0, Hangar ? 25.0 : 140.0);
         (_lastX, _lastY) = (mx, my);
         if (io.MouseWheel != 0f && !io.WantCaptureMouse)
             _distance = Math.Clamp(_distance * Math.Pow(0.88, io.MouseWheel), 4.0, Hangar ? 70.0 : 120.0);

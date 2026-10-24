@@ -101,10 +101,16 @@ public sealed class PartCatalog
                 part.ModelScale = Num(model, "scale", 1.0);
                 if (model.TryGetProperty("axes", out var axes) && axes.ValueKind == JsonValueKind.Array && axes.GetArrayLength() == 3)
                     part.ModelAxes = ModelAxes([.. axes.EnumerateArray().Select(a => a.GetString() ?? "")]);
+                if (model.TryGetProperty("clip", out var clip) && clip.ValueKind == JsonValueKind.Array && clip.GetArrayLength() == 2)
+                    part.ModelClip = (clip[0].GetDouble(), clip[1].GetDouble());
                 if (model.TryGetProperty("offset", out var offset) && offset.ValueKind == JsonValueKind.Array && offset.GetArrayLength() >= 3)
                     part.ModelOffset = new DVec3(offset[0].GetDouble(), offset[1].GetDouble(), offset[2].GetDouble());
             }
             part.Hidden = Bool(r, "hidden", false);
+            if (r.TryGetProperty("nozzles", out var nozzles) && nozzles.ValueKind == JsonValueKind.Array)
+                foreach (var n in nozzles.EnumerateArray())
+                    if (n.ValueKind == JsonValueKind.Array && n.GetArrayLength() >= 4)
+                        part.Nozzles.Add((new DVec3(n[0].GetDouble(), n[1].GetDouble(), n[2].GetDouble()), n[3].GetDouble()));
             if (r.TryGetProperty("accent", out var accent) && accent.ValueKind == JsonValueKind.Array && accent.GetArrayLength() >= 3)
                 (part.Ar, part.Ag, part.Ab) = ((float)accent[0].GetDouble(), (float)accent[1].GetDouble(), (float)accent[2].GetDouble());
 
