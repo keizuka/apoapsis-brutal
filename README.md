@@ -395,6 +395,13 @@ d'interrupteurs (caches rouges, disjoncteurs), console centrale à claviers, deu
 sièges et leurs manches, manette de poussée à gauche du commandant ; l'œil est
 derrière les vrais hublots du modèle NASA.
 
+La **cabine du LM** (`style: "lm"`, étage de remontée) : équipage debout retenu par
+des câbles, deux hublots triangulaires (côté vertical à l'extérieur, cadres sombres)
+et le hublot d'amarrage au plafond au-dessus du commandant, panneaux 1 et 2 avec
+leurs boules FDAI et indicateurs croisés, toile des instruments au centre, DSKY
+dessous, manche ACA et manette TTCA de chaque côté, capot du moteur de remontée au
+fond ; le regard plonge vers le sol par le hublot du commandant.
+
 ## Modèles des pièces
 
 **Mode carrière** (menu → Nouvelle carrière, 100 000 crédits) : chaque pièce a un
