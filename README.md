@@ -346,6 +346,10 @@ Une **Saturn V** jouable vient du modèle NASA découpé par tranches de hauteur
 (`"clip"`) : S-IC, S-II, S-IVB (avec la case à équipements et l'adaptateur), module
 de service, module de commande (bouclier, parachutes) et tour de sauvetage, avec
 leurs masses, ergols, poussées et Isp réels et une flamme par moteur (`"nozzles"`).
+Le **LM Apollo** (`apollo_lm`) est coupé de même en étage de descente (DPS réglable
+de 10 à 100 %, 8,2 t d'ergols, pieds) et étage de remontée (APS 15,6 kN, 2 places)
+qui repart seul. L'**ISS** (`station_iss`, 420 t, port d'amarrage, relais) et
+**Hubble** (`hubble`) viennent aussi des modèles NASA.
 Les décalques sur fond uni (drapeaux, inscriptions) laissent voir la couleur du
 matériau. À **Cap Canaveral**, le vrai VAB, une table de lancement mobile et un
 transporteur sont posés à 5 km à l'ouest-sud-ouest du pas de tir 39A ; la station

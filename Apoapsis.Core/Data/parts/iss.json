@@ -1,0 +1,57 @@
+{
+	"id": "iss",
+	"name": "Station spatiale internationale",
+	"category": "Stations",
+	"description": "L'ISS d'après le modèle de la NASA : modules pressurisés, poutre et grands panneaux solaires, 7 places. Très lourde : on l'assemble en orbite, on ne la lance pas d'un bloc.",
+	"mass": 420000,
+	"height": 91.0,
+	"radius": 6.0,
+	"radius_top": 6.0,
+	"color": [
+		0.85,
+		0.85,
+		0.82
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 7,
+	"model": {
+		"file": "iss.glb",
+		"scale": 2.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			7.84,
+			-37.1,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 4000
+		},
+		{
+			"type": "battery",
+			"capacity": 200000
+		},
+		{
+			"type": "solar",
+			"power": 90000,
+			"constant": true
+		},
+		{
+			"type": "rcs",
+			"thrust": 4,
+			"isp": 290,
+			"propellant": 4000
+		},
+		{
+			"type": "antenna",
+			"power": 1000000000.0,
+			"relay": true
+		}
+	]
+}

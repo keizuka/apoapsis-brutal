@@ -1,0 +1,74 @@
+{
+	"id": "apollo_lm_remontee",
+	"name": "LM Apollo - étage de remontée",
+	"category": "Apollo LM",
+	"description": "Cabine pressurisée de deux astronautes, moteur APS de 15,6 kN (non orientable) et 2,35 t d'ergols : repart de la Lune en laissant l'étage de descente. Modèle NASA.",
+	"mass": 2150,
+	"height": 3.5,
+	"radius": 2.1,
+	"radius_top": 1.6,
+	"color": [
+		0.75,
+		0.75,
+		0.72
+	],
+	"crash_tolerance": 8,
+	"crew_capacity": 2,
+	"model": {
+		"file": "apollo_lm.glb",
+		"scale": 1.4,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"clip": [
+			2.6,
+			10.0
+		],
+		"offset": [
+			0,
+			-5.4,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 12
+		},
+		{
+			"type": "cockpit",
+			"seats": 2
+		},
+		{
+			"type": "tank",
+			"propellant": 2350
+		},
+		{
+			"type": "engine",
+			"thrust_vac": 15.6,
+			"isp_vac": 311,
+			"isp_sl": 150,
+			"gimbal": 0
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.45,
+			"isp": 290,
+			"propellant": 290
+		},
+		{
+			"type": "battery",
+			"capacity": 8000
+		}
+	],
+	"nozzles": [
+		[
+			0,
+			-1.75,
+			0,
+			0.45
+		]
+	]
+}

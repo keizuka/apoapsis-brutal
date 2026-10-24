@@ -49,5 +49,10 @@ fetch "Crawler/Crawler.glb" crawler.glb
 # Autres vaisseaux.
 fetch "Saturn V/Saturn V.glb" saturn_v.glb
 fetch "Apollo Lunar Module/Apollo Lunar Module.glb" apollo_lm.glb
+fetch "International Space Station (ISS) (B)/International Space Station (ISS) (B).glb" iss.glb
+fetch "Hubble Space Telescope (A)/Hubble Space Telescope (A).glb" hubble.glb
+
+# Astronaute (sortie extravéhiculaire).
+fetch "Astronaut/Astronaut.glb" astronaut.glb
 
 echo "[modèles] prêt (data/models)."

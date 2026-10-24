@@ -1,0 +1,25 @@
+{
+	"id": "hubble",
+	"name": "Hubble",
+	"version": 2,
+	"description": "Le télescope spatial Hubble (modèle NASA).",
+	"parts": [
+		{
+			"part": "hubble",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

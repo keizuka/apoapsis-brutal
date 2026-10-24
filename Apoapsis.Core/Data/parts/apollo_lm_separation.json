@@ -1,0 +1,16 @@
+{
+	"id": "apollo_lm_separation",
+	"name": "Séparation des étages du LM",
+	"category": "Apollo LM",
+	"description": "Boulons pyrotechniques entre les étages de descente et de remontée.",
+	"mass": 30,
+	"height": 0.05,
+	"radius": 1.6,
+	"hidden": true,
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 1500
+		}
+	]
+}

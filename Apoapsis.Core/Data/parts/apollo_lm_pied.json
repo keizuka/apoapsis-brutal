@@ -1,0 +1,24 @@
+{
+	"id": "apollo_lm_pied",
+	"name": "Pied du LM",
+	"category": "Apollo LM",
+	"description": "Jambe et patin du LM (dessinés par le modèle de l'étage de descente).",
+	"mass": 40,
+	"shape": "box",
+	"size": [
+		0.25,
+		2.2,
+		0.25
+	],
+	"radial": true,
+	"color": [
+		0.7,
+		0.65,
+		0.3
+	],
+	"metallic": 0.6,
+	"crash_tolerance": 14,
+	"max_temp": 1500,
+	"leg": true,
+	"hidden": true
+}

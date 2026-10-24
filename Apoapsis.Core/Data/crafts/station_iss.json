@@ -1,0 +1,42 @@
+{
+	"id": "station_iss",
+	"name": "ISS",
+	"version": 2,
+	"description": "La Station spatiale internationale (modèle NASA), avec un port d'amarrage.",
+	"parts": [
+		{
+			"part": "docking_port",
+			"pos": [
+				0,
+				-0.2,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss",
+			"pos": [
+				0,
+				-45.9,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

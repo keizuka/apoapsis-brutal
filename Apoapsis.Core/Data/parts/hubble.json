@@ -1,0 +1,50 @@
+{
+	"id": "hubble",
+	"name": "Télescope spatial Hubble",
+	"category": "Sondes",
+	"description": "Le télescope spatial d'après le modèle de la NASA : 11 t, roues de réaction, panneaux solaires, antennes grand gain.",
+	"mass": 11110,
+	"height": 13.2,
+	"radius": 2.1,
+	"radius_top": 2.1,
+	"color": [
+		0.8,
+		0.8,
+		0.8
+	],
+	"crash_tolerance": 6,
+	"model": {
+		"file": "hubble.glb",
+		"scale": 0.0254,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0,
+			0.08,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 40
+		},
+		{
+			"type": "battery",
+			"capacity": 4000
+		},
+		{
+			"type": "solar",
+			"power": 5000,
+			"constant": true
+		},
+		{
+			"type": "antenna",
+			"power": 2000000000.0,
+			"relay": false
+		}
+	]
+}
