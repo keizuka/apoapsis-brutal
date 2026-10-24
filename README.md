@@ -163,6 +163,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `Y` | DSKY (AGC) |
 | `F1` | panneau de débogage |
 | `F2` | MFD : 0, 1 ou 2 écrans (un s'allume en vue cockpit) |
+| `F3` | fenêtre Colonie (gisement, stocks, machines, fondation, carte des ressources) |
 | `F5` / `F9` | sauvegarde / chargement rapides (`~/.local/share/apoapsis/saves/rapide.json`) |
 
 Clic droit + glisser = orbite caméra (en cockpit : tourner la tête), molette =
@@ -249,6 +250,33 @@ feux grossissent avec la distance pour rester visibles, les obstacles
 clignotent et les projecteurs éclairent le lanceur. Une fusée part debout sur la
 dalle ; un avion (plan du hangar) part en bout de piste, nez à l'est, sur ses
 roues.
+
+## Colonies et ressources (F3)
+
+Gisements réalistes (`Deposits`) : régolithe partout, glace d'eau dans les
+cratères polaires de la Lune et de Mercure et dans les calottes et le sous-sol
+martiens, métaux en taches (plus riches dans les mers lunaires), hélium-3 implanté
+par le vent solaire (quelques dizaines de ppm). Posées, les **foreuses** extraient
+le mélange local vers les conteneurs de brut et **creusent vraiment le terrain**
+voxel sous elles ; la **raffinerie** fait des ergols avec la glace, l'**usine** des
+matériaux avec le régolithe et les métaux. Tout tourne aussi loin du joueur et en
+accéléré. Un module de fondation (Ancre) permet de **fonder** la colonie ; avec un
+**chantier**, le VAB peut la choisir comme départ : le vaisseau y est construit,
+payé en matériaux (sa masse à vide) et en ergols. Un **spectromètre** en orbite
+cartographie les gisements du corps (carte dans la fenêtre Colonie). Plan
+d'exemple : « Base Séléné ».
+
+## Réseau de communication
+
+Comme CommNet de KSP : deux antennes de puissances P₁ et P₂ se joignent jusqu'à
+√(P₁·P₂) si aucun corps ne s'interpose, avec une force qui baisse avec la
+distance. Le signal part des stations au sol (Goldstone, Madrid, Canberra, Kourou)
+et ne passe que par les **relais**. Antennes : intégrée aux modules de commande
+(≈ 35 000 km d'une station), fouet A-1 (la Lune), relais R-1, parabole P-1 (Mars)
+et parabole relais R-2. Une **sonde sans équipage coupée du sol ne répond plus**
+(seuls la vue, le SAS et le changement de vaisseau restent) ; un vaisseau habité
+reste pilotable. Le HUD donne la force du signal et le chemin ; la carte montre les
+liaisons (du rouge au vert) et les stations.
 
 ## Coiffes
 

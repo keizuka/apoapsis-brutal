@@ -1,0 +1,27 @@
+{
+	"id": "antenne_relais_r1",
+	"name": "Antenne relais R-1",
+	"category": "Communication",
+	"description": "Relais omnidirectionnel : relie une antenne A-1 jusqu'à ~45 000 km, un autre relais jusqu'à 1 million de km, et fait passer le signal des autres vaisseaux.",
+	"mass": 60,
+	"shape": "box",
+	"size": [
+		0.3,
+		1.6,
+		0.3
+	],
+	"radial": true,
+	"color": [
+		0.85,
+		0.85,
+		0.88
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "antenna",
+			"power": 1000000000.0,
+			"relay": true
+		}
+	]
+}

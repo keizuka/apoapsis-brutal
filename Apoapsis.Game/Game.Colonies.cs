@@ -19,6 +19,12 @@ public sealed partial class Game
     public static string? ColonyName(Vessel v) =>
         v.Parts.Select(p => p.Module<ColonyCoreModule>()).FirstOrDefault(c => c is { Founded: true })?.ColonyName;
 
+    /// <summary>Réseau de communication (antennes, relais, stations au sol).</summary>
+    public CommNetwork Network { get; } = new();
+
+    /// <summary>Le vaisseau actif obéit : équipage à bord, ou liaison avec le sol.</summary>
+    public bool CanControl => Vessel.IsCrewed || Network.ConnectionOf(Vessel).Connected;
+
     private void UpdateColonies(double delta)
     {
         if (delta <= 0.0)

@@ -1,0 +1,27 @@
+{
+	"id": "parabole_p1",
+	"name": "Parabole longue portée P-1",
+	"category": "Communication",
+	"description": "Parabole directe : ~500 millions de km d'une station au sol (Mars, Vénus).",
+	"mass": 180,
+	"shape": "box",
+	"size": [
+		1.0,
+		0.6,
+		1.0
+	],
+	"radial": true,
+	"color": [
+		0.9,
+		0.9,
+		0.9
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "antenna",
+			"power": 1000000000000.0,
+			"relay": false
+		}
+	]
+}

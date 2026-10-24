@@ -205,6 +205,7 @@ public static class EditorUi
             Apoapsis.Game.MapLabelKind.Target => 1,
             Apoapsis.Game.MapLabelKind.Vessel => 2,
             Apoapsis.Game.MapLabelKind.Body => 3,
+            Apoapsis.Game.MapLabelKind.Station => 4,
             _ => 4,
         };
         foreach (var label in game.MapLabels.OrderBy(l => Rank(l.Kind)).ThenBy(l => l.Distance))
@@ -224,6 +225,7 @@ public static class EditorUi
                 Apoapsis.Game.MapLabelKind.Target => (new ImColor8(255, 120, 220, 255), 15f),
                 Apoapsis.Game.MapLabelKind.Vessel => (new ImColor8(240, 200, 90, 255), 14f),
                 Apoapsis.Game.MapLabelKind.Debris => (new ImColor8(150, 150, 150, 200), 12f),
+                Apoapsis.Game.MapLabelKind.Station => (new ImColor8(120, 200, 255, 220), 12f),
                 _ => (new ImColor8(200, 215, 235, 230), 14f),
             };
             if (label.Kind != Apoapsis.Game.MapLabelKind.Body)

@@ -5,7 +5,7 @@ namespace Apoapsis.Game;
 
 /// <summary>Vue principale : vol (caméra poursuite/cockpit) ou carte orbitale.</summary>
 /// <summary>Sorte d'étiquette de la carte (couleur et taille).</summary>
-public enum MapLabelKind { Body, Active, Vessel, Target, Debris }
+public enum MapLabelKind { Body, Active, Vessel, Target, Debris, Station }
 
 /// <summary>Nom à l'écran (coordonnées normalisées 0..1) et distance à la caméra (m).</summary>
 public readonly record struct MapLabel(string Name, double X, double Y, MapLabelKind Kind, double Distance);
@@ -643,6 +643,7 @@ public sealed partial class Game
         }
 
         UpdateColonies(delta);
+        Network.Update(this, dt);
 
         if (MissionStart < 0.0 && Vessel.ActiveEngines.Any(e => e.CurrentThrust > 0.0))
             MissionStart = System.Ut;
@@ -827,6 +828,15 @@ public sealed partial class Game
         }
         foreach (var body in System.Bodies.Values)
             Label(System.AbsolutePosition(body, ut), body.Name, MapLabelKind.Body);
+        foreach (var (name, position) in Network.StationPositions)
+            Label(position, name, MapLabelKind.Station);
+
+        // Réseau : liaisons actives, du rouge (faibles) au vert (fortes).
+        foreach (var (a, b, strength) in Network.Links)
+        {
+            var color = LineVertex.Rgb((byte)(230 - 180 * strength), (byte)(80 + 170 * strength), 90);
+            AddSegment(a - camPos, b - camPos, color, scene);
+        }
         Label(VesselPosition(), Vessel.Name, MapLabelKind.Active);
         foreach (var other in Others)
             Label(System.AbsolutePosition(other.RefBody, ut) + other.Position, other.Name,
@@ -893,6 +903,17 @@ public sealed partial class Game
 
     /// <summary>Prochaine entrée dans la SOI d'un satellite (vue carte), null si aucune.</summary>
     public Encounter? NextEncounter { get; private set; }
+
+    /// <summary>Segment (m relatifs caméra) dans les lignes de la carte.</summary>
+    private static void AddSegment(DVec3 aRelCam, DVec3 bRelCam, uint color, SceneView scene)
+    {
+        if (scene.LineVertexCount + 2 > SceneView.MaxLineVertices)
+            return;
+        var a = aRelCam / 1000.0;
+        var b = bRelCam / 1000.0;
+        scene.Lines[scene.LineVertexCount++] = new LineVertex { X = (float)a.X, Y = (float)a.Y, Z = (float)a.Z, Color = color };
+        scene.Lines[scene.LineVertexCount++] = new LineVertex { X = (float)b.X, Y = (float)b.Y, Z = (float)b.Z, Color = color };
+    }
 
     /// <summary>Croix de trois segments (km relatifs caméra) autour d'un point (m relatifs caméra).</summary>
     private static void AddCross(DVec3 pointRelCam, double size, uint color, SceneView scene)

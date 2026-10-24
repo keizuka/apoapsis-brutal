@@ -115,7 +115,9 @@ public sealed class PartModel
 
         if (p.Shape == "box")
         {
-            if (p.Module<ParachuteModule>() is not null)
+            if (p.Module<AntennaModule>() is { } antenna)
+                m.Antenna(p, antenna, body);
+            else if (p.Module<ParachuteModule>() is not null)
                 m.ChuteCanister(p, body);
             else if (p.Module<RcsModule>() is not null)
                 m.RcsBlock(p, body);
@@ -657,6 +659,53 @@ public sealed class PartModel
         // Feux de navigation en bout d'aile (avions) : un petit plot émissif.
         if (p.Shape == "wing" && !orbiter && span > 3.0)
             Box(new DVec3(x1 + 0.04, lead1 - tip * 0.3, 0.0), Axes, new DVec3(0.08, 0.15, 0.08), Color(1.0, 0.95, 0.85, Finish.Emissive));
+    }
+
+    /// <summary>
+    /// Antennes (pièces radiales, +X vers l'extérieur) : fouet sur son embase, relais à
+    /// disques empilés, ou parabole sur mât avec sa source au foyer.
+    /// </summary>
+    private void Antenna(Part p, AntennaModule antenna, uint body)
+    {
+        var outward = DQuat.FromTo(DVec3.UnitY, DVec3.UnitX);
+        var keep = Material;
+        Material = Mat.Brushed;
+        var metal = Color(0.72, 0.73, 0.76, Finish.Metal);
+        Box(new DVec3(0.05, 0.0, 0.0), Axes, new DVec3(0.1, 0.18, 0.18), Color(0.3, 0.31, 0.33, Finish.Metal));
+        if (antenna.Power < 1e10)
+        {
+            var length = p.SizeY;
+            Lathe([(0.02, 0.0), (0.008, length)], metal, segs: 8, rotation: outward, offset: new DVec3(0.1, 0.0, 0.0));
+            if (antenna.Relay)
+                for (var i = 1; i <= 3; i++)
+                    Lathe([(0.09, 0.0), (0.09, 0.015)], Color(0.85, 0.85, 0.88, Finish.Metal), segs: 12, caps: true, rotation: outward,
+                        offset: new DVec3(0.1 + length * i / 4.0, 0.0, 0.0));
+            else
+                Lathe([(0.035, 0.0), (0.0, 0.06)], Color(0.15, 0.15, 0.16, Finish.Matte), segs: 8, rotation: outward,
+                    offset: new DVec3(0.1 + length, 0.0, 0.0));
+        }
+        else
+        {
+            // Mât, puis paraboloïde ouvert vers l'extérieur (y = r²/4f) et source au foyer.
+            var radius = Math.Max(p.SizeX, p.SizeZ) * 0.5;
+            var mast = p.SizeY * 0.6;
+            Lathe([(0.05, 0.0), (0.05, mast)], metal, segs: 8, rotation: outward, offset: new DVec3(0.1, 0.0, 0.0));
+            var focal = radius * 0.45;
+            var dish = new List<(double R, double Y)>();
+            for (var i = 0; i <= 8; i++)
+            {
+                var r = radius * i / 8.0;
+                dish.Add((r, r * r / (4.0 * focal)));
+            }
+            var at = new DVec3(0.1 + mast, 0.0, 0.0);
+            Material = Mat.Plain;
+            Lathe(dish, Color(0.92, 0.92, 0.9, Finish.Paint), segs: 28, smooth: true, rotation: outward, offset: at);
+            Lathe(dish, Color(0.6, 0.6, 0.62, Finish.Paint), segs: 28, smooth: true, rotation: outward, offset: at, inward: true);
+            Material = Mat.Brushed;
+            Lathe([(0.02, 0.0), (0.02, focal)], metal, segs: 6, rotation: outward, offset: at);
+            Lathe([(0.06, focal), (0.03, focal + 0.08)], Color(0.2, 0.2, 0.22, Finish.Metal), segs: 10, caps: true, rotation: outward, offset: at);
+        }
+        Material = keep;
     }
 
     private void ChuteCanister(Part p, uint body)

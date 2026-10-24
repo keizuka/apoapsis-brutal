@@ -1,0 +1,27 @@
+{
+	"id": "parabole_relais_r2",
+	"name": "Parabole relais R-2",
+	"category": "Communication",
+	"description": "Grande parabole relais : réseau interplanétaire, fait passer le signal des autres vaisseaux.",
+	"mass": 400,
+	"shape": "box",
+	"size": [
+		1.6,
+		0.9,
+		1.6
+	],
+	"radial": true,
+	"color": [
+		0.9,
+		0.9,
+		0.88
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "antenna",
+			"power": 1000000000000.0,
+			"relay": true
+		}
+	]
+}

@@ -1,0 +1,27 @@
+{
+	"id": "antenne_a1",
+	"name": "Antenne fouet A-1",
+	"category": "Communication",
+	"description": "Antenne omnidirectionnelle : jusqu'à ~700 000 km d'une station au sol (la Lune). Directe seulement.",
+	"mass": 15,
+	"shape": "box",
+	"size": [
+		0.15,
+		1.2,
+		0.15
+	],
+	"radial": true,
+	"color": [
+		0.75,
+		0.75,
+		0.78
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "antenna",
+			"power": 2000000.0,
+			"relay": false
+		}
+	]
+}

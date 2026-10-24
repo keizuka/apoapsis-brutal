@@ -111,6 +111,19 @@ public static class FlightUi
             ImGui.Text($"{v.RefBody.Name}   {Dist(v.AltitudeM)}");
             ImGui.Text($"Vitesse   {v.Velocity.Length():0.0} m/s");
 
+            // Réseau : force du signal et premier relais ; sonde coupée du sol = commandes bloquées.
+            var link = game.Network.ConnectionOf(v);
+            if (link.Connected)
+            {
+                var s = (float)link.Strength;
+                ImGui.TextColored(new float4(1f - s * 0.6f, 0.45f + 0.55f * s, 0.4f, 1f),
+                    $"Signal    {link.Strength * 100.0:0} %  via {string.Join(" > ", link.Path)}");
+            }
+            else if (v.IsCrewed)
+                ImGui.TextColored(new float4(0.9f, 0.75f, 0.3f, 1f), "Signal    aucun (équipage à bord)");
+            else
+                ImGui.TextColored(new float4(1f, 0.3f, 0.25f, 1f), "PAS DE SIGNAL : sonde hors de contrôle");
+
             // Près du sol : altitude radar, vitesses par rapport au sol qui tourne.
             var radar = game.RadarAltitude;
             if (radar < 50_000.0)

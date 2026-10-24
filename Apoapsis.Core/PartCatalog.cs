@@ -93,6 +93,7 @@ public sealed class PartCatalog
                 Metallic = Num(r, "metallic", 0.2),
                 TipChord = Num(r, "tip_chord", -1.0),
                 Sweep = Num(r, "sweep", 0.0),
+                CrewCapacity = (int)Num(r, "crew_capacity", 0.0),
             };
             if (r.TryGetProperty("accent", out var accent) && accent.ValueKind == JsonValueKind.Array && accent.GetArrayLength() >= 3)
                 (part.Ar, part.Ag, part.Ab) = ((float)accent[0].GetDouble(), (float)accent[1].GetDouble(), (float)accent[2].GetDouble());
@@ -309,6 +310,8 @@ public sealed class PartCatalog
                     Inputs = ColonyEconomy.PerHour(m, "inputs"),
                     Outputs = ColonyEconomy.PerHour(m, "outputs"),
                 };
+            case "antenna":
+                return new AntennaModule { Power = Num(m, "power", 2e6), Relay = Bool(m, "relay", false) };
             case "colony_core":
                 return new ColonyCoreModule();
             case "shipyard":

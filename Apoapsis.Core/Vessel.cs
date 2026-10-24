@@ -223,6 +223,9 @@ public sealed partial class Vessel
     }
 
     /// <summary>Recalcule segments d'alimentation, masses, centre de masse et inertie.</summary>
+    /// <summary>Au moins une place d'équipage : pilotable sans liaison avec le sol.</summary>
+    public bool IsCrewed => Parts.Any(p => p.CrewCapacity > 0);
+
     public void Rebuild()
     {
         StageStats.AssignSegments(Parts);

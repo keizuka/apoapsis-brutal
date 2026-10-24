@@ -395,6 +395,23 @@ public static class Program
 
         var v = game.Vessel;
 
+        // Sonde sans liaison avec le sol (CommNet) : plus de commandes ; seuls la vue,
+        // le changement de vaisseau et le SAS (autonome) répondent.
+        if (!game.CanControl)
+        {
+            v.UserControl = DVec3.Zero;
+            v.Translate = DVec3.Zero;
+            if (Edge(window, Glfw.Constants.GLFW_KEY_TAB))
+                game.SwitchVessel(Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) ? -1 : 1);
+            if (Edge(window, Glfw.Constants.GLFW_KEY_T))
+                v.ToggleSas();
+            if (Edge(window, Glfw.Constants.GLFW_KEY_C))
+                flightCamera.ToggleCockpit();
+            if (Edge(window, Glfw.Constants.GLFW_KEY_V))
+                flightCamera.Reset();
+            return;
+        }
+
         // Rotation : W/S tangage, A/D lacet, Q/E roulis (sens inversés à la demande du joueur).
         v.UserControl = new DVec3(
             (Held(window, Glfw.Constants.GLFW_KEY_W) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_S) ? 1.0 : 0.0),

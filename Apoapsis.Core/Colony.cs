@@ -286,3 +286,19 @@ public static class ColonyEconomy
         return table;
     }
 }
+
+/// <summary>
+/// Antenne (réseau de type CommNet) : puissance en mètres — deux antennes se
+/// joignent jusqu'à √(P₁·P₂) — et rôle de relais (fait passer le signal des autres).
+/// </summary>
+public sealed class AntennaModule : PartModule
+{
+    public override string Type => "antenna";
+
+    public double Power = 2e6;
+    public bool Relay;
+
+    public override string Status() => Relay ? "relais" : "directe";
+
+    public override PartModule Clone() => (AntennaModule)MemberwiseClone();
+}

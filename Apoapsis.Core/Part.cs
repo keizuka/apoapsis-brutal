@@ -44,6 +44,9 @@ public sealed class Part
     public double TipChord = -1.0;
     public double Sweep;
 
+    /// <summary>Places d'équipage (0 : sonde automatique, pilotable seulement avec une liaison).</summary>
+    public int CrewCapacity;
+
     // — Aérothermique (port de part.gd) —
     /// <summary>Cd axial, air venant du haut (nez).</summary>
     public double Drag = 0.5;
