@@ -11,12 +11,11 @@ namespace Apoapsis.Editor;
 /// </summary>
 public static class EditorUi
 {
-    private static CraftDesigner? _designer;
+    private static VabEditor? _vab;
     private static bool _showDebug = Environment.GetEnvironmentVariable("APOAPSIS_DEBUG") == "1";
     private static float _smoothedFps;
 
-    public static CraftDesigner Designer(Apoapsis.Game.Game game) =>
-        _designer ??= new CraftDesigner(game.Catalog);
+    public static VabEditor Vab(Apoapsis.Game.Game game) => _vab ??= new VabEditor(game);
 
     public static void ToggleDebug() => _showDebug = !_showDebug;
 
@@ -37,10 +36,10 @@ public static class EditorUi
                 break;
 
             case Apoapsis.Game.ViewMode.Vab:
-                VabUi.Build(game, Designer(game), out var launch);
+                Vab(game).BuildUi(out var launch);
                 if (launch)
                 {
-                    game.Launch(Designer(game).Craft);
+                    game.Launch(Vab(game).Craft.ToCraft());
                     game.View = Apoapsis.Game.ViewMode.Flight;
                 }
                 break;

@@ -1,0 +1,515 @@
+using Apoapsis.Core;
+
+namespace Apoapsis.Game;
+
+/// <summary>Pièce posée dans l'éditeur : position et rotation dans le repère du plan (+Y = nez).</summary>
+public sealed class EditorPart(Part template)
+{
+    public Part Template { get; } = template;
+    public string PartId => Template.Id;
+    public DVec3 Pos;
+    public DQuat Rot = DQuat.Identity;
+    public EditorPart? Parent;
+    public readonly List<EditorPart> Children = [];
+    public int Stage = -1;
+    public int Sym = -1;
+
+    public double HalfHeight => Template.Height * 0.5;
+
+    /// <summary>Distance du centre de la pièce à sa face d'attache radiale (selon son +X).</summary>
+    public double RadialOffset => Template.Shape is "box" or "wing" ? Template.SizeX * 0.5 : Template.MaxRadius;
+
+    public IEnumerable<EditorPart> Subtree()
+    {
+        yield return this;
+        foreach (var c in Children)
+            foreach (var d in c.Subtree())
+                yield return d;
+    }
+}
+
+/// <summary>Point d'attache libre : position et direction sortante (repère du plan).</summary>
+public readonly record struct AttachNode(EditorPart Owner, DVec3 Pos, DVec3 Dir, bool Side);
+
+/// <summary>Où poser la pièce tenue : une pose par copie de symétrie.</summary>
+public sealed record Placement(EditorPart? Parent, List<(EditorPart Parent, DVec3 Pos, DQuat Rot)> Poses, bool Radial);
+
+/// <summary>
+/// Éditeur de vaisseau (VAB pour les fusées, hangar pour les avions) : arbre de
+/// pièces posées, points d'attache en pile (haut/bas de chaque pièce cylindrique
+/// et face extérieure des pièces radiales), attache en surface des pièces
+/// radiales avec symétrie 1 à 8 autour de l'axe du parent, prise d'une pièce et
+/// de son sous-arbre (et de ses copies symétriques), étagement automatique.
+/// Le repère du plan est celui du format 2 du jeu Godot : +Y = nez, sommet de la
+/// racine en Y = 0, pièce radiale dont le +X sort de la surface.
+/// </summary>
+public sealed class CraftEditor
+{
+    private readonly PartCatalog _catalog;
+    private int _nextSym;
+
+    public CraftEditor(PartCatalog catalog) => _catalog = catalog;
+
+    public string Name = "Nouveau vaisseau";
+    public string Description = "";
+
+    /// <summary>« » (VAB, fusée) ou « hangar » (avion : posé en bout de piste au lancement).</summary>
+    public string Mode = "";
+
+    public EditorPart? Root { get; private set; }
+    public List<EditorPart> Parts { get; } = [];
+
+    /// <summary>Pièce (et sous-arbre) tenue au curseur, positions relatives à sa racine.</summary>
+    public EditorPart? Held { get; private set; }
+
+    /// <summary>Symétrie des poses radiales (1, 2, 3, 4, 6 ou 8).</summary>
+    public int Symmetry = 1;
+
+    public static readonly int[] SymmetryChoices = [1, 2, 3, 4, 6, 8];
+
+    /// <summary>Incrémenté à chaque modification (pour recalculer le bilan à la demande).</summary>
+    public int Revision { get; private set; }
+
+    // ------------------------------------------------------------------ plans
+
+    public void Clear()
+    {
+        Parts.Clear();
+        Root = null;
+        Held = null;
+        Revision++;
+    }
+
+    public void Load(Craft craft)
+    {
+        Clear();
+        Name = craft.Name;
+        Description = craft.Description;
+        Mode = craft.Editor;
+        var made = new List<EditorPart?>();
+        foreach (var cp in craft.Parts)
+        {
+            if (_catalog.Template(cp.PartId) is not { } template)
+            {
+                made.Add(null);
+                continue;
+            }
+            var e = new EditorPart(template) { Pos = cp.Pos, Rot = cp.Rot, Stage = cp.Stage, Sym = cp.Sym };
+            made.Add(e);
+            Parts.Add(e);
+        }
+        for (var i = 0; i < craft.Parts.Count; i++)
+        {
+            if (made[i] is not { } e)
+                continue;
+            var parent = craft.Parts[i].Parent;
+            if (parent >= 0 && parent < made.Count && made[parent] is { } p)
+            {
+                e.Parent = p;
+                p.Children.Add(e);
+            }
+            else
+                Root ??= e;
+        }
+        _nextSym = Parts.Count == 0 ? 0 : Parts.Max(p => p.Sym) + 1;
+        Revision++;
+    }
+
+    /// <summary>Plan au format 2 : parcours en profondeur depuis la racine (le parent précède l'enfant).</summary>
+    public Craft ToCraft()
+    {
+        var craft = new Craft { Name = Name, Description = Description, Editor = Mode, Id = Craft.Slug(Name) };
+        if (Root is null)
+            return craft;
+        var order = Root.Subtree().ToList();
+        var index = order.Select((p, i) => (p, i)).ToDictionary(t => t.p, t => t.i);
+        foreach (var p in order)
+        {
+            craft.Parts.Add(new CraftPart
+            {
+                PartId = p.PartId,
+                Pos = p.Pos,
+                Rot = p.Rot,
+                Parent = p.Parent is { } parent ? index[parent] : -1,
+                Stage = p.Stage,
+                Sym = p.Sym,
+            });
+        }
+        return craft;
+    }
+
+    /// <summary>Étagement automatique (comme le jeu Godot) recopié sur les pièces posées.</summary>
+    public void AutoStage()
+    {
+        if (Root is null)
+            return;
+        var order = Root.Subtree().ToList();
+        var craft = ToCraft();
+        foreach (var cp in craft.Parts)
+            cp.Stage = -1;
+        var v = Vessel.FromCraft(craft, _catalog);
+        StageStats.AutoStage(v.Parts);
+        for (var i = 0; i < order.Count && i < v.Parts.Count; i++)
+            order[i].Stage = v.Parts[i].Stage;
+    }
+
+    /// <summary>Vaisseau d'aperçu (bilan Δv/TWR), null si le plan est vide.</summary>
+    public Vessel? Preview() => Root is null ? null : Vessel.FromCraft(ToCraft(), _catalog);
+
+    // ------------------------------------------------------------- prise et pose
+
+    /// <summary>Prend une pièce neuve du catalogue au curseur.</summary>
+    public void Grab(string partId)
+    {
+        if (_catalog.Template(partId) is not { } template)
+            return;
+        Held = new EditorPart(template.Clone());
+    }
+
+    public void DropHeld() => Held = null;
+
+    /// <summary>
+    /// Prend une pièce posée avec son sous-arbre ; ses copies symétriques disparaissent
+    /// (la symétrie courante prend leur nombre). La racine emporte tout le vaisseau.
+    /// </summary>
+    public void PickUp(EditorPart part)
+    {
+        if (part == Root)
+        {
+            Held = Root;
+            Root = null;
+            Parts.Clear();
+            MakeRelative(Held);
+            Revision++;
+            return;
+        }
+
+        if (part.Sym >= 0)
+        {
+            var siblings = Parts.Where(p => p.Sym == part.Sym && p != part).ToList();
+            Symmetry = Math.Clamp(siblings.Count + 1, 1, 8);
+            foreach (var s in siblings)
+                Detach(s);
+        }
+        Detach(part);
+        Held = part;
+        MakeRelative(part);
+        Revision++;
+    }
+
+    private void Detach(EditorPart part)
+    {
+        part.Parent?.Children.Remove(part);
+        part.Parent = null;
+        foreach (var p in part.Subtree().ToList())
+            Parts.Remove(p);
+    }
+
+    /// <summary>Exprime le sous-arbre tenu relativement à sa racine (posée ensuite n'importe où).</summary>
+    private static void MakeRelative(EditorPart held)
+    {
+        var inv = held.Rot.Conjugate();
+        foreach (var p in held.Subtree().Skip(1))
+        {
+            p.Pos = inv.Rotate(p.Pos - held.Pos);
+            p.Rot = inv * p.Rot;
+        }
+        held.Pos = DVec3.Zero;
+        held.Rot = DQuat.Identity;
+    }
+
+    /// <summary>Pose la pièce tenue (et ses copies symétriques). Sans parent : elle devient la racine.</summary>
+    public bool Place(Placement placement)
+    {
+        if (Held is not { } held)
+            return false;
+        if (placement.Parent is null && Root is not null)
+            return false;
+
+        var sym = placement.Poses.Count > 1 ? _nextSym++ : -1;
+        for (var k = 0; k < placement.Poses.Count; k++)
+        {
+            var (parent, pos, rot) = placement.Poses[k];
+            var copy = k == 0 ? held : CloneSubtree(held);
+            Transform(copy, pos, rot);
+            if (sym >= 0)
+                copy.Sym = sym;
+            if (placement.Parent is null)
+            {
+                Root = copy;
+            }
+            else
+            {
+                copy.Parent = parent;
+                parent.Children.Add(copy);
+            }
+            Parts.AddRange(copy.Subtree());
+        }
+
+        Held = null;
+        AutoStage();
+        Revision++;
+        return true;
+    }
+
+    /// <summary>Place un sous-arbre exprimé relativement à sa racine en (<paramref name="pos"/>, <paramref name="rot"/>).</summary>
+    private static void Transform(EditorPart root, DVec3 pos, DQuat rot)
+    {
+        foreach (var p in root.Subtree().Skip(1))
+        {
+            p.Pos = pos + rot.Rotate(p.Pos);
+            p.Rot = rot * p.Rot;
+        }
+        root.Pos = pos;
+        root.Rot = rot;
+    }
+
+    private static EditorPart CloneSubtree(EditorPart source)
+    {
+        var copy = new EditorPart(source.Template) { Pos = source.Pos, Rot = source.Rot, Stage = source.Stage, Sym = source.Sym };
+        foreach (var child in source.Children)
+        {
+            var c = CloneSubtree(child);
+            c.Parent = copy;
+            copy.Children.Add(c);
+        }
+        return copy;
+    }
+
+    // ------------------------------------------------------------- attaches
+
+    /// <summary>Points d'attache libres : haut et bas des pièces en pile, face extérieure des radiales.</summary>
+    public List<AttachNode> FreeNodes()
+    {
+        var nodes = new List<AttachNode>();
+        foreach (var p in Parts)
+        {
+            if (p.Template.Radial)
+            {
+                // Face extérieure : on y accroche un booster, un réservoir…
+                if (p.Children.Any(c => !c.Template.Radial))
+                    continue;
+                var dir = p.Rot.Rotate(DVec3.UnitX);
+                nodes.Add(new AttachNode(p, p.Pos + dir * p.RadialOffset, dir, Side: true));
+                continue;
+            }
+            var axis = p.Rot.Rotate(DVec3.UnitY);
+            foreach (var sign in new[] { 1.0, -1.0 })
+            {
+                var pos = p.Pos + axis * (sign * p.HalfHeight);
+                if (!Occupied(p, pos))
+                    nodes.Add(new AttachNode(p, pos, axis * sign, Side: false));
+            }
+        }
+        return nodes;
+    }
+
+    /// <summary>Un nœud est pris si une autre pièce en pile a l'un de ses propres nœuds au même endroit.</summary>
+    private bool Occupied(EditorPart owner, DVec3 node)
+    {
+        foreach (var q in Parts)
+        {
+            if (q == owner || q.Template.Radial)
+                continue;
+            var axis = q.Rot.Rotate(DVec3.UnitY);
+            if ((q.Pos + axis * q.HalfHeight - node).LengthSquared() < 0.02 || (q.Pos - axis * q.HalfHeight - node).LengthSquared() < 0.02)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Pose proposée pour la pièce tenue sous le rayon (repère du plan) : nœud de pile le
+    /// plus proche du curseur à l'écran (<paramref name="toScreen"/>, moins de
+    /// <paramref name="snapPixels"/>), ou surface d'une pièce pour une pièce radiale.
+    /// Plan vide : la pièce devient la racine, sommet en Y = 0.
+    /// </summary>
+    public Placement? FindPlacement(DVec3 rayOrigin, DVec3 rayDir, Func<DVec3, (double X, double Y)?> toScreen,
+        (double X, double Y) cursor, double snapPixels = 40.0)
+    {
+        if (Held is not { } held)
+            return null;
+
+        if (Root is null)
+            return new Placement(null, [(null!, new DVec3(0.0, -held.HalfHeight, 0.0), DQuat.Identity)], false);
+
+        if (held.Template.Radial)
+            return SurfacePlacement(held, rayOrigin, rayDir);
+
+        // Nœuds de pile : le plus proche du curseur.
+        AttachNode? best = null;
+        var bestDistance = snapPixels;
+        foreach (var node in FreeNodes())
+        {
+            if (toScreen(node.Pos) is not { } screen)
+                continue;
+            var d = Math.Sqrt((screen.X - cursor.X) * (screen.X - cursor.X) + (screen.Y - cursor.Y) * (screen.Y - cursor.Y));
+            if (d < bestDistance)
+                (best, bestDistance) = (node, d);
+        }
+        if (best is not { } n)
+            return null;
+
+        if (n.Side)
+        {
+            // Sur la face d'une pièce radiale : axes parallèles, flanc contre la face ; symétrie du groupe.
+            var group = n.Owner.Sym >= 0 ? Parts.Where(p => p.Sym == n.Owner.Sym).ToList() : [n.Owner];
+            var poses = group.Select(owner =>
+            {
+                var dir = owner.Rot.Rotate(DVec3.UnitX);
+                return (owner, owner.Pos + dir * (owner.RadialOffset + held.Template.MaxRadius), owner.Rot);
+            }).ToList();
+            return new Placement(n.Owner, poses, false);
+        }
+
+        // En pile : même orientation que la pièce porteuse, nœuds opposés jointifs.
+        var center = n.Pos + n.Dir * held.HalfHeight;
+        return new Placement(n.Owner, [(n.Owner, center, n.Owner.Rot)], false);
+    }
+
+    private Placement? SurfacePlacement(EditorPart held, DVec3 rayOrigin, DVec3 rayDir)
+    {
+        if (Raycast(rayOrigin, rayDir, exclude: null) is not { } hit)
+            return null;
+        var parent = hit.Part;
+        var local = hit.LocalPoint;
+        var normal = hit.LocalNormal;
+
+        var poses = new List<(EditorPart, DVec3, DQuat)>();
+        var n = Math.Max(Symmetry, 1);
+        for (var k = 0; k < n; k++)
+        {
+            // Copies réparties autour de l'axe Y du parent.
+            var turn = DQuat.FromAxisAngle(DVec3.UnitY, 2.0 * Math.PI * k / n);
+            var p = turn.Rotate(local);
+            var outward = turn.Rotate(normal);
+            var rotLocal = RadialRotation(outward);
+            var center = p + outward * held.RadialOffset;
+            poses.Add((parent, parent.Pos + parent.Rot.Rotate(center), parent.Rot * rotLocal));
+        }
+        return new Placement(parent, poses, true);
+    }
+
+    /// <summary>
+    /// Rotation d'une pièce radiale dont le +X sort selon <paramref name="outward"/> : un
+    /// lacet autour de Y (son +Y reste vers le nez, comme les plans du jeu Godot), puis
+    /// l'inclinaison s'il le faut (surface non verticale).
+    /// </summary>
+    public static DQuat RadialRotation(DVec3 outward)
+    {
+        var horizontal = new DVec3(outward.X, 0.0, outward.Z);
+        if (horizontal.LengthSquared() < 1e-8)
+            return DQuat.FromTo(DVec3.UnitX, outward);
+        var yaw = DQuat.FromAxisAngle(DVec3.UnitY, Math.Atan2(-horizontal.Z, horizontal.X));
+        return DQuat.FromTo(yaw.Rotate(DVec3.UnitX), outward) * yaw;
+    }
+
+    /// <summary>Rayon (repère du plan) contre les pièces : la plus proche touchée, point et normale locaux.</summary>
+    public (EditorPart Part, double T, DVec3 LocalPoint, DVec3 LocalNormal)? Raycast(DVec3 origin, DVec3 dir, EditorPart? exclude)
+    {
+        (EditorPart Part, double T, DVec3 LocalPoint, DVec3 LocalNormal)? best = null;
+        foreach (var p in Parts)
+        {
+            if (p == exclude)
+                continue;
+            var inv = p.Rot.Conjugate();
+            var o = inv.Rotate(origin - p.Pos);
+            var d = inv.Rotate(dir);
+            var hit = p.Template.Shape is "box" or "wing"
+                ? RayBox(o, d, new DVec3(p.Template.SizeX * 0.5, p.Template.SizeY * 0.5, Math.Max(p.Template.SizeZ * 0.5, 0.08)))
+                : RayCylinder(o, d, p.Template.MaxRadius, p.HalfHeight);
+            if (hit is { } h && (best is null || h.T < best.Value.T))
+                best = (p, h.T, o + d * h.T, h.Normal);
+        }
+        return best;
+    }
+
+    private static (double T, DVec3 Normal)? RayCylinder(DVec3 o, DVec3 d, double r, double h)
+    {
+        (double T, DVec3 N)? best = null;
+        var a = d.X * d.X + d.Z * d.Z;
+        if (a > 1e-12)
+        {
+            var b = 2.0 * (o.X * d.X + o.Z * d.Z);
+            var c = o.X * o.X + o.Z * o.Z - r * r;
+            var disc = b * b - 4.0 * a * c;
+            if (disc >= 0.0)
+            {
+                var t = (-b - Math.Sqrt(disc)) / (2.0 * a);
+                var y = o.Y + d.Y * t;
+                if (t > 0.0 && Math.Abs(y) <= h)
+                {
+                    var p = o + d * t;
+                    best = (t, new DVec3(p.X, 0.0, p.Z).Normalized());
+                }
+            }
+        }
+        if (Math.Abs(d.Y) > 1e-12)
+        {
+            foreach (var sign in new[] { 1.0, -1.0 })
+            {
+                var t = (sign * h - o.Y) / d.Y;
+                var p = o + d * t;
+                if (t > 0.0 && p.X * p.X + p.Z * p.Z <= r * r && (best is null || t < best.Value.T))
+                {
+                    // Sur un fond, la normale « radiale » est celle du bord le plus proche.
+                    var radial = new DVec3(p.X, 0.0, p.Z);
+                    best = (t, radial.LengthSquared() > 1e-6 ? radial.Normalized() : DVec3.UnitX);
+                }
+            }
+        }
+        return best;
+    }
+
+    private static (double T, DVec3 Normal)? RayBox(DVec3 o, DVec3 d, DVec3 half)
+    {
+        double tMin = double.NegativeInfinity, tMax = double.PositiveInfinity;
+        var normal = DVec3.Zero;
+        for (var axis = 0; axis < 3; axis++)
+        {
+            var oa = axis == 0 ? o.X : axis == 1 ? o.Y : o.Z;
+            var da = axis == 0 ? d.X : axis == 1 ? d.Y : d.Z;
+            var ha = axis == 0 ? half.X : axis == 1 ? half.Y : half.Z;
+            if (Math.Abs(da) < 1e-12)
+            {
+                if (Math.Abs(oa) > ha)
+                    return null;
+                continue;
+            }
+            var t1 = (-ha - oa) / da;
+            var t2 = (ha - oa) / da;
+            var n = axis == 0 ? DVec3.UnitX : axis == 1 ? DVec3.UnitY : DVec3.UnitZ;
+            var entryNormal = t1 < t2 ? -n : n;
+            if (t1 > t2)
+                (t1, t2) = (t2, t1);
+            if (t1 > tMin)
+                (tMin, normal) = (t1, entryNormal);
+            tMax = Math.Min(tMax, t2);
+            if (tMin > tMax)
+                return null;
+        }
+        return tMin > 0.0 ? (tMin, normal) : null;
+    }
+
+    // ------------------------------------------------------------------ bilan
+
+    /// <summary>Boîte englobante approchée du plan (repère du plan) : bas et haut en Y, rayon horizontal.</summary>
+    public (double MinY, double MaxY, double Radius, DVec3 Center) Bounds()
+    {
+        if (Parts.Count == 0)
+            return (0.0, 0.0, 0.0, DVec3.Zero);
+        double minY = double.PositiveInfinity, maxY = double.NegativeInfinity, radius = 0.0;
+        var min = new DVec3(double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity);
+        var max = -min;
+        foreach (var p in Parts)
+        {
+            var e = Math.Max(p.Template.MaxRadius, p.HalfHeight);
+            minY = Math.Min(minY, p.Pos.Y - e);
+            maxY = Math.Max(maxY, p.Pos.Y + e);
+            radius = Math.Max(radius, Math.Sqrt(p.Pos.X * p.Pos.X + p.Pos.Z * p.Pos.Z) + e);
+            min = new DVec3(Math.Min(min.X, p.Pos.X - e), Math.Min(min.Y, p.Pos.Y - e), Math.Min(min.Z, p.Pos.Z - e));
+            max = new DVec3(Math.Max(max.X, p.Pos.X + e), Math.Max(max.Y, p.Pos.Y + e), Math.Max(max.Z, p.Pos.Z + e));
+        }
+        return (minY, maxY, radius, (min + max) * 0.5);
+    }
+}

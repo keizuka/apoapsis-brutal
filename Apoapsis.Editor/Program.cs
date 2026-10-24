@@ -31,6 +31,17 @@ public static class Program
             game.View = ViewMode.Map;
             mapCamera.Distance = 2.5e7;
         }
+        // APOAPSIS_VUE=atelier (VAB) ou hangar (le Faucon) : démarre dans l'éditeur.
+        var editorView = Environment.GetEnvironmentVariable("APOAPSIS_VUE");
+        if (editorView is "atelier" or "hangar")
+        {
+            game.View = ViewMode.Vab;
+            if (editorView == "hangar" && Craft.Catalog().FirstOrDefault(c => c.Id == "faucon").Craft is { } faucon)
+            {
+                EditorUi.Vab(game).Craft.Load(faucon);
+                EditorUi.Vab(game).Frame();
+            }
+        }
 
         // APOAPSIS_COCKPIT=1 : démarre en vue intérieure (mise au point).
         flightCamera.Cockpit = Environment.GetEnvironmentVariable("APOAPSIS_COCKPIT") == "1";
@@ -142,7 +153,15 @@ public static class Program
             }
 
             var t0 = Stopwatch.GetTimestamp();
-            renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle, inCockpit));
+            if (game.View == ViewMode.Vab)
+            {
+                // VAB / hangar : bâtiment et vaisseau en cours d'assemblage, sa propre caméra.
+                var vab = EditorUi.Vab(game);
+                vab.Update(renderer, dt);
+                renderer.SetScene(vab.BuildScene(renderer, Stopwatch.GetElapsedTime(started).TotalSeconds));
+            }
+            else
+                renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle, inCockpit));
             var t1 = Stopwatch.GetTimestamp();
             EditorUi.Build(renderer, game, mapCamera, flightCamera);
 

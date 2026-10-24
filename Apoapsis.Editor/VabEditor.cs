@@ -1,0 +1,452 @@
+using Apoapsis.Core;
+using Apoapsis.Game;
+using Apoapsis.Render;
+using Brutal.GlfwApi;
+using Brutal.ImGuiApi;
+using Brutal.Numerics;
+
+namespace Apoapsis.Editor;
+
+/// <summary>
+/// VAB et hangar en 3D : catalogue de pièces à gauche, plan et bilan à droite, et
+/// au centre le vaisseau dans son bâtiment. Clic sur une pièce du catalogue : elle
+/// suit le curseur ; elle s'accroche au point d'attache vert le plus proche (pile)
+/// ou à la surface visée (pièces radiales, en symétrie 1 à 8). Clic gauche : poser ;
+/// clic sur une pièce posée : la reprendre avec tout ce qui y est accroché ;
+/// Suppr ou Échap : jeter. Clic droit glissé : tourner autour ; molette : zoom ;
+/// clic milieu glissé (ou Maj + clic droit) : monter et descendre. X : symétrie.
+/// </summary>
+public sealed class VabEditor
+{
+    private readonly Apoapsis.Game.Game _game;
+    private readonly VabScene _scene = new();
+    private readonly ImInputString _name = new(64);
+    private readonly ImInputString _search = new(48);
+    private string _shownName = "";
+
+    private double _yaw = 0.7, _pitch = 0.12, _distance = 70.0, _focusY = 30.0;
+    private double _lastX, _lastY;
+    private bool _dragging, _panning, _leftWasDown;
+    private Placement? _ghost;
+    private List<AttachNode> _nodes = [];
+    private DVec3 _camPos, _forward, _up;
+
+    private int _statsRevision = -1;
+    private (double Mass, double Height, double DvVac, double DvAsl, double Twr, List<StageInfo> Stages, int Count) _stats;
+    private string _status = "";
+
+    public CraftEditor Craft { get; }
+
+    public VabEditor(Apoapsis.Game.Game game)
+    {
+        _game = game;
+        Craft = new CraftEditor(game.Catalog);
+        if (Apoapsis.Core.Craft.Catalog().FirstOrDefault(c => c.Id == "aurore").Craft is { } aurore)
+            Craft.Load(aurore);
+        Frame();
+    }
+
+    public bool Hangar => Craft.Mode == "hangar";
+
+    // ------------------------------------------------------------------ caméra
+
+    /// <summary>Recadre la caméra sur le vaisseau entier.</summary>
+    public void Frame()
+    {
+        var (minY, maxY, radius, _) = Craft.Bounds();
+        var size = Math.Max(maxY - minY, radius * 2.0);
+        if (Hangar)
+        {
+            _focusY = 4.0;
+            _distance = Math.Clamp(size * 1.6 + 10.0, 15.0, 55.0);
+            _pitch = 0.25;
+        }
+        else
+        {
+            _focusY = Math.Clamp(VabScene.PlatformTop + (maxY - minY) * 0.5, 8.0, 80.0);
+            _distance = Math.Clamp(size * 1.15 + 12.0, 15.0, 75.0);
+            _pitch = 0.1;
+        }
+    }
+
+    private void UpdateCamera()
+    {
+        var target = new DVec3(0.0, _focusY, 0.0);
+        var (sy, cy) = Math.SinCos(_yaw);
+        var (sp, cp) = Math.SinCos(_pitch);
+        var pos = target + new DVec3(cp * sy, sp, cp * cy) * _distance;
+
+        // La caméra reste dans le bâtiment.
+        var (hx, hz, h) = Hangar ? (57.0, 47.0, 30.0) : (38.0, 38.0, 106.0);
+        pos = new DVec3(Math.Clamp(pos.X, -hx, hx), Math.Clamp(pos.Y, 1.0, h), Math.Clamp(pos.Z, -hz, hz));
+        _camPos = pos;
+        _forward = (target - pos).Normalized();
+        var right = _forward.Cross(DVec3.UnitY);
+        right = right.LengthSquared() > 1e-9 ? right.Normalized() : DVec3.UnitX;
+        _up = right.Cross(_forward);
+    }
+
+    // ------------------------------------------------------------------ entrées
+
+    public void Update(Renderer renderer, double dt)
+    {
+        var window = renderer.Window;
+        var io = ImGui.GetIO();
+        Glfw.PInvoke.GetCursorPos(window, out var mx, out var my);
+
+        bool Down(int button) => Glfw.PInvoke.GetMouseButton(window, button) == Glfw.Constants.GLFW_PRESS;
+        var shift = Glfw.PInvoke.GetKey(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) == Glfw.Constants.GLFW_PRESS;
+        var right = Down(Glfw.Constants.GLFW_MOUSE_BUTTON_RIGHT);
+        var middle = Down(Glfw.Constants.GLFW_MOUSE_BUTTON_MIDDLE);
+        var left = Down(Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT);
+
+        // Caméra : clic droit glissé (orbite), milieu ou Maj + droit (hauteur), molette (distance).
+        var pan = middle || (right && shift);
+        var orbit = right && !shift;
+        if ((orbit || pan) && !_dragging && !_panning && !io.WantCaptureMouse)
+        {
+            (_dragging, _panning) = (orbit, pan);
+            (_lastX, _lastY) = (mx, my);
+        }
+        if (!orbit)
+            _dragging = false;
+        if (!pan)
+            _panning = false;
+        if (_dragging)
+        {
+            _yaw -= (mx - _lastX) * 0.006;
+            _pitch = Math.Clamp(_pitch + (my - _lastY) * 0.006, -0.3, 1.45);
+        }
+        if (_panning)
+            _focusY = Math.Clamp(_focusY + (my - _lastY) * _distance * 0.002, 1.0, Hangar ? 25.0 : 100.0);
+        (_lastX, _lastY) = (mx, my);
+        if (io.MouseWheel != 0f && !io.WantCaptureMouse)
+            _distance = Math.Clamp(_distance * Math.Pow(0.88, io.MouseWheel), 4.0, Hangar ? 70.0 : 120.0);
+
+        UpdateCamera();
+
+        // Clavier : symétrie, jeter la pièce tenue.
+        if (!io.WantCaptureKeyboard)
+        {
+            if (Edge(window, Glfw.Constants.GLFW_KEY_X))
+            {
+                var i = Array.IndexOf(CraftEditor.SymmetryChoices, Craft.Symmetry);
+                var n = CraftEditor.SymmetryChoices.Length;
+                Craft.Symmetry = CraftEditor.SymmetryChoices[((i < 0 ? 0 : i) + (shift ? n - 1 : 1)) % n];
+            }
+            if (Edge(window, Glfw.Constants.GLFW_KEY_DELETE) || Edge(window, Glfw.Constants.GLFW_KEY_ESCAPE)
+                || Edge(window, Glfw.Constants.GLFW_KEY_BACKSPACE))
+                Craft.DropHeld();
+            if (Edge(window, Glfw.Constants.GLFW_KEY_V))
+                Frame();
+        }
+
+        // Rayon sous le curseur, dans le repère du plan.
+        var display = io.DisplaySize;
+        var tanFov = Math.Tan(60.0 * Math.PI / 360.0);
+        var aspect = (double)renderer.Width / renderer.Height;
+        var nx = 2.0 * mx / display.X - 1.0;
+        var ny = 2.0 * my / display.Y - 1.0;
+        var camRight = _forward.Cross(_up).Normalized();
+        var ray = (_forward + camRight * (nx * tanFov * aspect) - _up * (ny * tanFov)).Normalized();
+        var (origin, dir) = VabScene.ToCraft(Craft, Hangar, _camPos, ray);
+
+        (double X, double Y)? ToScreen(DVec3 craftPoint)
+        {
+            var p = VabScene.ToWorld(Craft, Hangar, craftPoint) - _camPos;
+            var z = p.Dot(_forward);
+            if (z <= 0.1)
+                return null;
+            return ((p.Dot(camRight) / (z * tanFov * aspect) * 0.5 + 0.5) * display.X,
+                    (-p.Dot(_up) / (z * tanFov) * 0.5 + 0.5) * display.Y);
+        }
+
+        _ghost = Craft.Held is not null && !io.WantCaptureMouse
+            ? Craft.FindPlacement(origin, dir, ToScreen, (mx, my))
+            : null;
+        _nodes = Craft.Held is { Template.Radial: false } ? Craft.FreeNodes() : [];
+
+        // Clic gauche : poser la pièce tenue, ou reprendre une pièce posée.
+        if (left && !_leftWasDown && !io.WantCaptureMouse)
+        {
+            if (Craft.Held is not null)
+            {
+                if (_ghost is not null && Craft.Place(_ghost))
+                    _status = "";
+            }
+            else if (Craft.Raycast(origin, dir, null) is { } hit)
+            {
+                Craft.PickUp(hit.Part);
+            }
+        }
+        _leftWasDown = left;
+    }
+
+    private static readonly HashSet<int> Pressed = [];
+
+    private static bool Edge(GlfwWindow window, int key)
+    {
+        var down = Glfw.PInvoke.GetKey(window, key) == Glfw.Constants.GLFW_PRESS;
+        var was = Pressed.Contains(key);
+        if (down)
+            Pressed.Add(key);
+        else
+            Pressed.Remove(key);
+        return down && !was;
+    }
+
+    public SceneView BuildScene(Renderer renderer, double time)
+    {
+        var tanFov = (float)Math.Tan(60.0 * Math.PI / 360.0);
+        var aspect = (float)renderer.Width / renderer.Height;
+        return _scene.Build(Craft, Hangar, _camPos, _forward, _up, tanFov, aspect, 2f * tanFov / renderer.Height,
+            _ghost, _nodes, time);
+    }
+
+    // --------------------------------------------------------------------- UI
+
+    public void BuildUi(out bool launch)
+    {
+        launch = false;
+        BuildCatalog();
+        BuildPlan(ref launch);
+        BuildHelp();
+    }
+
+    private void BuildCatalog()
+    {
+        var display = ImGui.GetIO().DisplaySize;
+        // Panneaux étroits sur un petit écran : la vue 3D reste dégagée au centre.
+        var width = Math.Clamp(display.X * 0.2f, 210f, 330f);
+        ImGui.SetNextWindowPos(new float2(8f, 50f), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new float2(width, display.Y * 0.62f), ImGuiCond.FirstUseEver);
+        if (!ImGui.Begin("Pièces"u8))
+        {
+            ImGui.End();
+            return;
+        }
+
+        ImGui.SetNextItemWidth(-1f);
+        if (ImGui.InputTextWithHint("##recherche"u8, "Rechercher..."u8, _search.Buffer, ImGuiInputTextFlags.None))
+            _search.EvaluateLength();
+        var filter = System.Text.Encoding.UTF8.GetString(_search.ValueSpan).Trim().ToLowerInvariant();
+
+        foreach (var group in _game.Catalog.All.GroupBy(p => p.Category).OrderBy(g => g.Key))
+        {
+            var parts = group.Where(p => filter.Length == 0 || p.Name.ToLowerInvariant().Contains(filter)
+                                         || p.Description.ToLowerInvariant().Contains(filter)).OrderBy(p => p.Name).ToList();
+            if (parts.Count == 0)
+                continue;
+            if (filter.Length == 0 && !ImGui.CollapsingHeader($"{group.Key}  ({parts.Count})"))
+                continue;
+            foreach (var part in parts)
+            {
+                var held = Craft.Held?.PartId == part.Id;
+                if (ImGui.Selectable($"{part.Name}##{part.Id}", held))
+                    Craft.Grab(part.Id);
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(Tooltip(part));
+            }
+        }
+        ImGui.End();
+    }
+
+    private static string Tooltip(Part p)
+    {
+        var lines = new List<string> { p.Name, p.Description, "" };
+        lines.Add(p.Shape is "box" or "wing"
+            ? $"{p.SizeX:0.##} x {p.SizeY:0.##} x {p.SizeZ:0.##} m, {p.DryMass / 1000.0:0.###} t"
+            : $"Hauteur {p.Height:0.##} m, diamètre {p.Radius * 2.0:0.##} m, {p.DryMass / 1000.0:0.###} t");
+        foreach (var m in p.Modules)
+        {
+            switch (m)
+            {
+                case EngineModule e:
+                    lines.Add($"Poussée {e.ThrustVac / 1000.0:0} kN (vide), Isp {e.IspVac:0} s{(e.Solid ? ", poudre" : "")}");
+                    break;
+                case TankModule t:
+                    lines.Add($"Ergols {t.Capacity / 1000.0:0.#} t");
+                    break;
+                case ParachuteModule:
+                    lines.Add("Parachute");
+                    break;
+                case WheelModule:
+                    lines.Add("Train d'atterrissage");
+                    break;
+            }
+        }
+        if (p.Radial)
+            lines.Add("Pièce radiale : se pose sur la surface (symétrie : X)");
+        return string.Join('\n', lines);
+    }
+
+    private void BuildPlan(ref bool launch)
+    {
+        var display = ImGui.GetIO().DisplaySize;
+        var width = Math.Clamp(display.X * 0.24f, 250f, 390f);
+        ImGui.SetNextWindowPos(new float2(display.X - width - 8f, 50f), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new float2(width, display.Y * 0.62f), ImGuiCond.FirstUseEver);
+        if (!ImGui.Begin("Plan"u8))
+        {
+            ImGui.End();
+            return;
+        }
+
+        if (_shownName != Craft.Name)
+        {
+            _name.SetValue(Craft.Name);
+            _shownName = Craft.Name;
+        }
+        if (ImGui.InputText("Nom"u8, _name.Buffer, ImGuiInputTextFlags.None))
+        {
+            _name.EvaluateLength();
+            Craft.Name = System.Text.Encoding.UTF8.GetString(_name.ValueSpan);
+            _shownName = Craft.Name;
+        }
+
+        // Bâtiment : VAB (fusées, debout) ou hangar (avions, à l'horizontale, départ en bout de piste).
+        if (ImGui.RadioButton("VAB (fusée)"u8, !Hangar))
+        {
+            Craft.Mode = "";
+            Frame();
+        }
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Hangar (avion)"u8, Hangar))
+        {
+            Craft.Mode = "hangar";
+            Frame();
+        }
+
+        if (ImGui.Button("Nouveau"u8))
+        {
+            Craft.Clear();
+            Craft.Name = "Nouveau vaisseau";
+            Frame();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Enregistrer"u8))
+        {
+            if (Craft.Root is null)
+                _status = "Rien à enregistrer.";
+            else
+            {
+                var craft = Craft.ToCraft();
+                craft.Save();
+                _status = $"Enregistré : {Path.Combine(Apoapsis.Core.Craft.UserDir, craft.Id + ".json")}";
+            }
+        }
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(-1f);
+        if (ImGui.BeginCombo("##charger"u8, "Charger..."u8))
+        {
+            foreach (var (id, craft, source) in Apoapsis.Core.Craft.Catalog())
+            {
+                var label = $"{craft.Name}{(craft.Editor == "hangar" ? "  (avion)" : "")}{(source != "fourni" ? "  *" : "")}##{id}";
+                if (ImGui.Selectable(label))
+                {
+                    Craft.Load(craft);
+                    Frame();
+                    _status = $"Chargé : {craft.Name}";
+                }
+            }
+            ImGui.EndCombo();
+        }
+
+        ImGui.Separator();
+        ImGui.Text("Symétrie (X) :"u8);
+        foreach (var n in CraftEditor.SymmetryChoices)
+        {
+            ImGui.SameLine();
+            if (ImGui.RadioButton($"{n}##sym{n}", Craft.Symmetry == n))
+                Craft.Symmetry = n;
+        }
+        if (Craft.Held is { } held)
+        {
+            ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"En main : {held.Template.Name}");
+            ImGui.TextDisabled(_ghost is null
+                ? (held.Template.Radial ? "Vise la surface d'une pièce." : "Approche d'un point vert.")
+                : "Clic gauche : poser."u8);
+            if (ImGui.Button("Jeter (Suppr)"u8))
+                Craft.DropHeld();
+        }
+
+        ImGui.Separator();
+        UpdateStats();
+        ImGui.Text($"{_stats.Count} pièces   {_stats.Mass / 1000.0:0.0} t   hauteur {_stats.Height:0.0} m");
+        ImGui.Text($"Delta-v {_stats.DvVac / 1000.0:0.00} km/s (vide), {_stats.DvAsl / 1000.0:0.00} km/s (mer)");
+        var twrColor = _stats.Twr >= 1.15 || Hangar ? new float4(0.6f, 1f, 0.6f, 1f) : new float4(1f, 0.45f, 0.35f, 1f);
+        ImGui.TextColored(twrColor, $"TWR au décollage {_stats.Twr:0.00}");
+
+        if (ImGui.CollapsingHeader("Étages"u8, ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            if (ImGui.SmallButton("Étagement automatique"u8))
+            {
+                Craft.AutoStage();
+                _statsRevision = -1;
+            }
+            var stages = Craft.Parts.Where(p => p.Stage >= 0).GroupBy(p => p.Stage).OrderByDescending(g => g.Key);
+            foreach (var g in stages)
+            {
+                var info = _stats.Stages.FirstOrDefault(s => s.Stage == g.Key);
+                ImGui.TextColored(new float4(1f, 0.8f, 0.35f, 1f),
+                    $"Étage {g.Key + 1}  -  {info.DvVac / 1000.0:0.00} km/s, TWR {info.TwrAsl:0.00}");
+                foreach (var part in g.GroupBy(p => p.Template.Name))
+                    ImGui.Text($"   {part.Key}{(part.Count() > 1 ? $" x{part.Count()}" : "")}");
+            }
+        }
+
+        ImGui.Separator();
+        var current = _game.Site?.Name ?? (Hangar ? "Kourou (piste)" : "Orbite basse (200 km)");
+        ImGui.SetNextItemWidth(-1f);
+        if (ImGui.BeginCombo("##site"u8, current))
+        {
+            if (!Hangar && ImGui.Selectable("Orbite basse (200 km)"u8, _game.Site is null))
+                _game.Site = null;
+            foreach (var site in LaunchSite.All)
+                if (ImGui.Selectable(site.Name, _game.Site == site))
+                    _game.Site = site;
+            ImGui.EndCombo();
+        }
+        if (Craft.Root is not null && ImGui.Button(Hangar ? "Rouler jusqu'à la piste"u8 : "Lancer"u8, new float2(-1f, 36f)))
+        {
+            if (Hangar && _game.Site is null)
+                _game.Site = LaunchSite.Find("kourou");
+            launch = true;
+        }
+
+        if (_status.Length > 0)
+        {
+            ImGui.Separator();
+            ImGui.TextWrapped(_status);
+        }
+        ImGui.End();
+    }
+
+    private void BuildHelp()
+    {
+        var display = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowPos(new float2(display.X * 0.5f, display.Y - 10f), ImGuiCond.Always, new float2(0.5f, 1f));
+        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoInputs
+                                       | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing;
+        ImGui.SetNextWindowBgAlpha(0.55f);
+        if (ImGui.Begin("##aide_vab"u8, flags))
+            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   clic : poser / reprendre   Suppr : jeter   X : symétrie {Craft.Symmetry}   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
+        ImGui.End();
+    }
+
+    private void UpdateStats()
+    {
+        if (_statsRevision == Craft.Revision)
+            return;
+        _statsRevision = Craft.Revision;
+        if (Craft.Preview() is not { } v)
+        {
+            _stats = (0, 0, 0, 0, 0, [], 0);
+            return;
+        }
+        var (stages, dv, dvAsl) = StageStats.Compute(v.Parts);
+        var (minY, maxY, _, _) = Craft.Bounds();
+        var first = stages.Count > 0 ? stages[0].TwrAsl : 0.0; // le premier étage allumé est en tête
+        _stats = (v.Mass, maxY - minY, dv, dvAsl, first, stages, Craft.Parts.Count);
+    }
+}

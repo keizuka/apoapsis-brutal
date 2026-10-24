@@ -100,6 +100,8 @@ public sealed class Craft
         sb.Append($"  \"id\": {JsonSerializer.Serialize(Id)},\n");
         sb.Append($"  \"name\": {JsonSerializer.Serialize(Name)},\n");
         sb.Append($"  \"description\": {JsonSerializer.Serialize(Description)},\n");
+        if (Editor.Length > 0)
+            sb.Append($"  \"editor\": {JsonSerializer.Serialize(Editor)},\n");
         sb.Append("  \"version\": 2,\n");
         sb.Append("  \"parts\": [\n");
         for (var i = 0; i < Parts.Count; i++)
@@ -107,13 +109,14 @@ public sealed class Craft
             var p = Parts[i];
             sb.Append("    {");
             sb.Append($"\"part\": {JsonSerializer.Serialize(p.PartId)}, ");
-            sb.Append($"\"pos\": [{p.Pos.X:0.###}, {p.Pos.Y:0.###}, {p.Pos.Z:0.###}], ");
-            sb.Append($"\"rot\": [{p.Rot.X:0.#####}, {p.Rot.Y:0.#####}, {p.Rot.Z:0.#####}, {p.Rot.W:0.#####}], ");
+            // Nombres en culture invariante : en français, « 0,5 » casserait le JSON.
+            sb.Append(FormattableString.Invariant($"\"pos\": [{p.Pos.X:0.###}, {p.Pos.Y:0.###}, {p.Pos.Z:0.###}], "));
+            sb.Append(FormattableString.Invariant($"\"rot\": [{p.Rot.X:0.#####}, {p.Rot.Y:0.#####}, {p.Rot.Z:0.#####}, {p.Rot.W:0.#####}], "));
             sb.Append($"\"parent\": {p.Parent}, \"stage\": {p.Stage}, \"sym\": {p.Sym}");
             if (p.Fuel is { } f)
-                sb.Append($", \"fuel\": {f:0.###}");
+                sb.Append(FormattableString.Invariant($", \"fuel\": {f:0.###}"));
             if (p.Mono is { } mo)
-                sb.Append($", \"mono\": {mo:0.###}");
+                sb.Append(FormattableString.Invariant($", \"mono\": {mo:0.###}"));
             if (p.Active)
                 sb.Append(", \"active\": true");
             sb.Append('}');

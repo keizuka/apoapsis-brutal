@@ -1,0 +1,132 @@
+using Apoapsis.Core;
+using Apoapsis.Game;
+using Xunit;
+
+namespace Apoapsis.Tests;
+
+/// <summary>VAB et hangar : pose en pile, pose radiale en symétrie, reprise, plan relu, départ sur piste.</summary>
+public class EditorTests
+{
+    private static readonly PartCatalog Catalog = PartCatalog.LoadEmbedded();
+
+    /// <summary>Projection de test : la caméra regarde le plan de face (+Z vers l'œil), 20 px par mètre.</summary>
+    private static (double X, double Y)? Front(DVec3 p) => (p.X * 20.0, -p.Y * 20.0);
+
+    private static CraftEditor Aurore()
+    {
+        var editor = new CraftEditor(Catalog);
+        editor.Load(Craft.Catalog().First(c => c.Id == "aurore").Craft);
+        return editor;
+    }
+
+    [Fact]
+    public void Stack_Part_Snaps_Under_The_Lowest_Engine()
+    {
+        var editor = Aurore();
+        var engine = editor.Parts.First(p => p.PartId == "engine_sirocco");
+        var bottom = engine.Pos - DVec3.UnitY * engine.HalfHeight;
+        Assert.Contains(editor.FreeNodes(), n => (n.Pos - bottom).Length() < 1e-6);
+
+        editor.Grab("tank_t30");
+        var screen = Front(bottom)!.Value;
+        var placement = editor.FindPlacement(new DVec3(0, 0, 50), -DVec3.UnitZ, Front, screen);
+        Assert.NotNull(placement);
+        Assert.Equal(engine, placement!.Parent);
+        var (_, pos, _) = Assert.Single(placement.Poses);
+        var tank = Catalog.Template("tank_t30")!;
+        Assert.Equal(bottom.Y - tank.Height * 0.5, pos.Y, 6);
+
+        Assert.True(editor.Place(placement));
+        Assert.Equal(11, editor.Parts.Count);
+        Assert.DoesNotContain(editor.FreeNodes(), n => (n.Pos - bottom).Length() < 1e-6);
+    }
+
+    [Fact]
+    public void Radial_Fins_Are_Placed_In_Fourfold_Symmetry_And_Picked_Up_Together()
+    {
+        var editor = Aurore();
+        var before = editor.Parts.Count;
+        editor.Symmetry = 4;
+        editor.Grab("fin_f3");
+
+        // Rayon horizontal vers le flanc du grand réservoir (rayon 2 m, centre en Y = -19,1).
+        var placement = editor.FindPlacement(new DVec3(30, -15, 0), -DVec3.UnitX, Front, (0, 0));
+        Assert.NotNull(placement);
+        Assert.True(placement!.Radial);
+        Assert.Equal(4, placement.Poses.Count);
+        var fin = Catalog.Template("fin_f3")!;
+        foreach (var (parent, pos, rot) in placement.Poses)
+        {
+            Assert.Equal("tank_t250", parent.PartId);
+            var outward = rot.Rotate(DVec3.UnitX);
+            var horizontal = new DVec3(pos.X - parent.Pos.X, 0, pos.Z - parent.Pos.Z);
+            Assert.Equal(2.0 + fin.SizeX * 0.5, horizontal.Length(), 3);
+            Assert.True(outward.Dot(horizontal.Normalized()) > 0.999, "l'aileron doit sortir de la surface");
+            Assert.True(rot.Rotate(DVec3.UnitY).Y > 0.999, "l'aileron garde son +Y vers le nez");
+        }
+
+        Assert.True(editor.Place(placement));
+        Assert.Equal(before + 4, editor.Parts.Count);
+
+        // Reprendre l'un d'eux emporte les trois autres ; la symétrie revient à 4.
+        editor.Symmetry = 1;
+        var newFin = editor.Parts.Last(p => p.PartId == "fin_f3");
+        editor.PickUp(newFin);
+        Assert.Equal(before, editor.Parts.Count);
+        Assert.Equal(4, editor.Symmetry);
+        Assert.Equal(newFin, editor.Held);
+    }
+
+    [Fact]
+    public void Edited_Craft_Round_Trips_And_Flies()
+    {
+        var editor = Aurore();
+        editor.Symmetry = 2;
+        editor.Grab("fin_f3");
+        var placement = editor.FindPlacement(new DVec3(30, -15, 0), -DVec3.UnitX, Front, (0, 0));
+        Assert.True(editor.Place(placement!));
+
+        var craft = editor.ToCraft();
+        Assert.Equal(12, craft.Parts.Count);
+        for (var i = 0; i < craft.Parts.Count; i++)
+            Assert.True(craft.Parts[i].Parent < i, "le parent précède l'enfant");
+
+        // Texte du plan relu à l'identique (culture invariante), vaisseau constructible.
+        var again = Craft.ParseOrThrow(craft.ToJson(), craft.Id);
+        Assert.Equal(craft.Parts.Count, again.Parts.Count);
+        Assert.Equal(craft.Parts[^1].Pos.X, again.Parts[^1].Pos.X, 3);
+        var vessel = Vessel.FromCraft(again, Catalog);
+        Assert.Equal(12, vessel.Parts.Count);
+        Assert.True(vessel.MaxStage >= 1);
+    }
+
+    [Fact]
+    public void Picking_The_Root_Takes_The_Whole_Craft_And_Puts_It_Back()
+    {
+        var editor = Aurore();
+        var count = editor.Parts.Count;
+        editor.PickUp(editor.Root!);
+        Assert.Empty(editor.Parts);
+        var placement = editor.FindPlacement(DVec3.Zero, -DVec3.UnitZ, Front, (0, 0));
+        Assert.Null(placement!.Parent);
+        Assert.True(editor.Place(placement));
+        Assert.Equal(count, editor.Parts.Count);
+    }
+
+    [Fact]
+    public void Plane_From_The_Hangar_Starts_On_The_Runway_And_Sits_On_Its_Wheels()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+        Assert.True(game.Launch("faucon"));
+        var v = game.Vessel;
+        var up = v.Position.Normalized();
+        Assert.True(Math.Abs(v.Nose.Dot(up)) < 0.05, "le nez doit être à l'horizontale");
+
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.False(v.Crashed);
+        Assert.True(v.GroundedWheels >= 3, $"seulement {v.GroundedWheels} roues au sol");
+        Assert.True(Math.Abs(v.Nose.Dot(up)) < 0.1, "l'avion a basculé");
+        Assert.True((v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length() < 0.5, "l'avion glisse");
+    }
+}
