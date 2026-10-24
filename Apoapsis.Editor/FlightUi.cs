@@ -226,8 +226,8 @@ public static class FlightUi
 
     private static void BuildAttitude(Vessel v, Vessel? target, float2 display)
     {
-        const float size = 260f;
-        ImGui.SetNextWindowPos(new float2(display.X * 0.5f - size * 0.5f - 40f, display.Y - size - 24f), ImGuiCond.Always);
+        const float size = 300f;
+        ImGui.SetNextWindowPos(new float2(display.X * 0.5f - size * 0.5f - 40f, display.Y - size - 14f), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new float2(size + 80f, size), ImGuiCond.Always);
         if (!ImGui.Begin("##navball"u8, Overlay))
         {
@@ -251,7 +251,8 @@ public static class FlightUi
     internal static void DrawAttitude(Vessel v, Vessel? target, float2 origin, float size)
     {
         var dl = ImGui.GetWindowDrawList();
-        var c = new float2(origin.X + size * 0.5f, origin.Y + size * 0.5f - 12f);
-        Navball.Draw(dl, v, target, c, size * 0.42f);
+        // Boule un peu en retrait du bord : la rose des vents l'entoure.
+        var c = new float2(origin.X + size * 0.5f, origin.Y + size * 0.5f - 14f);
+        Navball.Draw(dl, v, target, c, size * 0.355f);
     }
 }

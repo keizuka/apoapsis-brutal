@@ -392,11 +392,11 @@ public static class Program
 
         var v = game.Vessel;
 
-        // Rotation : W/S tangage, A/D lacet, Q/E roulis (comme KSP).
+        // Rotation : W/S tangage, A/D lacet, Q/E roulis (sens inversés à la demande du joueur).
         v.UserControl = new DVec3(
-            (Held(window, Glfw.Constants.GLFW_KEY_S) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_W) ? 1.0 : 0.0),
+            (Held(window, Glfw.Constants.GLFW_KEY_W) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_S) ? 1.0 : 0.0),
             (Held(window, Glfw.Constants.GLFW_KEY_E) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_Q) ? 1.0 : 0.0),
-            (Held(window, Glfw.Constants.GLFW_KEY_D) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_A) ? 1.0 : 0.0));
+            (Held(window, Glfw.Constants.GLFW_KEY_A) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_D) ? 1.0 : 0.0));
 
         // Translation RCS : flèches (x droite, y nez, z haut).
         v.Translate = new DVec3(

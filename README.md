@@ -140,8 +140,8 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 
 | Touche | Effet |
 | --- | --- |
-| `W` / `S` | tangage (nez haut / bas) |
-| `A` / `D` | lacet |
+| `W` / `S` | tangage (W cabre, S pique) |
+| `A` / `D` | lacet (A à gauche, D à droite) |
 | `Q` / `E` | roulis |
 | flèches | translation RCS (droite/gauche, haut/bas, avant/arrière) |
 | `Maj` / `Ctrl` | poussée + / − |

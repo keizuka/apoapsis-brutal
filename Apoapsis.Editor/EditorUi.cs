@@ -33,6 +33,7 @@ public static class EditorUi
 
             case Apoapsis.Game.ViewMode.Map:
                 BuildMapPanel(game, mapCamera);
+                DrawMapLabels(game);
                 break;
 
             case Apoapsis.Game.ViewMode.Vab:
@@ -175,6 +176,52 @@ public static class EditorUi
             }
         }
         ImGui.End();
+    }
+
+    /// <summary>Noms des corps et des vaisseaux sur la carte, avec un repère ; les plus proches d'abord.</summary>
+    private static void DrawMapLabels(Apoapsis.Game.Game game)
+    {
+        var display = ImGui.GetIO().DisplaySize;
+        var dl = ImGui.GetBackgroundDrawList();
+        var font = ImGui.GetFont();
+        var taken = new List<(float X, float Y)>();
+        // Ordre de priorité : vaisseau actif, cible, autres vaisseaux, corps, débris.
+        int Rank(Apoapsis.Game.MapLabelKind k) => k switch
+        {
+            Apoapsis.Game.MapLabelKind.Active => 0,
+            Apoapsis.Game.MapLabelKind.Target => 1,
+            Apoapsis.Game.MapLabelKind.Vessel => 2,
+            Apoapsis.Game.MapLabelKind.Body => 3,
+            _ => 4,
+        };
+        foreach (var label in game.MapLabels.OrderBy(l => Rank(l.Kind)).ThenBy(l => l.Distance))
+        {
+            var p = new float2((float)(label.X * display.X), (float)(label.Y * display.Y));
+            // Étiquettes voisines empilées vers le bas (jusqu'à 4) plutôt que superposées.
+            var shift = 0f;
+            for (var k = 0; k < 4 && taken.Any(t => Math.Abs(t.X - p.X) < 90f && Math.Abs(t.Y - (p.Y + shift)) < 15f); k++)
+                shift += 16f;
+            if (taken.Any(t => Math.Abs(t.X - p.X) < 90f && Math.Abs(t.Y - (p.Y + shift)) < 15f))
+                continue;
+            taken.Add((p.X, p.Y + shift));
+
+            var (color, size) = label.Kind switch
+            {
+                Apoapsis.Game.MapLabelKind.Active => (new ImColor8(90, 240, 120, 255), 16f),
+                Apoapsis.Game.MapLabelKind.Target => (new ImColor8(255, 120, 220, 255), 15f),
+                Apoapsis.Game.MapLabelKind.Vessel => (new ImColor8(240, 200, 90, 255), 14f),
+                Apoapsis.Game.MapLabelKind.Debris => (new ImColor8(150, 150, 150, 200), 12f),
+                _ => (new ImColor8(200, 215, 235, 230), 14f),
+            };
+            if (label.Kind != Apoapsis.Game.MapLabelKind.Body)
+            {
+                dl.AddCircle(p, 5f, color, 12, 1.5f);
+                dl.AddLine(p + new float2(4f, -4f), p + new float2(12f, -12f), color, 1f);
+            }
+            var at = (label.Kind == Apoapsis.Game.MapLabelKind.Body ? p + new float2(8f, 6f) : p + new float2(14f, -22f)) + new float2(0f, shift);
+            dl.AddText(font, size, at + new float2(1f, 1f), new ImColor8(0, 0, 0, 200), label.Name);
+            dl.AddText(font, size, at, color, label.Name);
+        }
     }
 
     private static string Dist(double meters) => Math.Abs(meters) switch

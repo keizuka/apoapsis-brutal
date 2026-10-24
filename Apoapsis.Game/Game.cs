@@ -4,6 +4,12 @@ using Apoapsis.Render;
 namespace Apoapsis.Game;
 
 /// <summary>Vue principale : vol (caméra poursuite/cockpit) ou carte orbitale.</summary>
+/// <summary>Sorte d'étiquette de la carte (couleur et taille).</summary>
+public enum MapLabelKind { Body, Active, Vessel, Target, Debris }
+
+/// <summary>Nom à l'écran (coordonnées normalisées 0..1) et distance à la caméra (m).</summary>
+public readonly record struct MapLabel(string Name, double X, double Y, MapLabelKind Kind, double Distance);
+
 public enum ViewMode
 {
     Flight,
@@ -786,8 +792,43 @@ public sealed partial class Game
         }
 
         // — Lignes d'orbite (vue carte seulement, comme KSP) : corps autour de leur parent, puis vaisseau —
+        MapLabels.Clear();
         if (View != ViewMode.Map)
             return scene;
+
+        // Étiquettes de la carte : corps et vaisseaux, en coordonnées d'écran normalisées.
+        var camRight = camForward.Cross(camUp).Normalized();
+        var camTrueUp = camRight.Cross(camForward);
+        void Label(DVec3 abs, string name, MapLabelKind kind)
+        {
+            var p = abs - camPos;
+            var z = p.Dot(camForward);
+            if (z <= 0.0)
+                return;
+            // Caché derrière un corps (Terre entre la caméra et le vaisseau) : pas d'étiquette.
+            var length = p.Length();
+            var dir = p / length;
+            foreach (var body in System.Bodies.Values)
+            {
+                var c = System.AbsolutePosition(body, ut) - camPos;
+                var t = c.Dot(dir);
+                if (t > 0.0 && t < length - body.Radius * 0.5 && (c - dir * t).Length() < body.Radius * 0.999 && (abs - System.AbsolutePosition(body, ut)).Length() > body.Radius * 1.001)
+                    return;
+            }
+            var x = p.Dot(camRight) / (z * tanFov * aspect);
+            var y = -p.Dot(camTrueUp) / (z * tanFov);
+            if (Math.Abs(x) < 1.2 && Math.Abs(y) < 1.2)
+                MapLabels.Add(new MapLabel(name, x * 0.5 + 0.5, y * 0.5 + 0.5, kind, z));
+        }
+        foreach (var body in System.Bodies.Values)
+            Label(System.AbsolutePosition(body, ut), body.Name, MapLabelKind.Body);
+        Label(VesselPosition(), Vessel.Name, MapLabelKind.Active);
+        foreach (var other in Others)
+            Label(System.AbsolutePosition(other.RefBody, ut) + other.Position, other.Name,
+                other == LiveTarget ? MapLabelKind.Target : MapLabelKind.Vessel);
+        foreach (var debris in Debris)
+            Label(System.AbsolutePosition(debris.RefBody, ut) + debris.Position, debris.Name,
+                debris == LiveTarget ? MapLabelKind.Target : MapLabelKind.Debris);
 
         foreach (var body in System.Bodies.Values)
         {
@@ -835,6 +876,9 @@ public sealed partial class Game
 
         return scene;
     }
+
+    /// <summary>Étiquettes de la vue carte (noms des corps et des vaisseaux), refaites à chaque scène.</summary>
+    public List<MapLabel> MapLabels { get; } = [];
 
     /// <summary>Durées (ms) de la dernière scène de vol : vaisseau, complexes et débris, terrain.</summary>
     public (double Vessel, double Complexes, double Terrain) SceneTimings { get; private set; }

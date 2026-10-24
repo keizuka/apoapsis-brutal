@@ -27,6 +27,7 @@ public static class Navball
     private static readonly ImColor8 TargetColor = new(240, 60, 200, 255);
     private static readonly ImColor8 NodeColor = new(60, 140, 255, 255);
     private static readonly ImColor8 Aircraft = new(255, 160, 30, 255);
+    private static readonly ImColor8 NorthColor = new(255, 80, 70, 255);
 
     /// <summary>Repère horizontal local : nord, est, zénith (pôle du corps selon +Y).</summary>
     public static (DVec3 North, DVec3 East, DVec3 Up) LocalFrame(Vessel v)
@@ -134,6 +135,13 @@ public static class Navball
         for (var i = 0; i < 12; i++)
             Label(dl, Dir(3.0, i * 30.0), Project, nose, cardinal[i], font, Horizon);
 
+        // Points cardinaux le long des méridiens près du zénith et du nadir : lisibles
+        // fusée à la verticale, quand l'horizon est rejeté sur le bord de la boule.
+        string[] letters = ["N", "E", "S", "W"];
+        for (var i = 0; i < 4; i++)
+            foreach (var lat in (int[])[65, -65])
+                Label(dl, Dir(lat, i * 90.0), Project, nose, letters[i], font * 1.15f, i == 0 ? NorthColor : Horizon);
+
         var noseLon = Math.Atan2(nose.Dot(east), nose.Dot(north)) * 180.0 / Math.PI;
         foreach (var lat in (int[])[-60, -30, 30, 60])
             Label(dl, Dir(lat, noseLon + 6.0), Project, nose, $"{lat}", font * 0.85f, Grid);
@@ -170,6 +178,27 @@ public static class Navball
             Marker(dl, burn.Normalized(), Project, MarkerKind.Node, markerSize, NodeColor, clampToRim: true);
 
         dl.AddCircle(c, r, Rim, 96, 2f);
+
+        // Rose des vents autour de la boule : direction de chaque cap vu depuis le nez.
+        for (var i = 0; i < 12; i++)
+        {
+            var d = Dir(0.0, i * 30.0);
+            var x = d.Dot(right);
+            var y = d.Dot(top);
+            var l = Math.Sqrt(x * x + y * y);
+            if (l < 0.2)
+                continue; // ce cap est droit devant ou derrière : pas de direction à l'écran
+            var u = new float2((float)(x / l), (float)(-y / l));
+            var isCardinal = i % 3 == 0;
+            var tickColor = i == 0 ? NorthColor : isCardinal ? Horizon : Grid;
+            dl.AddLine(c + u * (r + 2f), c + u * (r + (isCardinal ? 9f : 5f)), tickColor, isCardinal ? 2.5f : 1.5f);
+            if (!isCardinal)
+                continue;
+            var size = font * (i == 0 ? 1.45f : 1.2f);
+            var text = letters[i / 3];
+            var p = c + u * (r + 9f + size * 0.75f);
+            dl.AddText(ImGui.GetFont(), size, p - new float2(size * 0.28f, size * 0.5f), tickColor, text);
+        }
 
         // Symbole fixe de l'appareil : le nez exact au centre.
         var w = r * 0.30f;
