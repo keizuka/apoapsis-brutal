@@ -167,6 +167,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `F4` | multijoueur : joueurs et chat |
 | `F6` | pilote automatique : mise en orbite, atterrissage |
 | `F7` | contrats et crédits |
+| `H` | sortie extravéhiculaire / retour à bord |
 | `F5` / `F9` | sauvegarde / chargement rapides (`~/.local/share/apoapsis/saves/rapide.json`) |
 
 Clic droit + glisser = orbite caméra (en cockpit : tourner la tête), molette =
@@ -366,6 +367,10 @@ sièges et leurs manches, manette de poussée à gauche du commandant ; l'œil e
 derrière les vrais hublots du modèle NASA.
 
 ## Modèles des pièces
+
+**Sortie extravéhiculaire** (`H`) : un astronaute (modèle NASA, 220 kg, jetpack RCS
+de 6 kg d'azote) sort à côté du poste habité. Au sol il marche (flèches, 1,4 m/s) et
+saute (Page↑) ; `H` près d'un vaisseau habité le fait remonter à bord.
 
 **Contrats** (`F7`) : une suite de jalons du premier saut à Mars (Kármán, orbite,
 vol habité, amarrage, géostationnaire, Lune : survol, orbite, alunissage, retour ;

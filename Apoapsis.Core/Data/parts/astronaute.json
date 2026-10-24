@@ -1,0 +1,49 @@
+{
+	"id": "astronaute",
+	"name": "Astronaute",
+	"category": "Équipage",
+	"description": "Astronaute en scaphandre avec son unité de manœuvre (jetpack) : 220 kg tout compris, 6 kg d'azote. Modèle NASA.",
+	"mass": 220,
+	"height": 1.9,
+	"radius": 0.45,
+	"radius_top": 0.45,
+	"color": [
+		0.95,
+		0.95,
+		0.93
+	],
+	"crash_tolerance": 7,
+	"max_temp": 600,
+	"crew_capacity": 1,
+	"leg": true,
+	"model": {
+		"file": "astronaut.glb",
+		"scale": 0.0254,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0,
+			0,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 0.4
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.04,
+			"isp": 70,
+			"propellant": 6
+		},
+		{
+			"type": "battery",
+			"capacity": 300
+		}
+	]
+}

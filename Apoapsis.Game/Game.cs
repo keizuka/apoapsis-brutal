@@ -715,7 +715,10 @@ public sealed partial class Game
                 Vessel.PropagateRails(rate <= 1.0 ? dt : delta);
         }
         else if (rate <= 1.0)
+        {
+            Walk();
             Vessel.StepPhysics(dt);
+        }
         else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0 || Vessel.GroundedWheels > 0)
             Vessel.PropagateLanded(delta); // au sol, le warp fait tourner la planète
         else

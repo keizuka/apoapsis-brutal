@@ -1,0 +1,25 @@
+{
+	"id": "astronaute",
+	"name": "Astronaute",
+	"version": 2,
+	"description": "Un astronaute en sortie extravéhiculaire.",
+	"parts": [
+		{
+			"part": "astronaute",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

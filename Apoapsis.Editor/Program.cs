@@ -79,6 +79,7 @@ public static class Program
 
         // APOAPSIS_CAPTURE=chemin.png : capture après APOAPSIS_CAPTURE_DELAY s (15 par défaut), puis quitte.
         var capturePath = Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE");
+        var evaDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") == "1";
         var captureDelay = double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE_DELAY"),
             System.Globalization.CultureInfo.InvariantCulture, out var delay) ? delay : 15.0;
         var started = Stopwatch.GetTimestamp();
@@ -113,6 +114,9 @@ public static class Program
             // En multijoueur l'univers ne s'arrête pas quand un joueur est au menu ou au VAB.
             game.Paused = game.Session is null && game.View is ViewMode.Vab or ViewMode.Menu;
             game.Session?.Update(game, dt);
+            // APOAPSIS_EVA=1 : sortie extravéhiculaire dès que le vaisseau est posé (captures).
+            if (evaDebug && game.Vessel.Landed && game.StartEva())
+                evaDebug = false;
             var tUpdate = Stopwatch.GetTimestamp();
             game.Update(dt);
             _updateMs = (Stopwatch.GetTimestamp() - tUpdate) * 1000.0 / Stopwatch.Frequency;
@@ -466,6 +470,10 @@ public static class Program
         // Tab / Maj+Tab : vaisseau suivant / précédent.
         if (Edge(window, Glfw.Constants.GLFW_KEY_TAB))
             game.SwitchVessel(Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) ? -1 : 1);
+
+        // H : sortie extravéhiculaire, ou retour à bord pour un astronaute.
+        if (Edge(window, Glfw.Constants.GLFW_KEY_H) && !(game.IsEva ? game.Board() : game.StartEva()))
+            game.Log(game.IsEva ? "Aucun vaisseau habité à portée" : "Personne à bord pour sortir");
 
         // Train (G), freins maintenus (F), roues motrices aux flèches quand le RCS est coupé.
         if (Edge(window, Glfw.Constants.GLFW_KEY_G))

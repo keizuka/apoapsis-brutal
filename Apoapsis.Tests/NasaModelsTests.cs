@@ -35,3 +35,51 @@ public class NasaModelsTests
         Assert.NotNull(Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded()));
     }
 }
+
+public class EvaTests(Xunit.Abstractions.ITestOutputHelper output)
+{
+    [Fact]
+    public void Astronaut_Steps_Out_On_The_Moon_Walks_And_Boards_Again()
+    {
+        var game = new Apoapsis.Game.Game();
+        var moon = game.System.GetBody("moon")!;
+        // LM posé sur la Lune (départ au sol).
+        game.LaunchBody = moon;
+        game.LaunchHeight = 0.0;
+        Assert.True(game.Launch("apollo_lm"));
+        var lm = game.Vessel;
+        for (var t = 0.0; t < 15.0 && !lm.Landed; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.True(lm.Landed, "le LM doit être posé");
+
+        Assert.True(game.StartEva());
+        Assert.True(game.IsEva);
+        var astronaut = game.Vessel;
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.False(astronaut.Crashed);
+        var start = astronaut.Position - lm.Position; // la Lune tourne : on mesure par rapport au LM
+
+        // Marche 5 s vers l'avant.
+        for (var t = 0.0; t < 5.0; t += 1.0 / 50.0)
+        {
+            astronaut.Translate = new DVec3(0, 1, 0);
+            game.Update(1.0 / 50.0);
+        }
+        astronaut.Translate = DVec3.Zero;
+        var walked = (astronaut.Position - lm.Position - start).Length();
+        output.WriteLine($"marché {walked:0.0} m");
+        Assert.False(astronaut.Crashed);
+        Assert.InRange(walked, 3.0, 12.0);
+
+        // Retour vers le LM puis à bord.
+        for (var t = 0.0; t < 6.0 && game.BoardableShip() is null; t += 1.0 / 50.0)
+        {
+            astronaut.Translate = new DVec3(0, -1, 0);
+            game.Update(1.0 / 50.0);
+        }
+        Assert.True(game.Board());
+        Assert.Same(lm, game.Vessel);
+        Assert.DoesNotContain(game.Others, o => o == astronaut);
+    }
+}
