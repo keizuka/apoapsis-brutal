@@ -58,6 +58,13 @@
 		{
 			"type": "tank",
 			"propellant": 800
+		},
+		{
+			"type": "recycler",
+			"water_recovery": 0.93,
+			"oxygen_recovery": 0.5,
+			"power": 1500
 		}
-	]
+	],
+	"life_support_days": 180
 }

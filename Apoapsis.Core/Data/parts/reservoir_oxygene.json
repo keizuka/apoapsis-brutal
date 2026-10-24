@@ -1,0 +1,22 @@
+{
+	"id": "reservoir_oxygene",
+	"name": "Réservoir d'oxygène RO-2",
+	"category": "Support de vie",
+	"description": "Livré plein : 2 t (oxygene). Les réserves de vie de l'équipage s'y complètent d'elles-mêmes.",
+	"mass": 300,
+	"height": 1.5,
+	"radius": 0.9,
+	"color": [
+		0.8,
+		0.8,
+		0.85
+	],
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "oxygene",
+			"capacity": 2000,
+			"full": true
+		}
+	]
+}

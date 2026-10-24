@@ -374,8 +374,9 @@ public sealed class Autopilot
         var (offset, relVel) = Relative(game, target);
         var dist = offset.Length();
         var amax = Math.Max(MaxAccel(v), 0.05);
-        // Vitesse d'approche voulue : freinage possible à mi-poussée, plafonnée.
-        var speed = Math.Clamp(Math.Sqrt(2.0 * amax * 0.3 * Math.Max(dist - 40.0, 0.0)), 0.0, 100.0);
+        // Point d'attente au-delà de la cible (sa taille + 30 m), puis l'accostage prend la main.
+        var standoff = Size(target) + Size(v) + 30.0;
+        var speed = Math.Clamp(Math.Sqrt(2.0 * amax * 0.3 * Math.Max(dist - standoff, 0.0)), 0.0, 100.0);
         var desired = dist > 1e-3 ? offset / dist * speed : DVec3.Zero;
         var dv = desired - (-relVel); // notre vitesse relative à la cible = −relVel
         if (dv.Length() > 3.0 && MaxAccel(v) > 0.0)
@@ -393,13 +394,17 @@ public sealed class Autopilot
             Point(v, offset);
             Translate(v, dv, 1.0);
         }
-        if (dist < 60.0 && relVel.Length() < 0.5)
+        if (dist < standoff + 20.0 && relVel.Length() < 0.5)
         {
             v.Throttle = 0.0;
             Mode = AutopilotMode.Docking;
             Phase = "alignement";
         }
     }
+
+    /// <summary>Rayon du vaisseau autour de son centre de masse (m).</summary>
+    private static double Size(Vessel v) =>
+        v.Parts.Count == 0 ? 0.0 : v.Parts.Max(p => (p.Position - v.CenterOfMassLocal).Length() + Math.Max(p.Radius, p.Height * 0.5));
 
     private void Docking(Game game, Vessel v)
     {
@@ -429,8 +434,12 @@ public sealed class Autopilot
         var along = error.Dot(axis);
         var lateral = error - axis * along;
         var aligned = v.PortAxis(ours).Dot(-axis) > 0.995;
-        // Latéral d'abord (0,1 m/s par mètre), puis l'avance à 0,1–0,8 m/s, à 5 m quand on n'est pas aligné.
-        var approach = aligned && lateral.Length() < 0.3 ? Math.Clamp(along * 0.04, 0.1, 0.8) : (along > 6.0 ? 0.3 : along < 4.0 ? -0.2 : 0.0);
+        // Hors de l'axe ou de travers : on recule jusqu'à 8 m et on corrige ; dans l'axe,
+        // on avance (0,1–0,8 m/s, plus lent près du port) ; trop loin (face dépassée) : recul.
+        var onAxis = aligned && lateral.Length() < 0.3;
+        var approach = along < -0.05 ? -0.3
+            : onAxis ? Math.Clamp(along * 0.04, 0.1, 0.8)
+            : along < 8.0 ? -0.3 : 0.0;
         var desired = -lateral.Normalized() * Math.Min(lateral.Length() * 0.1, 0.5) - axis * approach;
         if (lateral.LengthSquared() < 1e-8)
             desired = -axis * approach;

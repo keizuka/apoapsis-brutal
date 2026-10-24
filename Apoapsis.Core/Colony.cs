@@ -7,12 +7,13 @@ public static class Resources
 {
     public const string Ice = "glace", Regolith = "regolithe", Metals = "metaux", Helium3 = "helium3";
     public const string Propellant = "ergols", Materials = "materiaux";
+    public const string Water = "eau", Oxygen = "oxygene", Food = "vivres";
 
     /// <summary>Ressources brutes extraites du sol par les foreuses.</summary>
     public static readonly string[] Raw = [Ice, Regolith, Metals, Helium3];
 
     /// <summary>Toutes, dans l'ordre d'affichage.</summary>
-    public static readonly string[] All = [Ice, Regolith, Metals, Helium3, Propellant, Materials];
+    public static readonly string[] All = [Ice, Regolith, Metals, Helium3, Propellant, Materials, Water, Oxygen, Food];
 
     public static string Label(string id) => id switch
     {
@@ -22,6 +23,9 @@ public static class Resources
         Helium3 => "Hélium-3",
         Propellant => "Ergols",
         Materials => "Matériaux",
+        Water => "Eau",
+        Oxygen => "Oxygène",
+        Food => "Vivres",
         _ => id,
     };
 
@@ -373,6 +377,8 @@ public static class Electric
                 w += DrillDraw;
             if (p.Module<ConverterModule>() is { On: true, Load: > 0.0 })
                 w += ConverterDraw;
+            if (p.Module<RecyclerModule>() is { } r && v.IsCrewed)
+                w += r.Power;
         }
         return w;
     }

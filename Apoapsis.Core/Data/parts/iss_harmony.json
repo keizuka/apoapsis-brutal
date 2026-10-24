@@ -48,5 +48,6 @@
 			"power": 100000000.0,
 			"relay": false
 		}
-	]
+	],
+	"life_support_days": 180
 }

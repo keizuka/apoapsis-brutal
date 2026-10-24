@@ -120,6 +120,16 @@ public static class FlightUi
                     $"Énergie   {charge * 100.0:0} %  ({net:+0;-0} W)");
             }
 
+            // Support de vie : jours de réserves de l'équipage (O2, eau, vivres, cartouches de CO2).
+            if (v.IsCrewed && !game.IsEva)
+            {
+                var days = LifeSupport.DaysLeft(v);
+                var lack = v.NoOxygenTime + v.NoWaterTime + v.NoFoodTime > 0.0;
+                ImGui.TextColored(lack || days < 1.0 ? new float4(1f, 0.35f, 0.3f, 1f) : days < 3.0 ? new float4(1f, 0.75f, 0.3f, 1f) : new float4(0.75f, 0.9f, 0.8f, 1f),
+                    double.IsInfinity(days) ? "Vie       -"
+                        : $"Vie       {LifeSupport.Crew(v)} pers., {days:0.0} j{(LifeSupport.Recycling(v) ? " (recyclage)" : "")}{(lack ? "  RÉSERVES ÉPUISÉES" : "")}");
+            }
+
             // Réseau : force du signal et premier relais ; sonde coupée du sol = commandes bloquées.
             var link = game.Network.ConnectionOf(v);
             if (game.IsPassenger)

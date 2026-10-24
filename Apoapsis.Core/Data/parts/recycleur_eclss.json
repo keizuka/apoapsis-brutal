@@ -1,0 +1,27 @@
+{
+	"id": "recycleur_eclss",
+	"name": "Recycleur ECLSS",
+	"category": "Support de vie",
+	"description": "Système de support de vie de l'ISS : récupère 90 % de l'eau et refait la moitié de l'oxygène depuis le CO2 (1,5 kW).",
+	"mass": 900,
+	"shape": "box",
+	"size": [
+		1.0,
+		1.2,
+		0.6
+	],
+	"radial": true,
+	"color": [
+		0.85,
+		0.85,
+		0.82
+	],
+	"modules": [
+		{
+			"type": "recycler",
+			"water_recovery": 0.9,
+			"oxygen_recovery": 0.5,
+			"power": 1500
+		}
+	]
+}

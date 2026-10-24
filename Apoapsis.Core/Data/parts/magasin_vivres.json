@@ -1,0 +1,22 @@
+{
+	"id": "magasin_vivres",
+	"name": "Magasin de vivres MV-2",
+	"category": "Support de vie",
+	"description": "Livré plein : 2 t (vivres). Les réserves de vie de l'équipage s'y complètent d'elles-mêmes.",
+	"mass": 300,
+	"height": 1.5,
+	"radius": 0.9,
+	"color": [
+		0.75,
+		0.6,
+		0.35
+	],
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "vivres",
+			"capacity": 2000,
+			"full": true
+		}
+	]
+}

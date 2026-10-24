@@ -1,0 +1,27 @@
+{
+	"id": "usine_vie",
+	"name": "Usine eau et oxygène V-1",
+	"category": "Colonie",
+	"description": "Fond la glace extraite, purifie l'eau et en électrolyse une partie : de quoi faire vivre une colonie sur place.",
+	"mass": 2500,
+	"height": 2.4,
+	"radius": 1.0,
+	"color": [
+		0.55,
+		0.62,
+		0.7
+	],
+	"metallic": 0.5,
+	"modules": [
+		{
+			"type": "converter",
+			"inputs": {
+				"glace": 60
+			},
+			"outputs": {
+				"eau": 42,
+				"oxygene": 15
+			}
+		}
+	]
+}

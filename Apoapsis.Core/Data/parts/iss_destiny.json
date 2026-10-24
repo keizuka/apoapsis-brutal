@@ -47,6 +47,13 @@
 			"type": "antenna",
 			"power": 100000000.0,
 			"relay": false
+		},
+		{
+			"type": "recycler",
+			"water_recovery": 0.93,
+			"oxygen_recovery": 0.5,
+			"power": 1500
 		}
-	]
+	],
+	"life_support_days": 180
 }

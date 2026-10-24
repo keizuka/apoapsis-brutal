@@ -12,5 +12,14 @@
 		0.9
 	],
 	"drag": 0.8,
-	"crew_capacity": 4
+	"crew_capacity": 4,
+	"life_support_days": 120,
+	"modules": [
+		{
+			"type": "recycler",
+			"water_recovery": 0.93,
+			"oxygen_recovery": 0.5,
+			"power": 1500
+		}
+	]
 }

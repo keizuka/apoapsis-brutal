@@ -1,0 +1,22 @@
+{
+	"id": "reservoir_eau",
+	"name": "Réservoir d'eau RE-2",
+	"category": "Support de vie",
+	"description": "Livré plein : 2 t (eau). Les réserves de vie de l'équipage s'y complètent d'elles-mêmes.",
+	"mass": 300,
+	"height": 1.5,
+	"radius": 0.9,
+	"color": [
+		0.35,
+		0.55,
+		0.8
+	],
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "eau",
+			"capacity": 2000,
+			"full": true
+		}
+	]
+}

@@ -395,6 +395,17 @@ Kármán », « Mise en orbite », « Vers la Lune ») ; le VAB affiche le prix 
 grise les pièces verrouillées, le lancement se paie, et un vaisseau posé sur Terre se
 **récupère** à 80 % de son prix (F7). Hors carrière, tout reste libre et gratuit.
 
+**Support de vie** : chaque poste habité emporte de l'oxygène, de l'eau, des vivres et
+des cartouches de CO2 (14 jours par place, 120 à 180 pour les habitats et l'ISS) ; chaque
+astronaute consomme par jour 0,84 kg d'O2, 3 kg d'eau, 1,5 kg de vivres et rejette 1 kg de
+CO2 (chiffres NASA). Un **recycleur ECLSS** alimenté (1,5 kW) récupère 90 % de l'eau, refait
+la moitié de l'oxygène et absorbe le CO2. Les réserves se complètent depuis les réservoirs
+du vaisseau (`reservoir_eau`, `reservoir_oxygene`, `magasin_vivres`, livrés pleins ; le
+cargo `ravitailleur` en porte 6 t) et, au sol, depuis une colonie à moins de 500 m, qui
+produit eau et oxygène (`usine_vie`, à partir de glace) et vivres (`serre_s1`). Sans air
+l'équipage meurt en 10 min, sans eau en 3 jours, sans vivres en 20 jours. Ligne « Vie »
+du tableau de vol : jours de réserves restants.
+
 **Sortie extravéhiculaire** (`H`) : un astronaute (modèle NASA, 220 kg, jetpack RCS
 de 6 kg d'azote) sort à côté du poste habité. Au sol il marche (flèches, 1,4 m/s) et
 saute (Page↑) ; `H` près d'un vaisseau habité le fait remonter à bord. L'**équipage est

@@ -41,6 +41,9 @@ public static class VesselSnapshot
                     case SuitModule su:
                         modules["oxygen"] = su.Oxygen;
                         break;
+                    case LifeSupportModule ls:
+                        modules["life"] = new JsonArray(ls.Oxygen, ls.Water, ls.Food, ls.Co2);
+                        break;
                     case ColonyCoreModule cc:
                         modules["colony"] = new JsonObject { ["founded"] = cc.Founded, ["name"] = cc.ColonyName, ["ut"] = cc.FoundedUt };
                         break;
@@ -199,6 +202,10 @@ public static class VesselSnapshot
                         break;
                     case SuitModule su:
                         su.Oxygen = (double?)modules?["oxygen"] ?? su.Oxygen;
+                        break;
+                    case LifeSupportModule ls:
+                        if (modules?["life"] is JsonArray { Count: 4 } life)
+                            (ls.Oxygen, ls.Water, ls.Food, ls.Co2) = ((double)life[0]!, (double)life[1]!, (double)life[2]!, (double)life[3]!);
                         break;
                     case ColonyCoreModule cc:
                         if (modules?["colony"] is JsonObject colony)

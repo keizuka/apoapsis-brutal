@@ -190,4 +190,33 @@ public sealed partial class Game
             }
         }
     }
+
+    /// <summary>Distance (m) à une colonie pour s'y ravitailler en eau, oxygène et vivres.</summary>
+    public const double ResupplyRange = 500.0;
+
+    /// <summary>Support de vie de tous les vaisseaux habités ; ravitaillement au sol près d'une colonie.</summary>
+    private void UpdateLifeSupport(double dt)
+    {
+        var colonies = Colonies.ToList();
+        foreach (var v in Others.Append(Vessel).ToList())
+        {
+            var crew = LifeSupport.Crew(v);
+            if (crew == 0 || IsPassenger && v == Vessel)
+                continue;
+            if (v.Landed && colonies.FirstOrDefault(c => c != v && c.RefBody == v.RefBody
+                    && (c.Position - v.Position).Length() < ResupplyRange) is { } colony)
+                foreach (var m in LifeSupport.Modules(v))
+                {
+                    m.Oxygen += ColonyEconomy.Take(colony, Resources.Oxygen, Math.Max(m.OxygenCapacity - m.Oxygen, 0.0));
+                    m.Water += ColonyEconomy.Take(colony, Resources.Water, Math.Max(m.WaterCapacity - m.Water, 0.0));
+                    m.Food += ColonyEconomy.Take(colony, Resources.Food, Math.Max(m.FoodCapacity - m.Food, 0.0));
+                }
+            var before = v.NoOxygenTime + v.NoWaterTime + v.NoFoodTime;
+            LifeSupport.Step(v, dt);
+            if (LifeSupport.Crew(v) == 0)
+                Log(v.Events.Count > 0 ? v.Events[^1] : $"L'équipage de {v.Name} est mort");
+            else if (before == 0.0 && v.NoOxygenTime + v.NoWaterTime + v.NoFoodTime > 0.0)
+                Log($"{v.Name} : réserves de vie épuisées !");
+        }
+    }
 }

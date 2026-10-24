@@ -751,6 +751,7 @@ public sealed partial class Game
 
         UpdateColonies(delta);
         UpdateSuits(delta);
+        UpdateLifeSupport(delta);
         Network.Update(this, dt);
 
         if (MissionStart < 0.0 && Vessel.ActiveEngines.Any(e => e.CurrentThrust > 0.0))

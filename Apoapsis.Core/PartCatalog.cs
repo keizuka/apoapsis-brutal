@@ -168,6 +168,9 @@ public sealed class PartCatalog
             if (part.RadiusTop <= 0.0)
                 part.RadiusTop = part.Radius;
 
+            // Réserves de vie d'office pour les postes habités (pas le scaphandre).
+            if (part.CrewCapacity > 0 && part.Id != "astronaute")
+                part.Modules = [.. part.Modules, LifeSupportModule.ForDays(part.CrewCapacity * Num(r, "life_support_days", 14.0))];
             return part;
         }
         catch (JsonException)
@@ -327,6 +330,8 @@ public sealed class PartCatalog
                     Kind = Str(m, "resource", "brut") is "minerai" ? "brut" : Str(m, "resource", "brut"),
                     Capacity = Num(m, "capacity", 1000.0),
                 };
+                if (Bool(m, "full", false) && s.Kind != "brut")
+                    s.Contents[s.Kind] = s.Capacity; // livré plein (réservoirs de vie)
                 return s;
             }
             case "drill":
@@ -339,6 +344,13 @@ public sealed class PartCatalog
                 };
             case "antenna":
                 return new AntennaModule { Power = Num(m, "power", 2e6), Relay = Bool(m, "relay", false) };
+            case "recycler":
+                return new RecyclerModule
+                {
+                    WaterRecovery = Num(m, "water_recovery", 0.9),
+                    OxygenRecovery = Num(m, "oxygen_recovery", 0.5),
+                    Power = Num(m, "power", 1500.0),
+                };
             case "suit":
             {
                 var suit = new SuitModule { Capacity = Num(m, "oxygen_hours", 7.0) * 3600.0 };

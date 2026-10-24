@@ -235,6 +235,9 @@ public sealed partial class Vessel
     /// <summary>Échantillons de sol à bord (« corps:lat:lon », cellules de 1°).</summary>
     public List<string> Samples { get; } = [];
 
+    /// <summary>Durées passées sans oxygène, sans eau, sans vivres (s, <see cref="LifeSupport"/>).</summary>
+    public double NoOxygenTime, NoWaterTime, NoFoodTime;
+
     public void Rebuild()
     {
         StageStats.AssignSegments(Parts);
