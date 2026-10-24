@@ -190,6 +190,8 @@ public sealed class Multiplayer : IDisposable
         }
 
         var active = game.Vessel;
+        if (game.IsPassenger)
+            goto others; // à bord du vaisseau d'un autre : c'est lui qui le diffuse
         var changed = active.Parts.Count != _lastPartCount || active.Id != _lastActiveId;
         if (changed || _fullClock >= 2.0)
         {
@@ -204,6 +206,7 @@ public sealed class Multiplayer : IDisposable
             Broadcast(State(active, game));
         }
 
+    others:
         if (_othersClock >= 1.0)
         {
             _othersClock = 0.0;
@@ -223,16 +226,57 @@ public sealed class Multiplayer : IDisposable
     private void SendVessel(Vessel v, Game game)
     {
         _published.Add(v.Id);
-        var snapshot = VesselSnapshot.ToJson(v);
+        var snapshot = Outgoing(v);
         Broadcast(new JsonObject
         {
             ["type"] = "vessel",
             ["owner"] = v.Owner ?? PlayerName,
             ["active"] = v == game.Vessel,
-            ["ut"] = game.System.Ut,
+            ["ut"] = v.Ut,
             ["vessel"] = snapshot,
         });
     }
+
+    /// <summary>Plan à envoyer : l'origine des pièces devient absolue (nos pièces portent notre nom).</summary>
+    private JsonObject Outgoing(Vessel v)
+    {
+        var json = VesselSnapshot.ToJson(v);
+        foreach (var part in (json["parts"]?.AsArray() ?? []).OfType<JsonObject>())
+            if ((string?)part["origin"] is null)
+                part["origin"] = PlayerName;
+        return json;
+    }
+
+    /// <summary>Plan reçu : nos propres pièces redeviennent « à nous » (origine nulle).</summary>
+    private Vessel? Incoming(Game game, JsonObject json, string owner)
+    {
+        if (VesselSnapshot.FromJson(json, game.Catalog, game.System) is not { } v)
+            return null;
+        foreach (var p in v.Parts)
+        {
+            p.OriginOwner ??= owner;
+            if (p.OriginOwner == PlayerName)
+                p.OriginOwner = null;
+        }
+        return v;
+    }
+
+    /// <summary>Notre vaisseau actif vient d'absorber <paramref name="absorbedId"/> (un autre joueur) par amarrage.</summary>
+    public void Docked(string absorbedId, string intoId)
+    {
+        _published.Remove(absorbedId);
+        Broadcast(new JsonObject { ["type"] = "docked", ["absorbed"] = absorbedId, ["into"] = intoId, ["by"] = PlayerName });
+        _fullClock = 99.0; // plan complet du vaisseau combiné tout de suite
+    }
+
+    /// <summary>Désamarrage : on rend à <paramref name="owner"/> la moitié qu'il avait construite.</summary>
+    public void HandOver(Game game, Vessel vessel, string owner)
+    {
+        _published.Remove(vessel.Id);
+        Broadcast(new JsonObject { ["type"] = "handover", ["to"] = owner, ["from"] = PlayerName, ["vessel"] = Outgoing(vessel) });
+    }
+
+    private string? _pendingPassenger;
 
     private JsonObject State(Vessel v, Game game) => new()
     {
@@ -240,7 +284,7 @@ public sealed class Multiplayer : IDisposable
         ["id"] = v.Id,
         ["owner"] = v.Owner ?? PlayerName,
         ["body"] = v.RefBody.Id,
-        ["ut"] = game.System.Ut,
+        ["ut"] = v.Ut, // l'heure propre du vaisseau : sa position correspond à elle
         ["pos"] = VesselSnapshot.Vec(v.Position),
         ["vel"] = VesselSnapshot.Vec(v.Velocity),
         ["att"] = new JsonArray(v.Attitude.W, v.Attitude.X, v.Attitude.Y, v.Attitude.Z),
@@ -288,7 +332,20 @@ public sealed class Multiplayer : IDisposable
                 game.System.Ut = (double?)m["ut"] ?? game.System.Ut;
                 _hostWarp = (int?)m["warp"] ?? 0;
                 foreach (var e in (m["vessels"]?.AsArray() ?? []).OfType<JsonObject>())
+                {
+                    // Nos vaisseaux gardés par la sauvegarde de l'hôte : ils nous reviennent (Tab).
+                    if ((string?)e["owner"] == PlayerName && e["vessel"] is JsonObject mine
+                        && Incoming(game, mine, PlayerName) is { } back && back.Id != game.Vessel.Id)
+                    {
+                        back.Owner = null;
+                        back.Ground = game.GroundFor(back.RefBody);
+                        game.Others.RemoveAll(o => o.Id == back.Id);
+                        game.Others.Add(back);
+                        game.Log($"{back.Name} retrouvé dans la partie de l'hôte (Tab)");
+                        continue;
+                    }
                     ApplyVessel(game, e);
+                }
                 break;
             case "refused":
                 Status = $"Refusé : {(string?)m["reason"]}";
@@ -318,6 +375,43 @@ public sealed class Multiplayer : IDisposable
                     BroadcastPlayers(game);
                 }
                 break;
+            case "docked":
+            {
+                var absorbed = (string?)m["absorbed"] ?? "";
+                var into = (string?)m["into"] ?? "";
+                game.Remote.RemoveAll(r => r.Id == absorbed);
+                game.Others.RemoveAll(o => o.Id == absorbed);
+                if (game.Vessel.Id == absorbed)
+                {
+                    if (game.Remote.FirstOrDefault(r => r.Id == into) is { } merged)
+                        game.BecomePassenger(merged);
+                    else
+                        _pendingPassenger = into; // le plan combiné arrive juste après
+                }
+                if (IsHost)
+                    Broadcast(m, except: from);
+                break;
+            }
+            case "handover":
+            {
+                var to = (string?)m["to"] ?? "";
+                if (m["vessel"] is JsonObject json)
+                {
+                    if (to == PlayerName)
+                    {
+                        if (Incoming(game, json, (string?)m["from"] ?? "?") is { } back)
+                        {
+                            game.Remote.RemoveAll(r => r.Id == back.Id);
+                            game.TakeBack(back);
+                        }
+                    }
+                    else
+                        ApplyVessel(game, new JsonObject { ["owner"] = to, ["vessel"] = json.DeepClone() });
+                }
+                if (IsHost)
+                    Broadcast(m, except: from);
+                break;
+            }
             case "remove":
                 game.Remote.RemoveAll(r => r.Id == (string?)m["id"]);
                 if (IsHost)
@@ -382,7 +476,7 @@ public sealed class Multiplayer : IDisposable
         var owner = (string?)m["owner"] ?? "?";
         if (owner == PlayerName)
             return; // notre propre vaisseau relayé
-        if (VesselSnapshot.FromJson(json, game.Catalog, game.System) is not { } v)
+        if (Incoming(game, json, owner) is not { } v)
             return;
         v.Owner = owner;
         v.Ground = game.GroundFor(v.RefBody);
@@ -390,8 +484,12 @@ public sealed class Multiplayer : IDisposable
             v.PropagateRails(game.System.Ut - ut);
         if ((bool?)m["active"] == true)
             _activeOf[owner] = v.Id;
-        // Mise à jour sur place : la cible et les étiquettes gardent leur objet.
-        if (game.Remote.FirstOrDefault(r => r.Id == v.Id) is { } existing)
+
+        // Mise à jour sur place : la cible, les étiquettes et le vaisseau où l'on est passager
+        // gardent leur objet.
+        var existing = game.Remote.FirstOrDefault(r => r.Id == v.Id)
+                       ?? (game.IsPassenger && game.Vessel.Id == v.Id ? game.Vessel : null);
+        if (existing is not null)
         {
             existing.Name = v.Name;
             existing.RefBody = v.RefBody;
@@ -410,11 +508,18 @@ public sealed class Multiplayer : IDisposable
         }
         else
             game.Remote.Add(v);
+
+        if (_pendingPassenger == v.Id && game.Remote.FirstOrDefault(r => r.Id == v.Id) is { } merged)
+        {
+            _pendingPassenger = null;
+            game.BecomePassenger(merged);
+        }
     }
 
     private static void ApplyState(Game game, JsonObject m)
     {
-        var v = game.Remote.FirstOrDefault(r => r.Id == (string?)m["id"]);
+        var id = (string?)m["id"];
+        var v = game.Remote.FirstOrDefault(r => r.Id == id) ?? (game.IsPassenger && game.Vessel.Id == id ? game.Vessel : null);
         if (v is null)
             return; // le plan complet arrivera
         if (game.System.GetBody((string?)m["body"] ?? "") is { } body && body != v.RefBody)

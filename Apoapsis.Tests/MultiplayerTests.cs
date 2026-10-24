@@ -64,4 +64,107 @@ public class MultiplayerTests
         Assert.Contains(server.Chat, c => c.From == "Bob" && c.Text == "salut");
         Assert.Contains(server.Players, p => p.Name == "Bob");
     }
+
+    private static Vessel Load(string id, CelestialBody body)
+    {
+        var entry = Craft.Catalog().First(c => c.Id == id);
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded());
+        v.RefBody = body;
+        v.Name = entry.Craft.Name;
+        return v;
+    }
+
+    private static void SetActive(Apoapsis.Game.Game game, Vessel v) =>
+        typeof(Apoapsis.Game.Game).GetProperty("Vessel")!.SetValue(game, v);
+
+    [Fact]
+    public void Players_Dock_Together_Then_The_Station_Returns_To_Its_Owner()
+    {
+        var alice = new Apoapsis.Game.Game();
+        var bob = new Apoapsis.Game.Game();
+        alice.System.Ut = 0.0;
+        bob.System.Ut = 0.0;
+        var earth = alice.System.GetBody("earth")!;
+
+        // Bob pilote la station ; Alice arrive en capsule à 3 m de son port, à 0,15 m/s.
+        var orbit = Orbit.FromElements(earth.Mu, earth.Radius + 400e3, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0);
+        var station = Load("station_heliade", bob.System.GetBody("earth")!);
+        station.Position = orbit.PositionAt(0.0);
+        station.Velocity = orbit.VelocityAt(0.0);
+        station.Attitude = DQuat.FromTo(DVec3.UnitY, -station.Velocity.Normalized());
+        SetActive(bob, station);
+        var stationParts = station.Parts.Count;
+
+        var capsule = Load("mistral_amarrage", earth);
+        var port = station.Ports.First(p => p.Part.Parent is null);
+        var face = station.PortFace(port);
+        var axis = station.PortAxis(port);
+        capsule.Attitude = DQuat.FromTo(DVec3.UnitY, -axis);
+        var capsulePort = capsule.Ports.First();
+        capsule.Position = face + axis * 3.0 - capsule.Attitude.Rotate(Vessel.PortFaceLocal(capsulePort) - capsule.CenterOfMassLocal);
+        capsule.Velocity = station.Velocity - axis * 0.15;
+        SetActive(alice, capsule);
+        var capsuleParts = capsule.Parts.Count;
+
+        using var host = Multiplayer.Host("Alice", port: 0);
+        alice.Session = host;
+        using var client = Multiplayer.Join("Bob", "127.0.0.1", host.Port);
+        bob.Session = client;
+
+        Pump(alice, host, bob, client, 40.0, () => bob.IsPassenger);
+        Assert.Equal(capsuleParts + stationParts, alice.Vessel.Parts.Count);
+        Assert.True(bob.IsPassenger, "Bob doit être passager du vaisseau combiné");
+        Assert.Equal(alice.Vessel.Id, bob.Vessel.Id);
+        Assert.False(bob.CanControl);
+
+        // Alice désamarre : la station revient à Bob, qui la pilote de nouveau.
+        alice.UndockActive();
+        Pump(alice, host, bob, client, 5.0, () => !bob.IsPassenger);
+        Assert.False(bob.IsPassenger);
+        Assert.Equal(stationParts, bob.Vessel.Parts.Count);
+        Assert.Contains(alice.Remote, r => r.Owner == "Bob");
+        Assert.Equal(capsuleParts, alice.Vessel.Parts.Count);
+    }
+
+    [Fact]
+    public void Host_Save_Keeps_Other_Players_Vessels_And_Gives_Them_Back()
+    {
+        var host = new Apoapsis.Game.Game();
+        host.Launch("aurore");
+        var bob = new Apoapsis.Game.Game();
+        bob.Launch("faucon");
+        var faucon = bob.Vessel.Id;
+
+        var path = Path.Combine(Path.GetTempPath(), $"apoapsis-mj-{Guid.NewGuid():N}.json");
+        try
+        {
+            using (var server = Multiplayer.Host("Alice", port: 0))
+            using (var client = Multiplayer.Join("Bob", "127.0.0.1", server.Port))
+            {
+                Pump(host, server, bob, client, 5.0, () => host.Remote.Any(r => r.Id == faucon));
+                Assert.Contains(host.Remote, r => r.Id == faucon);
+                host.Save(path);
+            }
+
+            // Partie relancée par l'hôte : le Faucon de Bob est là, à Bob.
+            var reloaded = new Apoapsis.Game.Game();
+            Assert.True(reloaded.Load(path));
+            var kept = Assert.Single(reloaded.Remote, r => r.Id == faucon);
+            Assert.Equal("Bob", kept.Owner);
+
+            // Bob revient (nouvelle partie de son côté) : il retrouve son Faucon (Tab).
+            var bobAgain = new Apoapsis.Game.Game();
+            bobAgain.Launch("aurore");
+            using var server2 = Multiplayer.Host("Alice", port: 0);
+            using var client2 = Multiplayer.Join("Bob", "127.0.0.1", server2.Port);
+            Pump(reloaded, server2, bobAgain, client2, 5.0, () => bobAgain.Others.Any(o => o.Id == faucon));
+            var back = Assert.Single(bobAgain.Others, o => o.Id == faucon);
+            Assert.Null(back.Owner);
+            Assert.DoesNotContain(bobAgain.Remote, r => r.Id == faucon);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

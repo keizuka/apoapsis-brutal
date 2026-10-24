@@ -225,7 +225,10 @@ public sealed partial class Game
         Others.Remove(next);
         Debris.Remove(next);
         next.IsDebris = false;
-        Others.Add(previous);
+        if (previous.Owner is not null)
+            Remote.Add(previous); // on descend du vaisseau d'un autre joueur
+        else
+            Others.Add(previous);
 
         Vessel = next;
         Vessel.Ground = GroundFor(Vessel.RefBody);
@@ -242,12 +245,53 @@ public sealed partial class Game
     /// <summary>Désamarre tous les ports amarrés du vaisseau actif.</summary>
     public void UndockActive()
     {
+        if (IsPassenger)
+            return;
         foreach (var port in Vessel.Ports.Where(p => p.DockedTo is not null).ToList())
             if (Vessel.Undock(port) is { } separated)
             {
-                Others.Add(separated);
+                // Multijoueur : la moitié construite par un autre joueur lui revient.
+                var origin = separated.Parts.Select(p => p.OriginOwner).Distinct().ToList();
+                if (Session is not null && origin is [{ } owner])
+                {
+                    Session.HandOver(this, separated, owner);
+                    separated.Owner = owner;
+                    Remote.Add(separated);
+                }
+                else
+                    Others.Add(separated);
                 Target = separated;
             }
+    }
+
+    /// <summary>Multijoueur : on voyage à bord du vaisseau d'un autre joueur (amarré au nôtre), sans le piloter.</summary>
+    public bool IsPassenger => Vessel.Owner is not null;
+
+    /// <summary>Notre vaisseau actif a été amarré par un autre joueur : on monte à bord du vaisseau combiné.</summary>
+    public void BecomePassenger(Vessel merged)
+    {
+        Remote.Remove(merged);
+        Vessel = merged;
+        Vessel.Ground = GroundFor(merged.RefBody);
+        Maneuvers.Nodes.Clear();
+        Log($"Amarré par {merged.Owner} : passager à bord de {merged.Name}");
+    }
+
+    /// <summary>Un autre joueur nous rend un vaisseau (désamarrage) : il redevient le nôtre.</summary>
+    public void TakeBack(Vessel vessel)
+    {
+        vessel.Owner = null;
+        vessel.Ground = GroundFor(vessel.RefBody);
+        foreach (var p in vessel.Parts)
+            p.OriginOwner = null;
+        if (IsPassenger)
+        {
+            Remote.Add(Vessel);
+            Vessel = vessel;
+            Log($"Désamarré : {vessel.Name} est de nouveau à toi");
+        }
+        else
+            Others.Add(vessel);
     }
 
     public void StartTransfer(ResourceKind kind, int source, int destination)
@@ -616,17 +660,36 @@ public sealed partial class Game
         Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
 
         // Amarrage : attraction des ports proches, capture et fusion (à ×1).
-        if (rate <= 1.0 && Docking.Update(Vessel, Others) is { } absorbed)
+        if (rate <= 1.0 && !IsPassenger && Docking.Update(Vessel, Others.Concat(Remote)) is { } absorbed)
         {
             Others.Remove(absorbed);
+            if (absorbed.Owner is { } owner)
+            {
+                // Vaisseau d'un autre joueur : ses pièces gardent leur origine, il devient passager.
+                Remote.Remove(absorbed);
+                foreach (var p in absorbed.Parts)
+                    p.OriginOwner ??= owner;
+                Session?.Docked(absorbed.Id, Vessel.Id);
+                Log($"Amarré à {absorbed.Name} ({owner})");
+            }
             if (Target == absorbed)
                 Target = null;
         }
 
         // Collisions : vaisseaux et débris proches (la coque des autres repousse la nôtre).
-        Vessel.Neighbors = [.. Others.Concat(Debris).Concat(Remote).Where(o => (o.Position - Vessel.Position).Length() < 2_000.0)];
+        // Pas de collision avec les copies des vaisseaux des autres joueurs : chacun
+        // simulant sa moitié, le choc serait compté deux fois (l'amarrage, lui, marche).
+        Vessel.Neighbors = [.. Others.Concat(Debris).Where(o => (o.Position - Vessel.Position).Length() < 2_000.0)];
 
-        if (rate <= 1.0)
+        if (IsPassenger)
+        {
+            // Passager : c'est l'autre joueur qui simule ; entre ses messages, on extrapole.
+            if (Vessel.Landed)
+                Vessel.PropagateLanded(rate <= 1.0 ? dt : delta);
+            else
+                Vessel.PropagateRails(rate <= 1.0 ? dt : delta);
+        }
+        else if (rate <= 1.0)
             Vessel.StepPhysics(dt);
         else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0 || Vessel.GroundedWheels > 0)
             Vessel.PropagateLanded(delta); // au sol, le warp fait tourner la planète

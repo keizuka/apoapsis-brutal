@@ -92,6 +92,9 @@ public sealed class Part
 
     /// <summary>Sous une coiffe : à l'abri du vent et de l'échauffement.</summary>
     public bool Shielded;
+
+    /// <summary>Multijoueur : joueur qui a construit la pièce (null : nous). Au désamarrage, elle lui revient.</summary>
+    public string? OriginOwner;
     public double HeatFlux;
 
     public double FrontalArea(bool top)

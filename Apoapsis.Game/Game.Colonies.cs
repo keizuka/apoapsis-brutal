@@ -23,7 +23,7 @@ public sealed partial class Game
     public CommNetwork Network { get; } = new();
 
     /// <summary>Le vaisseau actif obéit : équipage à bord, ou liaison avec le sol.</summary>
-    public bool CanControl => Vessel.IsCrewed || Network.ConnectionOf(Vessel).Connected;
+    public bool CanControl => !IsPassenger && (Vessel.IsCrewed || Network.ConnectionOf(Vessel).Connected);
 
     private void UpdateColonies(double delta)
     {

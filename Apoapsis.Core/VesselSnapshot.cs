@@ -62,6 +62,7 @@ public static class VesselSnapshot
                 ["parent"] = p.Parent is null ? -1 : v.Parts.IndexOf(p.Parent),
                 ["stage"] = p.Stage,
                 ["temp"] = Math.Round(p.Temperature, 2),
+                ["origin"] = p.OriginOwner,
                 ["modules"] = modules,
             });
         }
@@ -70,6 +71,7 @@ public static class VesselSnapshot
         {
             ["name"] = v.Name,
             ["id"] = v.Id,
+            ["owner"] = v.Owner,
             ["body"] = v.RefBody.Id,
             ["debris"] = v.IsDebris,
             ["ut"] = v.Ut,
@@ -99,6 +101,7 @@ public static class VesselSnapshot
         {
             Name = (string?)o["name"] ?? "Vaisseau",
             Id = (string?)o["id"] ?? Guid.NewGuid().ToString("N"),
+            Owner = (string?)o["owner"],
             RefBody = body,
             IsDebris = (bool?)o["debris"] ?? false,
             Ut = (double?)o["ut"] ?? system.Ut,
@@ -135,6 +138,7 @@ public static class VesselSnapshot
             part.Rotation = ReadQuat(e["rot"]);
             part.Stage = (int?)e["stage"] ?? -1;
             part.Temperature = (double?)e["temp"] ?? 290.0;
+            part.OriginOwner = (string?)e["origin"];
             var modules = e["modules"] as JsonObject;
             foreach (var m in part.Modules)
             {

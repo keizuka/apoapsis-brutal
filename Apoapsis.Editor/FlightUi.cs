@@ -113,7 +113,9 @@ public static class FlightUi
 
             // Réseau : force du signal et premier relais ; sonde coupée du sol = commandes bloquées.
             var link = game.Network.ConnectionOf(v);
-            if (link.Connected)
+            if (game.IsPassenger)
+                ImGui.TextColored(new float4(0.5f, 0.85f, 1f, 1f), $"Passager    {v.Owner} pilote (Tab : changer de vaisseau)");
+            else if (link.Connected)
             {
                 var s = (float)link.Strength;
                 ImGui.TextColored(new float4(1f - s * 0.6f, 0.45f + 0.55f * s, 0.4f, 1f),

@@ -50,6 +50,8 @@ public sealed partial class Game
             ["vessel"] = VesselSnapshot.ToJson(Vessel),
             ["others"] = new JsonArray([.. Others.Select(o => (JsonNode)VesselSnapshot.ToJson(o))]),
             ["debris"] = new JsonArray([.. Debris.Select(d => (JsonNode)VesselSnapshot.ToJson(d))]),
+            // Multijoueur (hôte) : vaisseaux des autres joueurs, rendus à chacun quand il revient.
+            ["remote"] = new JsonArray([.. Remote.Select(r => (JsonNode)VesselSnapshot.ToJson(r))]),
             ["scanned"] = new JsonArray([.. ScannedBodies.Select(b => (JsonNode)b)]),
             ["target"] = Target is null ? -1 : all.IndexOf(Target),
             ["nodes"] = new JsonArray([.. Maneuvers.Nodes.Select(n => (JsonNode)new JsonObject { ["ut"] = n.Ut, ["dv"] = VesselSnapshot.Vec(n.Dv) })]),
@@ -78,6 +80,8 @@ public sealed partial class Game
                 .Select(j => VesselSnapshot.FromJson(j, Catalog, System)).OfType<Vessel>().ToList();
             var debris = (o["debris"]?.AsArray() ?? []).OfType<JsonObject>()
                 .Select(j => VesselSnapshot.FromJson(j, Catalog, System)).OfType<Vessel>().ToList();
+            var remote = (o["remote"]?.AsArray() ?? []).OfType<JsonObject>()
+                .Select(j => VesselSnapshot.FromJson(j, Catalog, System)).OfType<Vessel>().Where(r => r.Owner is not null).ToList();
 
             // Le sol : champs neufs, retouches rejouées ; le terrain affiché sera recréé.
             Terrain?.Release(_scene);
@@ -108,7 +112,9 @@ public sealed partial class Game
             Others.AddRange(others);
             Debris.Clear();
             Debris.AddRange(debris);
-            foreach (var v in others.Concat(debris).Append(active))
+            Remote.Clear();
+            Remote.AddRange(remote);
+            foreach (var v in others.Concat(debris).Concat(remote).Append(active))
                 v.Ground = GroundFor(v.RefBody);
 
             var all = Others.Concat(Debris).ToList();

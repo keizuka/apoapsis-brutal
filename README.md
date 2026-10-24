@@ -290,7 +290,14 @@ de l'univers et l'**accéléré, qui suit le joueur le plus lent**. Les vaisseau
 autres apparaissent en vol et sur la carte (« Nom (joueur) »), se ciblent pour un
 rendez-vous et prolongent le réseau de communication avec leurs relais ; entre deux
 messages ils suivent leur orbite. En session, l'univers ne se met pas en pause au
-menu ni au VAB. `F4` : joueurs et chat. Protocole : messages JSON préfixés de leur
+menu ni au VAB. `F4` : joueurs et chat.
+
+**Amarrage entre joueurs** : celui qui s'amarre garde le vaisseau combiné ; l'autre
+devient **passager** (caméra à bord, sans les commandes ; Tab pour repartir sur un
+autre de ses vaisseaux). Chaque pièce se souvient du joueur qui l'a construite : au
+désamarrage, la moitié de l'autre joueur **lui est rendue** et il la pilote de
+nouveau. **Sauvegarde de l'hôte** : F5 chez l'hôte enregistre aussi les vaisseaux
+des autres joueurs ; quand un joueur revient sous le même nom, il les retrouve (Tab). Protocole : messages JSON préfixés de leur
 longueur (`Apoapsis.Game/Net`).
 
 ## Coiffes
