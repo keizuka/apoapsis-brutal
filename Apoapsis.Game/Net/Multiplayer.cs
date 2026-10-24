@@ -261,6 +261,16 @@ public sealed class Multiplayer : IDisposable
         return v;
     }
 
+    /// <summary>
+    /// Arbitrage de l'amarrage : deux joueurs qui pilotent chacun l'un des deux vaisseaux
+    /// détectent le contact en même temps ; seul celui dont le nom vient en premier fusionne,
+    /// l'autre attend son message « docked ». Un vaisseau qui n'est pas piloté par son
+    /// propriétaire (station, colonie) peut toujours être absorbé.
+    /// </summary>
+    public bool MayAbsorb(Vessel remote) =>
+        remote.Owner is not { } owner || _activeOf.GetValueOrDefault(owner) != remote.Id
+        || string.CompareOrdinal(PlayerName, owner) < 0;
+
     /// <summary>Notre vaisseau actif vient d'absorber <paramref name="absorbedId"/> (un autre joueur) par amarrage.</summary>
     public void Docked(string absorbedId, string intoId)
     {

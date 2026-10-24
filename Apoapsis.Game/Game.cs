@@ -661,7 +661,8 @@ public sealed partial class Game
         Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
 
         // Amarrage : attraction des ports proches, capture et fusion (à ×1).
-        if (rate <= 1.0 && !IsPassenger && Docking.Update(Vessel, Others.Concat(Remote)) is { } absorbed)
+        if (rate <= 1.0 && !IsPassenger
+            && Docking.Update(Vessel, Others.Concat(Remote.Where(r => Session?.MayAbsorb(r) ?? true))) is { } absorbed)
         {
             Others.Remove(absorbed);
             if (absorbed.Owner is { } owner)
