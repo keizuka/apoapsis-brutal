@@ -32,10 +32,20 @@ public static class AutopilotUi
             ImGui.SameLine();
             if (ImGui.Button("Atterrissage"u8))
                 pilot.StartLanding();
+            if (game.Vessel.RefBody.Atmosphere is null && !game.Vessel.Landed && ImGui.Button("Alunissage guidé Apollo (P63 / P64 / P66)"u8))
+                pilot.StartLunarLanding(game);
+            if (game.Target is { } target && ImGui.Button($"Rendez-vous et amarrage avec {target.Name}"))
+                pilot.StartRendezvous(game);
         }
         else
         {
-            var what = pilot.Mode == AutopilotMode.Ascent ? $"Mise en orbite {pilot.TargetAltitude / 1000:0} km" : "Atterrissage";
+            var what = pilot.Mode switch
+            {
+                AutopilotMode.Ascent => $"Mise en orbite {pilot.TargetAltitude / 1000:0} km",
+                AutopilotMode.LunarLanding => "Alunissage guidé",
+                AutopilotMode.Rendezvous or AutopilotMode.Docking => $"Rendez-vous avec {game.Target?.Name}",
+                _ => "Atterrissage",
+            };
             ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), what);
             ImGui.Text($"Phase : {pilot.Phase}");
             if (ImGui.Button("Désengager"u8))

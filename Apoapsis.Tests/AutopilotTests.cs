@@ -38,3 +38,61 @@ public class AutopilotTests(ITestOutputHelper output)
         Assert.True(game.Missions.Funds >= 480_000);
     }
 }
+
+public class AutopilotGuidanceTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void Lunar_Module_Lands_With_Apollo_Guidance_From_15_Km()
+    {
+        var game = new Apoapsis.Game.Game();
+        game.LaunchBody = game.System.GetBody("moon");
+        game.LaunchHeight = 15_000.0;
+        Assert.True(game.Launch("apollo_lm"));
+        var v = game.Vessel;
+        game.Autopilot.StartLunarLanding(game);
+        var t = 0.0;
+        var phase = "";
+        while (game.Autopilot.Mode != AutopilotMode.Off && t < 1200.0)
+        {
+            game.Update(1.0 / 25.0);
+            t += 1.0 / 25.0;
+            if (game.Autopilot.Phase != phase)
+            {
+                phase = game.Autopilot.Phase;
+                var s = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);
+                output.WriteLine($"{t:0} s : {phase}, {game.RadarAltitude:0} m, {s.Length():0.0} m/s");
+            }
+        }
+        output.WriteLine($"fin {t:0} s, posé {v.Landed}, détruit {v.Crashed}, ergols {v.Parts.Sum(p => p.Module<TankModule>()?.Amount ?? 0):0} kg");
+        Assert.False(v.Crashed);
+        Assert.True(v.Landed);
+    }
+
+    [Fact]
+    public void Rendezvous_And_Docking_Autopilot_Docks_With_The_Station()
+    {
+        var game = new Apoapsis.Game.Game();
+        game.System.Ut = 0.0;
+        Assert.True(game.Launch("mistral_amarrage"));
+        var station = game.SpawnStation(distance: 1500.0)!;
+        // Un peu de vitesse relative, comme après une manœuvre imparfaite.
+        game.Vessel.Velocity += new DVec3(0.0, 2.0, 0.0);
+        Assert.Same(station, game.Target); // SpawnStation la cible
+        Assert.True(game.Autopilot.StartRendezvous(game));
+        var t = 0.0;
+        var phase = "";
+        while (game.Autopilot.Mode != AutopilotMode.Off && t < 1500.0)
+        {
+            game.Update(1.0 / 25.0);
+            t += 1.0 / 25.0;
+            var p = game.Autopilot.Phase.Split(' ')[0];
+            if (p != phase)
+            {
+                phase = p;
+                output.WriteLine($"{t:0} s : {game.Autopilot.Phase}");
+            }
+        }
+        output.WriteLine($"fin {t:0} s : {game.Autopilot.Mode} {game.Autopilot.Phase}, pièces {game.Vessel.Parts.Count}");
+        Assert.Contains(game.Vessel.Ports, p => p.DockedTo is not null);
+    }
+}

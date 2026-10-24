@@ -407,7 +407,13 @@ les triangles sont coupés le long de la charnière) et braqués avec les comman
 **Pilote automatique** (`F6`, à vitesse réelle) : mise en orbite (montée verticale,
 virage gravitationnel vers l'est, nez relevé si l'apoapse arrive trop vite, roue libre,
 circularisation vers la vitesse circulaire, étages largués d'eux-mêmes) et atterrissage
-(rétrograde sol, vitesse de descente réglée sur la distance d'arrêt, train sorti sous 2 km).
+(rétrograde sol, vitesse de descente réglée sur la distance d'arrêt, train sorti sous 2 km). **Alunissage
+guidé à la manière d'Apollo** (corps sans atmosphère) : P63 freinage vers la porte haute,
+P64 approche, P66 descente verticale, chaque phase suivant la loi de guidage quadratique
+d'Apollo (a = 6(r_T − r)/t² − (4v + 2v_T)/t + g) ; c'est une réimplémentation de ses
+lois, pas le code de Luminary. Depuis 15 km d'orbite, le LM se pose en ~13 min.
+**Rendez-vous et amarrage** avec la cible (moins de ~50 km) : approche au moteur puis
+au RCS, alignement sur le port libre le plus proche, accostage à 0,1–0,8 m/s.
 
 **Ombres projetées** : avant la passe principale, une carte de profondeur de 2048²
 vue du Soleil (orthographique, centrée sur le vaisseau, élargie au pas de tir quand
