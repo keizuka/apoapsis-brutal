@@ -250,6 +250,18 @@ clignotent et les projecteurs éclairent le lanceur. Une fusée part debout sur 
 dalle ; un avion (plan du hangar) part en bout de piste, nez à l'est, sur ses
 roues.
 
+## Coiffes
+
+Les bases de coiffe (1,25, 2,5 et 4 m, catégorie Découpleurs) enveloppent
+automatiquement tout ce qui est posé au-dessus d'elles : évasement jusqu'à la
+largeur de la charge, cylindre, puis ogive allongée jusqu'à la couvrir ; sans
+rien dessus, elles forment un simple cône (comme les coiffes de KSP). Tant
+qu'elle est en place, la charge est à l'abri du vent et de l'échauffement (la
+traînée est celle de l'ogive). L'étagement automatique la largue à son propre
+étage — après l'allumage de l'étage qui la porte, avant la séparation de la
+charge — en deux demi-coques écartées de côté. Au VAB, seule la moitié du fond est
+dessinée pour voir la charge. Plan d'exemple : « Aurore Sonde ».
+
 ## Modèles des pièces
 
 `PartModel` construit une fois par type de pièce un modèle détaillé : tuyères
@@ -263,6 +275,16 @@ d'échappement, pieds, conteneurs de parachute, panneaux solaires. La finition
 sommets ; une lumière de ciel (couleur de l'atmosphère, selon l'heure) éclaire
 les faces à l'ombre. Les modèles sont figés en tableaux float et recopiés avec
 une matrice par pièce (≈ 0,3 ms par frame pour un lanceur).
+
+Les textures sont des **matériaux procéduraux** calculés dans `mesh.frag` à
+partir de la position dans la pièce (aucune image à charger) : panneaux rivetés
+et patinés, mousse isolante du réservoir externe, tuiles noires (ventre, décidé
+dans le repère du vaisseau) et couvertures blanches matelassées de l'orbiteur,
+métal brossé, ablateur carbonisé en nid d'abeilles, cellules solaires, tuyères à
+tubes de refroidissement teintées par la chaleur, pneus. Le métal et le verre
+reflètent le ciel et le sol. Les cockpits d'avion ont un nez effilé et une
+verrière ; les hublots extérieurs des capsules et des cockpits sont posés
+exactement sur ceux de l'habitacle IVA.
 
 ## Atmosphère
 

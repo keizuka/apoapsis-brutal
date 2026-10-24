@@ -112,7 +112,7 @@ public sealed class VabScene
         editor.ShapeFairings();
         foreach (var p in editor.Parts)
         {
-            VesselMesh.AddModel(s, PartModel.For(p.Template), World(p.Pos) - camPos, display * p.Rot);
+            VesselMesh.AddModel(s, PartModel.For(p.Template), World(p.Pos) - camPos, display * p.Rot, partFrame: p.Rot);
 
             // Coiffe : seule la moitié du fond est dessinée, la charge reste visible.
             if (p.Template.Module<FairingModule>() is { } fairing)

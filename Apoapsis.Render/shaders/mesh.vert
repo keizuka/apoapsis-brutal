@@ -5,11 +5,13 @@ layout(location = 0) in vec3 in_pos;
 layout(location = 1) in vec3 in_normal;
 layout(location = 2) in vec4 in_color; // RGBA8 ; alpha 0 = émissif
 layout(location = 3) in vec3 in_local; // position dans la pièce (m)
+layout(location = 4) in uint in_material;
 
 layout(location = 0) out vec3 v_normal;
 layout(location = 1) out vec4 v_color;
 layout(location = 2) out vec3 v_viewPos;
 layout(location = 3) out vec3 v_local;
+layout(location = 4) flat out uint v_material;
 
 layout(push_constant) uniform Scene
 {
@@ -38,4 +40,5 @@ void main()
     v_color = in_color;
     v_viewPos = in_pos;
     v_local = in_local;
+    v_material = in_material;
 }

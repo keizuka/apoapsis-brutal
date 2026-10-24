@@ -24,10 +24,23 @@ public sealed class PartModel
     public readonly List<DVec3> Normals = [];
     public readonly List<uint> Colors = [];
     public readonly List<int> Indices = [];
+    public readonly List<uint> Materials = [];
     public readonly List<Nozzle> Nozzles = [];
 
+    /// <summary>Matériaux procéduraux de mesh.frag.</summary>
+    public static class Mat
+    {
+        public const uint Plain = 0, Panels = 1, Foam = 2, Orbiter = 3, Brushed = 5, Ablator = 6, Solar = 7, Nozzle = 8, Tire = 9;
+
+        /// <summary>Bit posé à la recopie : face tournée vers le ventre du vaisseau (tuiles d'orbiteur).</summary>
+        public const uint BellyBit = 0x100;
+    }
+
+    /// <summary>Matériau des sommets ajoutés ensuite.</summary>
+    public uint Material;
+
     /// <summary>Copie figée en tableaux float (positions et normales xyz à la suite) pour la recopie par frame.</summary>
-    public sealed record FrozenModel(float[] Positions, float[] Normals, uint[] Colors, int[] Indices);
+    public sealed record FrozenModel(float[] Positions, float[] Normals, uint[] Colors, int[] Indices, uint[] Materials);
 
     private FrozenModel? _frozen;
     private int _frozenCount = -1;
@@ -44,7 +57,7 @@ public sealed class PartModel
             (pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) = ((float)Positions[i].X, (float)Positions[i].Y, (float)Positions[i].Z);
             (nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]) = ((float)Normals[i].X, (float)Normals[i].Y, (float)Normals[i].Z);
         }
-        _frozen = new FrozenModel(pos, nrm, [.. Colors], [.. Indices]);
+        _frozen = new FrozenModel(pos, nrm, [.. Colors], [.. Indices], [.. Materials]);
         _frozenCount = n;
         return _frozen;
     }
@@ -87,6 +100,12 @@ public sealed class PartModel
             ? Color(p.Ar, p.Ag, p.Ab)
             : Color(p.Cr * 0.45, p.Cg * 0.45, p.Cb * 0.45, Finish.Matte);
         var h = p.Height * 0.5;
+        m.Material = p.Pattern switch
+        {
+            "foam" => Mat.Foam,
+            "orbiter" => Mat.Orbiter,
+            _ => metal ? Mat.Brushed : Mat.Panels,
+        };
 
         if (p.Shape == "wing" || (p.Shape == "box" && p.Module<AeroSurfaceModule>() is not null))
         {
@@ -126,8 +145,10 @@ public sealed class PartModel
             m.FairingBase(p, body, accent);
         else if (p.Module<DecouplerModule>() is not null)
             m.Decoupler(p, body, accent);
-        else if (p.Module<CockpitModule>() is not null && p.RadiusTop < p.Radius * 0.8)
-            m.Capsule(p, body, accent);
+        else if (p.Module<CockpitModule>() is { } cockpit && cockpit.Look.Normalized().Y > 0.7)
+            m.PlaneCockpit(p, cockpit, body);
+        else if (p.Module<CockpitModule>() is { } capsule && p.RadiusTop < p.Radius * 0.8)
+            m.Capsule(p, capsule, body, accent);
         else if (p.Profile == "ogive")
             m.Ogive(p, body);
         else if (p.Module("intake") is not null)
@@ -242,6 +263,21 @@ public sealed class PartModel
                 offset: offset + side.Cross(DVec3.UnitY).Normalized() * (chamberR * 1.2));
 
             Bell(offset, throat, -h, chamberR * 0.55, exit, body, count == 1 ? 32 : 22);
+
+            // Vérins de cardan : deux tiges de la structure de poussée au col.
+            var keep = Material;
+            Material = Mat.Brushed;
+            var tangent = side.Cross(DVec3.UnitY).Normalized();
+            foreach (var dir in new[] { side, tangent })
+            {
+                var from = offset + dir * (chamberR * 2.2) + DVec3.UnitY * (mountBottom - 0.02);
+                var to = offset + dir * (chamberR * 0.9) + DVec3.UnitY * (throat + p.Height * 0.02);
+                var mid = (from + to) * 0.5;
+                var axis = (from - to).Normalized();
+                Lathe([(chamberR * 0.12, -(from - to).Length() * 0.5), (chamberR * 0.12, (from - to).Length() * 0.5)],
+                    Color(0.62, 0.63, 0.66, Finish.Metal), segs: 8, caps: true, offset: mid, rotation: DQuat.FromTo(DVec3.UnitY, axis));
+            }
+            Material = keep;
         }
     }
 
@@ -257,10 +293,21 @@ public sealed class PartModel
             profile.Add((rThroat + (rExit - rThroat) * (1.0 - Math.Pow(1.0 - t, 2.2)), Lerp(yThroat, yExit, t)));
         }
 
+        var keep = Material;
+        Material = Mat.Nozzle;
         Lathe(profile, outer, segs: segs, offset: offset);
+        Material = Mat.Plain;
         var inside = profile.Select(q => (q.R * 0.97, q.Y)).ToList();
         Lathe(inside, Color(0.06, 0.05, 0.05, Finish.Matte), segs: segs, offset: offset, inward: true);
+        // Raidisseurs de la cloche et lèvre de sortie.
+        Material = Mat.Brushed;
+        foreach (var t in new[] { 0.3, 0.6 })
+        {
+            var i = (int)(t * (profile.Count - 1));
+            Band(profile[i].Y, 0.035 * Math.Max(rExit, 0.3), profile[i].R * 1.015, Color(0.5, 0.5, 0.53, Finish.Metal), offset, segs);
+        }
         Band(yExit + 0.02, 0.04, rExit * 1.01, Color(0.55, 0.55, 0.58, Finish.Metal), offset, segs);
+        Material = keep;
         Nozzles.Add(new Nozzle(offset + new DVec3(0.0, yExit, 0.0), rExit));
     }
 
@@ -316,7 +363,80 @@ public sealed class PartModel
         Lathe(profile, body, caps: true, segs: 32, smooth: true);
     }
 
-    private void Capsule(Part p, uint body, uint accent)
+    /// <summary>
+    /// Nez d'avion : fuseau effilé jusqu'à la pointe, verrière posée exactement sur les
+    /// hublots de l'intérieur IVA, antenne et tube de Pitot.
+    /// </summary>
+    private void PlaneCockpit(Part p, CockpitModule cockpit, uint body)
+    {
+        var h = p.Height * 0.5;
+        double RadiusAt(double y)
+        {
+            var t = Math.Clamp((y + h) / p.Height, 0.0, 1.0);
+            return p.RadiusTop + (p.Radius - p.RadiusTop) * Math.Sqrt(Math.Max(0.0, 1.0 - Math.Pow(t, 2.4)));
+        }
+        var profile = new List<(double R, double Y)>();
+        for (var i = 0; i <= 14; i++)
+        {
+            var y = -h + p.Height * i / 14.0;
+            profile.Add((RadiusAt(y), y));
+        }
+        Lathe(profile, body, segs: 40, smooth: true, caps: true);
+
+        CockpitWindows(p, cockpit, RadiusAt, bulge: 1.06);
+
+        // Pointe : tube de Pitot ; antenne sur le dos.
+        var keep = Material;
+        Material = Mat.Brushed;
+        Lathe([(0.025, h), (0.012, h + p.Height * 0.18)], Color(0.7, 0.7, 0.72, Finish.Metal), segs: 8);
+        Box(new DVec3(0.0, -h + p.Height * 0.25, RadiusAt(-h + p.Height * 0.25) + 0.1), Axes, new DVec3(0.02, 0.25, 0.2),
+            Color(0.25, 0.25, 0.27, Finish.Metal));
+        Material = keep;
+    }
+
+    /// <summary>
+    /// Hublots extérieurs posés sur les hublots de l'habitacle (mêmes angles et anneaux
+    /// que CockpitInterior) : vitre bombée et cadre métallique.
+    /// </summary>
+    private void CockpitWindows(Part p, CockpitModule cockpit, Func<double, double> radiusAt, double bulge = 1.01)
+    {
+        var h = p.Height * 0.5;
+        var y0 = -h + 0.15;
+        var y1 = h - 0.05;
+        var glass = Color(0.06, 0.09, 0.13, Finish.Glass);
+        var frame = Color(0.3, 0.31, 0.33, Finish.Metal);
+        var keep = Material;
+        foreach (var (angle, halfWidth, ringLow, ringHigh) in cockpit.Windows)
+        {
+            var lo = y0 + (y1 - y0) * ringLow / 20.0;
+            var hi = y0 + (y1 - y0) * ringHigh / 20.0;
+            var start = (angle - halfWidth - 90.0) * Math.PI / 180.0;
+            var sweep = 2.0 * halfWidth * Math.PI / 180.0;
+            var segs = Math.Max(4, (int)(halfWidth / 4.0));
+
+            // Vitre bombée : plus saillante au milieu de sa hauteur.
+            var pane = new List<(double R, double Y)>();
+            for (var i = 0; i <= 6; i++)
+            {
+                var y = lo + (hi - lo) * i / 6.0;
+                var swell = 1.0 + (bulge - 1.0) * Math.Sin(Math.PI * i / 6.0);
+                pane.Add((radiusAt(y) * 1.006 * swell, y));
+            }
+            Material = Mat.Plain;
+            Lathe(pane, glass, segs: segs, smooth: true, start: start, sweep: sweep);
+
+            // Cadre : montants latéraux et traverses haute et basse.
+            Material = Mat.Brushed;
+            var edge = pane.Select(q => (q.R * 1.01, q.Y)).ToList();
+            Lathe(edge, frame, segs: 1, start: start - 0.02, sweep: 0.04);
+            Lathe(edge, frame, segs: 1, start: start + sweep - 0.02, sweep: 0.04);
+            foreach (var y in new[] { lo, hi })
+                Lathe([(radiusAt(y) * 1.012, y - 0.025), (radiusAt(y) * 1.012, y + 0.025)], frame, segs: segs, start: start, sweep: sweep);
+        }
+        Material = keep;
+    }
+
+    private void Capsule(Part p, CockpitModule cockpit, uint body, uint accent)
     {
         var h = p.Height * 0.5;
         // Flancs légèrement bombés, épaulement, tunnel d'amarrage au sommet.
@@ -333,10 +453,13 @@ public sealed class PartModel
         Lathe([(p.RadiusTop * 1.15, shoulder), (p.RadiusTop, shoulder + 0.03), (p.RadiusTop, h - 0.04), (p.RadiusTop * 0.9, h)],
             Color(0.6, 0.61, 0.63, Finish.Metal), segs: 32, caps: true);
 
-        // Hublots (avant = −Z) et écoutille.
-        var glass = Color(0.05, 0.08, 0.12, Finish.Glass);
-        foreach (var angle in new[] { -35.0, 35.0, -95.0, 95.0 })
-            Window(p, angle, Lerp(-h, shoulder, 0.68), 0.28, 0.22, glass);
+        // Hublots aux places de ceux de l'habitacle, écoutille à l'arrière.
+        double RadiusAt(double y)
+        {
+            var t = Math.Clamp((y - (-h + 0.05)) / (shoulder - (-h + 0.05)), 0.0, 1.0);
+            return Lerp(p.Radius, p.RadiusTop * 1.15, t) + Math.Sin(t * Math.PI) * p.Radius * 0.025;
+        }
+        CockpitWindows(p, cockpit, RadiusAt);
         Window(p, 180.0, Lerp(-h, shoulder, 0.5), 0.55, 0.7, Color(p.Cr * 0.75, p.Cg * 0.75, p.Cb * 0.75, Finish.Matte));
 
         // Blocs RCS sur le pourtour.
@@ -366,6 +489,7 @@ public sealed class PartModel
 
     private void Heatshield(Part p)
     {
+        Material = Mat.Ablator;
         var h = p.Height * 0.5;
         var ablator = Color(p.Cr, p.Cg, p.Cb, Finish.Matte);
         Lathe([(p.RadiusTop * 0.98, h), (p.Radius, h - p.Height * 0.4), (p.Radius * 0.92, -h + p.Height * 0.15)], ablator, segs: 40);
@@ -448,6 +572,15 @@ public sealed class PartModel
         var h = p.Height * 0.5;
         Lathe([(p.Radius, -h), (p.Radius, h - p.Height * 0.15), (p.RadiusTop * 0.96, h)], body, caps: true, segs: 32);
         Band(0.0, p.Height * 0.25, p.Radius * 1.01, Color(0.85, 0.75, 0.2)); // bande de séparation pyrotechnique
+        // Raidisseurs verticaux (lisses) entre les cornières.
+        var ribs = Math.Clamp((int)(p.Radius * 16.0), 12, 48);
+        for (var i = 0; i < ribs; i++)
+        {
+            var a = 2.0 * Math.PI * i / ribs;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            Box(dir * (p.Radius * 1.004) + DVec3.UnitY * (p.Height * 0.25), (DVec3.UnitY.Cross(dir), DVec3.UnitY, dir),
+                new DVec3(0.025, p.Height * 0.3, 0.02), body);
+        }
         var n = Math.Clamp((int)(p.Radius * 8.0), 6, 24);
         for (var i = 0; i < n; i++)
         {
@@ -565,7 +698,9 @@ public sealed class PartModel
     {
         // Panneau : cellules sombres dans un cadre métallique.
         var frame = Color(0.7, 0.7, 0.72, Finish.Metal);
+        Material = Mat.Solar;
         Box(DVec3.Zero, Axes, new DVec3(p.SizeX, p.SizeY, p.SizeZ * 0.6), body);
+        Material = Mat.Brushed;
         foreach (var (c, s) in new[]
                  {
                      (new DVec3(0, p.SizeY * 0.5, 0), new DVec3(p.SizeX, 0.05, p.SizeZ)),
@@ -701,6 +836,7 @@ public sealed class PartModel
         Positions.Add(p);
         Normals.Add(n);
         Colors.Add(c);
+        Materials.Add(Material);
     }
 
     private void Tri(int a, int b, int c) => Indices.AddRange([a, b, c]);

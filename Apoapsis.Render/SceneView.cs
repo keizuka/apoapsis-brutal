@@ -47,7 +47,10 @@ public struct MeshVertex
     public uint Color; // offset 24
     public float Lx, Ly, Lz; // offset 28
 
-    public const int Stride = 40;
+    /// <summary>Matériau procédural (mesh.frag) : 0 uni, 1 panneaux, 2 mousse, 3 tuiles d'orbiteur… (offset 40).</summary>
+    public uint Material;
+
+    public const int Stride = 44;
 
     public static uint Rgba(float r, float g, float b, float a = 1f) =>
         (uint)Math.Clamp(r * 255f, 0f, 255f)

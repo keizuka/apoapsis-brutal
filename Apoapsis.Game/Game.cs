@@ -741,7 +741,7 @@ public sealed partial class Game
             var toSunDir = (System.AbsolutePosition(sunBody, ut) - VesselPosition()).Normalized();
             var day = Math.Clamp(skyUp.Dot(toSunDir) * 3.0 + 0.25, 0.0, 1.0);
             var thick = Math.Sqrt(Math.Clamp(Vessel.Density / skyAir.Density, 0.0, 1.0));
-            scene.SkyAmbient = skyAir.Color * (float)(0.45 * day * thick);
+            scene.SkyAmbient = skyAir.Color * (float)(0.6 * day * thick);
         }
 
         // — Vue vol : vaisseau et débris maillés pièce par pièce, terrain voxel —

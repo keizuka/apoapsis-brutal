@@ -70,9 +70,10 @@ public sealed class PartCatalog
             var part = new Part
             {
                 Id = Str(r, "id", ""),
-                Name = Str(r, "name", "Pièce"),
-                Category = Str(r, "category", "Divers"),
-                Description = Str(r, "description", ""),
+                // La police de l'interface est Latin-1 : pas de « œ ».
+                Name = Latin1(Str(r, "name", "Pièce")),
+                Category = Latin1(Str(r, "category", "Divers")),
+                Description = Latin1(Str(r, "description", "")),
                 DryMass = Num(r, "mass", 100.0),
                 Height = Num(r, "height", 1.0),
                 Radius = Num(r, "radius", 0.5),
@@ -313,4 +314,9 @@ public sealed class PartCatalog
         r.TryGetProperty(key, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False
             ? v.GetBoolean()
             : fallback;
+
+    /// <summary>Remplace les caractères hors Latin-1 courants (œ, Œ, tirets longs, guillemets typographiques).</summary>
+    public static string Latin1(string text) => text
+        .Replace("œ", "oe").Replace("Œ", "OE").Replace("—", "-").Replace("–", "-")
+        .Replace("’", "'").Replace("…", "...").Replace("→", "->");
 }

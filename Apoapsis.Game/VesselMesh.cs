@@ -37,14 +37,14 @@ public static class VesselMesh
             if (part.Module<FairingModule>() is { } fairing)
             {
                 if (fairing.Half == 0)
-                    AddModel(scene, PartModel.For(part), center, q, Glow(part));
+                    AddModel(scene, PartModel.For(part), center, q, Glow(part), part.Rotation);
                 if (!fairing.Deployed || fairing.Half != 0)
-                    AddModel(scene, PartModel.Fairing(fairing, part), center, q, Glow(part));
+                    AddModel(scene, PartModel.Fairing(fairing, part), center, q, Glow(part), part.Rotation);
                 continue;
             }
 
             var model = PartModel.For(part);
-            AddModel(scene, model, center, q, Glow(part));
+            AddModel(scene, model, center, q, Glow(part), part.Rotation);
 
             // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
             if (part.Module<WheelModule>() is { Extension: > 0.02 } wheel)
@@ -56,7 +56,11 @@ public static class VesselMesh
                 var axle = q.Rotate(DVec3.UnitZ);
                 var tire = MeshVertex.Rgba(0.08f, 0.08f, 0.09f);
                 var width = Math.Clamp(wheel.WheelRadius * 0.6, 0.15, 0.5);
-                AddFrustum(scene, center + dir * length, DQuat.FromTo(DVec3.UnitY, axle), wheel.WheelRadius, wheel.WheelRadius, width, tire);
+                var axleRot = DQuat.FromTo(DVec3.UnitY, axle);
+                AddFrustum(scene, center + dir * length, axleRot, wheel.WheelRadius, wheel.WheelRadius, width, tire, PartModel.Mat.Tire);
+                // Moyeu : jante métallique de part et d'autre.
+                AddFrustum(scene, center + dir * length, axleRot, wheel.WheelRadius * 0.55, wheel.WheelRadius * 0.55, width * 1.06,
+                    MeshVertex.Rgba(0.7f, 0.71f, 0.74f, 0.85f), PartModel.Mat.Brushed);
             }
 
             // Parachute ouvert : dôme dans le sens du vent relatif, suspentes jusqu'à la pièce.
@@ -113,7 +117,11 @@ public static class VesselMesh
     }
 
     /// <summary>Recopie le modèle détaillé d'une pièce (repère de la pièce → km relatifs à la caméra).</summary>
-    public static void AddModel(SceneView scene, PartModel model, DVec3 center, DQuat q, double glow = 0.0)
+    /// <summary>
+    /// <paramref name="partFrame"/> : rotation de la pièce dans son vaisseau, pour décider
+    /// quelles faces regardent le ventre (−Z du vaisseau : tuiles noires d'orbiteur).
+    /// </summary>
+    public static void AddModel(SceneView scene, PartModel model, DVec3 center, DQuat q, double glow = 0.0, DQuat? partFrame = null)
     {
         var count = model.Positions.Count;
         if (scene.MeshVertexCount + count > SceneView.MaxMeshVertices
@@ -133,12 +141,20 @@ public static class VesselMesh
         var pos = frozen.Positions;
         var nrm = frozen.Normals;
         var colors = frozen.Colors;
+        var materials = frozen.Materials;
+        var belly = partFrame ?? DQuat.Identity;
+        var bz = belly.Rotate(DVec3.UnitX).Z;
+        var by = belly.Rotate(DVec3.UnitY).Z;
+        var bw = belly.Rotate(DVec3.UnitZ).Z;
         var vertices = scene.MeshVertices;
         var start = scene.MeshVertexCount;
         for (var i = 0; i < count; i++)
         {
             float x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
             float nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2];
+            var material = materials[i];
+            if (material == PartModel.Mat.Orbiter && bz * nx + by * ny + bw * nz < -0.15)
+                material |= PartModel.Mat.BellyBit;
             vertices[start + i] = new MeshVertex
             {
                 X = cx + (m00 * x + m01 * y + m02 * z) * km,
@@ -149,6 +165,7 @@ public static class VesselMesh
                 Nz = m20 * nx + m21 * ny + m22 * nz,
                 Color = glow > 0.0 ? Heat(colors[i], glow) : colors[i],
                 Lx = x, Ly = y, Lz = z,
+                Material = material,
             };
         }
         scene.MeshVertexCount += count;
@@ -223,8 +240,10 @@ public static class VesselMesh
     }
 
     /// <summary>Tronc de cône d'axe local +Y, rayons bas/haut, fermé aux deux bouts.</summary>
-    private static void AddFrustum(SceneView scene, DVec3 center, DQuat q, double rBottom, double rTop, double height, uint color)
+    private static void AddFrustum(SceneView scene, DVec3 center, DQuat q, double rBottom, double rTop, double height, uint color,
+        uint material = 0)
     {
+        var first = scene.MeshVertexCount;
         if (scene.MeshVertexCount + Segments * 4 + 2 > SceneView.MaxMeshVertices
             || scene.MeshIndexCount + Segments * 12 > SceneView.MaxMeshIndices)
             return;
@@ -252,6 +271,8 @@ public static class VesselMesh
         // Fonds plats.
         Cap(scene, center, q, rBottom, -h, -1.0, color);
         Cap(scene, center, q, rTop, h, 1.0, color);
+        for (var i = first; i < scene.MeshVertexCount; i++)
+            scene.MeshVertices[i].Material = material;
     }
 
     private static void Cap(SceneView scene, DVec3 center, DQuat q, double radius, double y, double sign, uint color)
