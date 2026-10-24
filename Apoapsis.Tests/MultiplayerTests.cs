@@ -231,4 +231,28 @@ public class MultiplayerTests
         Assert.Contains(alice.Remote, r => r.Id == faucon);
         Assert.Contains(bob.Remote, r => r.Owner == "Alice");
     }
+
+    [Fact]
+    public void Dedicated_Server_Keeps_Departed_Players_Vessels()
+    {
+        var server = new Apoapsis.Game.Game();
+        var bob = new Apoapsis.Game.Game();
+        bob.Launch("faucon");
+        var faucon = bob.Vessel.Id;
+        using var host = Multiplayer.Host("Serveur", port: 0);
+        host.Dedicated = true;
+        var client = Multiplayer.Join("Bob", "127.0.0.1", host.Port);
+        Pump(server, host, bob, client, 5.0, () => server.Remote.Any(r => r.Id == faucon));
+        Assert.Contains(server.Remote, r => r.Id == faucon);
+        Assert.DoesNotContain(bob.Remote, r => r.Id == server.Vessel.Id); // le serveur n'a pas de vaisseau à lui
+
+        client.Dispose();
+        for (var i = 0; i < 100; i++)
+        {
+            host.Update(server, 1.0 / 30.0);
+            server.Update(1.0 / 30.0);
+            Thread.Sleep(5);
+        }
+        Assert.Contains(server.Remote, r => r.Id == faucon && r.Owner == "Bob");
+    }
 }

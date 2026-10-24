@@ -21,6 +21,12 @@ public static class Program
 
     public static void Main(string[] args)
     {
+        // --serveur [port] [--relais adresse] [--partie fichier] : serveur dédié sans fenêtre.
+        if (args is ["--serveur", ..])
+        {
+            DedicatedServer.Run(args[1..]);
+            return;
+        }
         // --relais [port] : relais multijoueur sans fenêtre (sur une machine joignable).
         if (args is ["--relais", ..])
         {

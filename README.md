@@ -311,7 +311,12 @@ adresse IP. **Sans ouvrir de port** : un relais tourne sur une machine joignable
 (VPS, serveur d'un ami) avec `Apoapsis.Editor --relais [port]` (27451 par défaut,
 sans fenêtre) ; l'hôte choisit « Héberger via le relais », reçoit un code de salon
 et les invités rejoignent avec `CODE@relais[:port]`. Tout le monde se connecte en
-sortie ; le relais raccorde les connexions sans lire le jeu. Univers partagé : chacun pilote et simule ses propres vaisseaux et les
+sortie ; le relais raccorde les connexions sans lire le jeu. **Serveur dédié** (monde persistant) :
+`Apoapsis.Editor --serveur [port] [--relais adresse] [--partie fichier.json]` fait
+tourner l'univers sans fenêtre et sans joueur à lui ; l'accéléré suit les joueurs
+connectés (×1 quand personne n'est là), les vaisseaux d'un joueur qui part restent en
+orbite et il les retrouve en revenant ; le monde est sauvegardé chaque minute et à
+l'arrêt (Ctrl+C), et repris au lancement suivant. Univers partagé : chacun pilote et simule ses propres vaisseaux et les
 diffuse (état du vaisseau actif 10 fois par seconde, plan complet quand ses pièces
 changent, colonies et stations chaque seconde) ; l'hôte relaie tout, tient l'heure
 de l'univers et l'**accéléré, qui suit le joueur le plus lent**. Les vaisseaux des

@@ -52,6 +52,13 @@ public sealed class Multiplayer : IDisposable
 
     public string PlayerName { get; }
     public bool IsHost { get; }
+
+    /// <summary>
+    /// Serveur dédié (sans joueur) : il ne diffuse pas son propre vaisseau, l'accéléré suit
+    /// les seuls joueurs, et les vaisseaux d'un joueur qui part restent dans l'univers
+    /// (monde persistant, gardé par la sauvegarde du serveur).
+    /// </summary>
+    public bool Dedicated { get; set; }
     public string Status { get; private set; } = "";
     public List<PlayerInfo> Players { get; } = [];
     public List<ChatLine> Chat { get; } = [];
@@ -229,7 +236,7 @@ public sealed class Multiplayer : IDisposable
 
         if (IsHost)
         {
-            var effective = _requestedWarp;
+            var effective = Dedicated ? (Peers().Count > 0 ? int.MaxValue : 0) : _requestedWarp;
             foreach (var p in Peers())
                 effective = Math.Min(effective, p.RequestedWarp);
             game.System.WarpIndex = effective;
@@ -272,6 +279,8 @@ public sealed class Multiplayer : IDisposable
         var active = game.Vessel;
         if (game.IsPassenger)
             goto others; // à bord du vaisseau d'un autre : c'est lui qui le diffuse
+        if (Dedicated)
+            goto others; // serveur : pas de vaisseau à lui
         var changed = active.Parts.Count != _lastPartCount || active.Id != _lastActiveId;
         if (changed || _fullClock >= 2.0)
         {
@@ -426,7 +435,7 @@ public sealed class Multiplayer : IDisposable
                     name += $" ({Random.Shared.Next(100, 999)})";
                 from.Name = name;
                 var vessels = new JsonArray();
-                foreach (var v in new[] { game.Vessel }.Concat(game.Others.Where(o => !o.IsDebris)).Concat(game.Remote))
+                foreach (var v in (Dedicated ? [] : new[] { game.Vessel }).Concat(game.Others.Where(o => !o.IsDebris)).Concat(game.Remote))
                     vessels.Add(new JsonObject { ["owner"] = v.Owner ?? PlayerName, ["active"] = v == game.Vessel, ["vessel"] = VesselSnapshot.ToJson(v) });
                 from.Send(new JsonObject
                 {
@@ -567,11 +576,15 @@ public sealed class Multiplayer : IDisposable
                 {
                     if (from.Name.Length > 0)
                     {
-                        // Ses vaisseaux quittent l'univers des autres.
-                        var gone = game.Remote.Where(r => r.Owner == from.Name).Select(r => r.Id).ToList();
-                        game.Remote.RemoveAll(r => r.Owner == from.Name);
-                        foreach (var id in gone)
-                            Broadcast(new JsonObject { ["type"] = "remove", ["id"] = id });
+                        // Ses vaisseaux quittent l'univers des autres (sauf sur un serveur
+                        // dédié : ils restent en orbite, il les retrouvera en revenant).
+                        if (!Dedicated)
+                        {
+                            var gone = game.Remote.Where(r => r.Owner == from.Name).Select(r => r.Id).ToList();
+                            game.Remote.RemoveAll(r => r.Owner == from.Name);
+                            foreach (var id in gone)
+                                Broadcast(new JsonObject { ["type"] = "remove", ["id"] = id });
+                        }
                         AddChat(game, "", $"{from.Name} a quitté la partie");
                         from.Name = "";
                     }
