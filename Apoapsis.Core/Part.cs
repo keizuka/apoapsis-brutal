@@ -73,6 +73,9 @@ public sealed class Part
     /// <summary>Places d'équipage (0 : sonde automatique, pilotable seulement avec une liaison).</summary>
     public int CrewCapacity;
 
+    /// <summary>Astronautes à bord (plein au lancement ; les sorties extravéhiculaires le vident).</summary>
+    public int Crew;
+
     // — Aérothermique (port de part.gd) —
     /// <summary>Cd axial, air venant du haut (nez).</summary>
     public double Drag = 0.5;
@@ -436,6 +439,19 @@ public sealed class DecouplerModule : PartModule
 /// Bouclier thermique ablatif : au-delà de <see cref="AblateTemp"/>, il absorbe le
 /// flux reçu en consommant son ablateur (port de heatshield_module.gd).
 /// </summary>
+/// <summary>Scaphandre : réserve d'oxygène (s de temps simulé).</summary>
+public sealed class SuitModule : PartModule
+{
+    public override string Type => "suit";
+
+    public double Capacity = 7.0 * 3600.0;
+    public double Oxygen = 7.0 * 3600.0;
+
+    public override string Status() => $"Oxygène {TimeSpan.FromSeconds(Oxygen):h\\hmm}";
+
+    public override PartModule Clone() => (SuitModule)MemberwiseClone();
+}
+
 public sealed class HeatshieldModule : PartModule
 {
     public override string Type => "heatshield";

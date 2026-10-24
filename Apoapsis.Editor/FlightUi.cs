@@ -124,6 +124,9 @@ public static class FlightUi
             var link = game.Network.ConnectionOf(v);
             if (game.IsPassenger)
                 ImGui.TextColored(new float4(0.5f, 0.85f, 1f, 1f), $"Passager    {v.Owner} pilote (Tab : changer de vaisseau)");
+            else if (game.IsEva && v.Parts[0].Module<SuitModule>() is { } suit)
+                ImGui.TextColored(suit.Oxygen < 1800.0 ? new float4(1f, 0.4f, 0.3f, 1f) : new float4(0.6f, 0.9f, 1f, 1f),
+                    $"Scaphandre  O2 {TimeSpan.FromSeconds(suit.Oxygen):h\\hmm}   échantillons {v.Samples.Count}   (P drapeau, K échantillon, H bord)");
             else if (v.RadioBlackout)
                 ImGui.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée");
             else if (link.Connected)

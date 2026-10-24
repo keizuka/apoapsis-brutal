@@ -94,6 +94,7 @@ public sealed class PartCatalog
                 TipChord = Num(r, "tip_chord", -1.0),
                 Sweep = Num(r, "sweep", 0.0),
                 CrewCapacity = (int)Num(r, "crew_capacity", 0.0),
+                Crew = (int)Num(r, "crew_capacity", 0.0),
             };
             if (r.TryGetProperty("model", out var model) && model.ValueKind == JsonValueKind.Object)
             {
@@ -337,6 +338,12 @@ public sealed class PartCatalog
                 };
             case "antenna":
                 return new AntennaModule { Power = Num(m, "power", 2e6), Relay = Bool(m, "relay", false) };
+            case "suit":
+            {
+                var suit = new SuitModule { Capacity = Num(m, "oxygen_hours", 7.0) * 3600.0 };
+                suit.Oxygen = suit.Capacity;
+                return suit;
+            }
             case "battery":
             {
                 var b = new BatteryModule { Capacity = Num(m, "capacity", 1000.0) };

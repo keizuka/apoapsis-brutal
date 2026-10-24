@@ -19,6 +19,12 @@ public sealed class Missions
     /// <summary>Corps visités par un vaisseau habité (sphère d'influence), pour « revenir ».</summary>
     public HashSet<string> CrewedVisits { get; } = [];
 
+    /// <summary>Corps où un drapeau a été planté.</summary>
+    public HashSet<string> Flags { get; } = [];
+
+    /// <summary>Échantillons déjà ramenés sur Terre (chacun ne paie qu'une fois).</summary>
+    public HashSet<string> Samples { get; } = [];
+
     private double _clock;
 
     private static double Altitude(Vessel v) => v.Position.Length() - v.RefBody.Radius;
@@ -41,6 +47,9 @@ public sealed class Missions
         new("lune_retour", "Retour de la Lune", "Un équipage allé sur la Lune revient se poser sur Terre.", 2_400_000,
             (g, v) => v.IsCrewed && v.RefBody.Id == "earth" && v.Landed && !v.Crashed && g.Missions.CrewedVisits.Contains("moon"), "lune_sol"),
         new("eva", "Sortie extravéhiculaire", "Sortir un astronaute du vaisseau.", 320_000, (_, v) => v.Parts.Any(p => p.Id == "astronaute"), "orbite_habitee"),
+        new("drapeau_lune", "Un petit pas", "Planter un drapeau sur la Lune.", 400_000, (g, _) => g.Missions.Flags.Contains("moon"), "lune_sol"),
+        new("echantillons_lune", "Pierres de Lune", "Ramener sur Terre des échantillons lunaires (et récupérer le vaisseau).", 800_000,
+            (g, _) => g.Missions.Samples.Any(s => s.StartsWith("moon:")), "lune_sol"),
         new("colonie", "Première colonie", "Fonder une colonie.", 2_000_000, (g, _) => g.Colonies.Any(), "lune_sol"),
         new("mars_survol", "Vers Mars", "Entrer dans la sphère d'influence de Mars.", 3_200_000, (_, v) => v.RefBody.Id == "mars", "lune_orbite"),
         new("mars_sol", "Se poser sur Mars", "Se poser sur Mars sans casse.", 6_400_000, (_, v) => v.RefBody.Id == "mars" && v.Landed && !v.Crashed, "mars_survol"),

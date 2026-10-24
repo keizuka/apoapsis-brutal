@@ -388,7 +388,13 @@ grise les pièces verrouillées, le lancement se paie, et un vaisseau posé sur 
 
 **Sortie extravéhiculaire** (`H`) : un astronaute (modèle NASA, 220 kg, jetpack RCS
 de 6 kg d'azote) sort à côté du poste habité. Au sol il marche (flèches, 1,4 m/s) et
-saute (Page↑) ; `H` près d'un vaisseau habité le fait remonter à bord.
+saute (Page↑) ; `H` près d'un vaisseau habité le fait remonter à bord. L'**équipage est
+compté** (plein au lancement ; sortir libère une place, remonter en reprend une ; un
+vaisseau vidé redevient une sonde qui a besoin du réseau). Le scaphandre a **7 h
+d'oxygène** (temps simulé, alerte à 30 min). Au sol, `P` plante un **drapeau** et `K`
+prélève un **échantillon** (un par cellule de 1°) ; rangés à bord en remontant, ils
+paient en récupérant le vaisseau sur Terre (Lune 150 000 cr., Mars 600 000 cr.).
+Contrats « Un petit pas » (drapeau lunaire) et « Pierres de Lune ».
 
 **Rentrée** : dans la gaine de plasma (flux thermique fort), la radio est coupée
 (« Signal coupé : plasma de rentrée ») : une sonde n'obéit plus jusqu'à la sortie du

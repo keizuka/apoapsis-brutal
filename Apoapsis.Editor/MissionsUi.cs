@@ -21,11 +21,12 @@ public static class MissionsUi
             return;
         }
         ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Crédits : {missions.Funds:N0}   ({missions.Done.Count} / {Missions.All.Length} contrats)");
-        if (game.Career)
         {
             if (game.CanRecover)
             {
-                if (ImGui.Button($"Récupérer {game.Vessel.Name} (+{game.RecoveryValue(game.Vessel):N0} cr.)"))
+                var value = (game.Career ? game.RecoveryValue(game.Vessel) : 0.0)
+                            + game.Vessel.Samples.Where(s => !game.Missions.Samples.Contains(s)).Sum(Apoapsis.Game.Game.SampleValue);
+                if (ImGui.Button($"Récupérer {game.Vessel.Name} (+{value:N0} cr.)"))
                 {
                     var before = game.Vessel;
                     game.Recover();
@@ -37,7 +38,7 @@ public static class MissionsUi
                 }
             }
             else
-                ImGui.TextDisabled("Récupération : vaisseau posé sur Terre."u8);
+                ImGui.TextDisabled("Récupération (crédits, échantillons) : vaisseau posé sur Terre."u8);
         }
         ImGui.Separator();
         ImGui.Text("Proposés"u8);

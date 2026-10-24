@@ -97,6 +97,46 @@ public sealed class PartModel
 
     // ------------------------------------------------------------------ par type
 
+    /// <summary>Toile de drapeau (plan XY, deux faces) : 13 bandes rouges et blanches, canton bleu.</summary>
+    private void FlagCloth(Part p)
+    {
+        double w = p.SizeX, h = p.SizeY;
+        var red = Color(0.75, 0.1, 0.12, Finish.Matte);
+        var white = Color(0.95, 0.95, 0.95, Finish.Matte);
+        var blue = Color(0.1, 0.15, 0.45, Finish.Matte);
+        void Quad(double x0, double y0, double x1, double y1, uint c)
+        {
+            foreach (var side in new[] { 1.0, -1.0 })
+            {
+                var n = new DVec3(0.0, 0.0, side);
+                var z = side * 0.003;
+                var a = AddVertex(new DVec3(x0, y0, z), n, c, 0f, 0f, -1f, Mat.Plain);
+                var b = AddVertex(new DVec3(x1, y0, z), n, c, 0f, 0f, -1f, Mat.Plain);
+                var cc = AddVertex(new DVec3(x1, y1, z), n, c, 0f, 0f, -1f, Mat.Plain);
+                var d = AddVertex(new DVec3(x0, y1, z), n, c, 0f, 0f, -1f, Mat.Plain);
+                if (side > 0)
+                {
+                    AddTriangle(a, b, cc);
+                    AddTriangle(a, cc, d);
+                }
+                else
+                {
+                    AddTriangle(a, cc, b);
+                    AddTriangle(a, d, cc);
+                }
+            }
+        }
+        var stripe = h / 13.0;
+        for (var i = 0; i < 13; i++)
+        {
+            var y0 = h * 0.5 - (i + 1) * stripe;
+            // Bandes du haut : à droite du canton seulement.
+            var x0 = i < 7 ? -w * 0.5 + w * 0.4 : -w * 0.5;
+            Quad(x0, y0, w * 0.5, y0 + stripe, i % 2 == 0 ? red : white);
+        }
+        Quad(-w * 0.5, h * 0.5 - 7 * stripe, -w * 0.5 + w * 0.4, h * 0.5, blue);
+    }
+
     public static PartModel Build(Part p)
     {
         var m = new PartModel();
@@ -112,6 +152,13 @@ public sealed class PartModel
             "orbiter" => Mat.Orbiter,
             _ => metal ? Mat.Brushed : Mat.Panels,
         };
+
+        if (p.Pattern == "drapeau")
+        {
+            m.Material = Mat.Plain;
+            m.FlagCloth(p);
+            return m;
+        }
 
         if (p.Shape == "wing" || (p.Shape == "box" && p.Module<AeroSurfaceModule>() is not null))
         {

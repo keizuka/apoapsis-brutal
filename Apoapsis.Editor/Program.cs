@@ -88,7 +88,8 @@ public static class Program
 
         // APOAPSIS_CAPTURE=chemin.png : capture après APOAPSIS_CAPTURE_DELAY s (15 par défaut), puis quitte.
         var capturePath = Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE");
-        var evaDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") == "1";
+        var evaDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") is "1" or "drapeau";
+        var flagDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") == "drapeau";
         var captureDelay = double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE_DELAY"),
             System.Globalization.CultureInfo.InvariantCulture, out var delay) ? delay : 15.0;
         var started = Stopwatch.GetTimestamp();
@@ -126,6 +127,8 @@ public static class Program
             // APOAPSIS_EVA=1 : sortie extravéhiculaire dès que le vaisseau est posé (captures).
             if (evaDebug && game.Vessel.Landed && game.StartEva())
                 evaDebug = false;
+            if (flagDebug && game.IsEva && game.PlantFlag())
+                flagDebug = false;
             var tUpdate = Stopwatch.GetTimestamp();
             game.Update(dt);
             _updateMs = (Stopwatch.GetTimestamp() - tUpdate) * 1000.0 / Stopwatch.Frequency;
@@ -483,6 +486,12 @@ public static class Program
         // H : sortie extravéhiculaire, ou retour à bord pour un astronaute.
         if (Edge(window, Glfw.Constants.GLFW_KEY_H) && !(game.IsEva ? game.Board() : game.StartEva()))
             game.Log(game.IsEva ? "Aucun vaisseau habité à portée" : "Personne à bord pour sortir");
+
+        // Astronaute au sol : P plante un drapeau, K prélève un échantillon.
+        if (game.IsEva && Edge(window, Glfw.Constants.GLFW_KEY_P) && !game.PlantFlag())
+            game.Log("Il faut être posé au sol pour planter un drapeau");
+        if (game.IsEva && Edge(window, Glfw.Constants.GLFW_KEY_K))
+            game.CollectSample();
 
         // Train (G), freins maintenus (F), roues motrices aux flèches quand le RCS est coupé.
         if (Edge(window, Glfw.Constants.GLFW_KEY_G))

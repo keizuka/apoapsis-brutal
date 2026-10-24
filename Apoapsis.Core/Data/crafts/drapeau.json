@@ -1,0 +1,42 @@
+{
+	"id": "drapeau",
+	"name": "Drapeau",
+	"version": 2,
+	"description": "Drapeau planté pendant une sortie.",
+	"parts": [
+		{
+			"part": "drapeau_mat",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "drapeau_toile",
+			"pos": [
+				0.475,
+				0.75,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

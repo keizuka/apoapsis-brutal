@@ -38,6 +38,9 @@ public static class VesselSnapshot
                     case BatteryModule bt:
                         modules["battery"] = bt.Stored;
                         break;
+                    case SuitModule su:
+                        modules["oxygen"] = su.Oxygen;
+                        break;
                     case ColonyCoreModule cc:
                         modules["colony"] = new JsonObject { ["founded"] = cc.Founded, ["name"] = cc.ColonyName, ["ut"] = cc.FoundedUt };
                         break;
@@ -66,6 +69,7 @@ public static class VesselSnapshot
                 ["stage"] = p.Stage,
                 ["temp"] = Math.Round(p.Temperature, 2),
                 ["origin"] = p.OriginOwner,
+                ["crew"] = p.Crew,
                 ["modules"] = modules,
             });
         }
@@ -91,6 +95,7 @@ public static class VesselSnapshot
             ["landed"] = v.Landed,
             ["crashed"] = v.Crashed,
             ["parts"] = parts,
+            ["samples"] = new JsonArray([.. v.Samples.Select(s => (JsonNode)s)]),
         };
     }
 
@@ -142,6 +147,7 @@ public static class VesselSnapshot
             part.Stage = (int?)e["stage"] ?? -1;
             part.Temperature = (double?)e["temp"] ?? 290.0;
             part.OriginOwner = (string?)e["origin"];
+            part.Crew = (int?)e["crew"] ?? part.CrewCapacity;
             var modules = e["modules"] as JsonObject;
             foreach (var m in part.Modules)
             {
@@ -191,6 +197,9 @@ public static class VesselSnapshot
                     case BatteryModule bt:
                         bt.Stored = (double?)modules?["battery"] ?? bt.Stored;
                         break;
+                    case SuitModule su:
+                        su.Oxygen = (double?)modules?["oxygen"] ?? su.Oxygen;
+                        break;
                     case ColonyCoreModule cc:
                         if (modules?["colony"] is JsonObject colony)
                         {
@@ -231,6 +240,7 @@ public static class VesselSnapshot
             v.SetSas(Enum.TryParse<SasMode>((string?)o["sas_mode"], out var mode) ? mode : SasMode.Stability);
         }
         v.RestoreGroundState((bool?)o["landed"] ?? false, (bool?)o["crashed"] ?? false);
+        v.Samples.AddRange((o["samples"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>());
         return v;
     }
 

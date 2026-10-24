@@ -230,7 +230,10 @@ public sealed partial class Vessel
 
     /// <summary>Recalcule segments d'alimentation, masses, centre de masse et inertie.</summary>
     /// <summary>Au moins une place d'équipage : pilotable sans liaison avec le sol.</summary>
-    public bool IsCrewed => Parts.Any(p => p.CrewCapacity > 0);
+    public bool IsCrewed => Parts.Any(p => p.Crew > 0);
+
+    /// <summary>Échantillons de sol à bord (« corps:lat:lon », cellules de 1°).</summary>
+    public List<string> Samples { get; } = [];
 
     public void Rebuild()
     {

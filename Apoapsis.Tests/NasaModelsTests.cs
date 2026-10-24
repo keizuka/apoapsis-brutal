@@ -52,12 +52,26 @@ public class EvaTests(Xunit.Abstractions.ITestOutputHelper output)
             game.Update(1.0 / 50.0);
         Assert.True(lm.Landed, "le LM doit être posé");
 
+        var crewBefore = lm.Parts.Sum(p => p.Crew);
         Assert.True(game.StartEva());
         Assert.True(game.IsEva);
+        Assert.Equal(crewBefore - 1, lm.Parts.Sum(p => p.Crew));
         var astronaut = game.Vessel;
         for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
             game.Update(1.0 / 50.0);
         Assert.False(astronaut.Crashed);
+
+        // Drapeau et échantillon.
+        Assert.True(game.PlantFlag());
+        var flag = Assert.Single(game.Others, o => o.Name.StartsWith("Drapeau"));
+        Assert.True(game.CollectSample());
+        Assert.False(game.CollectSample()); // même cellule
+        var oxygen = astronaut.Parts[0].Module<SuitModule>()!.Oxygen;
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.True(astronaut.Parts[0].Module<SuitModule>()!.Oxygen < oxygen);
+        Assert.False(flag.Crashed);
+        Assert.Contains("moon", game.Missions.Flags);
         var start = astronaut.Position - lm.Position; // la Lune tourne : on mesure par rapport au LM
 
         // Marche 5 s vers l'avant.
@@ -80,6 +94,8 @@ public class EvaTests(Xunit.Abstractions.ITestOutputHelper output)
         }
         Assert.True(game.Board());
         Assert.Same(lm, game.Vessel);
+        Assert.Equal(crewBefore, lm.Parts.Sum(p => p.Crew));
+        Assert.Single(lm.Samples);
         Assert.DoesNotContain(game.Others, o => o == astronaut);
     }
 }

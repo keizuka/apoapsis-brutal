@@ -59,6 +59,8 @@ public sealed partial class Game
                 ["funds"] = Missions.Funds,
                 ["career"] = Career,
                 ["visits"] = new JsonArray([.. Missions.CrewedVisits.Select(d => (JsonNode)d)]),
+                ["flags"] = new JsonArray([.. Missions.Flags.Select(d => (JsonNode)d)]),
+                ["samples"] = new JsonArray([.. Missions.Samples.Select(d => (JsonNode)d)]),
             },
             ["target"] = Target is null ? -1 : all.IndexOf(Target),
             ["nodes"] = new JsonArray([.. Maneuvers.Nodes.Select(n => (JsonNode)new JsonObject { ["ut"] = n.Ut, ["dv"] = VesselSnapshot.Vec(n.Dv) })]),
@@ -119,6 +121,10 @@ public sealed partial class Game
                 Missions.Done.Add(d);
             foreach (var d in (o["missions"]?["visits"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
                 Missions.CrewedVisits.Add(d);
+            foreach (var d in (o["missions"]?["flags"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
+                Missions.Flags.Add(d);
+            foreach (var d in (o["missions"]?["samples"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
+                Missions.Samples.Add(d);
 
             Vessel = active;
             Others.Clear();

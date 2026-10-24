@@ -40,7 +40,7 @@ public sealed partial class Game
     }
 
     /// <summary>Vaisseau actif posé sur Terre : récupérable contre crédits.</summary>
-    public bool CanRecover => Career && Vessel != _recovered && Vessel.RefBody.Id == "earth" && Vessel.Landed && !Vessel.Crashed && !IsPassenger;
+    public bool CanRecover => Vessel != _recovered && Vessel.RefBody.Id == "earth" && Vessel.Landed && !Vessel.Crashed && !IsPassenger;
 
     private Vessel? _recovered;
 
@@ -51,9 +51,14 @@ public sealed partial class Game
     {
         if (!CanRecover)
             return false;
-        var value = RecoveryValue(Vessel);
+        var value = Career ? RecoveryValue(Vessel) : 0.0;
+        // Échantillons ramenés : payés une fois chacun.
+        var fresh = Vessel.Samples.Where(Missions.Samples.Add).ToList();
+        value += fresh.Sum(SampleValue);
         Missions.Funds += value;
-        Log($"{Vessel.Name} récupéré : +{value:N0} crédits");
+        Log(fresh.Count > 0
+            ? $"{Vessel.Name} récupéré avec {fresh.Count} échantillon(s) : +{value:N0} crédits"
+            : $"{Vessel.Name} récupéré : +{value:N0} crédits");
         var recovered = Vessel;
         _recovered = recovered;
         // Un autre vaisseau en vol ? On le reprend ; sinon l'interface revient au menu.

@@ -205,7 +205,7 @@ public sealed partial class Game
 
     /// <summary>Vaisseaux pilotables : l'actif, les autres vaisseaux, les débris qui ont un poste de commande.</summary>
     public List<Vessel> Controllable =>
-        [Vessel, .. Others, .. Debris.Where(d => d.Parts.Any(p => p.Module<CommandModule>() is not null))];
+        [Vessel, .. Others.Concat(Debris).Where(d => d.Parts.Any(p => p.Module<CommandModule>() is not null))];
 
     /// <summary>
     /// Prend les commandes du vaisseau suivant (<paramref name="step"/> = ±1) : l'actuel
@@ -750,6 +750,7 @@ public sealed partial class Game
         }
 
         UpdateColonies(delta);
+        UpdateSuits(delta);
         Network.Update(this, dt);
 
         if (MissionStart < 0.0 && Vessel.ActiveEngines.Any(e => e.CurrentThrust > 0.0))

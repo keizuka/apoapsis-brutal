@@ -17,7 +17,7 @@ public sealed partial class Game
     /// <summary>Sort un astronaute du vaisseau actif (poste habité), qui reste là.</summary>
     public bool StartEva()
     {
-        if (IsEva || IsPassenger || Vessel.Parts.FirstOrDefault(p => p.CrewCapacity > 0) is not { } cabin)
+        if (IsEva || IsPassenger || Vessel.Parts.FirstOrDefault(p => p.Crew > 0) is not { } cabin)
             return false;
         var entry = Craft.Catalog().FirstOrDefault(c => c.Id == "astronaute");
         if (entry.Craft is null || Vessel.FromCraft(entry.Craft, Catalog) is not { } eva)
@@ -43,6 +43,7 @@ public sealed partial class Game
         else
             eva.Attitude = ship.Attitude;
 
+        cabin.Crew--;
         ship.Throttle = 0.0;
         ship.UserControl = DVec3.Zero;
         Others.Add(ship);
@@ -62,7 +63,8 @@ public sealed partial class Game
         if (!IsEva)
             return null;
         var p = Vessel.Position;
-        return Others.Where(o => o.IsCrewed && o.RefBody == Vessel.RefBody).FirstOrDefault(o => o.Parts.Any(part =>
+        return Others.Where(o => o.RefBody == Vessel.RefBody && o.Parts.Any(s => s.Crew < s.CrewCapacity && s.Id != "astronaute"))
+            .FirstOrDefault(o => o.Parts.Any(part =>
             (o.Position + o.Attitude.Rotate(part.Position - o.CenterOfMassLocal) - p).Length() < Math.Max(part.Radius, part.Height * 0.5) + BoardRange));
     }
 
@@ -71,6 +73,11 @@ public sealed partial class Game
     {
         if (BoardableShip() is not { } ship)
             return false;
+        var seat = ship.Parts.First(s => s.Crew < s.CrewCapacity && s.Id != "astronaute");
+        seat.Crew++;
+        ship.Samples.AddRange(Vessel.Samples);
+        if (Vessel.Samples.Count > 0)
+            Log($"{Vessel.Samples.Count} échantillon(s) rangé(s) à bord");
         Others.Remove(ship);
         Vessel = ship;
         ship.Ground = GroundFor(ship.RefBody);
@@ -102,5 +109,85 @@ public sealed partial class Game
         // Debout : le nez suit la verticale.
         v.Attitude = DQuat.FromTo(v.Attitude.Rotate(DVec3.UnitY), up) * v.Attitude;
         v.AngularVelocity = DVec3.Zero;
+    }
+
+    /// <summary>L'astronaute est posé (au sol ou presque).</summary>
+    private bool EvaGrounded => IsEva && (Vessel.Landed || Vessel.ContactCount > 0 || RadarAltitude < 0.5);
+
+    /// <summary>Plante un drapeau à côté de l'astronaute posé.</summary>
+    public bool PlantFlag()
+    {
+        if (!EvaGrounded || GroundFor(Vessel.RefBody) is not { } ground)
+            return false;
+        var entry = Craft.Catalog().FirstOrDefault(c => c.Id == "drapeau");
+        if (entry.Craft is null || Vessel.FromCraft(entry.Craft, Catalog) is not { } flag)
+            return false;
+        var a = Vessel;
+        var up = a.Position.Normalized();
+        var forward = a.Attitude.Rotate(DVec3.UnitZ);
+        forward = (forward - up * forward.Dot(up)).Normalized();
+        var foot = a.Position + forward * 1.2;
+        foot -= up * ground.HeightAbove(foot, System.Ut);
+        flag.Name = $"Drapeau ({a.RefBody.Name})";
+        flag.RefBody = a.RefBody;
+        flag.Ground = a.Ground;
+        flag.Ut = a.Ut;
+        flag.CurrentStage = -1;
+        flag.Attitude = DQuat.FromTo(DVec3.UnitY, up);
+        flag.Position = foot + flag.Attitude.Rotate(flag.CenterOfMassLocal - new DVec3(0.0, -1.1, 0.0)) - up * 0.3;
+        flag.Velocity = Vessel.SurfaceVelocity(a.RefBody, flag.Position);
+        flag.RestoreGroundState(true, false);
+        Others.Add(flag);
+        Missions.Flags.Add(a.RefBody.Id);
+        Log($"Drapeau planté sur {a.RefBody.Name}");
+        return true;
+    }
+
+    /// <summary>Prélève un échantillon du sol (un par cellule de 1° de latitude/longitude).</summary>
+    public bool CollectSample()
+    {
+        if (!EvaGrounded)
+            return false;
+        var v = Vessel;
+        var d = BodyFrame.At(v.RefBody, System.Ut).ToBody(v.Position.Normalized());
+        var lat = Math.Floor(Math.Asin(Math.Clamp(d.Y, -1.0, 1.0)) * 180.0 / Math.PI);
+        var lon = Math.Floor(Math.Atan2(-d.Z, d.X) * 180.0 / Math.PI);
+        var id = FormattableString.Invariant($"{v.RefBody.Id}:{lat}:{lon}");
+        if (v.Samples.Contains(id) || Missions.Samples.Contains(id))
+        {
+            Log("Échantillon déjà prélevé ici (cellule de 1°)");
+            return false;
+        }
+        v.Samples.Add(id);
+        Log($"Échantillon prélevé ({v.RefBody.Name}, {lat:0}°, {lon:0}°)");
+        return true;
+    }
+
+    /// <summary>Valeur d'un échantillon ramené sur Terre (crédits).</summary>
+    public static double SampleValue(string sample) => sample.Split(':')[0] switch
+    {
+        "earth" => 2_000.0,
+        "moon" => 150_000.0,
+        "mars" => 600_000.0,
+        _ => 300_000.0,
+    };
+
+    /// <summary>Oxygène des scaphandres (temps simulé) ; à zéro, l'astronaute meurt.</summary>
+    private void UpdateSuits(double dt)
+    {
+        foreach (var v in Others.Append(Vessel))
+        {
+            if (v.Parts is not [{ Id: "astronaute", Crew: > 0 } part] || part.Module<SuitModule>() is not { } suit)
+                continue;
+            var before = suit.Oxygen;
+            suit.Oxygen = Math.Max(suit.Oxygen - dt, 0.0);
+            if (before > 1800.0 && suit.Oxygen <= 1800.0)
+                Log("Oxygène du scaphandre : 30 minutes !");
+            if (suit.Oxygen <= 0.0)
+            {
+                part.Crew = 0;
+                Log("L'astronaute n'a plus d'oxygène...");
+            }
+        }
     }
 }
