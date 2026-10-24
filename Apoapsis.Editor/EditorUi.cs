@@ -64,6 +64,7 @@ public static class EditorUi
         {
             ColonyUi.Build(game);
             MultiplayerUi.Build(game);
+            AutopilotUi.Build(game);
         }
 
         if (_showDebug)

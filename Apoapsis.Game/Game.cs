@@ -657,6 +657,8 @@ public sealed partial class Game
             if (!ResourceTransfer.Step(Vessel, Transfers[i], delta))
                 Transfers.RemoveAt(i);
 
+        // Pilote automatique (à ×1) puis l'AGC : ils commandent avant l'intégration.
+        Autopilot.Update(this, rate <= 1.0 ? dt : 0.0);
         // L'AGC tourne à vitesse réelle et commande le vaisseau avant l'intégration.
         Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
 

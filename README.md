@@ -165,6 +165,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `F2` | MFD : 0, 1 ou 2 écrans (un s'allume en vue cockpit) |
 | `F3` | fenêtre Colonie (gisement, stocks, machines, fondation, carte des ressources) |
 | `F4` | multijoueur : joueurs et chat |
+| `F6` | pilote automatique : mise en orbite, atterrissage |
 | `F5` / `F9` | sauvegarde / chargement rapides (`~/.local/share/apoapsis/saves/rapide.json`) |
 
 Clic droit + glisser = orbite caméra (en cockpit : tourner la tête), molette =
@@ -356,6 +357,11 @@ sièges et leurs manches, manette de poussée à gauche du commandant ; l'œil e
 derrière les vrais hublots du modèle NASA.
 
 ## Modèles des pièces
+
+**Pilote automatique** (`F6`, à vitesse réelle) : mise en orbite (montée verticale,
+virage gravitationnel vers l'est, nez relevé si l'apoapse arrive trop vite, roue libre,
+circularisation vers la vitesse circulaire, étages largués d'eux-mêmes) et atterrissage
+(rétrograde sol, vitesse de descente réglée sur la distance d'arrêt, train sorti sous 2 km).
 
 **Ombres projetées** : avant la passe principale, une carte de profondeur de 2048²
 vue du Soleil (orthographique, centrée sur le vaisseau, élargie au pas de tir quand

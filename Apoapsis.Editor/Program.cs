@@ -368,6 +368,8 @@ public static class Program
             ColonyUi.Open = !ColonyUi.Open;
         if (Edge(window, Glfw.Constants.GLFW_KEY_F4))
             MultiplayerUi.Open = !MultiplayerUi.Open;
+        if (Edge(window, Glfw.Constants.GLFW_KEY_F6))
+            AutopilotUi.Open = !AutopilotUi.Open;
 
         // Sauvegarde et chargement rapides.
         if (Edge(window, Glfw.Constants.GLFW_KEY_F5))
