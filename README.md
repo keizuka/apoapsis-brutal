@@ -585,11 +585,14 @@ survol), et un réticule vert marque la direction du nez à l'écran (amarrage).
 
 ## Son
 
-`FlightAudio` (Brutal.OpenAl, OpenAL Soft livré dans le paquet) joue quatre
+`FlightAudio` (Brutal.OpenAl, OpenAL Soft livré dans le paquet) joue six
 boucles **générées au lancement** par `SoundSynth`, sans aucun fichier audio :
 grondement des moteurs (bruit brun pulsé), vent (bruit en passe-bande à
-rafales), plasma de rentrée (crépitements) et ambiance de cabine (ronflement
-électrique et ventilation). `SoundMix` règle volume et hauteur selon le vol :
+rafales), rentrée (grondement grave, souffle rugueux et crépitements), ambiance
+de cabine (ronflement électrique et ventilation), **grésillement radio** pendant
+la coupure de rentrée (souffle de bande étroite haché, bribes de porteuse) et
+**poste de la navette** (ventilation, avionique 400 Hz, sifflement des APU, plus
+aigu en vol plané, tic des relais) à la place de l'ambiance des capsules. `SoundMix` règle volume et hauteur selon le vol :
 moteurs selon la poussée réelle (étouffés dans le vide, plus discrets en
 cockpit), vent selon la pression dynamique et le Mach, plasma selon
 l'échauffement, cabine en vue intérieure ; tout se tait en accéléré. Sans

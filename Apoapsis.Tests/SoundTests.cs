@@ -53,3 +53,18 @@ public class SoundTests
         Assert.True(SoundMix.Levels(v, cockpit: false, timeWarp: false).Engine.Gain < full.Gain * 0.6);
     }
 }
+
+public class SoundExtraTests
+{
+    [Fact]
+    public void Shuttle_Cockpit_Has_Its_Own_Ambiance_And_New_Loops_Synthesize()
+    {
+        var catalog = Apoapsis.Core.PartCatalog.LoadEmbedded();
+        var navette = Apoapsis.Core.Vessel.FromCraft(Apoapsis.Core.Craft.Catalog().First(c => c.Id == "navette").Craft, catalog)!;
+        var levels = Apoapsis.Game.SoundMix.Levels(navette, cockpit: true, timeWarp: false);
+        Xunit.Assert.True(levels.Shuttle.Gain > 0.0);
+        Xunit.Assert.Equal(0.0, levels.Cabin.Gain);
+        foreach (var loop in new[] { Apoapsis.Game.SoundLoop.Radio, Apoapsis.Game.SoundLoop.Shuttle })
+            Xunit.Assert.Contains(Apoapsis.Game.SoundSynth.Generate(loop, 1.0), s => s != 0);
+    }
+}

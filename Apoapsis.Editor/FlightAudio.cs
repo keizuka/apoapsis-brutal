@@ -71,15 +71,17 @@ public sealed class FlightAudio : IDisposable
 
         var flight = game.View == ViewMode.Flight || game.View == ViewMode.Map;
         var warp = game.Paused || game.System.WarpIndex > 0;
-        var (engine, wind, cabin, plasma) = SoundMix.Levels(game.Vessel, cockpit, warp);
+        var (engine, wind, cabin, plasma, radio, shuttle) = SoundMix.Levels(game.Vessel, cockpit, warp);
         if (!flight)
-            (engine, wind, cabin, plasma) = (default, default, default, default);
+            (engine, wind, cabin, plasma, radio, shuttle) = (default, default, default, default, default, default);
 
         var k = 1.0 - Math.Exp(-dt / 0.1);
         Apply(SoundLoop.Engine, engine, k);
         Apply(SoundLoop.Wind, wind, k);
         Apply(SoundLoop.Cabin, cabin, k);
         Apply(SoundLoop.Plasma, plasma, k);
+        Apply(SoundLoop.Radio, radio, k);
+        Apply(SoundLoop.Shuttle, shuttle, k);
     }
 
     private void Apply(SoundLoop kind, SoundLevel level, double k)
