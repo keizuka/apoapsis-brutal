@@ -28,6 +28,26 @@ layout(set = 0, binding = 0, std430) readonly buffer Bodies
 } u_scene;
 
 layout(set = 1, binding = 3) uniform sampler2DArray u_models;
+layout(set = 1, binding = 4) uniform sampler2D u_shadow;
+
+// Part éclairée par le Soleil (1) ou dans l'ombre d'un maillage (0), filtrage 3 × 3.
+float sunVisibility(vec3 viewPos)
+{
+    BodyGpu s = u_scene.bodies[255];
+    if (s.atmo.w <= 0.0)
+        return 1.0;
+    vec3 p = viewPos - s.pos_radius.xyz;
+    vec2 uv = vec2(dot(p, s.color.xyz), dot(p, s.tex.xyz)) / s.pos_radius.w * 0.5 + 0.5;
+    float depth = 0.5 - dot(p, s.atmo.xyz) / (2.0 * s.color.w);
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) || depth > 1.0)
+        return 1.0;
+    float lit = 0.0;
+    vec2 texel = vec2(1.0 / 2048.0);
+    for (int i = -1; i <= 1; i++)
+        for (int j = -1; j <= 1; j++)
+            lit += depth - 0.0015 <= texture(u_shadow, uv + vec2(i, j) * texel).r ? 1.0 : 0.0;
+    return lit / 9.0;
+}
 
 layout(push_constant) uniform Scene
 {
@@ -208,7 +228,7 @@ void main()
 
     vec3 sunPos = u_scene.bodies[0].pos_radius.xyz;
     vec3 toSun = length(sunPos) > 1e-6 ? normalize(sunPos - v_viewPos) : vec3(0.0, 1.0, 0.0);
-    float ndl = max(dot(n, toSun), 0.0);
+    float ndl = max(dot(n, toSun), 0.0) * sunVisibility(v_viewPos);
     float shininess = glass ? 160.0 : metal ? 48.0 : paint ? 24.0 : 8.0;
     float strength = (glass ? 1.2 : metal ? 0.7 : paint ? 0.35 : 0.08) * shine;
     float spec = pow(max(dot(reflect(-toSun, n), view), 0.0), shininess) * ndl * strength;

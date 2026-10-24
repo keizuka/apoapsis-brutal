@@ -297,6 +297,33 @@ public sealed class SceneView
     public System.Numerics.Vector3 PadLight;
     public float PadLightPower;
 
+    /// <summary>Emplacement du repère d'ombre dans le tampon des corps (le dernier).</summary>
+    public const int ShadowSlot = MaxBodies - 1;
+
+    /// <summary>
+    /// Repère de la carte d'ombre : centre (km, relatif caméra) et demi-côté (km) ; axe droit et
+    /// profondeur (km) ; axe haut ; direction du Soleil ; actif si <see cref="ShadowExtent"/> &gt; 0.
+    /// </summary>
+    public SceneBody ShadowFrame;
+    public float ShadowExtent;
+
+    /// <summary>Pose le repère d'ombre (km relatifs à la caméra) autour de <paramref name="center"/>.</summary>
+    public void SetShadow(System.Numerics.Vector3 center, System.Numerics.Vector3 toSun, float extentKm)
+    {
+        var dir = System.Numerics.Vector3.Normalize(toSun);
+        var helper = MathF.Abs(dir.Y) < 0.9f ? System.Numerics.Vector3.UnitY : System.Numerics.Vector3.UnitX;
+        var right = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(helper, dir));
+        var up = System.Numerics.Vector3.Cross(dir, right);
+        ShadowExtent = extentKm;
+        ShadowFrame = new SceneBody
+        {
+            Px = center.X, Py = center.Y, Pz = center.Z, Radius = extentKm,
+            Cr = right.X, Cg = right.Y, Cb = right.Z, IsStar = extentKm * 3f,
+            Layer = up.X, SpinCos = up.Y, SpinSin = up.Z, AtmoTop = 1f,
+            BetaR = dir.X, BetaG = dir.Y, BetaB = dir.Z, AtmoScale = 1f,
+        };
+    }
+
     public void Reset()
     {
         BodyCount = 0;
@@ -306,6 +333,8 @@ public sealed class SceneView
         CockpitVertexCount = 0;
         CockpitIndexCount = 0;
         CockpitGlassStart = 0;
+        ShadowExtent = 0f;
+        ShadowFrame = default;
         CanvasOrigin = null;
         TerrainDraws.Clear();
         VesselRadius = 0f;

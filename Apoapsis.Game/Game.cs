@@ -835,6 +835,16 @@ public sealed partial class Game
             scene.VesselRadius = -(float)(Math.Max(Vessel.BoundingRadius, 1.0) / 1000.0);
             var tVessel = global::System.Diagnostics.Stopwatch.GetTimestamp();
             VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
+
+            // Ombres projetées : carte centrée sur le vaisseau, plus large posé (tour, pas de tir).
+            if (System.GetBody("sun") is { } shadowSun)
+            {
+                var toSun = System.AbsolutePosition(shadowSun, ut) - VesselPosition();
+                var center = (VesselPosition() - camPos) * km;
+                var extent = Vessel.Landed || RadarAltitude < 200.0 ? 0.13 : Math.Max(Vessel.BoundingRadius * 1.4, 25.0) / 1000.0;
+                scene.SetShadow(new System.Numerics.Vector3((float)center.X, (float)center.Y, (float)center.Z),
+                    new System.Numerics.Vector3((float)toSun.X, (float)toSun.Y, (float)toSun.Z), (float)extent);
+            }
             var tComplex = global::System.Diagnostics.Stopwatch.GetTimestamp();
 
             // Complexes de lancement proches : pas de tir, piste, feux ; projecteurs la nuit.

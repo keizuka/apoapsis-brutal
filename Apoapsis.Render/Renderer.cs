@@ -257,8 +257,11 @@ public unsafe sealed partial class Renderer : IDisposable
         cb.Reset();
         cb.Begin(new VkCommandBufferBeginInfo { Flags = VkCommandBufferUsageFlags.OneTimeSubmitBit });
 
-        // Toile du cockpit d'abord (hors écran) : les écrans de la planche de bord.
+        // Toile du cockpit d'abord (hors écran) : les écrans de la planche de bord ;
+        // puis les données de la frame et la carte d'ombre vue du Soleil.
         RenderCanvas(cb);
+        UploadFrame(slot);
+        RecordShadow(cb, slot);
 
         VkClearValue* clears = stackalloc VkClearValue[2];
         clears[0].Color = new VkClearColorValue { Float32 = new float4(0.015f, 0.015f, 0.04f, 1f) };
@@ -801,6 +804,7 @@ public unsafe sealed partial class Renderer : IDisposable
         CreateLinesPipeline();
         CreateTerrainPipeline();
         CreateMeshPipeline();
+        CreateShadowPipeline();
         _cockpitPipeline = CreateCockpitPipeline(glass: false);
         _cockpitGlassPipeline = CreateCockpitPipeline(glass: true);
     }
@@ -811,6 +815,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.DestroyPipeline(_linesPipeline, null);
         _device.DestroyPipeline(_terrainPipeline, null);
         _device.DestroyPipeline(_meshPipeline, null);
+        _device.DestroyPipeline(_shadowPipeline, null);
         _device.DestroyPipeline(_cockpitPipeline, null);
         _device.DestroyPipeline(_cockpitGlassPipeline, null);
     }
@@ -1149,17 +1154,33 @@ public unsafe sealed partial class Renderer : IDisposable
     /// Enregistre le triangle plein écran (raytracer) : upload des corps vers le
     /// storage buffer de ce slot, liaison du set 0, push constants caméra, draw.
     /// </summary>
-    private void RecordScene(CommandBuffer cb, int slot)
+    /// <summary>Corps (et repère d'ombre), sommets et indices des maillages de la frame vers les tampons du slot.</summary>
+    private void UploadFrame(int slot)
     {
         var scene = _scene;
         var count = scene?.BodyCount ?? 0;
-        if (count > 0)
+        if (scene is not null)
         {
-            scene!.Bodies.AsSpan(0, count).CopyTo(_bodiesMapped[slot].AsSpan(count));
+            var bodies = _bodiesMapped[slot].AsSpan(SceneView.MaxBodies);
+            if (count > 0)
+                scene.Bodies.AsSpan(0, Math.Min(count, SceneView.ShadowSlot)).CopyTo(bodies);
+            bodies[SceneView.ShadowSlot] = scene.ShadowFrame;
             _device.FlushMappedMemoryRanges(
                 [new VkMappedMemoryRange { Memory = _bodiesMemory[slot], Size = VK.WHOLE_SIZE }]);
-        }
 
+            var vertexCount = scene.MeshVertexCount;
+            var indexCount = scene.MeshIndexCount;
+            if (vertexCount > 0 && indexCount > 0)
+            {
+                scene.MeshVertices.AsSpan(0, vertexCount).CopyTo(_meshMapped[slot].AsSpan(vertexCount));
+                scene.MeshIndices.AsSpan(0, indexCount).CopyTo(_meshIndexMapped[slot].AsSpan(indexCount));
+            }
+        }
+    }
+
+    private void RecordScene(CommandBuffer cb, int slot)
+    {
+        var scene = _scene;
         var push = BuildPush(scene);
         cb.BindDescriptorSets(VkPipelineBindPoint.Graphics, _sceneLayout, 0, [_bodiesSets[slot], _textureSet], []);
         cb.PushConstants(

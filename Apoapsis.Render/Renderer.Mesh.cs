@@ -173,16 +173,13 @@ public unsafe sealed partial class Renderer
         if (vertexCount == 0 || indexCount == 0)
             return;
 
-        scene!.MeshVertices.AsSpan(0, vertexCount).CopyTo(_meshMapped[slot].AsSpan(vertexCount));
-        scene.MeshIndices.AsSpan(0, indexCount).CopyTo(_meshIndexMapped[slot].AsSpan(indexCount));
-
         cb.BindPipeline(VkPipelineBindPoint.Graphics, _meshPipeline);
         VkBuffer vertexBuffer = _meshBuffers[slot];
         cb.BindVertexBuffers(0, [vertexBuffer], [(ByteSize64)0]);
         cb.BindIndexBuffer(_meshIndexBuffers[slot], (ByteSize64)0, VkIndexType.UInt32);
 
-        var push = BuildPush(scene);
-        push.Ox = scene.SkyUp.X; push.Oy = scene.SkyUp.Y; push.Oz = scene.SkyUp.Z;
+        var push = BuildPush(scene!);
+        push.Ox = scene!.SkyUp.X; push.Oy = scene.SkyUp.Y; push.Oz = scene.SkyUp.Z;
         push.HazeR = scene.SkyAmbient.X; push.HazeG = scene.SkyAmbient.Y; push.HazeB = scene.SkyAmbient.Z;
         push.Cx = scene.PadLight.X; push.Cy = scene.PadLight.Y; push.Cz = scene.PadLight.Z; push.SpinSin = scene.PadLightPower;
         cb.PushConstants(

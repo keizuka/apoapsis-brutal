@@ -100,6 +100,13 @@ public unsafe sealed partial class Renderer
                 },
                 new VkDescriptorSetLayoutBinding
                 {
+                    Binding = 4, // carte d'ombre (profondeur vue du Soleil)
+                    DescriptorType = VkDescriptorType.CombinedImageSampler,
+                    DescriptorCount = 1,
+                    StageFlags = VkShaderStageFlags.FragmentBit,
+                },
+                new VkDescriptorSetLayoutBinding
+                {
                     Binding = 3, // textures des modèles 3D (glTF), une couche par image
                     DescriptorType = VkDescriptorType.CombinedImageSampler,
                     DescriptorCount = 1,
@@ -111,7 +118,7 @@ public unsafe sealed partial class Renderer
         _texturePool = _device.CreateDescriptorPool(new DescriptorPoolEx.CreateInfo
         {
             MaxSets = 1,
-            PoolSizes = [new VkDescriptorPoolSize { Type = VkDescriptorType.CombinedImageSampler, DescriptorCount = 4 }],
+            PoolSizes = [new VkDescriptorPoolSize { Type = VkDescriptorType.CombinedImageSampler, DescriptorCount = 5 }],
         }, null);
         _textureSet = _device.AllocateDescriptorSet(_texturePool, _textureSetLayout);
 
@@ -152,6 +159,7 @@ public unsafe sealed partial class Renderer
         _planetTexture = CreateTexture([gray], VkImageViewType._2DArray);
         _surfaceTexture = CreateTexture([gray], VkImageViewType._2D);
         CreateCanvas();
+        CreateShadowResources();
         WriteTextureDescriptors();
     }
 
@@ -166,6 +174,7 @@ public unsafe sealed partial class Renderer
         DestroyTexture(ref _surfaceTexture);
         DestroyTexture(ref _modelTexture);
         DestroyCanvas();
+        DestroyShadowResources();
         _device.DestroySampler(_sampler, null);
         _device.DestroySampler(_modelSampler, null);
         _texturePool.Dispose();
@@ -347,6 +356,12 @@ public unsafe sealed partial class Renderer
             ImageView = _canvasView,
             ImageLayout = VkImageLayout.ShaderReadOnlyOptimal,
         };
+        var shadow = new VkDescriptorImageInfo
+        {
+            Sampler = _shadowSampler,
+            ImageView = _shadowView,
+            ImageLayout = VkImageLayout.ShaderReadOnlyOptimal,
+        };
         var models = new VkDescriptorImageInfo
         {
             Sampler = _modelSampler,
@@ -386,6 +401,14 @@ public unsafe sealed partial class Renderer
                 DescriptorCount = 1,
                 DescriptorType = VkDescriptorType.CombinedImageSampler,
                 ImageInfo = &models,
+            },
+            new VkWriteDescriptorSet
+            {
+                DstSet = _textureSet,
+                DstBinding = 4,
+                DescriptorCount = 1,
+                DescriptorType = VkDescriptorType.CombinedImageSampler,
+                ImageInfo = &shadow,
             },
         ], []);
     }

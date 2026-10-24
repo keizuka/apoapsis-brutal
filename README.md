@@ -357,6 +357,11 @@ derrière les vrais hublots du modèle NASA.
 
 ## Modèles des pièces
 
+**Ombres projetées** : avant la passe principale, une carte de profondeur de 2048²
+vue du Soleil (orthographique, centrée sur le vaisseau, élargie au pas de tir quand
+il est posé) ; `mesh.frag` la lit avec un filtrage 3 × 3. Le repère d'ombre voyage
+dans le dernier emplacement du tampon des corps.
+
 `PartModel` construit une fois par type de pièce un modèle détaillé : tuyères
 en cloche (intérieur sombre, lèvre) et grappes de moteurs (« grappe de 5 »),
 chambres, turbopompes et conduites, anneaux de jonction et cerclages des
