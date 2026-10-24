@@ -182,6 +182,13 @@ dans la roche) = r − (R + h), où h vient du relief réel (ETOPO5, LOLA, MOLA)
 plus cinq octaves de bruit de 6 km à 45 m ; les creusements (`Excavate`) sont
 soustraits en CSG, ce qu'une carte de hauteur ne permettrait pas.
 
+**Relief fin des sites** : `tools/relief_local.py` (Python pur) télécharge les tuiles
+d'altitude Terrarium (AWS Open Data / Tilezen : SRTM, NED, GMTED…) à ~35 m sur ±0,25°
+autour de chaque site terrestre et écrit `data/earth/local/<site>.f32` ; `LocalRelief`
+les fond dans ETOPO5 (fondu sur le dernier cinquième du bord) en éteignant presque tout
+le bruit fractal : la côte de Canaveral, ses lagunes et ses îles barrières au lieu
+d'un archipel.
+
 `VoxelTerrain` pose un octree sur le corps, dans son repère tournant : un nœud se
 subdivise quand la caméra est à moins de 2 fois sa taille, jusqu'à des cellules
 de ~2 m. Seuls les nœuds qui coupent la coquille locale du relief (pyramide

@@ -57,6 +57,11 @@ if [[ "$donnees" == 1 ]]; then
         mkdir -p "$sortie/data/$corps"
         cp -L "$src/elevation.f32" "$sortie/data/$corps/"
         [[ -f "$src/elevation.json" ]] && cp -L "$src/elevation.json" "$sortie/data/$corps/"
+        # Relief fin autour des sites (tools/relief_local.py).
+        if compgen -G "$src/local/*.f32" > /dev/null; then
+            mkdir -p "$sortie/data/$corps/local"
+            cp -L "$src"/local/*.f32 "$src"/local/*.json "$sortie/data/$corps/local/"
+        fi
     done
     # Textures des corps (tools/setup_textures.sh).
     for src in "$racine"/data/*/albedo.jpg "$racine"/data/*/surface.jpg "$racine"/data/*/clouds.jpg "$racine"/data/*/night.jpg; do

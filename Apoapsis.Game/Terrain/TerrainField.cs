@@ -19,11 +19,18 @@ public sealed class TerrainField
     // Retouches du sol, dans l'ordre (l'indice = révision) : creusements et pas de tir.
     private Crater[] _craters = [];
     private Crater[] _pads = [];
+    private readonly (LocalRelief Relief, DVec3 Center, double CosReach)[] _local;
 
     public TerrainField(CelestialBody body)
     {
         Body = body;
         _map = ElevationMap.For(body);
+        _local = _map is null ? [] : [.. LocalRelief.For(body.Id).Select(r =>
+        {
+            double lat = (r.Lat0 + r.Lat1) * 0.5 * Math.PI / 180.0, lon = (r.Lon0 + r.Lon1) * 0.5 * Math.PI / 180.0;
+            var half = Math.Max(r.Lat1 - r.Lat0, r.Lon1 - r.Lon0) * Math.PI / 180.0;
+            return (r, new DVec3(Math.Cos(lat) * Math.Cos(lon), Math.Sin(lat), -Math.Cos(lat) * Math.Sin(lon)), Math.Cos(half));
+        })];
         HasSea = body.Id == "earth";
 
         // Marges du bruit de détail ajoutées aux extrêmes de la carte.
@@ -70,7 +77,24 @@ public sealed class TerrainField
                    + Signed(p / 45.0) * 2.0;
 
         if (_map is not null)
-            return _map.SampleDirection(d, 0.0) + detail;
+        {
+            var h = (double)_map.SampleDirection(d, 0.0);
+            // Relief fin près des sites : il remplace la carte mondiale et presque tout
+            // le grain fractal (sinon une côte basse comme Canaveral devient un archipel).
+            foreach (var (relief, center, cosReach) in _local)
+            {
+                if (d.Dot(center) < cosReach)
+                    continue;
+                var lat = Math.Asin(Math.Clamp(d.Y, -1.0, 1.0)) * 180.0 / Math.PI;
+                var lon = Math.Atan2(-d.Z, d.X) * 180.0 / Math.PI;
+                var (local, w) = relief.Sample(lat, lon);
+                if (w <= 0.0)
+                    continue;
+                h += (local - h) * w;
+                detail *= 1.0 - 0.95 * w;
+            }
+            return h + detail;
+        }
 
         // Repli procédural : deux octaves de bruit sur la direction, sans couture.
         return Signed(d * 24.0) * 1500.0 + Signed(d * 96.0) * 320.0 + detail;
