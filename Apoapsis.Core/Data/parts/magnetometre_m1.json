@@ -1,0 +1,26 @@
+{
+	"id": "magnetometre_m1",
+	"name": "Magnétomètre M-1",
+	"category": "Science",
+	"description": "Champ magnétique : dans l'espace seulement. Mesure à transmettre (réseau) ou à ramener sur Terre ; F8.",
+	"mass": 15,
+	"shape": "box",
+	"size": [
+		0.25,
+		0.3,
+		0.15
+	],
+	"radial": true,
+	"color": [
+		0.55,
+		0.55,
+		0.6
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "science",
+			"instrument": "magnetometre"
+		}
+	]
+}

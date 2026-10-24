@@ -55,6 +55,14 @@ public sealed partial class Game
         // Échantillons ramenés : payés une fois chacun.
         var fresh = Vessel.Samples.Where(Missions.Samples.Add).ToList();
         value += fresh.Sum(SampleValue);
+        // Mesures scientifiques ramenées.
+        var before = Missions.Funds;
+        var points = Vessel.ScienceData.Sum(Credit);
+        Vessel.ScienceData.Clear();
+        value += Missions.Funds - before;
+        if (points > 0.0)
+            Log($"Science ramenée : {points:0.#} points");
+        Missions.Funds = before;
         Missions.Funds += value;
         Log(fresh.Count > 0
             ? $"{Vessel.Name} récupéré avec {fresh.Count} échantillon(s) : +{value:N0} crédits"

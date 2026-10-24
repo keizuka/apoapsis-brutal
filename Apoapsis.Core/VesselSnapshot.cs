@@ -99,6 +99,7 @@ public static class VesselSnapshot
             ["crashed"] = v.Crashed,
             ["parts"] = parts,
             ["samples"] = new JsonArray([.. v.Samples.Select(s => (JsonNode)s)]),
+            ["science"] = new JsonArray([.. v.ScienceData.Select(s => (JsonNode)s)]),
         };
     }
 
@@ -248,6 +249,7 @@ public static class VesselSnapshot
         }
         v.RestoreGroundState((bool?)o["landed"] ?? false, (bool?)o["crashed"] ?? false);
         v.Samples.AddRange((o["samples"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>());
+        v.ScienceData.AddRange((o["science"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>());
         return v;
     }
 

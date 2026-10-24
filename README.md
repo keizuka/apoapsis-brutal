@@ -167,6 +167,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `F4` | multijoueur : joueurs et chat |
 | `F6` | pilote automatique : mise en orbite, atterrissage |
 | `F7` | contrats et crédits |
+| `F8` | science : mesurer, transmettre |
 | `H` | sortie extravéhiculaire / retour à bord |
 | `F5` / `F9` | sauvegarde / chargement rapides (`~/.local/share/apoapsis/saves/rapide.json`) |
 
@@ -397,6 +398,14 @@ prix (`"cost"` dans son JSON, sinon calculé : masse sèche, poussée, ergols, p
 Kármán », « Mise en orbite », « Vers la Lune ») ; le VAB affiche le prix du vaisseau et
 grise les pièces verrouillées, le lancement se paie, et un vaisseau posé sur Terre se
 **récupère** à 80 % de son prix (F7). Hors carrière, tout reste libre et gratuit.
+
+**Science** (`F8`) : instruments (catégorie Science : thermomètre, baromètre,
+magnétomètre, caméra) ; une mesure vaut par instrument, corps et situation (au sol, en
+vol dans l'atmosphère, espace proche, espace lointain), une seule fois — le baromètre
+veut de l'air, le magnétomètre l'espace ; la Lune vaut ×4, Mars ×8. Les données restent
+à bord jusqu'à leur **transmission** par le réseau d'antennes (liaison et courant) ou la
+récupération du vaisseau ; en carrière, chaque point rapporte 2 000 crédits. Contrats
+« Premières données » et « Science lunaire ».
 
 **Support de vie** : chaque poste habité emporte de l'oxygène, de l'eau, des vivres et
 des cartouches de CO2 (14 jours par place, 120 à 180 pour les habitats et l'ISS) ; chaque

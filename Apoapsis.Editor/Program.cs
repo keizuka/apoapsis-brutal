@@ -388,6 +388,8 @@ public static class Program
             AutopilotUi.Open = !AutopilotUi.Open;
         if (Edge(window, Glfw.Constants.GLFW_KEY_F7))
             MissionsUi.Open = !MissionsUi.Open;
+        if (Edge(window, Glfw.Constants.GLFW_KEY_F8))
+            ScienceUi.Open = !ScienceUi.Open;
 
         // Sauvegarde et chargement rapides.
         // Invité : F5 garde nos vaisseaux pour cet hôte ; pas de chargement (le monde est à l'hôte).

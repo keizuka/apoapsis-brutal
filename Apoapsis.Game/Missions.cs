@@ -19,6 +19,10 @@ public sealed class Missions
     /// <summary>Corps visités par un vaisseau habité (sphère d'influence), pour « revenir ».</summary>
     public HashSet<string> CrewedVisits { get; } = [];
 
+    /// <summary>Points de science et mesures déjà créditées.</summary>
+    public double Science { get; set; }
+    public HashSet<string> ScienceDone { get; } = [];
+
     /// <summary>Corps où un drapeau a été planté.</summary>
     public HashSet<string> Flags { get; } = [];
 
@@ -36,6 +40,9 @@ public sealed class Missions
     [
         new("saut", "Premier saut", "Dépasser 10 km d'altitude.", 40_000, (_, v) => v.RefBody.Id == "earth" && Altitude(v) > 10e3),
         new("karman", "Ligne de Kármán", "Franchir 100 km : l'espace.", 120_000, (_, v) => v.RefBody.Id == "earth" && Altitude(v) > 100e3, "saut"),
+        new("science", "Premières données", "Transmettre ou ramener une mesure scientifique.", 60_000, (g, _) => g.Missions.ScienceDone.Count > 0, "saut"),
+        new("science_lune", "Science lunaire", "Obtenir des mesures faites sur ou autour de la Lune.", 300_000,
+            (g, _) => g.Missions.ScienceDone.Any(s => s.Contains("@moon:")), "lune_survol"),
         new("orbite", "Mise en orbite", "Orbite terrestre au périapse de plus de 140 km.", 320_000, (_, v) => Orbiting(v, "earth", 140e3), "karman"),
         new("orbite_habitee", "Vol orbital habité", "Un équipage en orbite terrestre.", 480_000, (_, v) => v.IsCrewed && Orbiting(v, "earth", 140e3), "orbite"),
         new("amarrage", "Rendez-vous et amarrage", "Amarrer deux vaisseaux.", 400_000, (_, v) => v.Ports.Any(p => p.DockedTo is not null), "orbite"),

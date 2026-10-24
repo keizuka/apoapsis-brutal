@@ -68,6 +68,7 @@ public static class EditorUi
             MultiplayerUi.Build(game);
             AutopilotUi.Build(game);
             MissionsUi.Build(game);
+            ScienceUi.Build(game);
         }
 
         if (_showDebug)
