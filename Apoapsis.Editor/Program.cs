@@ -34,7 +34,7 @@ public static class Program
         // APOAPSIS_VUE=atelier (VAB) ou hangar (le Faucon) : démarre dans l'éditeur.
         // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
         string[] debugStart = ["APOAPSIS_SITE", "APOAPSIS_VAISSEAU", "APOAPSIS_DEPART", "APOAPSIS_COCKPIT", "APOAPSIS_VUE",
-            "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE"];
+            "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE"];
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "menu"
             || debugStart.All(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v))))
             game.View = ViewMode.Menu;
@@ -83,6 +83,12 @@ public static class Program
             System.Globalization.CultureInfo.InvariantCulture, out var delay) ? delay : 15.0;
         var started = Stopwatch.GetTimestamp();
 
+        // APOAPSIS_HEBERGER=1 ou APOAPSIS_REJOINDRE=adresse : session multijoueur dès le lancement.
+        if (Environment.GetEnvironmentVariable("APOAPSIS_HEBERGER") == "1")
+            game.Session = Apoapsis.Game.Net.Multiplayer.Host(Environment.GetEnvironmentVariable("APOAPSIS_JOUEUR") ?? "Hôte");
+        else if (Environment.GetEnvironmentVariable("APOAPSIS_REJOINDRE") is { Length: > 0 } address)
+            game.Session = Apoapsis.Game.Net.Multiplayer.Join(Environment.GetEnvironmentVariable("APOAPSIS_JOUEUR") ?? "Invité", address);
+
         // Son (OpenAL) ; APOAPSIS_SON=0 le coupe.
         using var audio = new FlightAudio();
 
@@ -104,7 +110,9 @@ public static class Program
             else if (game.View == ViewMode.Flight)
                 flightCamera.Update(renderer.Window);
 
-            game.Paused = game.View is ViewMode.Vab or ViewMode.Menu;
+            // En multijoueur l'univers ne s'arrête pas quand un joueur est au menu ou au VAB.
+            game.Paused = game.Session is null && game.View is ViewMode.Vab or ViewMode.Menu;
+            game.Session?.Update(game, dt);
             var tUpdate = Stopwatch.GetTimestamp();
             game.Update(dt);
             _updateMs = (Stopwatch.GetTimestamp() - tUpdate) * 1000.0 / Stopwatch.Frequency;
@@ -358,6 +366,8 @@ public static class Program
             MfdUi.Toggle();
         if (Edge(window, Glfw.Constants.GLFW_KEY_F3))
             ColonyUi.Open = !ColonyUi.Open;
+        if (Edge(window, Glfw.Constants.GLFW_KEY_F4))
+            MultiplayerUi.Open = !MultiplayerUi.Open;
 
         // Sauvegarde et chargement rapides.
         if (Edge(window, Glfw.Constants.GLFW_KEY_F5))

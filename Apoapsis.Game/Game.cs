@@ -5,7 +5,7 @@ namespace Apoapsis.Game;
 
 /// <summary>Vue principale : vol (caméra poursuite/cockpit) ou carte orbitale.</summary>
 /// <summary>Sorte d'étiquette de la carte (couleur et taille).</summary>
-public enum MapLabelKind { Body, Active, Vessel, Target, Debris, Station }
+public enum MapLabelKind { Body, Active, Vessel, Target, Debris, Station, Player }
 
 /// <summary>Nom à l'écran (coordonnées normalisées 0..1) et distance à la caméra (m).</summary>
 public readonly record struct MapLabel(string Name, double X, double Y, MapLabelKind Kind, double Distance);
@@ -153,7 +153,7 @@ public sealed partial class Game
     /// <summary>Passe à la cible suivante (vaisseaux puis débris, du plus proche au plus loin), puis à aucune.</summary>
     public void CycleTarget()
     {
-        var candidates = Others.OrderBy(d => (AbsoluteOf(d) - VesselPosition()).Length())
+        var candidates = Others.Concat(Remote).OrderBy(d => (AbsoluteOf(d) - VesselPosition()).Length())
             .Concat(Debris.OrderBy(d => (AbsoluteOf(d) - VesselPosition()).Length()))
             .ToList();
         var i = Target is null ? -1 : candidates.IndexOf(Target);
@@ -167,7 +167,13 @@ public sealed partial class Game
     public DVec3 AbsoluteVelocityOf(Vessel v) => System.AbsoluteVelocity(v.RefBody, System.Ut) + v.Velocity;
 
     /// <summary>La cible courante existe encore (pas absorbée, pas évincée).</summary>
-    public Vessel? LiveTarget => Target is { } t && (Others.Contains(t) || Debris.Contains(t)) ? t : null;
+    public Vessel? LiveTarget => Target is { } t && (Others.Contains(t) || Debris.Contains(t) || Remote.Contains(t)) ? t : null;
+
+    /// <summary>Multijoueur : vaisseaux des autres joueurs (affichés, ciblables, jamais pilotés ici).</summary>
+    public List<Vessel> Remote { get; } = [];
+
+    /// <summary>Session multijoueur en cours (null en solo).</summary>
+    public Apoapsis.Game.Net.Multiplayer? Session { get; set; }
 
     /// <summary>
     /// Fait apparaître une station (plan <paramref name="craftId"/>) sur notre
@@ -299,7 +305,7 @@ public sealed partial class Game
     /// <summary>Messages de vol récents (temps réel de l'événement, texte), les plus récents à la fin.</summary>
     public List<(DateTime At, string Text)> FlightLog { get; } = [];
 
-    private void Log(string text)
+    public void Log(string text)
     {
         FlightLog.Add((DateTime.Now, text));
         if (FlightLog.Count > 8)
@@ -618,7 +624,7 @@ public sealed partial class Game
         }
 
         // Collisions : vaisseaux et débris proches (la coque des autres repousse la nôtre).
-        Vessel.Neighbors = [.. Others.Concat(Debris).Where(o => (o.Position - Vessel.Position).Length() < 2_000.0)];
+        Vessel.Neighbors = [.. Others.Concat(Debris).Concat(Remote).Where(o => (o.Position - Vessel.Position).Length() < 2_000.0)];
 
         if (rate <= 1.0)
             Vessel.StepPhysics(dt);
@@ -630,8 +636,9 @@ public sealed partial class Game
             Vessel.CheckRailsImpact();
         }
 
-        // Débris et autres vaisseaux restent sur rails ; tombés au sol, ils y restent.
-        foreach (var d in Debris.Concat(Others))
+        // Débris, autres vaisseaux et vaisseaux des autres joueurs restent sur rails ;
+        // tombés au sol, ils y restent.
+        foreach (var d in Debris.Concat(Others).Concat(Remote))
         {
             if (d.Crashed || d.Landed)
                 d.PropagateLanded(delta); // posés (colonies) : ils tournent avec le sol
@@ -661,7 +668,7 @@ public sealed partial class Game
             Debris.RemoveAt(0);
 
         CheckSoi(Vessel);
-        foreach (var d in Debris.Concat(Others))
+        foreach (var d in Debris.Concat(Others).Concat(Remote))
             CheckSoi(d);
     }
 
@@ -780,7 +787,7 @@ public sealed partial class Game
                 }
             }
 
-            foreach (var debris in Debris.Concat(Others))
+            foreach (var debris in Debris.Concat(Others).Concat(Remote))
             {
                 var abs = System.AbsolutePosition(debris.RefBody, ut) + debris.Position;
                 if ((abs - camPos).Length() < 50e3)
@@ -841,6 +848,9 @@ public sealed partial class Game
         foreach (var other in Others)
             Label(System.AbsolutePosition(other.RefBody, ut) + other.Position, other.Name,
                 other == LiveTarget ? MapLabelKind.Target : MapLabelKind.Vessel);
+        foreach (var remote in Remote)
+            Label(System.AbsolutePosition(remote.RefBody, ut) + remote.Position, $"{remote.Name} ({remote.Owner})",
+                remote == LiveTarget ? MapLabelKind.Target : MapLabelKind.Player);
         foreach (var debris in Debris)
             Label(System.AbsolutePosition(debris.RefBody, ut) + debris.Position, debris.Name,
                 debris == LiveTarget ? MapLabelKind.Target : MapLabelKind.Debris);

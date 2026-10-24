@@ -61,7 +61,10 @@ public static class EditorUi
         DskyUi.Build(game);
         MfdUi.Build(game);
         if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
+        {
             ColonyUi.Build(game);
+            MultiplayerUi.Build(game);
+        }
 
         if (_showDebug)
             BuildDebugWindow(renderer, game);
@@ -112,6 +115,12 @@ public static class EditorUi
                 _smoothedFps += (1f / delta - _smoothedFps) * 0.05f;
             ImGui.SameLine();
             ImGui.Text($"   {_smoothedFps:0} FPS   {SolarSystem.UtcDate(game.System.Ut):HH:mm:ss}");
+            if (game.Session is { } session)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"MJ {session.Players.Count}"))
+                    MultiplayerUi.Open = !MultiplayerUi.Open;
+            }
         }
         ImGui.End();
     }
@@ -204,6 +213,7 @@ public static class EditorUi
             Apoapsis.Game.MapLabelKind.Active => 0,
             Apoapsis.Game.MapLabelKind.Target => 1,
             Apoapsis.Game.MapLabelKind.Vessel => 2,
+            Apoapsis.Game.MapLabelKind.Player => 1,
             Apoapsis.Game.MapLabelKind.Body => 3,
             Apoapsis.Game.MapLabelKind.Station => 4,
             _ => 4,
@@ -226,6 +236,7 @@ public static class EditorUi
                 Apoapsis.Game.MapLabelKind.Vessel => (new ImColor8(240, 200, 90, 255), 14f),
                 Apoapsis.Game.MapLabelKind.Debris => (new ImColor8(150, 150, 150, 200), 12f),
                 Apoapsis.Game.MapLabelKind.Station => (new ImColor8(120, 200, 255, 220), 12f),
+                Apoapsis.Game.MapLabelKind.Player => (new ImColor8(120, 220, 255, 255), 15f),
                 _ => (new ImColor8(200, 215, 235, 230), 14f),
             };
             if (label.Kind != Apoapsis.Game.MapLabelKind.Body)

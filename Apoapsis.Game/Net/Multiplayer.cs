@@ -1,0 +1,471 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json.Nodes;
+using Apoapsis.Core;
+
+namespace Apoapsis.Game.Net;
+
+/// <summary>Joueur connecté (pour la liste et la carte).</summary>
+public sealed record PlayerInfo(string Name, string Vessel, string Body);
+
+/// <summary>Ligne du chat (temps réel local, auteur, texte).</summary>
+public sealed record ChatLine(DateTime Time, string From, string Text);
+
+/// <summary>
+/// Multijoueur coopératif, un joueur héberge : univers partagé, chacun pilote ses
+/// vaisseaux. Étoile autour de l'hôte, qui relaie tout. Chaque joueur simule ses propres
+/// vaisseaux et les diffuse : état du vaisseau actif 10 fois par seconde, plan complet
+/// quand ses pièces changent (et toutes les 2 s), autres vaisseaux (colonies, stations)
+/// une fois par seconde. L'hôte tient l'heure de l'univers et l'accéléré : le plus petit
+/// demandé par les joueurs (le plus lent l'emporte). Les vaisseaux des autres sont
+/// extrapolés sur leur orbite (ou avec le sol) entre deux messages.
+///
+/// Messages (JSON, champ « type ») : hello, welcome, players, time, warp, state,
+/// vessel, remove, chat, closed (local).
+/// </summary>
+public sealed class Multiplayer : IDisposable
+{
+    public const int DefaultPort = 27450;
+    public const int ProtocolVersion = 1;
+
+    private readonly ConcurrentQueue<(Peer From, JsonObject Message)> _inbox = new();
+    private readonly List<Peer> _peers = [];
+    private readonly object _peersLock = new();
+    private TcpListener? _listener;
+    private Peer? _server;
+    private volatile bool _disposed;
+
+    private double _stateClock, _fullClock, _othersClock, _timeClock;
+    private int _lastPartCount = -1;
+    private string _lastActiveId = "";
+    private readonly HashSet<string> _published = [];
+    private int _requestedWarp, _lastAppliedWarp, _hostWarp, _sentWarp = -1;
+    private double? _hostUt;
+
+    private Multiplayer(string name, bool host)
+    {
+        PlayerName = name;
+        IsHost = host;
+    }
+
+    public string PlayerName { get; }
+    public bool IsHost { get; }
+    public string Status { get; private set; } = "";
+    public List<PlayerInfo> Players { get; } = [];
+    public List<ChatLine> Chat { get; } = [];
+
+    /// <summary>Client : la session avec l'hôte est ouverte et acceptée.</summary>
+    public bool Connected => IsHost || (_server is { Closed: false } && Welcomed);
+    public bool Welcomed { get; private set; }
+
+    public int Port { get; private set; }
+
+    /// <summary>Héberge une partie sur <paramref name="port"/> (toutes les interfaces).</summary>
+    public static Multiplayer Host(string name, int port = DefaultPort)
+    {
+        var m = new Multiplayer(name, host: true);
+        var listener = new TcpListener(IPAddress.Any, port);
+        listener.Start();
+        m.Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        m._listener = listener;
+        new Thread(() => m.AcceptLoop(listener)) { IsBackground = true, Name = "apoapsis-net accept" }.Start();
+        m.Status = $"Hôte sur le port {m.Port}";
+        m.Players.Add(new PlayerInfo(name, "", ""));
+        return m;
+    }
+
+    /// <summary>Rejoint l'hôte <paramref name="address"/> (nom ou IP, « hôte:port » accepté).</summary>
+    public static Multiplayer Join(string name, string address, int port = DefaultPort)
+    {
+        var m = new Multiplayer(name, host: false);
+        var host = address.Trim();
+        var colon = host.LastIndexOf(':');
+        if (colon > 0 && int.TryParse(host[(colon + 1)..], out var p))
+            (host, port) = (host[..colon], p);
+        var client = new TcpClient();
+        client.Connect(host, port);
+        m._server = new Peer(client, m._inbox);
+        m._server.Send(new JsonObject { ["type"] = "hello", ["name"] = name, ["version"] = ProtocolVersion });
+        m.Port = port;
+        m.Status = $"Connexion à {host}:{port}…";
+        return m;
+    }
+
+    private void AcceptLoop(TcpListener listener)
+    {
+        while (!_disposed)
+        {
+            try
+            {
+                var client = listener.AcceptTcpClient();
+                var peer = new Peer(client, _inbox);
+                lock (_peersLock)
+                    _peers.Add(peer);
+            }
+            catch (Exception)
+            {
+                if (_disposed)
+                    return;
+            }
+        }
+    }
+
+    private List<Peer> Peers()
+    {
+        lock (_peersLock)
+            return [.. _peers.Where(p => !p.Closed && p.Name.Length > 0)];
+    }
+
+    private void Broadcast(JsonObject message, Peer? except = null)
+    {
+        if (IsHost)
+        {
+            foreach (var p in Peers())
+                if (p != except)
+                    p.Send((JsonObject)message.DeepClone());
+        }
+        else
+            _server?.Send(message);
+    }
+
+    // ------------------------------------------------------------------ par image
+
+    /// <summary>À appeler à chaque image (avant Game.Update) : messages reçus, heure, accéléré, diffusion.</summary>
+    public void Update(Game game, double dt)
+    {
+        while (_inbox.TryDequeue(out var item))
+            Handle(game, item.From, item.Message);
+
+        SyncWarp(game);
+        Publish(game, dt);
+    }
+
+    private void SyncWarp(Game game)
+    {
+        // Un changement local de l'accéléré est une demande ; l'hôte tranche.
+        if (game.System.WarpIndex != _lastAppliedWarp)
+            _requestedWarp = game.System.WarpIndex;
+
+        if (IsHost)
+        {
+            var effective = _requestedWarp;
+            foreach (var p in Peers())
+                effective = Math.Min(effective, p.RequestedWarp);
+            game.System.WarpIndex = effective;
+            _lastAppliedWarp = effective;
+        }
+        else
+        {
+            if (_requestedWarp != _sentWarp && Connected)
+            {
+                _server!.Send(new JsonObject { ["type"] = "warp", ["index"] = _requestedWarp });
+                _sentWarp = _requestedWarp;
+            }
+            game.System.WarpIndex = _hostWarp;
+            _lastAppliedWarp = _hostWarp;
+            if (_hostUt is { } ut)
+            {
+                // Heure de l'hôte : on recale fermement les grands écarts, doucement les petits.
+                var error = ut - game.System.Ut;
+                game.System.Ut += Math.Abs(error) > 2.0 * Math.Max(game.System.WarpRate(), 1.0) ? error : error * 0.2;
+                _hostUt = null;
+            }
+        }
+    }
+
+    private void Publish(Game game, double dt)
+    {
+        if (!Connected)
+            return;
+        _stateClock += dt;
+        _fullClock += dt;
+        _othersClock += dt;
+        _timeClock += dt;
+
+        if (IsHost && _timeClock >= 0.1)
+        {
+            _timeClock = 0.0;
+            Broadcast(new JsonObject { ["type"] = "time", ["ut"] = game.System.Ut, ["warp"] = game.System.WarpIndex });
+        }
+
+        var active = game.Vessel;
+        var changed = active.Parts.Count != _lastPartCount || active.Id != _lastActiveId;
+        if (changed || _fullClock >= 2.0)
+        {
+            _fullClock = 0.0;
+            _lastPartCount = active.Parts.Count;
+            _lastActiveId = active.Id;
+            SendVessel(active, game);
+        }
+        else if (_stateClock >= 0.1)
+        {
+            _stateClock = 0.0;
+            Broadcast(State(active, game));
+        }
+
+        if (_othersClock >= 1.0)
+        {
+            _othersClock = 0.0;
+            var owned = game.Others.Where(o => o.Owner is null && !o.IsDebris).ToList();
+            foreach (var o in owned)
+                SendVessel(o, game);
+            // Vaisseaux disparus chez nous (amarrés, détruits) : retirés chez les autres.
+            var alive = owned.Select(o => o.Id).Append(active.Id).ToHashSet();
+            foreach (var gone in _published.Where(id => !alive.Contains(id)).ToList())
+            {
+                _published.Remove(gone);
+                Broadcast(new JsonObject { ["type"] = "remove", ["id"] = gone });
+            }
+        }
+    }
+
+    private void SendVessel(Vessel v, Game game)
+    {
+        _published.Add(v.Id);
+        var snapshot = VesselSnapshot.ToJson(v);
+        Broadcast(new JsonObject
+        {
+            ["type"] = "vessel",
+            ["owner"] = v.Owner ?? PlayerName,
+            ["active"] = v == game.Vessel,
+            ["ut"] = game.System.Ut,
+            ["vessel"] = snapshot,
+        });
+    }
+
+    private JsonObject State(Vessel v, Game game) => new()
+    {
+        ["type"] = "state",
+        ["id"] = v.Id,
+        ["owner"] = v.Owner ?? PlayerName,
+        ["body"] = v.RefBody.Id,
+        ["ut"] = game.System.Ut,
+        ["pos"] = VesselSnapshot.Vec(v.Position),
+        ["vel"] = VesselSnapshot.Vec(v.Velocity),
+        ["att"] = new JsonArray(v.Attitude.W, v.Attitude.X, v.Attitude.Y, v.Attitude.Z),
+        ["ang"] = VesselSnapshot.Vec(v.AngularVelocity),
+        ["throttle"] = v.Throttle,
+        ["landed"] = v.Landed,
+    };
+
+    // ------------------------------------------------------------------ réception
+
+    private void Handle(Game game, Peer from, JsonObject m)
+    {
+        switch ((string?)m["type"])
+        {
+            case "hello" when IsHost:
+            {
+                var name = ((string?)m["name"] ?? "joueur").Trim();
+                if ((int?)m["version"] != ProtocolVersion)
+                {
+                    from.Send(new JsonObject { ["type"] = "refused", ["reason"] = $"version {(int?)m["version"]} au lieu de {ProtocolVersion}" });
+                    from.Close();
+                    return;
+                }
+                if (name == PlayerName || Peers().Any(p => p.Name == name))
+                    name += $" ({Random.Shared.Next(100, 999)})";
+                from.Name = name;
+                var vessels = new JsonArray();
+                foreach (var v in new[] { game.Vessel }.Concat(game.Others.Where(o => !o.IsDebris)).Concat(game.Remote))
+                    vessels.Add(new JsonObject { ["owner"] = v.Owner ?? PlayerName, ["active"] = v == game.Vessel, ["vessel"] = VesselSnapshot.ToJson(v) });
+                from.Send(new JsonObject
+                {
+                    ["type"] = "welcome",
+                    ["name"] = name,
+                    ["ut"] = game.System.Ut,
+                    ["warp"] = game.System.WarpIndex,
+                    ["vessels"] = vessels,
+                });
+                AddChat(game, "", $"{name} a rejoint la partie");
+                BroadcastPlayers(game);
+                break;
+            }
+            case "welcome":
+                Welcomed = true;
+                Status = $"Connecté à l'hôte ({(string?)m["name"]})";
+                game.System.Ut = (double?)m["ut"] ?? game.System.Ut;
+                _hostWarp = (int?)m["warp"] ?? 0;
+                foreach (var e in (m["vessels"]?.AsArray() ?? []).OfType<JsonObject>())
+                    ApplyVessel(game, e);
+                break;
+            case "refused":
+                Status = $"Refusé : {(string?)m["reason"]}";
+                break;
+            case "players":
+                Players.Clear();
+                foreach (var p in (m["list"]?.AsArray() ?? []).OfType<JsonObject>())
+                    Players.Add(new PlayerInfo((string?)p["name"] ?? "?", (string?)p["vessel"] ?? "", (string?)p["body"] ?? ""));
+                break;
+            case "time" when !IsHost:
+                _hostUt = (double?)m["ut"];
+                _hostWarp = (int?)m["warp"] ?? 0;
+                break;
+            case "warp" when IsHost:
+                from.RequestedWarp = Math.Max((int?)m["index"] ?? 0, 0);
+                break;
+            case "state":
+                ApplyState(game, m);
+                if (IsHost)
+                    Broadcast(m, except: from);
+                break;
+            case "vessel":
+                ApplyVessel(game, m);
+                if (IsHost)
+                {
+                    Broadcast(m, except: from);
+                    BroadcastPlayers(game);
+                }
+                break;
+            case "remove":
+                game.Remote.RemoveAll(r => r.Id == (string?)m["id"]);
+                if (IsHost)
+                    Broadcast(m, except: from);
+                break;
+            case "chat":
+                AddChat(game, (string?)m["from"] ?? "?", (string?)m["text"] ?? "");
+                if (IsHost)
+                    Broadcast(m, except: from);
+                break;
+            case "closed":
+                if (IsHost)
+                {
+                    if (from.Name.Length > 0)
+                    {
+                        // Ses vaisseaux quittent l'univers des autres.
+                        var gone = game.Remote.Where(r => r.Owner == from.Name).Select(r => r.Id).ToList();
+                        game.Remote.RemoveAll(r => r.Owner == from.Name);
+                        foreach (var id in gone)
+                            Broadcast(new JsonObject { ["type"] = "remove", ["id"] = id });
+                        AddChat(game, "", $"{from.Name} a quitté la partie");
+                        from.Name = "";
+                    }
+                    lock (_peersLock)
+                        _peers.Remove(from);
+                    BroadcastPlayers(game);
+                }
+                else
+                {
+                    Status = "Connexion perdue avec l'hôte";
+                    Welcomed = false;
+                    game.Remote.Clear();
+                }
+                break;
+        }
+    }
+
+    private void BroadcastPlayers(Game game)
+    {
+        var list = new JsonArray { Player(PlayerName, game.Vessel) };
+        foreach (var p in Peers())
+        {
+            var vessel = game.Remote.FirstOrDefault(r => r.Owner == p.Name && r.Name.Length > 0 && _activeOf.GetValueOrDefault(p.Name) == r.Id);
+            list.Add(Player(p.Name, vessel));
+        }
+        Players.Clear();
+        foreach (var p in list.OfType<JsonObject>())
+            Players.Add(new PlayerInfo((string?)p["name"] ?? "?", (string?)p["vessel"] ?? "", (string?)p["body"] ?? ""));
+        Broadcast(new JsonObject { ["type"] = "players", ["list"] = list });
+    }
+
+    private static JsonObject Player(string name, Vessel? v) =>
+        new() { ["name"] = name, ["vessel"] = v?.Name ?? "", ["body"] = v?.RefBody.Name ?? "" };
+
+    /// <summary>Vaisseau actif de chaque joueur distant (identifiant), pour la liste des joueurs.</summary>
+    private readonly Dictionary<string, string> _activeOf = [];
+
+    private void ApplyVessel(Game game, JsonObject m)
+    {
+        if (m["vessel"] is not JsonObject json)
+            return;
+        var owner = (string?)m["owner"] ?? "?";
+        if (owner == PlayerName)
+            return; // notre propre vaisseau relayé
+        if (VesselSnapshot.FromJson(json, game.Catalog, game.System) is not { } v)
+            return;
+        v.Owner = owner;
+        v.Ground = game.GroundFor(v.RefBody);
+        if ((double?)m["ut"] is { } ut && ut < game.System.Ut && !v.Landed)
+            v.PropagateRails(game.System.Ut - ut);
+        if ((bool?)m["active"] == true)
+            _activeOf[owner] = v.Id;
+        // Mise à jour sur place : la cible et les étiquettes gardent leur objet.
+        if (game.Remote.FirstOrDefault(r => r.Id == v.Id) is { } existing)
+        {
+            existing.Name = v.Name;
+            existing.RefBody = v.RefBody;
+            existing.Ground = v.Ground;
+            existing.Parts.Clear();
+            existing.Parts.AddRange(v.Parts);
+            existing.Position = v.Position;
+            existing.Velocity = v.Velocity;
+            existing.Attitude = v.Attitude;
+            existing.AngularVelocity = v.AngularVelocity;
+            existing.Ut = v.Ut;
+            existing.Throttle = v.Throttle;
+            existing.CurrentStage = v.CurrentStage;
+            existing.Rebuild();
+            existing.RestoreGroundState(v.Landed, v.Crashed);
+        }
+        else
+            game.Remote.Add(v);
+    }
+
+    private static void ApplyState(Game game, JsonObject m)
+    {
+        var v = game.Remote.FirstOrDefault(r => r.Id == (string?)m["id"]);
+        if (v is null)
+            return; // le plan complet arrivera
+        if (game.System.GetBody((string?)m["body"] ?? "") is { } body && body != v.RefBody)
+        {
+            v.RefBody = body;
+            v.Ground = game.GroundFor(body);
+        }
+        v.Position = VesselSnapshot.ReadVec(m["pos"]);
+        v.Velocity = VesselSnapshot.ReadVec(m["vel"]);
+        if (m["att"] is JsonArray a && a.Count == 4)
+            v.Attitude = new DQuat((double)a[0]!, (double)a[1]!, (double)a[2]!, (double)a[3]!).Normalized();
+        v.AngularVelocity = VesselSnapshot.ReadVec(m["ang"]);
+        v.Throttle = (double?)m["throttle"] ?? 0.0;
+        v.Ut = (double?)m["ut"] ?? game.System.Ut;
+        v.RestoreGroundState((bool?)m["landed"] ?? false, false);
+        var lag = game.System.Ut - v.Ut;
+        if (lag > 0.0 && !v.Landed)
+            v.PropagateRails(lag);
+        else if (lag > 0.0)
+            v.PropagateLanded(lag);
+    }
+
+    private void AddChat(Game game, string from, string text)
+    {
+        Chat.Add(new ChatLine(DateTime.Now, from, text));
+        while (Chat.Count > 100)
+            Chat.RemoveAt(0);
+        if (from.Length == 0)
+            game.Log(text);
+    }
+
+    public void SendChat(Game game, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+        AddChat(game, PlayerName, text.Trim());
+        Broadcast(new JsonObject { ["type"] = "chat", ["from"] = PlayerName, ["text"] = text.Trim() });
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        try
+        {
+            _listener?.Stop();
+        }
+        catch (Exception)
+        {
+        }
+        _server?.Close();
+        foreach (var p in Peers())
+            p.Close();
+    }
+}

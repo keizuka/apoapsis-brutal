@@ -37,6 +37,12 @@ public sealed partial class Vessel
 
     public string Name { get; set; } = "Vaisseau";
 
+    /// <summary>Identifiant stable (sauvegardes, multijoueur).</summary>
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>Multijoueur : nom du joueur qui pilote ce vaisseau ailleurs (null : à nous).</summary>
+    public string? Owner { get; set; }
+
     /// <summary>Corps dont la sphère d'influence contient le vaisseau.</summary>
     public CelestialBody RefBody { get; set; } = null!;
 

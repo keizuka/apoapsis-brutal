@@ -14,7 +14,7 @@ namespace Apoapsis.Editor;
 /// </summary>
 public static class MenuUi
 {
-    private enum Page { Main, QuickFlight, Options }
+    private enum Page { Main, QuickFlight, Options, Multiplayer }
 
     private static Page _page = Page.Main;
     private static string _craftId = "aurore";
@@ -68,6 +68,11 @@ public static class MenuUi
                 break;
             case Page.Options:
                 OptionsPage(audio, left);
+                break;
+            case Page.Multiplayer:
+                MultiplayerUi.MenuPage(game, left);
+                if (Big("Retour"))
+                    _page = Page.Main;
                 break;
         }
         ImGui.EndGroup();
@@ -123,6 +128,8 @@ public static class MenuUi
 
         if (Big("Vol rapide"))
             _page = Page.QuickFlight;
+        if (Big(game.Session is null ? "Multijoueur" : $"Multijoueur ({game.Session.Players.Count} joueurs)"))
+            _page = Page.Multiplayer;
         if (Big("Options"))
             _page = Page.Options;
         if (Big("Quitter"))

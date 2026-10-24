@@ -106,7 +106,8 @@ public sealed class CommNetwork
         }
         var groundCount = nodes.Count;
 
-        foreach (var v in new[] { game.Vessel }.Concat(game.Others))
+        // Les relais des autres joueurs servent à tout le monde (réseau partagé en coop).
+        foreach (var v in new[] { game.Vessel }.Concat(game.Others).Concat(game.Remote))
         {
             if (v.IsDebris || v.Crashed)
                 continue;

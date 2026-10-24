@@ -164,6 +164,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `F1` | panneau de débogage |
 | `F2` | MFD : 0, 1 ou 2 écrans (un s'allume en vue cockpit) |
 | `F3` | fenêtre Colonie (gisement, stocks, machines, fondation, carte des ressources) |
+| `F4` | multijoueur : joueurs et chat |
 | `F5` / `F9` | sauvegarde / chargement rapides (`~/.local/share/apoapsis/saves/rapide.json`) |
 
 Clic droit + glisser = orbite caméra (en cockpit : tourner la tête), molette =
@@ -277,6 +278,20 @@ et parabole relais R-2. Une **sonde sans équipage coupée du sol ne répond plu
 (seuls la vue, le SAS et le changement de vaisseau restent) ; un vaisseau habité
 reste pilotable. Le HUD donne la force du signal et le chemin ; la carte montre les
 liaisons (du rouge au vert) et les stations.
+
+## Multijoueur (coop)
+
+Un joueur **héberge** (menu → Multijoueur → Héberger, port TCP 27450 par défaut ;
+par Internet, ouvrir ce port sur la box), les autres le **rejoignent** par son
+adresse IP. Univers partagé : chacun pilote et simule ses propres vaisseaux et les
+diffuse (état du vaisseau actif 10 fois par seconde, plan complet quand ses pièces
+changent, colonies et stations chaque seconde) ; l'hôte relaie tout, tient l'heure
+de l'univers et l'**accéléré, qui suit le joueur le plus lent**. Les vaisseaux des
+autres apparaissent en vol et sur la carte (« Nom (joueur) »), se ciblent pour un
+rendez-vous et prolongent le réseau de communication avec leurs relais ; entre deux
+messages ils suivent leur orbite. En session, l'univers ne se met pas en pause au
+menu ni au VAB. `F4` : joueurs et chat. Protocole : messages JSON préfixés de leur
+longueur (`Apoapsis.Game/Net`).
 
 ## Coiffes
 
@@ -422,6 +437,8 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_COCKPIT=1` | démarre en vue intérieure (cockpit IVA) |
 | `APOAPSIS_VUE=carte` | démarre sur la carte (`menu` : force le menu ; `atelier` / `hangar` : l'éditeur) |
 | `APOAPSIS_CAMERA=60,40,-10` | caméra poursuite au départ : distance (m), lacet et tangage (degrés) |
+| `APOAPSIS_HEBERGER=1` / `APOAPSIS_REJOINDRE=ip[:port]` | session multijoueur dès le lancement (`APOAPSIS_JOUEUR=nom`) |
+| `APOAPSIS_COLONIE=1` | ouvre la fenêtre Colonie au lancement |
 | `APOAPSIS_PROFIL=1` | temps moyens par image (scène, interface, rendu, physique) dans la console |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

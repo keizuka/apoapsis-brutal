@@ -69,6 +69,7 @@ public static class VesselSnapshot
         return new JsonObject
         {
             ["name"] = v.Name,
+            ["id"] = v.Id,
             ["body"] = v.RefBody.Id,
             ["debris"] = v.IsDebris,
             ["ut"] = v.Ut,
@@ -97,6 +98,7 @@ public static class VesselSnapshot
         var v = new Vessel
         {
             Name = (string?)o["name"] ?? "Vaisseau",
+            Id = (string?)o["id"] ?? Guid.NewGuid().ToString("N"),
             RefBody = body,
             IsDebris = (bool?)o["debris"] ?? false,
             Ut = (double?)o["ut"] ?? system.Ut,
