@@ -50,7 +50,10 @@ public struct MeshVertex
     /// <summary>Matériau procédural (mesh.frag) : 0 uni, 1 panneaux, 2 mousse, 3 tuiles d'orbiteur… (offset 40).</summary>
     public uint Material;
 
-    public const int Stride = 44;
+    /// <summary>Coordonnées de texture et couche du tableau de textures des modèles (−1 : pas de texture), offset 44.</summary>
+    public float U, V, Layer;
+
+    public const int Stride = 56;
 
     public static uint Rgba(float r, float g, float b, float a = 1f) =>
         (uint)Math.Clamp(r * 255f, 0f, 255f)
@@ -226,8 +229,8 @@ public sealed class SceneView
     public int MeshIndexCount;
 
     // — Cockpit (IVA) : intérieur dessiné en dernier, plan proche à 2 cm —
-    public const int MaxCockpitVertices = 32768;
-    public const int MaxCockpitIndices = 98304;
+    public const int MaxCockpitVertices = 65536;
+    public const int MaxCockpitIndices = 196608;
 
     /// <summary>Toile de la planche de bord (pixels) : 1 600 px/m sur 1,12 × 0,74 m.</summary>
     public const int CanvasWidth = 1792;
@@ -276,6 +279,9 @@ public sealed class SceneView
     // — Textures (consommées une fois par le renderer, puis remises à null) —
     /// <summary>Une image par couche de la texture des corps (null : couleur unie).</summary>
     public PlanetImage?[]? PlanetLayers;
+
+    /// <summary>Textures des modèles 3D (toutes à la même taille), une couche par image ; consommées une fois.</summary>
+    public PlanetImage[]? ModelLayers;
 
     /// <summary>Texture pleine résolution du sol survolé.</summary>
     public PlanetImage? SurfaceImage;

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Télécharge les modèles 3D de la NASA (NASA 3D Resources, domaine public :
+# https://github.com/nasa/NASA-3D-Resources) et les décompresse (Draco → maillages
+# simples) avec gltf-transform, pour data/models/*.glb.
+#
+#   tools/setup_models.sh        # ne refait pas ce qui est déjà là
+#
+# Il faut Node.js (npx) pour la décompression Draco. Sans ces fichiers, le jeu garde
+# ses modèles procéduraux.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+out="$root/data/models"
+raw="https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$out"
+
+fetch() { # chemin-dans-le-dépôt nom-local
+    local src="$1" name="$2"
+    if [[ -s "$out/$name" ]]; then
+        echo "[modèles] déjà là : $name"
+        return
+    fi
+    local url
+    url="$raw/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$src")"
+    echo "[modèles] $src"
+    curl -fsSL -o "$tmp/download.glb" "$url"
+    # Images en fichiers externes (absentes du dépôt NASA) retirées, puis
+    # décompression Draco (copie telle quelle si le fichier n'en a pas).
+    python3 -I "$root/tools/glb_sans_images_externes.py" "$tmp/download.glb" "$tmp/source.glb"
+    (cd "$tmp" && npx -y @gltf-transform/cli@4 copy "$tmp/source.glb" "$tmp/plain.glb" >/dev/null 2>&1)
+    mv "$tmp/plain.glb" "$out/$name"
+}
+
+# Navette spatiale : orbiteur texturé, moteurs, réservoir externe, propulseurs d'appoint.
+fetch "Space Shuttle (D)/Space Shuttle (D).glb" orbiter.glb
+fetch "Space Shuttle (D)/Space Shuttle (D) eng.glb" orbiter_engines.glb
+fetch "Space Shuttle (D)/Space Shuttle (D) door-prt.glb" orbiter_door_port.glb
+fetch "Space Shuttle (D)/Space Shuttle (D) door-stb.glb" orbiter_door_starboard.glb
+fetch "Space Shuttle Parts/External tank.glb" external_tank.glb
+fetch "Space Shuttle Parts/Solid Rocket Booster.glb" srb.glb
+
+# Centre spatial : bâtiment d'assemblage, table de lancement mobile, transporteur.
+fetch "Vehicle Assembly Building (VAB)/Vehicle Assembly Building (VAB).glb" vab.glb
+fetch "Mobile Launcher/Mobile Launcher (assembled).glb" mobile_launcher.glb
+fetch "Crawler/Crawler.glb" crawler.glb
+
+# Autres vaisseaux.
+fetch "Saturn V/Saturn V.glb" saturn_v.glb
+fetch "Apollo Lunar Module/Apollo Lunar Module.glb" apollo_lm.glb
+
+echo "[modèles] prêt (data/models)."

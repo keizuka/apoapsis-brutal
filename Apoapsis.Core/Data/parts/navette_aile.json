@@ -33,5 +33,6 @@
 			"span": 10.0,
 			"chord": 12.0
 		}
-	]
+	],
+	"hidden": true
 }

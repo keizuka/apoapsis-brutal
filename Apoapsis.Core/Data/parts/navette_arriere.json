@@ -19,5 +19,6 @@
 	"pattern": "orbiter",
 	"max_temp": 1900,
 	"skin_mass": 45,
-	"crash_tolerance": 20
+	"crash_tolerance": 20,
+	"hidden": true
 }

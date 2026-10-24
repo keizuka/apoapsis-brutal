@@ -35,6 +35,8 @@ public unsafe sealed partial class Renderer
     private DescriptorPoolEx _texturePool = null!;
     private VkDescriptorSet _textureSet;
     private VkSampler _sampler;
+    private VkSampler _modelSampler;
+    private GpuTexture _modelTexture;
     private GpuTexture _planetTexture;
     private GpuTexture _surfaceTexture;
 
@@ -96,13 +98,20 @@ public unsafe sealed partial class Renderer
                     DescriptorCount = 1,
                     StageFlags = VkShaderStageFlags.FragmentBit,
                 },
+                new VkDescriptorSetLayoutBinding
+                {
+                    Binding = 3, // textures des modèles 3D (glTF), une couche par image
+                    DescriptorType = VkDescriptorType.CombinedImageSampler,
+                    DescriptorCount = 1,
+                    StageFlags = VkShaderStageFlags.FragmentBit,
+                },
             ],
         }, null);
 
         _texturePool = _device.CreateDescriptorPool(new DescriptorPoolEx.CreateInfo
         {
             MaxSets = 1,
-            PoolSizes = [new VkDescriptorPoolSize { Type = VkDescriptorType.CombinedImageSampler, DescriptorCount = 3 }],
+            PoolSizes = [new VkDescriptorPoolSize { Type = VkDescriptorType.CombinedImageSampler, DescriptorCount = 4 }],
         }, null);
         _textureSet = _device.AllocateDescriptorSet(_texturePool, _textureSetLayout);
 
@@ -123,8 +132,23 @@ public unsafe sealed partial class Renderer
             },
             null);
 
+        // Modèles : répétition dans les deux sens (coordonnées de texture des glTF).
+        _modelSampler = _device.CreateSampler(
+            new VkSamplerCreateInfo
+            {
+                MagFilter = VkFilter.Linear,
+                MinFilter = VkFilter.Linear,
+                MipmapMode = VkSamplerMipmapMode.Linear,
+                AddressModeU = VkSamplerAddressMode.Repeat,
+                AddressModeV = VkSamplerAddressMode.Repeat,
+                AddressModeW = VkSamplerAddressMode.ClampToEdge,
+                MaxLod = 32f,
+            },
+            null);
+
         // Textures de remplacement 1 × 1 en attendant le décodage des vraies.
         var gray = new PlanetImage { Width = 1, Height = 1, Rgba = [115, 115, 115, 255] };
+        _modelTexture = CreateTexture([new PlanetImage { Width = 1, Height = 1, Rgba = [255, 255, 255, 255] }], VkImageViewType._2DArray);
         _planetTexture = CreateTexture([gray], VkImageViewType._2DArray);
         _surfaceTexture = CreateTexture([gray], VkImageViewType._2D);
         CreateCanvas();
@@ -140,8 +164,10 @@ public unsafe sealed partial class Renderer
 
         DestroyTexture(ref _planetTexture);
         DestroyTexture(ref _surfaceTexture);
+        DestroyTexture(ref _modelTexture);
         DestroyCanvas();
         _device.DestroySampler(_sampler, null);
+        _device.DestroySampler(_modelSampler, null);
         _texturePool.Dispose();
         _textureSetLayout.Dispose();
     }
@@ -191,6 +217,12 @@ public unsafe sealed partial class Renderer
         {
             scene.PlanetLayers = null;
             ReplaceTexture(ref _planetTexture, layers, VkImageViewType._2DArray);
+        }
+
+        if (scene.ModelLayers is { Length: > 0 } models)
+        {
+            scene.ModelLayers = null;
+            ReplaceTexture(ref _modelTexture, models, VkImageViewType._2DArray);
         }
 
         if (scene.SurfaceImage is { } surface)
@@ -315,6 +347,12 @@ public unsafe sealed partial class Renderer
             ImageView = _canvasView,
             ImageLayout = VkImageLayout.ShaderReadOnlyOptimal,
         };
+        var models = new VkDescriptorImageInfo
+        {
+            Sampler = _modelSampler,
+            ImageView = _modelTexture.View,
+            ImageLayout = VkImageLayout.ShaderReadOnlyOptimal,
+        };
         _device.UpdateDescriptorSets(
         [
             new VkWriteDescriptorSet
@@ -340,6 +378,14 @@ public unsafe sealed partial class Renderer
                 DescriptorCount = 1,
                 DescriptorType = VkDescriptorType.CombinedImageSampler,
                 ImageInfo = &canvas,
+            },
+            new VkWriteDescriptorSet
+            {
+                DstSet = _textureSet,
+                DstBinding = 3,
+                DescriptorCount = 1,
+                DescriptorType = VkDescriptorType.CombinedImageSampler,
+                ImageInfo = &models,
             },
         ], []);
     }

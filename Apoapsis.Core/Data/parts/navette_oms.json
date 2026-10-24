@@ -21,5 +21,6 @@
 			"isp_sl": 200,
 			"gimbal": 6
 		}
-	]
+	],
+	"hidden": true
 }

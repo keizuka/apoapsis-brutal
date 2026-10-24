@@ -43,8 +43,11 @@ public static class VesselMesh
                 continue;
             }
 
+            // Modèle glTF de la pièce s'il existe ; une pièce cachée (couverte par le modèle
+            // d'une autre) n'est pas dessinée mais garde ses flammes.
             var model = PartModel.For(part);
-            AddModel(scene, model, center, q, Glow(part), part.Rotation);
+            if (!part.Hidden)
+                AddModel(scene, Models.ModelLibrary.ForPart(part) ?? model, center, q, Glow(part), part.Rotation);
 
             // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
             if (part.Module<WheelModule>() is { Extension: > 0.02 } wheel)
@@ -142,6 +145,7 @@ public static class VesselMesh
         var nrm = frozen.Normals;
         var colors = frozen.Colors;
         var materials = frozen.Materials;
+        var tex = frozen.Tex;
         var belly = partFrame ?? DQuat.Identity;
         var bz = belly.Rotate(DVec3.UnitX).Z;
         var by = belly.Rotate(DVec3.UnitY).Z;
@@ -166,6 +170,7 @@ public static class VesselMesh
                 Color = glow > 0.0 ? Heat(colors[i], glow) : colors[i],
                 Lx = x, Ly = y, Lz = z,
                 Material = material,
+                U = tex[i * 3], V = tex[i * 3 + 1], Layer = tex[i * 3 + 2],
             };
         }
         scene.MeshVertexCount += count;
@@ -341,7 +346,7 @@ public static class VesselMesh
             foreach (var p in new[] { f - u - v, f + u - v, f + u + v, f - u + v })
                 vertices[scene.MeshVertexCount++] = new MeshVertex
                 {
-                    X = p.X, Y = p.Y, Z = p.Z, Nx = normal.X, Ny = normal.Y, Nz = normal.Z, Color = color,
+                    X = p.X, Y = p.Y, Z = p.Z, Nx = normal.X, Ny = normal.Y, Nz = normal.Z, Color = color, Layer = -1f,
                 };
             Tri(scene, start, start + 1, start + 2);
             Tri(scene, start, start + 2, start + 3);
@@ -361,6 +366,7 @@ public static class VesselMesh
             Nx = (float)n.X, Ny = (float)n.Y, Nz = (float)n.Z,
             Color = color,
             Lx = (float)local.X, Ly = (float)local.Y, Lz = (float)local.Z,
+            Layer = -1f,
         };
     }
 

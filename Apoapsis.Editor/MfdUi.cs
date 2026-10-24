@@ -35,7 +35,8 @@ public static class MfdUi
 
     private static readonly string[] Pages = ["VOL", "ORB", "SYS", "PIL", "AMR", "MAN", "TRF"];
     // Écrans 0-1 : fenêtres flottantes ; 2-4 : planche du cockpit (SYS, VOL, PIL comme le jeu Godot).
-    private static readonly int[] Page = [0, 1, 2, 0, 3];
+    // 5 : écran central haut de la planche de la navette (ORB).
+    private static readonly int[] Page = [0, 1, 2, 0, 3, 1];
 
     // État propre aux pages.
     private static bool _stageArmed;

@@ -13,5 +13,6 @@
 	],
 	"pattern": "panels",
 	"profile": "ogive",
-	"drag": 0.2
+	"drag": 0.2,
+	"hidden": true
 }

@@ -18,5 +18,19 @@
 			"type": "tank",
 			"propellant": 735000
 		}
-	]
+	],
+	"model": {
+		"file": "external_tank.glb",
+		"scale": 0.0254,
+		"axes": [
+			"Y",
+			"-X",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			4.0,
+			0.0
+		]
+	}
 }

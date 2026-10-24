@@ -312,6 +312,30 @@ traînée est celle de l'ogive). L'étagement automatique la largue à son propr
 charge — en deux demi-coques écartées de côté. Au VAB, seule la moitié du fond est
 dessinée pour voir la charge. Plan d'exemple : « Aurore Sonde ».
 
+## Modèles 3D de la NASA
+
+`tools/setup_models.sh` télécharge des modèles du dépôt **NASA 3D Resources**
+(sans droits d'auteur : https://github.com/nasa/NASA-3D-Resources) et les
+décompresse (Draco → maillages simples, avec `npx @gltf-transform/cli`) dans
+`data/models`. Le jeu les lit avec son propre lecteur glTF binaire (`Gltf`) :
+hiérarchie de nœuds, maillages, matériaux et **vraies textures** (JPEG/PNG
+embarqués, rangés dans un tableau de textures 1024² du renderer). Une pièce peut
+porter un modèle (`"model": {"file", "scale", "axes", "offset"}`, plusieurs fichiers
+séparés par « ; ») et une pièce peut être cachée (`"hidden": true`) quand le modèle
+d'une autre la couvre : l'orbiteur de la navette est entier sur son nez (avec ses
+portes de soute), le réservoir externe et les propulseurs d'appoint ont les leurs ;
+les autres pièces de l'orbiteur gardent leur physique (ailes, gouvernes, dérive,
+OMS) sans être dessinées. Sans `data/models`, tout reste procédural.
+
+Le **poste de pilotage de la navette** (`style: "navette"`) est à part : cabine de
+2,7 m, quatre hublots avant et deux latéraux sous l'auvent, hublots de plafond et
+arrière (sur la soute), tableau avant MEDS à six écrans (deux écrans de vol
+primaires avec boule, bandes de vitesse et d'altitude ; orbite ; VOL, SYS, PIL),
+panneaux F2/F8 à cadrans, panneau de plafond et consoles latérales couverts
+d'interrupteurs (caches rouges, disjoncteurs), console centrale à claviers, deux
+sièges et leurs manches, manette de poussée à gauche du commandant ; l'œil est
+derrière les vrais hublots du modèle NASA.
+
 ## Modèles des pièces
 
 `PartModel` construit une fois par type de pièce un modèle détaillé : tuyères

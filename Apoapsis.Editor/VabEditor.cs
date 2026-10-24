@@ -30,6 +30,7 @@ public sealed class VabEditor
     private Placement? _ghost;
     private List<AttachNode> _nodes = [];
     private DVec3 _camPos, _forward, _up;
+    private bool _cameraLocked;
 
     private int _statsRevision = -1;
     private (double Mass, double Height, double DvVac, double DvAsl, double Twr, List<StageInfo> Stages, int Count) _stats;
@@ -50,6 +51,13 @@ public sealed class VabEditor
         if (Apoapsis.Core.Craft.Catalog().FirstOrDefault(c => c.Id == "aurore").Craft is { } aurore)
             Craft.Load(aurore);
         Frame();
+
+        // APOAPSIS_CAMERA=distance,lacet,tangage : vue imposée (mise au point des captures).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_CAMERA")?.Split(',') is [var d, var y, var p]
+            && double.TryParse(d, System.Globalization.CultureInfo.InvariantCulture, out var dist)
+            && double.TryParse(y, System.Globalization.CultureInfo.InvariantCulture, out var yaw)
+            && double.TryParse(p, System.Globalization.CultureInfo.InvariantCulture, out var pitch))
+            (_distance, _yaw, _pitch, _cameraLocked) = (dist, yaw * Math.PI / 180.0, pitch * Math.PI / 180.0, true);
     }
 
     public bool Hangar => Craft.Mode == "hangar";
@@ -59,6 +67,12 @@ public sealed class VabEditor
     /// <summary>Recadre la caméra sur le vaisseau entier.</summary>
     public void Frame()
     {
+        if (_cameraLocked)
+        {
+            var (lo, hi, _, _) = Craft.Bounds();
+            _focusY = Math.Clamp(VabScene.PlatformTop + (hi - lo) * 0.5, 4.0, 80.0);
+            return;
+        }
         var (minY, maxY, radius, _) = Craft.Bounds();
         var size = Math.Max(maxY - minY, radius * 2.0);
         if (Hangar)

@@ -26,6 +26,11 @@ public static class CockpitPanelUi
 
     public static void Build(Apoapsis.Game.Game game)
     {
+        if (game.Cockpit?.Config.Style == "navette")
+        {
+            BuildShuttle(game);
+            return;
+        }
         var (ox, oy) = CockpitInterior.CanvasOrigin;
         var origin = new float2(ox, oy);
         ImGui.SetNextWindowPos(origin, ImGuiCond.Always);
@@ -83,6 +88,95 @@ public static class CockpitPanelUi
         }
         ImGui.End();
         ImGui.PopStyleVar();
+    }
+
+    /// <summary>
+    /// Tableau avant de l'orbiteur (MEDS, le « glass cockpit » de 2000) : six écrans
+    /// multifonctions sur fond noir mat, cerclés de touches de bord — en haut les
+    /// écrans de vol primaires du commandant et du pilote (boule, cap, assiette,
+    /// vitesse et altitude) et l'orbite au centre ; en bas VOL, SYS et PIL.
+    /// </summary>
+    private static void BuildShuttle(Apoapsis.Game.Game game)
+    {
+        var (ox, oy) = CockpitInterior.CanvasOrigin;
+        var origin = new float2(ox, oy);
+        ImGui.SetNextWindowPos(origin, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(new float2(SceneView.CanvasWidth, SceneView.CanvasHeight), ImGuiCond.Always);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new float2(0f, 0f));
+        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings
+                    | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBackground;
+        if (ImGui.Begin("##planche"u8, flags))
+        {
+            var dl = ImGui.GetWindowDrawList();
+            dl.AddRectFilled(origin, origin + new float2(SceneView.CanvasWidth, SceneView.CanvasHeight), new ImColor8(28, 30, 33, 255));
+            var v = game.Vessel;
+            const float colW = 597f;
+
+            // Rangée haute : PFD commandant, orbite, PFD pilote.
+            for (var col = 0; col < 3; col++)
+            {
+                var corner = origin + new float2(col * colW + 46f, 34f);
+                Mdu(dl, corner, new float2(504f, 500f), $"MDU {(col == 0 ? "CDR1" : col == 1 ? "CRT1" : "PLT1")}");
+                if (col == 1)
+                    MfdUi.DrawPanelScreen(game, 5, corner + new float2(12f, 42f));
+                else
+                    Pfd(game, dl, corner + new float2(12f, 42f), new float2(480f, 446f));
+            }
+
+            // Rangée basse : VOL, SYS, PIL (MFD habituels).
+            for (var col = 0; col < 3; col++)
+            {
+                var corner = origin + new float2(col * colW + 46f, 590f);
+                Mdu(dl, corner, new float2(504f, 470f), $"MDU {(col == 0 ? "CDR2" : col == 1 ? "MFD1" : "PLT2")}");
+                MfdUi.DrawPanelScreen(game, col == 0 ? 3 : col == 1 ? 2 : 4, corner + new float2(12f, 26f));
+            }
+
+            // Voyants maîtres et lecture de la manette (le levier 3D est à gauche du commandant).
+            Light(dl, origin + new float2(160f, 1110f), "MASTER ALARM", v.HottestRatio > 0.8 || v.Crashed, (255, 60, 40));
+            Light(dl, origin + new float2(420f, 1110f), "MAX Q", v.DynamicPressure > 30e3, (255, 166, 26));
+            Light(dl, origin + new float2(680f, 1110f), "SAS", v.SasOn, (90, 230, 120));
+            Label(dl, origin + new float2(1100f, 1110f), $"POUSSEE {v.Throttle * 100.0:0} %", 22f, Ink);
+            if (PushButton(dl, origin + new float2(1500f, 1110f), "ETAGE"))
+                game.Stage();
+        }
+        ImGui.End();
+        ImGui.PopStyleVar();
+    }
+
+    /// <summary>Cadre d'écran MEDS : biseau gris, rangée de touches de bord, étiquette.</summary>
+    private static void Mdu(ImDrawListPtr dl, float2 corner, float2 size, string name)
+    {
+        dl.AddRectFilled(corner - new float2(14f, 14f), corner + size + new float2(14f, 14f), new ImColor8(70, 74, 80, 255), 8f);
+        dl.AddRectFilled(corner, corner + size, new ImColor8(6, 8, 10, 255), 3f);
+        for (var i = 0; i < 6; i++)
+        {
+            var b = corner + new float2(40f + i * (size.X - 80f) / 5f - 18f, size.Y + 2f);
+            dl.AddRectFilled(b, b + new float2(36f, 10f), new ImColor8(40, 42, 45, 255), 2f);
+        }
+        Label(dl, corner + new float2(size.X * 0.5f, -8f), name, 13f, DimInk);
+    }
+
+    /// <summary>Écran de vol primaire : boule de navigation, bandes de vitesse et d'altitude, cap.</summary>
+    private static void Pfd(Apoapsis.Game.Game game, ImDrawListPtr dl, float2 corner, float2 size)
+    {
+        var v = game.Vessel;
+        var center = corner + new float2(size.X * 0.5f, size.Y * 0.47f);
+        Navball.Draw(dl, v, game.LiveTarget, center, size.Y * 0.33f);
+
+        // Bandes latérales : vitesse (gauche) et altitude (droite), valeur encadrée.
+        var surface = (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length();
+        var speed = v.Density > 0.0 ? surface : v.Velocity.Length();
+        var green = new ImColor8(110, 255, 140, 255);
+        foreach (var (x, value, unit) in new[] { (corner.X + 8f, speed, "M/S"), (corner.X + size.X - 92f, v.AltitudeM / 1000.0, "KM") })
+        {
+            dl.AddRect(new float2(x, corner.Y + 40f), new float2(x + 84f, corner.Y + size.Y - 60f), new ImColor8(60, 140, 80, 255), 2f);
+            dl.AddRectFilled(new float2(x - 4f, center.Y - 16f), new float2(x + 88f, center.Y + 16f), new ImColor8(0, 0, 0, 255));
+            dl.AddRect(new float2(x - 4f, center.Y - 16f), new float2(x + 88f, center.Y + 16f), green, 2f);
+            Label(dl, new float2(x + 42f, center.Y), $"{value:0.0}", 20f, green);
+            Label(dl, new float2(x + 42f, corner.Y + 26f), unit, 14f, DimInk);
+        }
+        var (heading, pitch, _) = Navball.Angles(v);
+        Label(dl, new float2(center.X, corner.Y + size.Y - 26f), $"CAP {heading:000}   ASS {pitch:+00;-00}", 18f, green);
     }
 
     /// <summary>Point de la toile pour une position (m) sur la planche, origine au centre, Y vers le haut.</summary>

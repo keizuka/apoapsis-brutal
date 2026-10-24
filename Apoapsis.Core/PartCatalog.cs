@@ -95,6 +95,16 @@ public sealed class PartCatalog
                 Sweep = Num(r, "sweep", 0.0),
                 CrewCapacity = (int)Num(r, "crew_capacity", 0.0),
             };
+            if (r.TryGetProperty("model", out var model) && model.ValueKind == JsonValueKind.Object)
+            {
+                part.ModelFile = Str(model, "file", "");
+                part.ModelScale = Num(model, "scale", 1.0);
+                if (model.TryGetProperty("axes", out var axes) && axes.ValueKind == JsonValueKind.Array && axes.GetArrayLength() == 3)
+                    part.ModelAxes = ModelAxes([.. axes.EnumerateArray().Select(a => a.GetString() ?? "")]);
+                if (model.TryGetProperty("offset", out var offset) && offset.ValueKind == JsonValueKind.Array && offset.GetArrayLength() >= 3)
+                    part.ModelOffset = new DVec3(offset[0].GetDouble(), offset[1].GetDouble(), offset[2].GetDouble());
+            }
+            part.Hidden = Bool(r, "hidden", false);
             if (r.TryGetProperty("accent", out var accent) && accent.ValueKind == JsonValueKind.Array && accent.GetArrayLength() >= 3)
                 (part.Ar, part.Ag, part.Ab) = ((float)accent[0].GetDouble(), (float)accent[1].GetDouble(), (float)accent[2].GetDouble());
 
@@ -257,6 +267,7 @@ public sealed class PartCatalog
                 {
                     Seats = (int)Num(m, "seats", 3),
                     TopWindow = Num(m, "top_window", 0.22),
+                    Style = Str(m, "style", ""),
                 };
                 if (Vec(m, "eye") is { } eye)
                     c.Eye = eye;
@@ -345,4 +356,17 @@ public sealed class PartCatalog
     public static string Latin1(string text) => text
         .Replace("œ", "oe").Replace("Œ", "OE").Replace("—", "-").Replace("–", "-")
         .Replace("’", "'").Replace("…", "...").Replace("→", "->");
+
+    /// <summary>Axes d'un modèle : images des axes X, Y, Z du fichier dans la pièce (« Y », « -X », « Z »…).</summary>
+    public static DQuat ModelAxes(string[] images)
+    {
+        static DVec3 Axis(string s) => s.Trim().ToUpperInvariant() switch
+        {
+            "X" or "+X" => DVec3.UnitX, "-X" => -DVec3.UnitX,
+            "Y" or "+Y" => DVec3.UnitY, "-Y" => -DVec3.UnitY,
+            "Z" or "+Z" => DVec3.UnitZ, "-Z" => -DVec3.UnitZ,
+            _ => DVec3.Zero,
+        };
+        return DQuat.FromBasis(Axis(images[0]), Axis(images[1]), Axis(images[2]));
+    }
 }

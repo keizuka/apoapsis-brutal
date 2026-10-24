@@ -25,6 +25,9 @@ public sealed class PartModel
     public readonly List<uint> Colors = [];
     public readonly List<int> Indices = [];
     public readonly List<uint> Materials = [];
+
+    /// <summary>Coordonnées de texture et couche des modèles importés (couche −1 : pas de texture).</summary>
+    public readonly List<(float U, float V, float Layer)> Tex = [];
     public readonly List<Nozzle> Nozzles = [];
 
     /// <summary>Matériaux procéduraux de mesh.frag.</summary>
@@ -40,7 +43,7 @@ public sealed class PartModel
     public uint Material;
 
     /// <summary>Copie figée en tableaux float (positions et normales xyz à la suite) pour la recopie par frame.</summary>
-    public sealed record FrozenModel(float[] Positions, float[] Normals, uint[] Colors, int[] Indices, uint[] Materials);
+    public sealed record FrozenModel(float[] Positions, float[] Normals, uint[] Colors, int[] Indices, uint[] Materials, float[] Tex);
 
     private FrozenModel? _frozen;
     private int _frozenCount = -1;
@@ -57,7 +60,10 @@ public sealed class PartModel
             (pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) = ((float)Positions[i].X, (float)Positions[i].Y, (float)Positions[i].Z);
             (nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]) = ((float)Normals[i].X, (float)Normals[i].Y, (float)Normals[i].Z);
         }
-        _frozen = new FrozenModel(pos, nrm, [.. Colors], [.. Indices], [.. Materials]);
+        var tex = new float[n * 3];
+        for (var i = 0; i < n; i++)
+            (tex[i * 3], tex[i * 3 + 1], tex[i * 3 + 2]) = Tex[i];
+        _frozen = new FrozenModel(pos, nrm, [.. Colors], [.. Indices], [.. Materials], tex);
         _frozenCount = n;
         return _frozen;
     }
@@ -886,7 +892,21 @@ public sealed class PartModel
         Normals.Add(n);
         Colors.Add(c);
         Materials.Add(Material);
+        Tex.Add((0f, 0f, -1f));
     }
+
+    /// <summary>Sommet importé (glTF) : position, normale, couleur, coordonnées et couche de texture.</summary>
+    public int AddVertex(DVec3 p, DVec3 n, uint color, float u, float v, float layer, uint material = Mat.Plain)
+    {
+        Positions.Add(p);
+        Normals.Add(n);
+        Colors.Add(color);
+        Materials.Add(material);
+        Tex.Add((u, v, layer));
+        return Positions.Count - 1;
+    }
+
+    public void AddTriangle(int a, int b, int c) => Tri(a, b, c);
 
     private void Tri(int a, int b, int c) => Indices.AddRange([a, b, c]);
 

@@ -22,5 +22,6 @@
 			"impulse": 40000,
 			"crossfeed": true
 		}
-	]
+	],
+	"hidden": true
 }

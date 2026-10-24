@@ -65,6 +65,13 @@ if [[ "$donnees" == 1 ]]; then
         mkdir -p "$sortie/data/$corps"
         cp -L "$src" "$sortie/data/$corps/"
     done
+    # Modèles 3D de la NASA (tools/setup_models.sh).
+    if compgen -G "$racine/data/models/*.glb" > /dev/null; then
+        mkdir -p "$sortie/data/models"
+        cp -L "$racine"/data/models/*.glb "$sortie/data/models/"
+    else
+        echo "   data/models absent (modèles procéduraux)"
+    fi
 fi
 
 echo "→ Licences…"
@@ -84,6 +91,9 @@ Composants redistribués avec Apoapsis (portage BRUTAL)
 - Textures : Terre NASA Blue Marble, Lune NASA SVS CGI Moon Kit (LROC), domaine
   public ; Mars, Mercure, Vénus, Soleil et planètes géantes : Solar System Scope
   (https://www.solarsystemscope.com/textures/), CC BY 4.0, d'après NASA/USGS.
+- Modèles 3D (navette, réservoir externe, propulseurs, VAB, table de lancement mobile,
+  transporteur, Saturn V, module lunaire) : NASA 3D Resources, sans droits d'auteur
+  (https://github.com/nasa/NASA-3D-Resources), décompressés avec gltf-transform.
 - .NET, BRUTAL, GLFW, shaderc : licences respectives (MIT / Apache / zlib).
 EOF
 

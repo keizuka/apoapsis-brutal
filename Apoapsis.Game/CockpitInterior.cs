@@ -60,6 +60,13 @@ public sealed class CockpitInterior
 
     private void Build()
     {
+        if (Config.Style == "navette")
+        {
+            BuildShuttleDeck();
+            _staticVertexCount = _vertices.Count;
+            _staticIndexCount = _indices.Count;
+            return;
+        }
         var c = Config;
         var h = Part.Height;
         var rb = Part.Radius;
@@ -107,6 +114,180 @@ public sealed class CockpitInterior
 
         _staticVertexCount = _vertices.Count;
         _staticIndexCount = _indices.Count;
+    }
+
+    // ------------------------------------------------------------- navette
+
+    /// <summary>
+    /// Poste de pilotage de l'orbiteur (repère de la pièce : X droite, Y avant, Z haut) :
+    /// cabine de 2,7 m de large, quatre hublots avant et deux latéraux sous l'auvent, deux
+    /// hublots de plafond, deux hublots arrière sur la soute ; tableau avant à écrans
+    /// (la toile) encadré des panneaux F2 et F8, panneau de plafond et consoles
+    /// latérales couverts d'interrupteurs, console centrale à claviers, deux sièges et
+    /// leurs manches, manette de poussée à gauche du commandant.
+    /// </summary>
+    private void BuildShuttleDeck()
+    {
+        var c = Config;
+        Eye = c.Eye;
+        var d = c.Look.Normalized();
+        var z0 = -d;
+        var x0 = c.Up.Cross(z0).Normalized();
+        Look = (x0, z0.Cross(x0), z0);
+
+        var wall = Rgb(0.6, 0.62, 0.64);
+        var panel = Rgb(0.4, 0.43, 0.46);
+        var dark = Rgb(0.1, 0.1, 0.11);
+        var frame = Rgb(0.18, 0.18, 0.2);
+        var floorZ = Eye.Z - 0.85;
+        const double half = 1.35, ceiling = 2.72, aft = 0.25, front = 2.45;
+        var win = (Low: Eye.Z + 0.12, High: Eye.Z + 0.62);
+
+        // Plancher, murs, plafond — percés des hublots (bandes autour des ouvertures).
+        BoxAt(0.0, (aft + front) * 0.5, floorZ - 0.02, half * 2.0, front - aft, 0.04, Rgb(0.3, 0.31, 0.33));
+        // Mur arrière : deux hublots sur la soute.
+        BoxAt(0.0, aft, (floorZ + win.Low + 0.25) * 0.5, half * 2.0, 0.04, win.Low + 0.25 - floorZ, wall);
+        BoxAt(0.0, aft, (win.High + 0.1 + ceiling) * 0.5, half * 2.0, 0.04, ceiling - win.High - 0.1, wall);
+        foreach (var x in new[] { -half + 0.4, 0.0, half - 0.4 })
+            BoxAt(x, aft, (win.Low + win.High + 0.35) * 0.5, x == 0.0 ? 0.5 : 0.8, 0.04, win.High - win.Low - 0.15, wall);
+        // Murs latéraux, avec un hublot chacun à l'avant.
+        foreach (var s in new[] { -1.0, 1.0 })
+        {
+            BoxAt(s * half, (aft + front - 0.35) * 0.5, (floorZ + ceiling) * 0.5, 0.04, front - 0.35 - aft, ceiling - floorZ, wall, side: true);
+            BoxAt(s * (half - 0.1), front - 0.2, (floorZ + win.Low) * 0.5, 0.04, 0.45, win.Low - floorZ, wall, side: true);
+            BoxAt(s * (half - 0.1), front - 0.2, (win.High + ceiling) * 0.5, 0.04, 0.45, ceiling - win.High, wall, side: true);
+        }
+        // Plafond : deux hublots au-dessus des pilotes.
+        BoxAt(0.0, (aft + 0.95) * 0.5, ceiling, half * 2.0, 0.95 - aft, 0.04, wall);
+        BoxAt(0.0, (1.55 + front) * 0.5, ceiling, half * 2.0, front - 1.55, 0.04, wall);
+        foreach (var x in new[] { -half + 0.25, 0.0, half - 0.25 })
+            BoxAt(x, 1.25, ceiling, x == 0.0 ? 0.3 : 0.5, 0.6, 0.04, wall);
+
+        // Pare-brise : bande des quatre hublots avant, montants sombres ; auvent noir dessous.
+        BoxAt(0.0, front, (win.High + ceiling) * 0.5, half * 2.0, 0.04, ceiling - win.High, wall);
+        foreach (var x in new[] { -1.2, -0.6, 0.0, 0.6, 1.2 })
+            BoxAt(x, front, (win.Low + win.High) * 0.5, 0.09, 0.05, win.High - win.Low, frame);
+        BoxAt(0.0, front, (win.Low - 0.05) * 0.5 + floorZ * 0.5, half * 2.0, 0.04, win.Low - floorZ, panel);
+        BoxAt(0.0, front - 0.18, win.Low - 0.03, half * 2.0 - 0.1, 0.36, 0.06, Rgb(0.06, 0.06, 0.07)); // auvent
+
+        // Tableau avant : la toile au centre, inclinée vers le commandant et le pilote.
+        PanelCenter = new DVec3(0.0, front - 0.3, Eye.Z - 0.35);
+        var pz = (new DVec3(0.0, -1.0, 0.45)).Normalized();
+        var py = (DVec3.UnitZ - pz * DVec3.UnitZ.Dot(pz)).Normalized();
+        PanelAxes = (py.Cross(pz), py, pz);
+        Box(PanelCenter - pz * 0.025, PanelAxes, new DVec3(PanelWidth + 0.08, PanelHeight + 0.08, 0.05), dark);
+        PanelFace();
+
+        // Panneaux F2 (commandant) et F8 (pilote) : cadrans ronds, voyants et interrupteurs.
+        foreach (var s in new[] { -1.0, 1.0 })
+        {
+            var center = new DVec3(s * 0.95, front - 0.28, Eye.Z - 0.32);
+            var axes = (DVec3.UnitX, py, pz);
+            Box(center - pz * 0.03, axes, new DVec3(0.7, 0.62, 0.05), panel);
+            for (var i = 0; i < 3; i++)
+            {
+                var gauge = center + DVec3.UnitX * ((i - 1) * 0.2) + py * 0.16 + pz * 0.005;
+                Disc3(gauge, pz, 0.075, Rgb(0.05, 0.05, 0.05));
+                Disc3(gauge + pz * 0.004, pz, 0.06, Rgb(0.12, 0.14, 0.13));
+            }
+            SwitchGrid(center - py * 0.12 - DVec3.UnitX * 0.28, DVec3.UnitX, -py, pz, 8, 3, 0.075);
+            for (var i = 0; i < 6; i++)
+                Box(center + DVec3.UnitX * ((i - 2.5) * 0.1) + py * 0.27 + pz * 0.004, axes, new DVec3(0.08, 0.035, 0.008),
+                    MeshVertex.Rgba(i % 3 == 0 ? 0.9f : 0.35f, i % 3 == 0 ? 0.6f : 0.15f, 0.08f, 0f));
+        }
+
+        // Panneau de plafond (O1–O17) : grille d'interrupteurs tournés vers le bas.
+        var overhead = new DVec3(0.0, 1.95, ceiling - 0.08);
+        Box(overhead, Look, new DVec3(2.2, 0.06, 0.8), panel);
+        BoxAt(0.0, 1.95, ceiling - 0.11, 2.2, 0.8, 0.02, panel);
+        SwitchGrid(overhead + new DVec3(-1.02, -0.36, -0.04), DVec3.UnitX, DVec3.UnitY, -DVec3.UnitZ, 32, 11, 0.066);
+        // Bandes d'étiquettes blanches entre les rangées, cloisons noires entre les panneaux.
+        for (var r = 0; r < 11; r++)
+            BoxAt(0.0, overhead.Y - 0.36 + r * 0.066 + 0.03, overhead.Z - 0.041, 2.1, 0.008, 0.002, Rgb(0.85, 0.86, 0.84));
+        foreach (var x in new[] { -0.7, -0.35, 0.0, 0.35, 0.7 })
+            BoxAt(x, overhead.Y, overhead.Z - 0.045, 0.012, 0.78, 0.01, Rgb(0.08, 0.08, 0.09));
+
+        // Consoles latérales (L1/R1) et console centrale à deux claviers.
+        foreach (var s in new[] { -1.0, 1.0 })
+        {
+            BoxAt(s * 1.15, 1.45, Eye.Z - 0.55, 0.36, 1.1, 0.5, panel);
+            SwitchGrid(new DVec3(s * 1.15 - 0.14, 1.0, Eye.Z - 0.29), DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ, 4, 11, 0.09);
+        }
+        BoxAt(0.0, 1.55, Eye.Z - 0.62, 0.5, 0.9, 0.46, panel);
+        foreach (var s in new[] { -1.0, 1.0 })
+            for (var row = 0; row < 5; row++)
+                for (var col = 0; col < 4; col++)
+                    BoxAt(s * 0.12 + (col - 1.5) * 0.045, 1.3 + row * 0.05, Eye.Z - 0.38, 0.035, 0.035, 0.015, Rgb(0.82, 0.82, 0.8));
+
+        // Sièges et manches (RHC).
+        foreach (var s in new[] { -1.0, 1.0 })
+        {
+            var seatEye = new DVec3(s * Math.Abs(Eye.X), Eye.Y, Eye.Z);
+            Seat(seatEye);
+            var stick = seatEye + new DVec3(0.0, 0.42, -0.62);
+            BoxAt(stick.X, stick.Y, stick.Z, 0.12, 0.12, 0.05, dark);
+            BoxAt(stick.X, stick.Y + 0.02, stick.Z + 0.12, 0.035, 0.035, 0.2, frame);
+            BoxAt(stick.X, stick.Y + 0.03, stick.Z + 0.24, 0.05, 0.07, 0.07, Rgb(0.15, 0.15, 0.16));
+        }
+
+        // Manette de poussée (SBTC) à gauche du commandant : la poignée suit la poussée.
+        _consoleCenter = new DVec3(-1.03, 1.62, Eye.Z - 0.28);
+        var cz = (Eye + new DVec3(0.0, 0.0, 0.1) - _consoleCenter).Normalized();
+        var cy = (DVec3.UnitY - cz * DVec3.UnitY.Dot(cz)).Normalized();
+        _consoleAxes = (cy.Cross(cz), cy, cz);
+        Box(_consoleCenter, _consoleAxes, new DVec3(0.14, 0.3, 0.04), dark);
+
+        // Éclairage de cabine (projecteurs du plafond).
+        var lamp = MeshVertex.Rgba(1f, 0.92f, 0.78f, 0f);
+        BoxAt(-0.9, 0.7, ceiling - 0.03, 0.3, 0.08, 0.02, lamp);
+        BoxAt(0.9, 0.7, ceiling - 0.03, 0.3, 0.08, 0.02, lamp);
+    }
+
+    /// <summary>Boîte alignée sur les axes de la pièce ; <paramref name="side"/> : mur latéral (épaisseur selon X).</summary>
+    private void BoxAt(double x, double y, double z, double sx, double sy, double sz, uint color, bool side = false) =>
+        Box(new DVec3(x, y, z), (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(sx, sy, sz), color);
+
+    /// <summary>Disque plat (cadran) de normale <paramref name="n"/>.</summary>
+    private void Disc3(DVec3 center, DVec3 n, double r, uint color)
+    {
+        var u = n.AnyPerpendicular().Normalized();
+        var v = n.Cross(u);
+        var hub = _vertices.Count;
+        _vertices.Add((center, n, -1f, -1f, color));
+        for (var i = 0; i <= 16; i++)
+        {
+            var (s, c) = Math.SinCos(2.0 * Math.PI * i / 16);
+            _vertices.Add((center + (u * c + v * s) * r, n, -1f, -1f, color));
+        }
+        for (var i = 0; i < 16; i++)
+            _indices.AddRange([hub, hub + 1 + i, hub + 2 + i]);
+    }
+
+    /// <summary>
+    /// Grille d'interrupteurs à bascule : leviers métalliques sortant selon <paramref name="normal"/>,
+    /// un sur quatre protégé par un cache rouge, des disjoncteurs noirs en fin de ligne.
+    /// </summary>
+    private void SwitchGrid(DVec3 origin, DVec3 u, DVec3 v, DVec3 normal, int cols, int rows, double step)
+    {
+        var lever = Rgb(0.78, 0.79, 0.8);
+        var guard = Rgb(0.7, 0.12, 0.08);
+        var breaker = Rgb(0.05, 0.05, 0.06);
+        var w = normal.Cross(u).Normalized();
+        for (var r = 0; r < rows; r++)
+            for (var c = 0; c < cols; c++)
+            {
+                var p = origin + u * (c * step) + v * (r * step);
+                var kind = (r * 7 + c * 3) % 9;
+                if (kind == 0)
+                    Box(p + normal * 0.01, (u, w, normal), new DVec3(0.022, 0.022, 0.02), breaker);
+                else
+                {
+                    Box(p + normal * 0.004, (u, w, normal), new DVec3(0.018, 0.018, 0.008), Rgb(0.2, 0.2, 0.21));
+                    Box(p + normal * 0.016 + v * 0.004, (u, w, normal), new DVec3(0.006, 0.006, 0.026), lever);
+                    if (kind == 4)
+                        Box(p + normal * 0.014, (u, w, normal), new DVec3(0.032, 0.04, 0.004), guard);
+                }
+            }
     }
 
     /// <summary>Coque intérieure : faces vers l'axe, hublots troués avec embrasure.</summary>

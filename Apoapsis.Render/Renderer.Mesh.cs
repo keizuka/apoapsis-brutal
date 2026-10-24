@@ -87,17 +87,18 @@ public unsafe sealed partial class Renderer
             Stride = (ByteSize32)MeshVertex.Stride,
             InputRate = VkVertexInputRate.Vertex,
         };
-        VkVertexInputAttributeDescription* attributes = stackalloc VkVertexInputAttributeDescription[5];
+        VkVertexInputAttributeDescription* attributes = stackalloc VkVertexInputAttributeDescription[6];
         attributes[0] = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
         attributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)12 };
         attributes[2] = new VkVertexInputAttributeDescription { Location = 2, Binding = 0, Format = VkFormat.R8G8B8A8UNorm, Offset = (ByteSize32)24 };
         attributes[3] = new VkVertexInputAttributeDescription { Location = 3, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)28 };
         attributes[4] = new VkVertexInputAttributeDescription { Location = 4, Binding = 0, Format = VkFormat.R32UInt, Offset = (ByteSize32)40 };
+        attributes[5] = new VkVertexInputAttributeDescription { Location = 5, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)44 };
         var vertexInput = new VkPipelineVertexInputStateCreateInfo
         {
             VertexBindingDescriptionCount = 1,
             VertexBindingDescriptions = &binding,
-            VertexAttributeDescriptionCount = 5,
+            VertexAttributeDescriptionCount = 6,
             VertexAttributeDescriptions = attributes,
         };
         var inputAssembly = new VkPipelineInputAssemblyStateCreateInfo { Topology = VkPrimitiveTopology.TriangleList };

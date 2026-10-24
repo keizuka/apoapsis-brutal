@@ -26,5 +26,19 @@
 			"isp_sl": 242,
 			"gimbal": 5
 		}
-	]
+	],
+	"model": {
+		"file": "srb.glb",
+		"scale": 0.0254,
+		"axes": [
+			"Y",
+			"-X",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			3.6,
+			0.0
+		]
+	}
 }

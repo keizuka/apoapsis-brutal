@@ -26,6 +26,7 @@ public sealed class VabScene
     };
 
     private readonly PartModel _vab = BuildVab();
+    private int _modelRevision;
     private readonly PartModel _hangar = BuildHangar();
 
     /// <summary>Hauteur du dessus de la plateforme du VAB (m) : le bas du lanceur y repose.</summary>
@@ -78,6 +79,11 @@ public sealed class VabScene
     {
         var s = _scene;
         s.Reset();
+        if (Models.ModelLibrary.Revision != _modelRevision)
+        {
+            _modelRevision = Models.ModelLibrary.Revision;
+            s.ModelLayers = [.. Models.ModelLibrary.Images];
+        }
         s.Fx = forward.X; s.Fy = forward.Y; s.Fz = forward.Z;
         s.Ux = up.X; s.Uy = up.Y; s.Uz = up.Z;
         s.TanFov = tanFov;
@@ -112,7 +118,9 @@ public sealed class VabScene
         editor.ShapeFairings();
         foreach (var p in editor.Parts)
         {
-            VesselMesh.AddModel(s, PartModel.For(p.Template), World(p.Pos) - camPos, display * p.Rot, partFrame: p.Rot);
+            if (!p.Template.Hidden)
+                VesselMesh.AddModel(s, Models.ModelLibrary.ForPart(p.Template) ?? PartModel.For(p.Template), World(p.Pos) - camPos,
+                    display * p.Rot, partFrame: p.Rot);
 
             // Coiffe : seule la moitié du fond est dessinée, la charge reste visible.
             if (p.Template.Module<FairingModule>() is { } fairing)

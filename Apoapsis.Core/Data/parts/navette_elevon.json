@@ -31,5 +31,6 @@
 			"chord": 2.5,
 			"control": 25
 		}
-	]
+	],
+	"hidden": true
 }

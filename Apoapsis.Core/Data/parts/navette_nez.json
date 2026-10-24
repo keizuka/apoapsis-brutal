@@ -35,7 +35,7 @@
 			"look": [
 				0,
 				1,
-				0.15
+				-0.08
 			],
 			"up": [
 				0,
@@ -43,9 +43,9 @@
 				1
 			],
 			"eye": [
-				0,
-				1.2,
-				0.9
+				-0.55,
+				1.45,
+				1.78
 			],
 			"windows": [
 				[
@@ -67,7 +67,22 @@
 					15
 				]
 			],
-			"top_window": 0.45
+			"top_window": 0.45,
+			"style": "navette"
 		}
-	]
+	],
+	"model": {
+		"file": "orbiter.glb;orbiter_door_port.glb;orbiter_door_starboard.glb",
+		"scale": 0.0254,
+		"axes": [
+			"Y",
+			"-X",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			-11.24,
+			0.0
+		]
+	}
 }

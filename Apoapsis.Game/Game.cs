@@ -55,6 +55,7 @@ public sealed partial class Game
 
     // Scène réutilisée d'une frame à l'autre (pas d'allocation par frame).
     private readonly SceneView _scene = new();
+    private int _modelRevision;
     private bool _arraysReady;
 
     // Textures : couches globales (une fois), puis sol du corps survolé.
@@ -764,6 +765,11 @@ public sealed partial class Game
             _arraysReady = true;
         }
         scene.Reset();
+        if (Models.ModelLibrary.Revision != _modelRevision)
+        {
+            _modelRevision = Models.ModelLibrary.Revision;
+            scene.ModelLayers = [.. Models.ModelLibrary.Images];
+        }
 
         scene.CamX = camPos.X; scene.CamY = camPos.Y; scene.CamZ = camPos.Z;
         scene.Fx = camForward.X; scene.Fy = camForward.Y; scene.Fz = camForward.Z;

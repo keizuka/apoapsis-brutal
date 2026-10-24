@@ -25,5 +25,6 @@
 			"type": "tank",
 			"propellant": 10000
 		}
-	]
+	],
+	"hidden": true
 }

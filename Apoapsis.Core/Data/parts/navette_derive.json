@@ -27,5 +27,6 @@
 			"chord": 5.75,
 			"control": 8
 		}
-	]
+	],
+	"hidden": true
 }

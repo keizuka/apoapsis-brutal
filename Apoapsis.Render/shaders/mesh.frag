@@ -10,6 +10,7 @@ layout(location = 1) in vec4 v_color;
 layout(location = 2) in vec3 v_viewPos;
 layout(location = 3) in vec3 v_local;
 layout(location = 4) flat in uint v_material;
+layout(location = 5) in vec3 v_tex;
 layout(location = 0) out vec4 o_color;
 
 struct BodyGpu
@@ -25,6 +26,8 @@ layout(set = 0, binding = 0, std430) readonly buffer Bodies
 {
     BodyGpu bodies[];
 } u_scene;
+
+layout(set = 1, binding = 3) uniform sampler2DArray u_models;
 
 layout(push_constant) uniform Scene
 {
@@ -100,6 +103,9 @@ void main()
     bool glass = v_color.a < 0.6;
 
     vec3 baseColor = v_color.rgb;
+    // Modèle glTF texturé : la texture module la couleur de base du matériau.
+    if (v_tex.z >= 0.0)
+        baseColor *= texture(u_models, v_tex).rgb;
     float shine = 1.0;   // module le reflet
     vec3 p = v_local;
     vec2 uv = unwrap(p);

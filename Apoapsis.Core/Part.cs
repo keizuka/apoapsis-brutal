@@ -44,6 +44,15 @@ public sealed class Part
     public double TipChord = -1.0;
     public double Sweep;
 
+    /// <summary>Modèle glTF (data/models) qui remplace le dessin procédural : fichier, échelle, axes, décalage.</summary>
+    public string ModelFile = "";
+    public double ModelScale = 1.0;
+    public DQuat ModelAxes = DQuat.Identity;
+    public DVec3 ModelOffset;
+
+    /// <summary>Pièce non dessinée : couverte par le modèle d'une autre (orbiteur entier sur son nez).</summary>
+    public bool Hidden;
+
     /// <summary>Places d'équipage (0 : sonde automatique, pilotable seulement avec une liaison).</summary>
     public int CrewCapacity;
 
@@ -499,6 +508,9 @@ public sealed class CockpitModule : PartModule
 
     /// <summary>Rayon du hublot de toit (m).</summary>
     public double TopWindow = 0.22;
+
+    /// <summary>Habitacle particulier (« navette » : poste de pilotage de l'orbiteur), sinon générique.</summary>
+    public string Style = "";
 
     public override PartModule Clone() => (CockpitModule)MemberwiseClone();
 }
