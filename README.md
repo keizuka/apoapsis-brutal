@@ -358,6 +358,10 @@ derrière les vrais hublots du modèle NASA.
 
 ## Modèles des pièces
 
+**Gouvernes animées** : les élevons et la gouverne de direction sont découpés dans le
+modèle NASA de l'orbiteur (`model_cut` : boîte et charnière dans le repère de la gouverne ;
+les triangles sont coupés le long de la charnière) et braqués avec les commandes.
+
 **Pilote automatique** (`F6`, à vitesse réelle) : mise en orbite (montée verticale,
 virage gravitationnel vers l'est, nez relevé si l'apoapse arrive trop vite, roue libre,
 circularisation vers la vitesse circulaire, étages largués d'eux-mêmes) et atterrissage

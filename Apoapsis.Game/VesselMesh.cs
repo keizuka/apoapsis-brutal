@@ -25,8 +25,31 @@ public static class VesselMesh
 
         AddPlasma(vessel, origin, scene);
 
+        // Gouvernes découpées dans le modèle d'une autre pièce (élevons de l'orbiteur).
+        Part? host = null;
+        List<Part>? cuts = null;
+        (PartModel Base, Models.CutPiece[] Pieces)? split = null;
+        foreach (var part in vessel.Parts)
+            if (part.ModelCut is { } k && part.Hidden)
+            {
+                host ??= vessel.Parts.FirstOrDefault(p => p.Id == k.Host);
+                if (host is not null && host.Id == k.Host)
+                    (cuts ??= []).Add(part);
+            }
+        if (host is not null && cuts is not null)
+            split = Models.ModelCuts.Split(host, cuts);
+
         foreach (var part in vessel.Parts)
         {
+            if (split is { } sp && cuts!.IndexOf(part) is var ci and >= 0)
+            {
+                var piece = sp.Pieces[ci];
+                var deflection = part.Module<AeroSurfaceModule>()?.Deflection ?? 0.0;
+                var qp = vessel.Attitude * part.Rotation * DQuat.FromAxisAngle(piece.Axis, deflection);
+                var hinge = origin + vessel.Attitude.Rotate(part.Position + part.Rotation.Rotate(piece.Hinge) - com);
+                AddModel(scene, piece.Model, hinge, qp, Glow(part), part.Rotation);
+                continue;
+            }
             if (part.Shielded)
                 continue; // caché sous une coiffe
             var q = vessel.Attitude * part.Rotation;
@@ -47,7 +70,7 @@ public static class VesselMesh
             // d'une autre) n'est pas dessinée mais garde ses flammes.
             var model = PartModel.For(part);
             if (!part.Hidden)
-                AddModel(scene, Models.ModelLibrary.ForPart(part) ?? model, center, q, Glow(part), part.Rotation);
+                AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? Models.ModelLibrary.ForPart(part) ?? model, center, q, Glow(part), part.Rotation);
 
             // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
             if (part.Module<WheelModule>() is { Extension: > 0.02 } wheel)

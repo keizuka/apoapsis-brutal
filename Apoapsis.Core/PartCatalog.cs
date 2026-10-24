@@ -106,6 +106,13 @@ public sealed class PartCatalog
                 if (model.TryGetProperty("offset", out var offset) && offset.ValueKind == JsonValueKind.Array && offset.GetArrayLength() >= 3)
                     part.ModelOffset = new DVec3(offset[0].GetDouble(), offset[1].GetDouble(), offset[2].GetDouble());
             }
+            if (r.TryGetProperty("model_cut", out var cut) && cut.ValueKind == JsonValueKind.Object
+                && cut.TryGetProperty("box", out var box) && box.GetArrayLength() == 6
+                && cut.TryGetProperty("hinge", out var hinge) && hinge.GetArrayLength() == 6)
+            {
+                DVec3 V(JsonElement a, int i) => new(a[i].GetDouble(), a[i + 1].GetDouble(), a[i + 2].GetDouble());
+                part.ModelCut = (Str(cut, "host", ""), V(box, 0), V(box, 3), V(hinge, 0), V(hinge, 3));
+            }
             part.Hidden = Bool(r, "hidden", false);
             if (r.TryGetProperty("nozzles", out var nozzles) && nozzles.ValueKind == JsonValueKind.Array)
                 foreach (var n in nozzles.EnumerateArray())
