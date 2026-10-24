@@ -1,0 +1,52 @@
+{
+	"id": "iss_unity",
+	"name": "ISS - Unity (Node 1)",
+	"category": "Stations",
+	"description": "Nœud de raccordement américain avec l'adaptateur PMA1 et le sas Quest. Modèle NASA (ISS IGOAL).",
+	"mass": 11600,
+	"height": 4.6,
+	"radius": 4.5,
+	"radius_top": 4.5,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 3,
+	"model": {
+		"file": "iss_unity.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			-6.5,
+			4.3,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 23.2
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		}
+	]
+}

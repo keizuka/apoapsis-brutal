@@ -49,10 +49,19 @@ fetch "Crawler/Crawler.glb" crawler.glb
 # Autres vaisseaux.
 fetch "Saturn V/Saturn V.glb" saturn_v.glb
 fetch "Apollo Lunar Module/Apollo Lunar Module.glb" apollo_lm.glb
-fetch "International Space Station (ISS) (B)/International Space Station (ISS) (B).glb" iss.glb
 fetch "Hubble Space Telescope (A)/Hubble Space Telescope (A).glb" hubble.glb
 
 # Astronaute (sortie extravéhiculaire).
 fetch "Astronaut/Astronaut.glb" astronaut.glb
+
+# ISS modulaire : le modèle IGOAL (96 Mo) découpé en modules par tools/node/iss_modules.mjs.
+if [[ ! -s "$out/iss_zarya.glb" ]]; then
+    echo "[modèles] ISS (IGOAL) : téléchargement et découpage en modules"
+    url="$raw/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "International Space Station (ISS) (D) (IGOAL)/International Space Station (ISS).glb")"
+    curl -fsSL -o "$tmp/iss_full.glb" "$url"
+    (cd "$root/tools/node" && npm install --silent >/dev/null 2>&1 && node iss_modules.mjs "$tmp/iss_full.glb" "$out" | grep -E '^[a-z]+: ')
+else
+    echo "[modèles] déjà là : modules de l'ISS"
+fi
 
 echo "[modèles] prêt (data/models)."

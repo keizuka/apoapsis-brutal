@@ -1,0 +1,42 @@
+{
+	"id": "iss_panneaux",
+	"name": "ISS - Panneaux solaires",
+	"version": 2,
+	"description": "Module à amarrer à l'ISS (ISS - Poutre centrale) : port d'amarrage à l'interface.",
+	"parts": [
+		{
+			"part": "iss_panneaux",
+			"pos": [
+				0.0,
+				-4.6,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				0.75,
+				0.0,
+				-21.9
+			],
+			"rot": [
+				0.70711,
+				0.0,
+				0.0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

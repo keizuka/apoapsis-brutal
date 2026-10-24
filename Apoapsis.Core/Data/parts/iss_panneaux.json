@@ -1,0 +1,57 @@
+{
+	"id": "iss_panneaux",
+	"name": "ISS - Panneaux solaires",
+	"category": "Stations",
+	"description": "Segments P3 à P6 et S3 à S6 de la poutre avec les grands panneaux solaires (≈ 120 kW). Modèle NASA (ISS IGOAL).",
+	"mass": 110000,
+	"height": 10.0,
+	"radius": 50.0,
+	"radius_top": 50.0,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 0,
+	"model": {
+		"file": "iss_panneaux.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			-0.0,
+			4.6,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 220.0
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		},
+		{
+			"type": "solar",
+			"power": 120000,
+			"constant": false
+		}
+	]
+}

@@ -1,0 +1,93 @@
+{
+	"id": "iss_harmony",
+	"name": "ISS - Harmony (Node 2)",
+	"version": 2,
+	"description": "Module à amarrer à l'ISS (ISS - Destiny) : port d'amarrage à l'interface.",
+	"parts": [
+		{
+			"part": "iss_harmony",
+			"pos": [
+				-12.0,
+				-4.3,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				-7.05,
+				-4.3,
+				0.0
+			],
+			"rot": [
+				0.0,
+				0.0,
+				-0.70711,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				-11.7,
+				-4.3,
+				2.25
+			],
+			"rot": [
+				0.70711,
+				0.0,
+				0.0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				-11.7,
+				-4.3,
+				-2.25
+			],
+			"rot": [
+				-0.70711,
+				0.0,
+				0.0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				-17.45,
+				-4.3,
+				0.0
+			],
+			"rot": [
+				0.0,
+				0.0,
+				0.70711,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

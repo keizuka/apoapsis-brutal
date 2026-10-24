@@ -1,0 +1,52 @@
+{
+	"id": "iss_poutre",
+	"name": "ISS - Poutre centrale",
+	"category": "Stations",
+	"description": "Segments Z1, S0, S1 et P1 de la poutre, radiateurs et plateformes logistiques. Modèle NASA (ISS IGOAL).",
+	"mass": 60000,
+	"height": 6.0,
+	"radius": 22.0,
+	"radius_top": 22.0,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 0,
+	"model": {
+		"file": "iss_poutre.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			-4.5,
+			-1.5,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 120.0
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		}
+	]
+}

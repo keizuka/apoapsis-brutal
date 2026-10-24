@@ -1,0 +1,52 @@
+{
+	"id": "iss_columbus",
+	"name": "ISS - Columbus",
+	"category": "Stations",
+	"description": "Laboratoire européen. Modèle NASA (ISS IGOAL).",
+	"mass": 10300,
+	"height": 4.5,
+	"radius": 4.5,
+	"radius_top": 4.5,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 3,
+	"model": {
+		"file": "iss_columbus.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			11.7,
+			4.3,
+			-6.6
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 20.6
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		}
+	]
+}

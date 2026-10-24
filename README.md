@@ -361,8 +361,17 @@ de service, module de commande (bouclier, parachutes) et tour de sauvetage, avec
 leurs masses, ergols, poussées et Isp réels et une flamme par moteur (`"nozzles"`).
 Le **LM Apollo** (`apollo_lm`) est coupé de même en étage de descente (DPS réglable
 de 10 à 100 %, 8,2 t d'ergols, pieds) et étage de remontée (APS 15,6 kN, 2 places)
-qui repart seul. L'**ISS** (`station_iss`, 420 t, port d'amarrage, relais) et
-**Hubble** (`hubble`) viennent aussi des modèles NASA.
+qui repart seul. **Hubble** (`hubble`) vient aussi des modèles NASA.
+
+**ISS modulaire** : `tools/node/iss_modules.mjs` (gltf-transform, lancé par
+`setup_models.sh`) découpe le modèle NASA « ISS IGOAL » (96 Mo) en dix modules dans le
+repère commun de la station — Zarya, Unity, Zvezda, Destiny, Harmony, Columbus, Kibo,
+Tranquility/Cupola, poutre centrale, panneaux solaires — textures remplacées par leur
+couleur moyenne, maillages soudés et simplifiés (meshoptimizer, ~200 000 sommets pour
+la station entière). `station_iss` est la station complète ; pour **l'assembler en
+orbite**, `iss_depart` (Zarya + Unity) puis un vaisseau par module, chacun avec un port
+caché à son interface. Ces ports « align » calent aussi le roulis à l'amarrage : chaque
+module retombe exactement à sa place.
 Les décalques sur fond uni (drapeaux, inscriptions) laissent voir la couleur du
 matériau. À **Cap Canaveral**, le vrai VAB, une table de lancement mobile et un
 transporteur sont posés à 5 km à l'ouest-sud-ouest du pas de tir 39A ; la station

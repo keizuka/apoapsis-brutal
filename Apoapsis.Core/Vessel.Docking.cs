@@ -67,6 +67,17 @@ public sealed partial class Vessel
         var axisA = PortAxis(mine);
         var faceB = other.PortFace(theirs);
         var snap = DQuat.FromTo(other.PortAxis(theirs), -axisA);
+        if (mine.Align && theirs.Align)
+        {
+            // Roulis : la part de (notre attitude × la leur après calage⁻¹) qui tourne autour
+            // de l'axe du port (décomposition « swing-twist »).
+            var d = Attitude * (snap * other.Attitude).Conjugate();
+            var along = new DVec3(d.X, d.Y, d.Z).Dot(axisA);
+            var twist = new DQuat(d.W, axisA.X * along, axisA.Y * along, axisA.Z * along);
+            var norm = Math.Sqrt(twist.W * twist.W + along * along);
+            if (norm > 1e-9)
+                snap = new DQuat(twist.W / norm, twist.X / norm, twist.Y / norm, twist.Z / norm) * snap;
+        }
         var oldCom = CenterOfMassLocal;
         foreach (var q in other.Parts)
         {

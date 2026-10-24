@@ -1,0 +1,52 @@
+{
+	"id": "iss_harmony",
+	"name": "ISS - Harmony (Node 2)",
+	"category": "Stations",
+	"description": "Nœud avant, adaptateurs PMA2 et PMA3 (accostage des visiteurs). Modèle NASA (ISS IGOAL).",
+	"mass": 14300,
+	"height": 4.4,
+	"radius": 5.0,
+	"radius_top": 5.0,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 3,
+	"model": {
+		"file": "iss_harmony.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			12.0,
+			4.3,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 28.6
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		}
+	]
+}

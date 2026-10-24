@@ -1,0 +1,57 @@
+{
+	"id": "iss_zarya",
+	"name": "ISS - Zarya (FGB)",
+	"category": "Stations",
+	"description": "Module de propulsion et d'énergie russe, premier élément lancé (1998), avec le module MRM1. Modèle NASA (ISS IGOAL).",
+	"mass": 19300,
+	"height": 4.2,
+	"radius": 6.0,
+	"radius_top": 6.0,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 0,
+	"model": {
+		"file": "iss_zarya.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			-17.6,
+			4.3,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 38.6
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		},
+		{
+			"type": "solar",
+			"power": 3000,
+			"constant": false
+		}
+	]
+}

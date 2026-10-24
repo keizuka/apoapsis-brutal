@@ -1,0 +1,59 @@
+{
+	"id": "iss_destiny",
+	"name": "ISS - Destiny",
+	"version": 2,
+	"description": "Module à amarrer à l'ISS (ISS - Unity (Node 1)) : port d'amarrage à l'interface.",
+	"parts": [
+		{
+			"part": "iss_destiny",
+			"pos": [
+				-2.5,
+				-4.3,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				1.85,
+				-4.3,
+				0.0
+			],
+			"rot": [
+				0.0,
+				0.0,
+				-0.70711,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				-6.75,
+				-4.3,
+				0.0
+			],
+			"rot": [
+				0.0,
+				0.0,
+				0.70711,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

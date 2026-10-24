@@ -1,0 +1,63 @@
+{
+	"id": "iss_zvezda",
+	"name": "ISS - Zvezda",
+	"category": "Stations",
+	"description": "Module de service russe (vie, propulsion), avec Poisk, Rassvet et Naouka. Modèle NASA (ISS IGOAL).",
+	"mass": 19000,
+	"height": 4.2,
+	"radius": 8.0,
+	"radius_top": 8.0,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 3,
+	"model": {
+		"file": "iss_zvezda.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			-31.0,
+			4.3,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 38.0
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		},
+		{
+			"type": "engine",
+			"thrust_vac": 6,
+			"isp_vac": 302,
+			"isp_sl": 150,
+			"gimbal": 0
+		},
+		{
+			"type": "tank",
+			"propellant": 800
+		}
+	]
+}

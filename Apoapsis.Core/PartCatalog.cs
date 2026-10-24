@@ -306,6 +306,7 @@ public sealed class PartCatalog
                     CaptureRange = Num(m, "capture_range", 0.35),
                     CaptureAngle = Num(m, "capture_angle", 15.0) * Math.PI / 180.0,
                     CaptureSpeed = Num(m, "capture_speed", 1.0),
+                    Align = Bool(m, "align", false),
                 };
             }
             case "heatshield":

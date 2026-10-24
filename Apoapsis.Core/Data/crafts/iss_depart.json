@@ -1,0 +1,110 @@
+{
+	"id": "iss_depart",
+	"name": "ISS - Zarya et Unity",
+	"version": 2,
+	"description": "Premier assemblage de l'ISS (1998) : Zarya et Unity, avec les ports d'amarrage des modules suivants.",
+	"parts": [
+		{
+			"part": "iss_zarya",
+			"pos": [
+				17.6,
+				-4.3,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_unity",
+			"pos": [
+				6.5,
+				-4.3,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				24.05,
+				-4.3,
+				0.0
+			],
+			"rot": [
+				0.0,
+				0.0,
+				-0.70711,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				2.15,
+				-4.3,
+				0.0
+			],
+			"rot": [
+				0.0,
+				0.0,
+				0.70711,
+				0.70711
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				4.6,
+				-4.3,
+				-2.15
+			],
+			"rot": [
+				-0.70711,
+				0.0,
+				0.0,
+				0.70711
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				4.6,
+				-2.25,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

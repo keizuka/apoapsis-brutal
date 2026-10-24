@@ -1,0 +1,42 @@
+{
+	"id": "iss_tranquility",
+	"name": "ISS - Tranquility et Cupola",
+	"version": 2,
+	"description": "Module à amarrer à l'ISS (ISS - Unity (Node 1)) : port d'amarrage à l'interface.",
+	"parts": [
+		{
+			"part": "iss_tranquility",
+			"pos": [
+				5.0,
+				-5.5,
+				-5.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				4.6,
+				-4.3,
+				-2.45
+			],
+			"rot": [
+				0.70711,
+				0.0,
+				0.0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

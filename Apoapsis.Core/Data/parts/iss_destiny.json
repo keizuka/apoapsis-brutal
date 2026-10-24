@@ -1,0 +1,52 @@
+{
+	"id": "iss_destiny",
+	"name": "ISS - Destiny",
+	"category": "Stations",
+	"description": "Laboratoire américain. Modèle NASA (ISS IGOAL).",
+	"mass": 14500,
+	"height": 4.3,
+	"radius": 4.5,
+	"radius_top": 4.5,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 3,
+	"model": {
+		"file": "iss_destiny.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			2.5,
+			4.3,
+			0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 29.0
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		}
+	]
+}

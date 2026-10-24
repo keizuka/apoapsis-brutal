@@ -1,0 +1,52 @@
+{
+	"id": "iss_kibo",
+	"name": "ISS - Kibo",
+	"category": "Stations",
+	"description": "Laboratoire japonais avec sa plateforme exposée. Modèle NASA (ISS IGOAL).",
+	"mass": 15900,
+	"height": 4.4,
+	"radius": 6.0,
+	"radius_top": 6.0,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 3,
+	"model": {
+		"file": "iss_kibo.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			11.7,
+			4.3,
+			9.5
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 31.8
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		}
+	]
+}

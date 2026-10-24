@@ -1,0 +1,52 @@
+{
+	"id": "iss_tranquility",
+	"name": "ISS - Tranquility et Cupola",
+	"category": "Stations",
+	"description": "Nœud 3, la coupole d'observation, PMM, BEAM. Modèle NASA (ISS IGOAL).",
+	"mass": 17400,
+	"height": 4.5,
+	"radius": 5.0,
+	"radius_top": 5.0,
+	"color": [
+		0.86,
+		0.86,
+		0.83
+	],
+	"crash_tolerance": 6,
+	"crew_capacity": 3,
+	"model": {
+		"file": "iss_tranquility.glb",
+		"scale": 10.5,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			-5.0,
+			5.5,
+			5.0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 34.8
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.9,
+			"isp": 290,
+			"propellant": 200
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		}
+	]
+}

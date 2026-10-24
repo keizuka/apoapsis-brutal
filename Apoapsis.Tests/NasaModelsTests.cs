@@ -26,6 +26,35 @@ public class NasaModelsTests
         Assert.True(v.IsCrewed);
     }
 
+    [Fact]
+    public void Iss_Modules_Dock_Into_The_Same_Frame_As_The_Complete_Station()
+    {
+        var catalog = PartCatalog.LoadEmbedded();
+        Vessel Build(string id) => Vessel.FromCraft(Craft.Catalog().First(c => c.Id == id).Craft, catalog)!;
+        var game = new Apoapsis.Game.Game();
+        var earth = game.System.GetBody("earth")!;
+        var station = Build("iss_depart");
+        var destiny = Build("iss_destiny");
+        station.RefBody = destiny.RefBody = earth;
+        station.Position = new DVec3(earth.Radius + 400e3, 0, 0);
+        station.Attitude = DQuat.FromAxisAngle(new DVec3(0, 1, 0), 0.3);
+        // Destiny arrive tournée de 20° en roulis par rapport à la station.
+        var mine = station.Ports.Single(p => station.PortAxis(p).Dot(station.Attitude.Rotate(new DVec3(-1, 0, 0))) > 0.9);
+        var theirs = destiny.Ports.Single(p => destiny.PortAxis(p).Dot(new DVec3(1, 0, 0)) > 0.9);
+        destiny.Attitude = DQuat.FromAxisAngle(station.PortAxis(mine), 0.35) * station.Attitude;
+        destiny.Position = station.PortFace(mine) - destiny.Attitude.Rotate(Vessel.PortFaceLocal(theirs) - destiny.CenterOfMassLocal);
+        station.Merge(mine, destiny, theirs);
+
+        // Les deux modules gardent leurs places relatives de la station complète.
+        var full = Build("station_iss");
+        Part Find(Vessel v, string id) => v.Parts.First(p => p.Id == id);
+        var expected = Find(full, "iss_destiny").Position - Find(full, "iss_unity").Position;
+        var got = Find(station, "iss_destiny").Position - Find(station, "iss_unity").Position;
+        Assert.True((expected - got).Length() < 0.05, $"écart {(expected - got).Length():0.000} m");
+        var rel = Find(station, "iss_destiny").Rotation.Conjugate() * Find(station, "iss_unity").Rotation;
+        Assert.True(Math.Abs(rel.W) > 0.9999, "le roulis devrait être recalé");
+    }
+
     [Theory]
     [InlineData("station_iss")]
     [InlineData("hubble")]

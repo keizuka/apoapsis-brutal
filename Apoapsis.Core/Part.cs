@@ -502,6 +502,12 @@ public sealed class DockingPortModule : PartModule
     /// <summary>Port d'en face une fois amarré.</summary>
     public Part? DockedTo;
 
+    /// <summary>
+    /// Calage du roulis à l'amarrage (modules d'une station dessinés dans un même repère) :
+    /// deux ports « align » confondent les repères des deux vaisseaux, pas seulement leurs axes.
+    /// </summary>
+    public bool Align;
+
     /// <summary>Après un désamarrage, pas de recapture avant ce délai (s).</summary>
     public double Cooldown;
 

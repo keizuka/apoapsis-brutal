@@ -1,0 +1,22 @@
+{
+	"id": "iss_port",
+	"name": "Port d'amarrage de module ISS",
+	"category": "Stations",
+	"description": "Mécanisme d'amarrage entre modules de l'ISS (dessiné par les modules).",
+	"mass": 200,
+	"height": 0.3,
+	"radius": 0.8,
+	"radius_top": 0.8,
+	"hidden": true,
+	"color": [
+		0.8,
+		0.8,
+		0.8
+	],
+	"modules": [
+		{
+			"type": "docking_port",
+			"align": true
+		}
+	]
+}

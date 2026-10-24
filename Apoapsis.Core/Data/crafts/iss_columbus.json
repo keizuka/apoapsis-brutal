@@ -1,0 +1,42 @@
+{
+	"id": "iss_columbus",
+	"name": "ISS - Columbus",
+	"version": 2,
+	"description": "Module à amarrer à l'ISS (ISS - Harmony (Node 2)) : port d'amarrage à l'interface.",
+	"parts": [
+		{
+			"part": "iss_columbus",
+			"pos": [
+				-11.7,
+				-4.3,
+				6.6
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				-11.7,
+				-4.3,
+				2.55
+			],
+			"rot": [
+				-0.70711,
+				0.0,
+				0.0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

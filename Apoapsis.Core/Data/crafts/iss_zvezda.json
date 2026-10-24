@@ -1,0 +1,42 @@
+{
+	"id": "iss_zvezda",
+	"name": "ISS - Zvezda",
+	"version": 2,
+	"description": "Module à amarrer à l'ISS (ISS - Zarya (FGB)) : port d'amarrage à l'interface.",
+	"parts": [
+		{
+			"part": "iss_zvezda",
+			"pos": [
+				31.0,
+				-4.3,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "iss_port",
+			"pos": [
+				24.35,
+				-4.3,
+				0.0
+			],
+			"rot": [
+				0.0,
+				0.0,
+				0.70711,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

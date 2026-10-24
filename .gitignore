@@ -31,3 +31,6 @@ data/*/
 
 # Publication (tools/publier.sh)
 build/
+
+# Outils Node (gltf-transform)
+tools/node/node_modules/
