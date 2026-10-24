@@ -122,6 +122,8 @@ public sealed class PartModel
             m.Heatshield(p);
         else if (p.Module<DockingPortModule>() is not null)
             m.DockingPort(p, body);
+        else if (p.Module<FairingModule>() is not null)
+            m.FairingBase(p, body, accent);
         else if (p.Module<DecouplerModule>() is not null)
             m.Decoupler(p, body, accent);
         else if (p.Module<CockpitModule>() is not null && p.RadiusTop < p.Radius * 0.8)
@@ -394,6 +396,53 @@ public sealed class PartModel
         }
     }
 
+    private void FairingBase(Part p, uint body, uint accent)
+    {
+        var h = p.Height * 0.5;
+        Lathe([(p.Radius, -h), (p.Radius, h - 0.05), (p.RadiusTop * 0.97, h)], accent, caps: true, segs: 40);
+        Band(h - p.Height * 0.35, p.Height * 0.3, p.Radius * 1.012, body, segs: 40);
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FairingModule, Tuple<int, PartModel>> Shells = new();
+
+    /// <summary>
+    /// Coque de coiffe : surface de révolution du profil (peinture claire), intérieur
+    /// gris et deux lignes de séparation. Entière (cache par révision du profil) ou
+    /// ouverte sur un secteur (<paramref name="start"/>, <paramref name="sweep"/>).
+    /// </summary>
+    public static PartModel Fairing(FairingModule f, Part part, double start = 0.0, double sweep = 2.0 * Math.PI)
+    {
+        var whole = sweep >= 2.0 * Math.PI - 1e-6 && f.Half == 0;
+        if (whole && Shells.TryGetValue(f, out var cached) && cached.Item1 == f.Revision)
+            return cached.Item2;
+
+        var m = new PartModel();
+        if (f.Profile.Count >= 2)
+        {
+            if (f.Half != 0)
+                (start, sweep) = (f.Half > 0 ? -Math.PI / 2.0 : Math.PI / 2.0, Math.PI);
+            var paint = Color(part.Cr, part.Cg, part.Cb);
+            var segs = Math.Max(8, (int)(48 * sweep / (2.0 * Math.PI)));
+            m.Lathe(f.Profile, paint, segs: segs, smooth: true, offset: f.Origin, start: start, sweep: sweep);
+            var inside = f.Profile.Select(q => (q.R * 0.985, q.Y)).ToList();
+            m.Lathe(inside, Color(0.55, 0.56, 0.58, Finish.Matte), segs: segs, smooth: true, offset: f.Origin, inward: true,
+                start: start, sweep: sweep);
+
+            // Lignes de séparation (plan XY de la base) : deux fines bandes sombres.
+            var seam = f.Profile.Select(q => (q.R * 1.004, q.Y)).ToList();
+            foreach (var at in new[] { Math.PI / 2.0, -Math.PI / 2.0 })
+            {
+                var rel = ((at - start) % (2.0 * Math.PI) + 2.0 * Math.PI) % (2.0 * Math.PI);
+                if (rel <= sweep + 1e-6)
+                    m.Lathe(seam, Color(0.15, 0.15, 0.17, Finish.Matte), segs: 1, smooth: true, offset: f.Origin,
+                        start: at - 0.012, sweep: 0.024);
+            }
+        }
+        if (whole)
+            Shells.AddOrUpdate(f, Tuple.Create(f.Revision, m));
+        return m;
+    }
+
     private void Decoupler(Part p, uint body, uint accent)
     {
         var h = p.Height * 0.5;
@@ -538,7 +587,8 @@ public sealed class PartModel
     /// <paramref name="inward"/> : normales vers l'axe (intérieur d'une tuyère).
     /// </summary>
     public void Lathe(IReadOnlyList<(double R, double Y)> profile, uint color, int segs = 32, bool caps = false,
-        DVec3 offset = default, DQuat? rotation = null, bool inward = false, bool smooth = false)
+        DVec3 offset = default, DQuat? rotation = null, bool inward = false, bool smooth = false,
+        double start = 0.0, double sweep = 2.0 * Math.PI)
     {
         var q = rotation ?? DQuat.Identity;
         DVec3 Normal2D(int i)
@@ -559,10 +609,10 @@ public sealed class PartModel
             var n0 = Normal2D(s);
             var na = smooth && s > 0 ? (Normal2D(s - 1) + n0).Normalized() : n0;
             var nb = smooth && s + 2 < profile.Count ? (Normal2D(s + 1) + n0).Normalized() : n0;
-            var start = Positions.Count;
+            var ringStart = Positions.Count;
             for (var k = 0; k <= segs; k++)
             {
-                var a = 2.0 * Math.PI * k / segs;
+                var a = start + sweep * k / segs;
                 var (sin, cos) = Math.SinCos(a);
                 foreach (var (pt, nn) in new[] { (profile[s], na), (profile[s + 1], nb) })
                 {
@@ -575,7 +625,7 @@ public sealed class PartModel
             }
             for (var k = 0; k < segs; k++)
             {
-                var i = start + k * 2;
+                var i = ringStart + k * 2;
                 Quad(i, i + 2, i + 3, i + 1);
             }
         }

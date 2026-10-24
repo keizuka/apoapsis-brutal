@@ -82,6 +82,15 @@ public static class StageStats
             var isEngine = p.Module("engine") is not null;
             var isDecoupler = p.Module("decoupler") is not null;
 
+            // Coiffe : larguée à son propre étage, après l'allumage de l'étage qui la
+            // porte et avant la séparation de la charge.
+            if (p.Module("fairing") is not null)
+            {
+                keyOf[p] = Depth(p) - 0.5;
+                keys.Add(keyOf[p]);
+                continue;
+            }
+
             // Les parachutes et modules non propulsifs ne font pas d'étage.
             if (!isEngine && !isDecoupler)
             {

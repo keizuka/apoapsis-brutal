@@ -109,8 +109,20 @@ public sealed class VabScene
         var offset = Offset(editor, hangar);
         DVec3 World(DVec3 craft) => offset + display.Rotate(craft);
 
+        editor.ShapeFairings();
         foreach (var p in editor.Parts)
+        {
             VesselMesh.AddModel(s, PartModel.For(p.Template), World(p.Pos) - camPos, display * p.Rot);
+
+            // Coiffe : seule la moitié du fond est dessinée, la charge reste visible.
+            if (p.Template.Module<FairingModule>() is { } fairing)
+            {
+                var toCam = (display * p.Rot).Conjugate().Rotate(camPos - World(p.Pos));
+                var facing = Math.Atan2(toCam.Z, toCam.X);
+                VesselMesh.AddModel(s, PartModel.Fairing(fairing, p.Template, facing + Math.PI / 2.0, Math.PI),
+                    World(p.Pos) - camPos, display * p.Rot);
+            }
+        }
 
         // Pièce tenue : à sa pose proposée (et ses copies), sinon flottante devant la caméra.
         if (editor.Held is { } held)

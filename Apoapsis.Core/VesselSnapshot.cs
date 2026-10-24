@@ -26,6 +26,16 @@ public static class VesselSnapshot
                     case ParachuteModule c: modules["parachute"] = new JsonObject { ["state"] = (int)c.State, ["opening"] = c.Opening }; break;
                     case HeatshieldModule h: modules["heatshield"] = h.Ablator; break;
                     case WheelModule w: modules["wheel"] = w.Extension; break;
+                    case FairingModule f:
+                        var fairing = new JsonObject { ["deployed"] = f.Deployed, ["half"] = f.Half };
+                        if (f.Half != 0)
+                        {
+                            // Demi-coque larguée : son profil ne se recalcule pas, on le garde.
+                            fairing["mass"] = f.ShellMass;
+                            fairing["profile"] = new JsonArray(f.Profile.Select(q => (JsonNode)new JsonArray(q.R, q.Y)).ToArray());
+                        }
+                        modules["fairing"] = fairing;
+                        break;
                     case DockingPortModule dp when dp.DockedTo is { } other:
                         modules["docked"] = v.Parts.IndexOf(other);
                         break;
@@ -92,10 +102,21 @@ public static class VesselSnapshot
         var docked = new List<(DockingPortModule Port, int Other)>();
         foreach (var node in entries)
         {
-            if (node is not JsonObject e || catalog.Template((string?)e["part"] ?? "") is not { } template)
+            if (node is not JsonObject e)
+                return null;
+            var id = (string?)e["part"] ?? "";
+            Part part;
+            if (id.EndsWith("#coque", StringComparison.Ordinal) && catalog.Template(id[..^6]) is { } fairingBase
+                && e["modules"]?["fairing"] is JsonObject shell && shell["profile"] is JsonArray points)
+            {
+                var profile = points.OfType<JsonArray>().Select(a => ((double)a[0]!, (double)a[1]!)).ToList();
+                part = Vessel.MakeFairingShell(fairingBase, profile, (double?)shell["mass"] ?? 0.0, (int?)shell["half"] ?? 1);
+            }
+            else if (catalog.Template(id) is { } template)
+                part = template.Clone();
+            else
                 return null;
 
-            var part = template.Clone();
             part.Position = ReadVec(e["pos"]);
             part.Rotation = ReadQuat(e["rot"]);
             part.Stage = (int?)e["stage"] ?? -1;
@@ -129,6 +150,9 @@ public static class VesselSnapshot
                         break;
                     case WheelModule w:
                         w.Extension = (double?)modules?["wheel"] ?? w.Extension;
+                        break;
+                    case FairingModule f when f.Half == 0:
+                        f.Deployed = (bool?)modules?["fairing"]?["deployed"] ?? false;
                         break;
                     case DockingPortModule dp:
                         if ((int?)modules?["docked"] is { } other)

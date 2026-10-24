@@ -27,10 +27,22 @@ public static class VesselMesh
 
         foreach (var part in vessel.Parts)
         {
+            if (part.Shielded)
+                continue; // caché sous une coiffe
             var q = vessel.Attitude * part.Rotation;
             if (part.Module<AeroSurfaceModule>() is { IsControl: true } control)
                 q *= DQuat.FromAxisAngle(DVec3.UnitX, control.Deflection); // gouverne braquée
             var center = origin + vessel.Attitude.Rotate(part.Position - com);
+            // Coiffe : la base et sa coque entière, ou une demi-coque larguée seule.
+            if (part.Module<FairingModule>() is { } fairing)
+            {
+                if (fairing.Half == 0)
+                    AddModel(scene, PartModel.For(part), center, q, Glow(part));
+                if (!fairing.Deployed || fairing.Half != 0)
+                    AddModel(scene, PartModel.Fairing(fairing, part), center, q, Glow(part));
+                continue;
+            }
+
             var model = PartModel.For(part);
             AddModel(scene, model, center, q, Glow(part));
 

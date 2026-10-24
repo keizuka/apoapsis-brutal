@@ -1,0 +1,27 @@
+{
+	"id": "coiffe_4m",
+	"name": "Coiffe 4 m",
+	"category": "Découpleurs",
+	"description": "Base de coiffe : la coque enveloppe automatiquement tout ce qui est posé dessus (cylindre puis ogive), ou forme un simple cône si rien n'y est posé. Larguée en deux demi-coques à son étage.",
+	"mass": 320,
+	"height": 0.3,
+	"radius": 2.0,
+	"color": [
+		0.93,
+		0.93,
+		0.92
+	],
+	"accent": [
+		0.2,
+		0.2,
+		0.22
+	],
+	"max_temp": 1600,
+	"modules": [
+		{
+			"type": "fairing",
+			"margin": 0.15,
+			"areal_mass": 7
+		}
+	]
+}

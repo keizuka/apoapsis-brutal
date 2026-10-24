@@ -94,7 +94,7 @@ public sealed class CraftEditor
                 made.Add(null);
                 continue;
             }
-            var e = new EditorPart(template) { Pos = cp.Pos, Rot = cp.Rot, Stage = cp.Stage, Sym = cp.Sym };
+            var e = new EditorPart(template.Clone()) { Pos = cp.Pos, Rot = cp.Rot, Stage = cp.Stage, Sym = cp.Sym };
             made.Add(e);
             Parts.Add(e);
         }
@@ -112,6 +112,8 @@ public sealed class CraftEditor
                 Root ??= e;
         }
         _nextSym = Parts.Count == 0 ? 0 : Parts.Max(p => p.Sym) + 1;
+        if (Parts.All(p => p.Stage < 0))
+            AutoStage(); // plan sans étagement : on le calcule comme au lancement
         Revision++;
     }
 
@@ -266,7 +268,7 @@ public sealed class CraftEditor
 
     private static EditorPart CloneSubtree(EditorPart source)
     {
-        var copy = new EditorPart(source.Template) { Pos = source.Pos, Rot = source.Rot, Stage = source.Stage, Sym = source.Sym };
+        var copy = new EditorPart(source.Template.Clone()) { Pos = source.Pos, Rot = source.Rot, Stage = source.Stage, Sym = source.Sym };
         foreach (var child in source.Children)
         {
             var c = CloneSubtree(child);
@@ -489,6 +491,35 @@ public sealed class CraftEditor
                 return null;
         }
         return tMin > 0.0 ? (tMin, normal) : null;
+    }
+
+    // ------------------------------------------------------------------ coiffes
+
+    private int _shapedRevision = -1;
+
+    /// <summary>Recalcule la forme des coiffes posées (tout ce qui est au-dessus de chaque base).</summary>
+    public void ShapeFairings()
+    {
+        if (_shapedRevision == Revision)
+            return;
+        _shapedRevision = Revision;
+        foreach (var b in Parts)
+        {
+            if (b.Template.Module<FairingModule>() is not { } f)
+                continue;
+            var inv = b.Rot.Conjugate();
+            var payload = new List<(DVec3 Pos, DQuat Rot, Part Template)>();
+            foreach (var q in Parts)
+            {
+                if (q == b)
+                    continue;
+                var local = inv.Rotate(q.Pos - b.Pos);
+                if (local.Y <= b.HalfHeight - 0.01 || new DVec3(local.X, 0.0, local.Z).Length() > b.Template.RadiusTop * 4.0 + 1.0)
+                    continue;
+                payload.Add((local, inv * q.Rot, q.Template));
+            }
+            f.Shape(b.Template, payload);
+        }
     }
 
     // ------------------------------------------------------------------ bilan

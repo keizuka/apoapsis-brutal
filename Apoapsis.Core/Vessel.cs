@@ -226,6 +226,7 @@ public sealed partial class Vessel
     public void Rebuild()
     {
         StageStats.AssignSegments(Parts);
+        ComputeFairings();
 
         var total = 0.0;
         var com = DVec3.Zero;
@@ -360,6 +361,12 @@ public sealed partial class Vessel
         {
             if (p.Stage != CurrentStage)
                 continue;
+
+            if (p.Module<FairingModule>() is { Deployed: false, Half: 0 } fairing)
+            {
+                debris.AddRange(Jettison(p, fairing));
+                continue;
+            }
 
             if (p.Module<DecouplerModule>() is { Fired: false } dec)
             {

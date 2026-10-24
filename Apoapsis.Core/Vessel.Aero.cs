@@ -99,6 +99,8 @@ public sealed partial class Vessel
 
         foreach (var p in Parts)
         {
+            if (p.Shielded)
+                continue; // sous la coiffe
             var q = Attitude * p.Rotation;
             var axis = q.Rotate(DVec3.UnitY);
             var arm = Attitude.Rotate(p.Position - CenterOfMassLocal);
@@ -121,8 +123,17 @@ public sealed partial class Vessel
             var covered = fromTop ? p.TopCovered : p.BottomCovered;
             var cd = fromTop ? p.Drag : p.DragBase;
             var area = covered ? 0.0 : p.FrontalArea(fromTop);
+            var sideArea = p.SideArea();
 
-            var fN = vn * (vn.Length() * k * p.DragSide * p.SideArea());
+            // Base de coiffe : c'est l'ogive entière qui fend l'air.
+            if (p.Module<FairingModule>() is { Deployed: false, Half: 0, MaxRadius: > 0.0 } fairing)
+            {
+                if (fromTop)
+                    (area, cd) = (Math.PI * fairing.MaxRadius * fairing.MaxRadius, 0.18);
+                sideArea += fairing.ShellArea / Math.PI;
+            }
+
+            var fN = vn * (vn.Length() * k * p.DragSide * sideArea);
 
             if (!fromTop && p.BluntOffset > 0.0 && area > 0.0)
             {
@@ -299,7 +310,7 @@ public sealed partial class Vessel
         foreach (var p in Parts)
         {
             var power = 0.0;
-            if (heating)
+            if (heating && !p.Shielded)
             {
                 var axis = (Attitude * p.Rotation).Rotate(DVec3.UnitY);
                 var arm = Attitude.Rotate(p.Position - CenterOfMassLocal);

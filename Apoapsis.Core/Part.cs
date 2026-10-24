@@ -86,6 +86,9 @@ public sealed class Part
 
     /// <summary>Température de peau (K) et flux reçu (W, affichage).</summary>
     public double Temperature = 290.0;
+
+    /// <summary>Sous une coiffe : à l'abri du vent et de l'échauffement.</summary>
+    public bool Shielded;
     public double HeatFlux;
 
     public double FrontalArea(bool top)
@@ -243,6 +246,143 @@ public sealed class RcsModule : PartModule
     public override string Status() => $"{Amount:0.0} / {Capacity:0} kg";
 
     public override PartModule Clone() => (RcsModule)MemberwiseClone();
+}
+
+/// <summary>
+/// Coiffe (comme KSP) : une base en pile qui enveloppe automatiquement tout ce qui
+/// est posé au-dessus d'elle — cylindre à la largeur de la charge puis ogive —, ou
+/// un simple cône si rien n'y est posé. Tant qu'elle est en place, la charge est à
+/// l'abri du vent et de l'échauffement ; à son étage, elle s'ouvre en deux
+/// demi-coques larguées de côté.
+/// </summary>
+public sealed class FairingModule : PartModule
+{
+    public override string Type => "fairing";
+
+    /// <summary>Jeu entre la charge et la coque (m), masse surfacique de la coque (kg/m²).</summary>
+    public double Margin = 0.15;
+    public double ArealMass = 7.0;
+
+    public bool Deployed;
+
+    /// <summary>Profil de la coque (rayon, hauteur) dans le repère de la base, du bas vers la pointe.</summary>
+    public List<(double R, double Y)> Profile = [];
+
+    /// <summary>Demi-coque larguée : −1 ou +1 (côté), 0 pour la coque entière.</summary>
+    public int Half;
+
+    /// <summary>Origine du profil dans le repère de la pièce (une demi-coque est centrée sur sa masse).</summary>
+    public DVec3 Origin;
+
+    public double ShellMass;
+    public double MaxRadius;
+
+    /// <summary>Surface latérale de la coque (m²), pour la traînée de flanc.</summary>
+    public double ShellArea;
+
+    /// <summary>Révision du profil (le modèle 3D est refait quand elle change).</summary>
+    public int Revision;
+
+    public override double ExtraMass => Deployed && Half == 0 ? 0.0 : ShellMass;
+
+    public override string Status() => Deployed ? "larguée" : $"coque {ShellMass:0} kg";
+
+    public override PartModule Clone()
+    {
+        var c = (FairingModule)MemberwiseClone();
+        c.Profile = [.. Profile];
+        return c;
+    }
+
+    /// <summary>
+    /// Enveloppe la charge : <paramref name="payload"/> donne pour chaque pièce posée
+    /// au-dessus sa position et rotation dans le repère de la base, et son gabarit.
+    /// </summary>
+    public void Shape(Part fairingBase, IEnumerable<(DVec3 Pos, DQuat Rot, Part Template)> payload)
+    {
+        var baseR = fairingBase.RadiusTop;
+        var y0 = fairingBase.Height * 0.5;
+
+        // Rayon nécessaire par tranche de 20 cm.
+        const double step = 0.2;
+        var need = new SortedDictionary<int, double>();
+        var top = y0;
+        foreach (var (pos, rot, t) in payload)
+        {
+            var axis = rot.Rotate(DVec3.UnitY);
+            var lateral = new DVec3(pos.X, 0.0, pos.Z).Length();
+            var aligned = Math.Abs(axis.Y) > 0.98 && t.Shape is not ("box" or "wing");
+            var half = aligned ? t.Height * 0.5 : Math.Max(t.Height * 0.5, t.MaxRadius);
+            var lo = pos.Y - half;
+            var hi = pos.Y + half;
+            top = Math.Max(top, hi);
+            for (var k = (int)Math.Floor(Math.Max(lo, y0) / step); k * step <= hi; k++)
+            {
+                var slice = k * step;
+                var r = aligned
+                    ? lateral + t.Radius + (t.RadiusTop - t.Radius) * Math.Clamp((slice - lo) / Math.Max(hi - lo, 1e-6), 0.0, 1.0)
+                    : lateral + t.MaxRadius;
+                need[k] = Math.Max(need.GetValueOrDefault(k), r + Margin);
+            }
+        }
+
+        var rMax = Math.Max(baseR, need.Count > 0 ? need.Values.Max() : 0.0);
+        var profile = new List<(double R, double Y)> { (baseR, y0) };
+        var y = y0;
+        if (rMax > baseR + 0.01)
+        {
+            // Évasement jusqu'à la largeur de la charge.
+            y += (rMax - baseR) * 1.2;
+            profile.Add((rMax, y));
+        }
+
+        // Cylindre jusqu'au dernier endroit où la charge reste large, puis ogive
+        // allongée jusqu'à couvrir aussi le haut de la charge.
+        var cylTop = need.Count > 0 ? need.Where(n => n.Value > rMax * 0.55).Select(n => n.Key * step).DefaultIfEmpty(y).Max() : y + 0.3 * rMax;
+        cylTop = Math.Max(cylTop, y);
+        if (cylTop > y + 0.01)
+            profile.Add((rMax, cylTop));
+        var length = Math.Max(1.6 * rMax, top - cylTop + 0.6 * rMax);
+        for (var guard = 0; guard < 20; guard++)
+        {
+            var ok = true;
+            foreach (var (k, r) in need)
+            {
+                var yy = k * step;
+                if (yy <= cylTop)
+                    continue;
+                var t = 1.0 - (yy - cylTop) / length; // 1 au pied de l'ogive, 0 à la pointe
+                if (t <= 0.0 || OgiveRadius(rMax, t) < r)
+                {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok)
+                break;
+            length *= 1.15;
+        }
+        const int rings = 12;
+        for (var i = 1; i <= rings; i++)
+        {
+            var t = 1.0 - (double)i / rings;
+            profile.Add((Math.Max(OgiveRadius(rMax, t), i == rings ? 0.03 * rMax : 0.0), cylTop + length * i / rings));
+        }
+
+        Profile = profile;
+        MaxRadius = rMax;
+        ShellArea = 0.0;
+        for (var i = 1; i < profile.Count; i++)
+        {
+            var (r0, ya) = profile[i - 1];
+            var (r1, yb) = profile[i];
+            ShellArea += Math.PI * (r0 + r1) * Math.Sqrt((r1 - r0) * (r1 - r0) + (yb - ya) * (yb - ya));
+        }
+        ShellMass = ShellArea * ArealMass;
+        Revision++;
+    }
+
+    private static double OgiveRadius(double rMax, double t) => rMax * Math.Pow(Math.Clamp(t, 0.0, 1.0), 0.62);
 }
 
 /// <summary>Découpleur : à l'activation, sépare la pièce et son sous-arbre.</summary>

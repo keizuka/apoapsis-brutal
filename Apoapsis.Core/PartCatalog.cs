@@ -199,6 +199,14 @@ public sealed class PartCatalog
                 r.Amount = Num(m, "amount", r.Capacity);
                 return r;
             }
+            case "fairing":
+            {
+                return new FairingModule
+                {
+                    Margin = Num(m, "margin", 0.15),
+                    ArealMass = Num(m, "areal_mass", 7.0),
+                };
+            }
             case "decoupler":
             {
                 return new DecouplerModule

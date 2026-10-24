@@ -45,9 +45,10 @@ public static class Program
         if (editorView is "atelier" or "hangar")
         {
             game.View = ViewMode.Vab;
-            if (editorView == "hangar" && Craft.Catalog().FirstOrDefault(c => c.Id == "faucon").Craft is { } faucon)
+            var editorCraft = Environment.GetEnvironmentVariable("APOAPSIS_VAISSEAU") ?? (editorView == "hangar" ? "faucon" : null);
+            if (editorCraft is not null && Craft.Catalog().FirstOrDefault(c => c.Id == editorCraft).Craft is { } loaded)
             {
-                EditorUi.Vab(game).Craft.Load(faucon);
+                EditorUi.Vab(game).Craft.Load(loaded);
                 EditorUi.Vab(game).Frame();
             }
         }
