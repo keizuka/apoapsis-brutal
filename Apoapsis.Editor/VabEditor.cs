@@ -69,21 +69,23 @@ public sealed class VabEditor
     {
         if (_cameraLocked)
         {
-            var (lo, hi, _, _) = Craft.Bounds();
-            _focusY = Math.Clamp(VabScene.PlatformTop + (hi - lo) * 0.5, 4.0, 110.0);
+            var (lo, hi) = VabScene.WorldSpan(Craft, Hangar);
+            _focusY = Math.Clamp((lo + hi) * 0.5, 4.0, 110.0);
             return;
         }
         var (minY, maxY, radius, _) = Craft.Bounds();
         var size = Math.Max(maxY - minY, radius * 2.0);
         if (Hangar)
         {
-            _focusY = 4.0;
+            var (lo, hi) = VabScene.WorldSpan(Craft, Hangar);
+            _focusY = Math.Max((lo + hi) * 0.5, 2.0);
             _distance = Math.Clamp(size * 1.6 + 10.0, 15.0, 55.0);
             _pitch = 0.25;
         }
         else
         {
-            _focusY = Math.Clamp(VabScene.PlatformTop + (maxY - minY) * 0.5, 8.0, 110.0);
+            var (lo, hi) = VabScene.WorldSpan(Craft, Hangar);
+            _focusY = Math.Clamp((lo + hi) * 0.5, 8.0, 110.0);
             _distance = Math.Clamp(size * 1.15 + 12.0, 15.0, 120.0);
             _pitch = 0.1;
         }

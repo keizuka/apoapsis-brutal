@@ -39,26 +39,46 @@ public sealed class VabScene
     public static DQuat Display(bool hangar) =>
         hangar ? DQuat.FromBasis(new DVec3(0, 0, 1), new DVec3(1, 0, 0), new DVec3(0, 1, 0)) : DQuat.Identity;
 
-    /// <summary>Position du repère du plan dans le bâtiment : pièces posées sur le sol (ou la plateforme).</summary>
+    /// <summary>Hauteur de la pièce racine au-dessus du sol (VAB : de la plateforme) quand on construit.</summary>
+    public static double RootHeight(bool hangar) => hangar ? 5.0 : 20.0;
+
+    /// <summary>
+    /// Position du repère du plan dans le bâtiment. Comme dans KSP, la pièce racine reste
+    /// suspendue à une hauteur fixe : on construit vers le bas (capsule d'abord) sans que
+    /// rien ne bouge ; le plan ne remonte que si son bas passerait sous le sol.
+    /// </summary>
     public static DVec3 Offset(CraftEditor editor, bool hangar)
     {
+        var floor = hangar ? 0.0 : PlatformTop;
         if (editor.Parts.Count == 0)
-            return new DVec3(0.0, hangar ? 4.0 : PlatformTop + 10.0, 0.0);
+            return new DVec3(0.0, floor + RootHeight(hangar), 0.0);
         var q = Display(hangar);
-        double low = double.PositiveInfinity;
-        var center = DVec3.Zero;
+        var low = double.PositiveInfinity;
         foreach (var p in editor.Parts)
         {
-            var w = q.Rotate(p.Pos);
-            var e = Math.Max(p.Template.MaxRadius, p.HalfHeight);
-            if (hangar)
-                e = PartExtentDown(p, q);
-            low = Math.Min(low, w.Y - e);
-            center += w;
+            var e = hangar ? PartExtentDown(p, q) : Math.Max(p.Template.MaxRadius, p.HalfHeight);
+            low = Math.Min(low, q.Rotate(p.Pos).Y - e);
         }
-        center /= editor.Parts.Count;
-        var floor = hangar ? 0.0 : PlatformTop;
-        return new DVec3(-center.X, floor - low + (hangar ? 0.2 : 0.0), -center.Z);
+        var root = q.Rotate((editor.Parts.FirstOrDefault(p => p.Parent is null) ?? editor.Parts[0]).Pos);
+        var y = Math.Max(floor + RootHeight(hangar) - root.Y, floor - low + (hangar ? 0.2 : 0.0));
+        return new DVec3(-root.X, y, -root.Z);
+    }
+
+    /// <summary>Altitudes (m, bâtiment) du bas et du haut du plan.</summary>
+    public static (double Low, double High) WorldSpan(CraftEditor editor, bool hangar)
+    {
+        if (editor.Parts.Count == 0)
+            return (PlatformTop, PlatformTop + 10.0);
+        var q = Display(hangar);
+        var offset = Offset(editor, hangar);
+        var (low, high) = (double.PositiveInfinity, double.NegativeInfinity);
+        foreach (var p in editor.Parts)
+        {
+            var e = Math.Max(p.Template.MaxRadius, p.HalfHeight);
+            var y = offset.Y + q.Rotate(p.Pos).Y;
+            (low, high) = (Math.Min(low, y - e), Math.Max(high, y + e));
+        }
+        return (low, high);
     }
 
     /// <summary>Étendue vers le bas d'une pièce une fois tournée (roues comprises).</summary>
