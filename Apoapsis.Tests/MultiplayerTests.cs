@@ -78,7 +78,7 @@ public class MultiplayerTests
         typeof(Apoapsis.Game.Game).GetProperty("Vessel")!.SetValue(game, v);
 
     [Fact]
-    public void Players_Dock_Together_Then_The_Station_Returns_To_Its_Owner()
+    public void Players_Dock_Swap_Control_And_Undock_On_Request()
     {
         var alice = new Apoapsis.Game.Game();
         var bob = new Apoapsis.Game.Game();
@@ -117,13 +117,23 @@ public class MultiplayerTests
         Assert.Equal(alice.Vessel.Id, bob.Vessel.Id);
         Assert.False(bob.CanControl);
 
-        // Alice désamarre : la station revient à Bob, qui la pilote de nouveau.
-        alice.UndockActive();
-        Pump(alice, host, bob, client, 5.0, () => !bob.IsPassenger);
+        // Bob demande les commandes : il pilote le vaisseau combiné, Alice devient passagère.
+        client.Request(bob, "control");
+        Pump(alice, host, bob, client, 5.0, () => !bob.IsPassenger && alice.IsPassenger);
         Assert.False(bob.IsPassenger);
-        Assert.Equal(stationParts, bob.Vessel.Parts.Count);
-        Assert.Contains(alice.Remote, r => r.Owner == "Bob");
+        Assert.True(alice.IsPassenger);
+        Assert.Equal(capsuleParts + stationParts, bob.Vessel.Parts.Count);
+        Assert.DoesNotContain(bob.Remote, r => r.Id == bob.Vessel.Id);
+
+        // Alice demande le désamarrage : la station reste à Bob,
+        // la capsule revient à Alice.
+        host.Request(alice, "undock");
+        Pump(alice, host, bob, client, 5.0, () => !alice.IsPassenger);
+        Assert.False(alice.IsPassenger);
         Assert.Equal(capsuleParts, alice.Vessel.Parts.Count);
+        Assert.Equal(stationParts, bob.Vessel.Parts.Count);
+
+        Assert.Contains(alice.Remote, r => r.Owner == "Bob");
     }
 
     [Fact]
@@ -165,6 +175,38 @@ public class MultiplayerTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Guest_Save_Restores_Own_Vessels_On_Rejoin()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"apoapsis-invite-{Guid.NewGuid():N}");
+        var previous = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", dir);
+        try
+        {
+            var bob = new Apoapsis.Game.Game();
+            bob.Launch("faucon");
+            var faucon = bob.Vessel.Id;
+
+            // Nouvel hôte qui ne connaît pas le Faucon ; Bob revient avec une autre fusée.
+            var host = new Apoapsis.Game.Game();
+            host.Launch("aurore");
+            var bobAgain = new Apoapsis.Game.Game();
+            bobAgain.Launch("aurore");
+            using var server = Multiplayer.Host("Alice", port: 0);
+            using var client = Multiplayer.Join("Bob", "127.0.0.1", server.Port);
+            Assert.True(bob.SaveGuest(Apoapsis.Game.Game.GuestSavePath(client.HostAddress)));
+            Pump(host, server, bobAgain, client, 5.0, () => bobAgain.Others.Any(o => o.Id == faucon));
+            var back = Assert.Single(bobAgain.Others, o => o.Id == faucon);
+            Assert.Null(back.Owner);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME", previous);
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
         }
     }
 }

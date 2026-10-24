@@ -308,7 +308,11 @@ devient **passager** (caméra à bord, sans les commandes ; Tab pour repartir su
 autre de ses vaisseaux). Chaque pièce se souvient du joueur qui l'a construite : au
 désamarrage, la moitié de l'autre joueur **lui est rendue** et il la pilote de
 nouveau. **Sauvegarde de l'hôte** : F5 chez l'hôte enregistre aussi les vaisseaux
-des autres joueurs ; quand un joueur revient sous le même nom, il les retrouve (Tab). Protocole : messages JSON préfixés de leur
+des autres joueurs ; quand un joueur revient sous le même nom, il les retrouve (Tab).
+Le passager peut, depuis `F4`, **demander le désamarrage** ou **demander les commandes**
+(le pilote devient alors passager). **Sauvegarde de l'invité** : F5 chez un invité garde
+ses propres vaisseaux (`invite-<hôte>.json`) ; en rejoignant ce même hôte, ceux qu'il
+n'avait pas lui reviennent (F9 est désactivé : le monde est celui de l'hôte). Protocole : messages JSON préfixés de leur
 longueur (`Apoapsis.Game/Net`).
 
 ## Coiffes

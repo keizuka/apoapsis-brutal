@@ -147,6 +147,16 @@ public static class MultiplayerUi
         ImGui.TextDisabled(session.Status);
         foreach (var p in session.Players)
             ImGui.Text($"{p.Name,-14} {p.Vessel}{(p.Body.Length > 0 ? $"  ({p.Body})" : "")}");
+        if (game.IsPassenger)
+        {
+            ImGui.Separator();
+            ImGui.Text($"Passager : {game.Vessel.Owner} pilote");
+            if (ImGui.Button("Demander le désamarrage"u8))
+                session.Request(game, "undock");
+            ImGui.SameLine();
+            if (ImGui.Button("Demander les commandes"u8))
+                session.Request(game, "control");
+        }
         ImGui.Separator();
 
         if (ImGui.BeginChild("##chat"u8, new float2(0f, -34f)))

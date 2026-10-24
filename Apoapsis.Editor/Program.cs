@@ -372,10 +372,21 @@ public static class Program
             AutopilotUi.Open = !AutopilotUi.Open;
 
         // Sauvegarde et chargement rapides.
+        // Invité : F5 garde nos vaisseaux pour cet hôte ; pas de chargement (le monde est à l'hôte).
         if (Edge(window, Glfw.Constants.GLFW_KEY_F5))
-            game.Save(Apoapsis.Game.Game.QuickSavePath);
+        {
+            if (game.Session is { IsHost: false } guest)
+                game.SaveGuest(Apoapsis.Game.Game.GuestSavePath(guest.HostAddress));
+            else
+                game.Save(Apoapsis.Game.Game.QuickSavePath);
+        }
         if (Edge(window, Glfw.Constants.GLFW_KEY_F9) && File.Exists(Apoapsis.Game.Game.QuickSavePath))
-            game.Load(Apoapsis.Game.Game.QuickSavePath);
+        {
+            if (game.Session is { IsHost: false })
+                game.Log("Chargement impossible en invité : la partie est celle de l'hôte");
+            else
+                game.Load(Apoapsis.Game.Game.QuickSavePath);
+        }
 
         if (Edge(window, Glfw.Constants.GLFW_KEY_Y) && !io.WantCaptureKeyboard && game.Apollo is not null)
             EditorUi.ToggleDsky();

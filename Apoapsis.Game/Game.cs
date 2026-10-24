@@ -253,6 +253,21 @@ public sealed partial class Game
             {
                 // Multijoueur : la moitié construite par un autre joueur lui revient.
                 var origin = separated.Parts.Select(p => p.OriginOwner).Distinct().ToList();
+                var kept = Vessel.Parts.Select(p => p.OriginOwner).Distinct().ToList();
+                if (Session is not null && origin is [null] && kept is [{ } other])
+                {
+                    // La moitié qui part est la nôtre : on la garde, l'autre (celle qui
+                    // garde le plan combiné) revient à son constructeur.
+                    var given = Vessel;
+                    Vessel = separated;
+                    separated.Ground = GroundFor(separated.RefBody);
+                    Maneuvers.Nodes.Clear();
+                    Session.HandOver(this, given, other);
+                    given.Owner = other;
+                    Remote.Add(given);
+                    Target = given;
+                    continue;
+                }
                 if (Session is not null && origin is [{ } owner])
                 {
                     Session.HandOver(this, separated, owner);
@@ -279,17 +294,22 @@ public sealed partial class Game
     }
 
     /// <summary>Un autre joueur nous rend un vaisseau (désamarrage) : il redevient le nôtre.</summary>
-    public void TakeBack(Vessel vessel)
+    public void TakeBack(Vessel vessel, string? me = null)
     {
         vessel.Owner = null;
         vessel.Ground = GroundFor(vessel.RefBody);
+        // Nos pièces redeviennent les nôtres ; celles d'un autre joueur (commandes
+        // passées sur un vaisseau combiné) lui reviendront au désamarrage.
         foreach (var p in vessel.Parts)
-            p.OriginOwner = null;
+            if (me is null || p.OriginOwner == me)
+                p.OriginOwner = null;
         if (IsPassenger)
         {
-            Remote.Add(Vessel);
+            if (Vessel.Id != vessel.Id)
+                Remote.Add(Vessel);
+            var same = Vessel.Id == vessel.Id;
             Vessel = vessel;
-            Log($"Désamarré : {vessel.Name} est de nouveau à toi");
+            Log(same ? $"Tu as les commandes de {vessel.Name}" : $"Désamarré : {vessel.Name} est de nouveau à toi");
         }
         else
             Others.Add(vessel);

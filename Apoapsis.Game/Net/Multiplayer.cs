@@ -88,6 +88,7 @@ public sealed class Multiplayer : IDisposable
         m._server = new Peer(client, m._inbox);
         m._server.Send(new JsonObject { ["type"] = "hello", ["name"] = name, ["version"] = ProtocolVersion });
         m.Port = port;
+        m.HostAddress = $"{host}:{port}";
         m.Status = $"Connexion à {host}:{port}…";
         return m;
     }
@@ -288,6 +289,30 @@ public sealed class Multiplayer : IDisposable
 
     private string? _pendingPassenger;
 
+    /// <summary>Invité : adresse de l'hôte (nom de la sauvegarde locale de nos vaisseaux).</summary>
+    public string HostAddress { get; private set; } = "";
+
+    /// <summary>Passager : demande au pilote de désamarrer (« undock ») ou de nous passer les commandes (« control »).</summary>
+    public void Request(Game game, string what)
+    {
+        if (!game.IsPassenger)
+            return;
+        Broadcast(new JsonObject { ["type"] = "request", ["what"] = what, ["to"] = game.Vessel.Owner, ["from"] = PlayerName, ["vessel"] = game.Vessel.Id });
+        game.Log(what == "undock" ? $"Désamarrage demandé à {game.Vessel.Owner}" : $"Commandes demandées à {game.Vessel.Owner}");
+    }
+
+    /// <summary>On passe les commandes de notre vaisseau actif à <paramref name="player"/> et on reste à bord en passager.</summary>
+    public void GiveControl(Game game, string player)
+    {
+        var v = game.Vessel;
+        foreach (var p in v.Parts)
+            p.OriginOwner ??= PlayerName; // nos pièces nous reviendront au désamarrage
+        HandOver(game, v, player);
+        v.Owner = player;
+        game.Autopilot.Stop(v);
+        game.Log($"{player} prend les commandes de {v.Name} : tu es passager");
+    }
+
     private JsonObject State(Vessel v, Game game) => new()
     {
         ["type"] = "state",
@@ -356,6 +381,15 @@ public sealed class Multiplayer : IDisposable
                     }
                     ApplyVessel(game, e);
                 }
+                // Nos vaisseaux de la sauvegarde invité que l'hôte n'avait pas.
+                foreach (var json in game.GuestVessels(Game.GuestSavePath(HostAddress)))
+                    if (Incoming(game, json, PlayerName) is { } own)
+                    {
+                        own.Owner = null;
+                        own.Ground = game.GroundFor(own.RefBody);
+                        game.Others.Add(own);
+                        game.Log($"{own.Name} repris de ta sauvegarde (Tab)");
+                    }
                 break;
             case "refused":
                 Status = $"Refusé : {(string?)m["reason"]}";
@@ -412,13 +446,30 @@ public sealed class Multiplayer : IDisposable
                         if (Incoming(game, json, (string?)m["from"] ?? "?") is { } back)
                         {
                             game.Remote.RemoveAll(r => r.Id == back.Id);
-                            game.TakeBack(back);
+                            game.TakeBack(back, PlayerName);
                         }
                     }
                     else
                         ApplyVessel(game, new JsonObject { ["owner"] = to, ["vessel"] = json.DeepClone() });
                 }
                 if (IsHost)
+                    Broadcast(m, except: from);
+                break;
+            }
+            case "request":
+            {
+                var who = (string?)m["from"] ?? "?";
+                if ((string?)m["to"] == PlayerName && !game.IsPassenger && game.Vessel.Id == (string?)m["vessel"])
+                {
+                    if ((string?)m["what"] == "undock")
+                    {
+                        AddChat(game, "", $"{who} demande le désamarrage");
+                        game.UndockActive();
+                    }
+                    else
+                        GiveControl(game, who);
+                }
+                else if (IsHost)
                     Broadcast(m, except: from);
                 break;
             }
