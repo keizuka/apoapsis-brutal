@@ -111,6 +111,15 @@ public static class FlightUi
             ImGui.Text($"{v.RefBody.Name}   {Dist(v.AltitudeM)}");
             ImGui.Text($"Vitesse   {v.Velocity.Length():0.0} m/s");
 
+            // Électricité : charge des batteries, bilan (production − consommation).
+            if (Electric.Capacity(v) > 0.0)
+            {
+                var charge = Electric.Stored(v) / Electric.Capacity(v);
+                var net = v.Parts.Select(p => p.Module<SolarModule>()).OfType<SolarModule>().Sum(s => s.Output) - Electric.Demand(v);
+                ImGui.TextColored(charge < 0.1 ? new float4(1f, 0.35f, 0.3f, 1f) : new float4(0.75f, 0.85f, 1f, 1f),
+                    $"Énergie   {charge * 100.0:0} %  ({net:+0;-0} W)");
+            }
+
             // Réseau : force du signal et premier relais ; sonde coupée du sol = commandes bloquées.
             var link = game.Network.ConnectionOf(v);
             if (game.IsPassenger)

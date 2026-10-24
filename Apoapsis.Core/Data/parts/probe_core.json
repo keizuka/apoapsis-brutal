@@ -15,6 +15,10 @@
 		{
 			"type": "command",
 			"torque": 3
+		},
+		{
+			"type": "battery",
+			"capacity": 500
 		}
 	],
 	"max_temp": 1200

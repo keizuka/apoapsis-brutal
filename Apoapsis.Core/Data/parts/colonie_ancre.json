@@ -20,6 +20,15 @@
 		},
 		{
 			"type": "colony_core"
+		},
+		{
+			"type": "battery",
+			"capacity": 50000
+		},
+		{
+			"type": "solar",
+			"power": 30000,
+			"constant": true
 		}
 	]
 }

@@ -214,6 +214,7 @@ public static class ColonyEconomy
     public static void Step(Vessel v, double dt, IReadOnlyDictionary<string, double>? ground)
     {
         var drills = v.Parts.Select(p => p.Module<DrillModule>()).OfType<DrillModule>().ToList();
+        var powered = Electric.Powered(v);
         var converters = v.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>().ToList();
         if (drills.Count == 0 && converters.Count == 0)
             return;
@@ -234,6 +235,11 @@ public static class ColonyEconomy
                     d.State = "pas au sol";
                     continue;
                 }
+                if (!powered)
+                {
+                    d.State = "pas de courant";
+                    continue;
+                }
                 var stored = 0.0;
                 foreach (var (resource, concentration) in ground)
                 {
@@ -252,6 +258,11 @@ public static class ColonyEconomy
                 c.Load = 0.0;
                 if (!c.On)
                     continue;
+                if (!powered)
+                {
+                    c.State = "pas de courant";
+                    continue;
+                }
                 var f = 1.0;
                 foreach (var (resource, rate) in c.Inputs)
                     f = Math.Min(f, Available(v, resource) / (rate * h));
@@ -301,4 +312,98 @@ public sealed class AntennaModule : PartModule
     public override string Status() => Relay ? "relais" : "directe";
 
     public override PartModule Clone() => (AntennaModule)MemberwiseClone();
+}
+
+/// <summary>Batterie (Wh).</summary>
+public sealed class BatteryModule : PartModule
+{
+    public override string Type => "battery";
+
+    public double Capacity = 1000.0;
+    public double Stored = 1000.0;
+
+    public override string Status() => $"{Stored:0} / {Capacity:0} Wh";
+
+    public override PartModule Clone() => (BatteryModule)MemberwiseClone();
+}
+
+/// <summary>Panneau solaire : puissance (W) face au Soleil, à 1 UA ; les deux faces captent (normale ±Z de la pièce).</summary>
+public sealed class SolarModule : PartModule
+{
+    public override string Type => "solar";
+
+    public double Power = 1000.0;
+    public double Output;
+
+    /// <summary>Source constante (réacteur à fission) : ni orientation ni ombre.</summary>
+    public bool Constant;
+
+    public override string Status() => $"{Output:0} W";
+
+    public override PartModule Clone() => (SolarModule)MemberwiseClone();
+}
+
+/// <summary>
+/// Électricité d'un vaisseau : production des panneaux (selon leur orientation, la
+/// distance au Soleil et l'ombre des corps), consommation des modules de commande
+/// sans équipage, des antennes, foreuses et usines ; batteries tampon. À sec, les
+/// machines s'arrêtent, les antennes se taisent et une sonde ne répond plus.
+/// </summary>
+public static class Electric
+{
+    public const double ProbeDraw = 30.0, AntennaDraw = 15.0, DrillDraw = 5_000.0, ConverterDraw = 8_000.0;
+
+    public static double Capacity(Vessel v) => v.Parts.Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>().Sum(b => b.Capacity);
+
+    public static double Stored(Vessel v) => v.Parts.Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>().Sum(b => b.Stored);
+
+    /// <summary>Le vaisseau a du courant (ou n'en a pas besoin : aucune batterie ni consommateur).</summary>
+    public static bool Powered(Vessel v) => Capacity(v) <= 0.0 || Stored(v) > 0.01;
+
+    public static double Demand(Vessel v)
+    {
+        var w = 0.0;
+        if (!v.IsCrewed && v.Parts.Any(p => p.Module<CommandModule>() is not null))
+            w += ProbeDraw;
+        foreach (var p in v.Parts)
+        {
+            if (p.Module<AntennaModule>() is { } a)
+                w += AntennaDraw * (a.Power >= 1e10 ? 6.0 : a.Relay ? 3.0 : 1.0);
+            if (p.Module<DrillModule>() is { On: true })
+                w += DrillDraw;
+            if (p.Module<ConverterModule>() is { On: true, Load: > 0.0 })
+                w += ConverterDraw;
+        }
+        return w;
+    }
+
+    /// <summary>
+    /// Avance de <paramref name="dt"/> s : <paramref name="toSun"/> direction du Soleil
+    /// (repère inertiel), <paramref name="sunDistance"/> en m, <paramref name="lit"/> hors de l'ombre.
+    /// Renvoie la production (W).
+    /// </summary>
+    public static double Step(Vessel v, double dt, DVec3 toSun, double sunDistance, bool lit)
+    {
+        const double au = 1.495978707e11;
+        var flux = lit ? Math.Min(au * au / Math.Max(sunDistance * sunDistance, 1.0), 10.0) : 0.0;
+        var produced = 0.0;
+        foreach (var p in v.Parts)
+        {
+            if (p.Module<SolarModule>() is not { } s)
+                continue;
+            var n = (v.Attitude * p.Rotation).Rotate(DVec3.UnitZ);
+            s.Output = s.Constant ? s.Power : s.Power * flux * Math.Abs(n.Dot(toSun));
+            produced += s.Output;
+        }
+        var net = (produced - Demand(v)) * dt / 3600.0; // Wh
+        foreach (var b in v.Parts.Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>())
+        {
+            var room = net > 0.0 ? Math.Min(net, b.Capacity - b.Stored) : Math.Max(net, -b.Stored);
+            b.Stored += room;
+            net -= room;
+            if (Math.Abs(net) < 1e-9)
+                break;
+        }
+        return produced;
+    }
 }

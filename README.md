@@ -267,6 +267,16 @@ payé en matériaux (sa masse à vide) et en ergols. Un **spectromètre** en orb
 cartographie les gisements du corps (carte dans la fenêtre Colonie). Plan
 d'exemple : « Base Séléné ».
 
+## Électricité
+
+Batteries (Wh) et sources : panneaux solaires (2 kW face au Soleil à 1 UA, selon
+leur orientation et la distance au Soleil, rien dans l'ombre d'une planète),
+réacteur Kilopower (10 kW constants), piles du module de service Apollo, réacteur
+intégré au module de fondation des colonies. Consomment : les sondes sans équipage,
+les antennes (davantage pour les relais et les paraboles), les foreuses et les
+usines. À sec, les machines s'arrêtent, les antennes se taisent et une sonde ne
+répond plus. Le HUD donne la charge et le bilan en watts.
+
 ## Réseau de communication
 
 Comme CommNet de KSP : deux antennes de puissances P₁ et P₂ se joignent jusqu'à

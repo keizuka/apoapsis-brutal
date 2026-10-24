@@ -1,0 +1,25 @@
+{
+	"id": "batterie_b4",
+	"name": "Batterie B-4",
+	"category": "Énergie",
+	"description": "Grosse batterie : 40 kWh pour les colonies et les relais.",
+	"mass": 300,
+	"shape": "box",
+	"size": [
+		1.0,
+		0.8,
+		0.4
+	],
+	"radial": true,
+	"color": [
+		0.25,
+		0.28,
+		0.32
+	],
+	"modules": [
+		{
+			"type": "battery",
+			"capacity": 40000
+		}
+	]
+}

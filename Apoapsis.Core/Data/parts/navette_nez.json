@@ -69,6 +69,10 @@
 			],
 			"top_window": 0.45,
 			"style": "navette"
+		},
+		{
+			"type": "battery",
+			"capacity": 3000
 		}
 	],
 	"model": {

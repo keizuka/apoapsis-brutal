@@ -54,6 +54,10 @@
 			"type": "parachute",
 			"area": 1500,
 			"drogue_area": 40
+		},
+		{
+			"type": "battery",
+			"capacity": 3000
 		}
 	]
 }

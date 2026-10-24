@@ -61,6 +61,10 @@
 				]
 			],
 			"top_window": 0.35
+		},
+		{
+			"type": "battery",
+			"capacity": 3000
 		}
 	]
 }

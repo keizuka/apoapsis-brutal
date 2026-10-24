@@ -47,6 +47,15 @@
 			"thrust": 0.45,
 			"isp": 290,
 			"propellant": 600
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "solar",
+			"power": 2000,
+			"constant": true
 		}
 	],
 	"nozzles": [

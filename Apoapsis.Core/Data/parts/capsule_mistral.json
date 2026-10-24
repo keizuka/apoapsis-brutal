@@ -20,6 +20,10 @@
 		{
 			"type": "cockpit",
 			"seats": 3
+		},
+		{
+			"type": "battery",
+			"capacity": 3000
 		}
 	],
 	"category": "Commande",

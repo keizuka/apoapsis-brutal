@@ -329,6 +329,14 @@ public sealed class PartCatalog
                 };
             case "antenna":
                 return new AntennaModule { Power = Num(m, "power", 2e6), Relay = Bool(m, "relay", false) };
+            case "battery":
+            {
+                var b = new BatteryModule { Capacity = Num(m, "capacity", 1000.0) };
+                b.Stored = b.Capacity;
+                return b;
+            }
+            case "solar":
+                return new SolarModule { Power = Num(m, "power", 1000.0), Constant = Bool(m, "constant", false) };
             case "colony_core":
                 return new ColonyCoreModule();
             case "shipyard":

@@ -1,0 +1,23 @@
+{
+	"id": "reacteur_kp10",
+	"name": "Réacteur Kilopower KP-10",
+	"category": "Énergie",
+	"description": "Petit réacteur à fission : 10 kW jour et nuit, sans Soleil.",
+	"mass": 1500,
+	"height": 2.5,
+	"radius": 0.6,
+	"radius_top": 0.4,
+	"color": [
+		0.6,
+		0.6,
+		0.62
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "solar",
+			"power": 10000,
+			"constant": true
+		}
+	]
+}

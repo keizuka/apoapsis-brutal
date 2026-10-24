@@ -1,8 +1,8 @@
 {
 	"id": "solar_panel",
 	"name": "Panneau solaire",
-	"category": "Structure",
-	"description": "Ailes photovoltaïques (décoratives pour l'instant).",
+	"category": "Énergie",
+	"description": "Ailes photovoltaïques : 2 kW face au Soleil (à 1 UA), rien à l'ombre d'une planète.",
 	"mass": 300,
 	"shape": "box",
 	"size": [
@@ -17,5 +17,11 @@
 		0.42
 	],
 	"metallic": 0.5,
-	"roughness": 0.3
+	"roughness": 0.3,
+	"modules": [
+		{
+			"type": "solar",
+			"power": 2000
+		}
+	]
 }

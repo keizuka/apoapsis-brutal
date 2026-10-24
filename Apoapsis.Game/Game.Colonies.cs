@@ -23,12 +23,31 @@ public sealed partial class Game
     public CommNetwork Network { get; } = new();
 
     /// <summary>Le vaisseau actif obéit : équipage à bord, ou liaison avec le sol.</summary>
-    public bool CanControl => !IsPassenger && (Vessel.IsCrewed || Network.ConnectionOf(Vessel).Connected);
+    public bool CanControl => !IsPassenger && (Vessel.IsCrewed || (Network.ConnectionOf(Vessel).Connected && Electric.Powered(Vessel)));
+
+    /// <summary>Électricité de tous nos vaisseaux : Soleil (distance, ombre des corps), panneaux, batteries.</summary>
+    private void UpdatePower(double delta)
+    {
+        if (delta <= 0.0 || System.GetBody("sun") is not { } sun)
+            return;
+        var sunAbs = System.AbsolutePosition(sun, System.Ut);
+        foreach (var v in new[] { Vessel }.Concat(Others))
+        {
+            if (v.IsDebris)
+                continue;
+            var abs = System.AbsolutePosition(v.RefBody, System.Ut) + v.Position;
+            var toSun = sunAbs - abs;
+            var distance = toSun.Length();
+            var lit = CommNetwork.LineOfSight(System, System.Ut, abs, sunAbs - toSun / distance * (sun.Radius * 1.01));
+            Electric.Step(v, delta, toSun / distance, distance, lit);
+        }
+    }
 
     private void UpdateColonies(double delta)
     {
         if (delta <= 0.0)
             return;
+        UpdatePower(delta);
         foreach (var v in new[] { Vessel }.Concat(Others))
         {
             if (v.IsDebris || !v.Parts.Any(p => p.Module<DrillModule>() is not null || p.Module<ConverterModule>() is not null))

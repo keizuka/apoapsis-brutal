@@ -35,6 +35,9 @@ public static class VesselSnapshot
                     case ConverterModule cv:
                         modules["converter"] = cv.On;
                         break;
+                    case BatteryModule bt:
+                        modules["battery"] = bt.Stored;
+                        break;
                     case ColonyCoreModule cc:
                         modules["colony"] = new JsonObject { ["founded"] = cc.Founded, ["name"] = cc.ColonyName, ["ut"] = cc.FoundedUt };
                         break;
@@ -184,6 +187,9 @@ public static class VesselSnapshot
                         break;
                     case ConverterModule cv:
                         cv.On = (bool?)modules?["converter"] ?? true;
+                        break;
+                    case BatteryModule bt:
+                        bt.Stored = (double?)modules?["battery"] ?? bt.Stored;
                         break;
                     case ColonyCoreModule cc:
                         if (modules?["colony"] is JsonObject colony)

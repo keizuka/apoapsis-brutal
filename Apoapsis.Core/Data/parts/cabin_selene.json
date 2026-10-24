@@ -23,6 +23,10 @@
 		{
 			"type": "cockpit",
 			"seats": 2
+		},
+		{
+			"type": "battery",
+			"capacity": 3000
 		}
 	]
 }

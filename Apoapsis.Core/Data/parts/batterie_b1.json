@@ -1,0 +1,25 @@
+{
+	"id": "batterie_b1",
+	"name": "Batterie B-1",
+	"category": "Énergie",
+	"description": "Batterie lithium : 5 kWh.",
+	"mass": 50,
+	"shape": "box",
+	"size": [
+		0.5,
+		0.4,
+		0.2
+	],
+	"radial": true,
+	"color": [
+		0.25,
+		0.28,
+		0.32
+	],
+	"modules": [
+		{
+			"type": "battery",
+			"capacity": 5000
+		}
+	]
+}
