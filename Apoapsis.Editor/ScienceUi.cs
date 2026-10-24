@@ -24,7 +24,7 @@ public static class ScienceUi
         var situation = game.Situation;
         ImGui.Text($"{v.RefBody.Name}, {Science.SituationLabel(situation)}    total {game.Missions.Science:0.#} pts");
         ImGui.Separator();
-        var instruments = v.Parts.Select(p => p.Module<ScienceModule>()).OfType<ScienceModule>().ToList();
+        var instruments = v.Parts.SelectMany(p => p.Modules.OfType<ScienceModule>()).ToList();
         if (instruments.Count == 0)
             ImGui.TextDisabled("Aucun instrument à bord (catégorie Science du VAB)."u8);
         foreach (var (inst, i) in instruments.Select((x, i) => (x, i)))

@@ -97,6 +97,39 @@ public sealed class PartModel
 
     // ------------------------------------------------------------------ par type
 
+    /// <summary>
+    /// Rover lunaire (LRV) : plateau en aluminium, garde-boue, deux sièges, console de
+    /// commande, antenne grand gain « parapluie » et caméra de télévision. Repère : Y vers
+    /// l'avant, Z vers le haut.
+    /// </summary>
+    private void Rover(Part p)
+    {
+        var alu = Color(0.72, 0.72, 0.74, Finish.Metal);
+        var dark = Color(0.18, 0.18, 0.2, Finish.Matte);
+        var seat = Color(0.35, 0.42, 0.5, Finish.Matte);
+        var tan = Color(0.78, 0.66, 0.42, Finish.Matte);
+        var white = Color(0.92, 0.92, 0.9, Finish.Paint);
+        var axes = (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ);
+        Box(DVec3.Zero, axes, new DVec3(1.3, 3.1, 0.12), alu);                       // plateau
+        Box(new DVec3(0, 0, -0.1), axes, new DVec3(0.5, 2.9, 0.1), dark);            // longerons
+        foreach (var x in new[] { -1.0, 1.0 })
+            foreach (var y in new[] { -1.15, 1.15 })
+                Box(new DVec3(x, y, 0.28), axes, new DVec3(0.34, 0.95, 0.04), tan);  // garde-boue
+        foreach (var x in new[] { -0.36, 0.36 })
+        {
+            Box(new DVec3(x, -0.25, 0.22), axes, new DVec3(0.5, 0.48, 0.08), seat);  // assise
+            Box(new DVec3(x, -0.5, 0.48), axes, new DVec3(0.5, 0.06, 0.5), seat);    // dossier
+        }
+        Box(new DVec3(0, 0.35, 0.45), axes, new DVec3(0.08, 0.08, 0.75), alu);       // pied de console
+        Box(new DVec3(0, 0.42, 0.85), axes, new DVec3(0.46, 0.08, 0.3), dark);       // console
+        Box(new DVec3(0.38, 1.0, 0.75), axes, new DVec3(0.04, 0.04, 1.4), alu);      // mât d'antenne
+        Lathe([(0.0, 0.16), (0.2, 0.12), (0.48, 0.0)], white, segs: 24, offset: new DVec3(0.38, 1.0, 1.45),
+            rotation: DQuat.FromTo(DVec3.UnitY, new DVec3(0.0, 0.5, 1.0).Normalized()));          // antenne parapluie
+        Box(new DVec3(-0.38, 1.05, 0.95), axes, new DVec3(0.04, 0.04, 0.9), alu);    // mât caméra
+        Box(new DVec3(-0.38, 1.12, 1.42), axes, new DVec3(0.16, 0.3, 0.16), white);  // caméra TV
+        Box(new DVec3(0, -1.35, 0.25), axes, new DVec3(1.1, 0.35, 0.3), white);      // coffre arrière
+    }
+
     /// <summary>Toile de drapeau (plan XY, deux faces) : 13 bandes rouges et blanches, canton bleu.</summary>
     private void FlagCloth(Part p)
     {
@@ -152,6 +185,13 @@ public sealed class PartModel
             "orbiter" => Mat.Orbiter,
             _ => metal ? Mat.Brushed : Mat.Panels,
         };
+
+        if (p.Pattern == "lrv")
+        {
+            m.Material = Mat.Brushed;
+            m.Rover(p);
+            return m;
+        }
 
         if (p.Pattern == "drapeau")
         {

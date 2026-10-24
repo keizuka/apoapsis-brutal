@@ -128,3 +128,41 @@ public class EvaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.DoesNotContain(game.Others, o => o == astronaut);
     }
 }
+
+public class RoverTests(Xunit.Abstractions.ITestOutputHelper output)
+{
+    [Fact]
+    public void Lunar_Rover_Deploys_From_The_Lm_And_Drives()
+    {
+        var game = new Apoapsis.Game.Game();
+        game.LaunchBody = game.System.GetBody("moon");
+        game.LaunchHeight = 0.0;
+        Assert.True(game.Launch("apollo_lm_lrv"));
+        var lm = game.Vessel;
+        for (var t = 0.0; t < 15.0 && !lm.Landed; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.True(game.CanDeployRover);
+        var rover = game.DeployRover()!;
+        Assert.False(game.CanDeployRover);
+        Assert.Equal(0, rover.Parts.Sum(p => p.Crew));
+
+        while (game.Vessel != rover)
+            game.SwitchVessel(1);
+        for (var t = 0.0; t < 4.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.False(rover.Crashed);
+        var start = rover.Position - lm.Position;
+        for (var t = 0.0; t < 10.0; t += 1.0 / 50.0)
+        {
+            rover.DriveInput = 1.0;
+            rover.Brakes = false;
+            game.Update(1.0 / 50.0);
+        }
+        var moved = (rover.Position - lm.Position - start).Length();
+        var speed = (rover.Velocity - Vessel.SurfaceVelocity(rover.RefBody, rover.Position)).Length();
+        output.WriteLine($"roulé {moved:0.0} m, {speed:0.0} m/s, roues au sol {rover.GroundedWheels}");
+        Assert.False(rover.Crashed);
+        Assert.True(moved > 8.0, $"seulement {moved:0.0} m");
+        Assert.True(speed < 6.0);
+    }
+}

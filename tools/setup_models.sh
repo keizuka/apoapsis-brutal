@@ -50,6 +50,7 @@ fetch "Crawler/Crawler.glb" crawler.glb
 fetch "Saturn V/Saturn V.glb" saturn_v.glb
 fetch "Apollo Lunar Module/Apollo Lunar Module.glb" apollo_lm.glb
 fetch "Hubble Space Telescope (A)/Hubble Space Telescope (A).glb" hubble.glb
+fetch "Mars 2020 Perseverance Rover/Mars 2020 Perseverance Rover.glb" perseverance.glb
 
 # Astronaute (sortie extravéhiculaire).
 fetch "Astronaut/Astronaut.glb" astronaut.glb

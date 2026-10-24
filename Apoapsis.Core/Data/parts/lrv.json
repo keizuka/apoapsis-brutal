@@ -1,0 +1,42 @@
+{
+	"id": "lrv",
+	"name": "Rover lunaire LRV",
+	"category": "Roues",
+	"description": "Le Lunar Roving Vehicle d'Apollo 15 à 17 : 210 kg, deux places, 4 moteurs électriques (13 km/h), batteries de 8,7 kWh, antenne grand gain pour le télépilotage depuis la Terre. Part vide : un astronaute y monte (H).",
+	"mass": 210,
+	"shape": "box",
+	"size": [
+		1.3,
+		3.1,
+		0.4
+	],
+	"pattern": "lrv",
+	"color": [
+		0.72,
+		0.72,
+		0.74
+	],
+	"metallic": 0.7,
+	"crash_tolerance": 8,
+	"crew_capacity": 2,
+	"crew_start": 0,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 2
+		},
+		{
+			"type": "battery",
+			"capacity": 8700
+		},
+		{
+			"type": "antenna",
+			"power": 100000000.0,
+			"relay": false
+		},
+		{
+			"type": "science",
+			"instrument": "camera"
+		}
+	]
+}

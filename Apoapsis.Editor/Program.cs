@@ -90,6 +90,7 @@ public static class Program
         var capturePath = Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE");
         var evaDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") is "1" or "drapeau";
         var flagDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") == "drapeau";
+        var roverDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") == "lrv";
         var captureDelay = double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE_DELAY"),
             System.Globalization.CultureInfo.InvariantCulture, out var delay) ? delay : 15.0;
         var started = Stopwatch.GetTimestamp();
@@ -129,6 +130,12 @@ public static class Program
                 evaDebug = false;
             if (flagDebug && game.IsEva && game.PlantFlag())
                 flagDebug = false;
+            if (roverDebug && game.CanDeployRover && game.DeployRover() is { } deployed)
+            {
+                roverDebug = false;
+                while (game.Vessel != deployed)
+                    game.SwitchVessel(1);
+            }
             var tUpdate = Stopwatch.GetTimestamp();
             game.Update(dt);
             _updateMs = (Stopwatch.GetTimestamp() - tUpdate) * 1000.0 / Stopwatch.Frequency;
@@ -488,6 +495,10 @@ public static class Program
         // H : sortie extravéhiculaire, ou retour à bord pour un astronaute.
         if (Edge(window, Glfw.Constants.GLFW_KEY_H) && !(game.IsEva ? game.Board() : game.StartEva()))
             game.Log(game.IsEva ? "Aucun vaisseau habité à portée" : "Personne à bord pour sortir");
+
+        // J : déploie le LRV replié d'un LM posé.
+        if (game.CanDeployRover && Edge(window, Glfw.Constants.GLFW_KEY_J))
+            game.DeployRover();
 
         // Astronaute au sol : P plante un drapeau, K prélève un échantillon.
         if (game.IsEva && Edge(window, Glfw.Constants.GLFW_KEY_P) && !game.PlantFlag())

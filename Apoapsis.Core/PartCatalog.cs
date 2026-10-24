@@ -94,7 +94,7 @@ public sealed class PartCatalog
                 TipChord = Num(r, "tip_chord", -1.0),
                 Sweep = Num(r, "sweep", 0.0),
                 CrewCapacity = (int)Num(r, "crew_capacity", 0.0),
-                Crew = (int)Num(r, "crew_capacity", 0.0),
+                Crew = (int)Num(r, "crew_start", Num(r, "crew_capacity", 0.0)),
             };
             if (r.TryGetProperty("model", out var model) && model.ValueKind == JsonValueKind.Object)
             {

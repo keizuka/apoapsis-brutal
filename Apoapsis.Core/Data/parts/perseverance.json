@@ -1,0 +1,65 @@
+{
+	"id": "perseverance",
+	"name": "Rover Perseverance",
+	"category": "Roues",
+	"description": "Le rover Mars 2020 (1 025 kg) : générateur au plutonium (110 W), caméras du mât, station météo MEDA. Piloté depuis la Terre par le réseau. Modèle NASA.",
+	"mass": 1025,
+	"shape": "box",
+	"size": [
+		2.7,
+		3.1,
+		1.0
+	],
+	"color": [
+		0.85,
+		0.85,
+		0.82
+	],
+	"crash_tolerance": 6,
+	"model": {
+		"file": "perseverance.glb",
+		"scale": 1.0,
+		"axes": [
+			"-X",
+			"Z",
+			"Y"
+		],
+		"offset": [
+			0,
+			0.18,
+			-0.92
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 3
+		},
+		{
+			"type": "battery",
+			"capacity": 2000
+		},
+		{
+			"type": "solar",
+			"power": 110,
+			"constant": true
+		},
+		{
+			"type": "antenna",
+			"power": 2000000000.0,
+			"relay": false
+		},
+		{
+			"type": "science",
+			"instrument": "camera"
+		},
+		{
+			"type": "science",
+			"instrument": "thermometre"
+		},
+		{
+			"type": "science",
+			"instrument": "barometre"
+		}
+	]
+}

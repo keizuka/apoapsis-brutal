@@ -1,0 +1,128 @@
+{
+	"id": "perseverance",
+	"name": "Perseverance",
+	"version": 2,
+	"description": "Rover Mars 2020 de la NASA, à poser sur Mars.",
+	"editor": "hangar",
+	"parts": [
+		{
+			"part": "perseverance",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "perseverance_roue",
+			"pos": [
+				1.15,
+				1.05,
+				-0.51
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "perseverance_roue",
+			"pos": [
+				1.15,
+				0.0,
+				-0.51
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "perseverance_roue",
+			"pos": [
+				1.15,
+				-1.05,
+				-0.51
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "perseverance_roue",
+			"pos": [
+				-1.15,
+				1.05,
+				-0.51
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "perseverance_roue",
+			"pos": [
+				-1.15,
+				0.0,
+				-0.51
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "perseverance_roue",
+			"pos": [
+				-1.15,
+				-1.05,
+				-0.51
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

@@ -219,4 +219,44 @@ public sealed partial class Game
                 Log($"{v.Name} : réserves de vie épuisées !");
         }
     }
+
+    /// <summary>Le vaisseau actif, posé, porte un LRV replié.</summary>
+    public bool CanDeployRover => Vessel.Landed && Vessel.Parts.Any(p => p.Id == "lrv_replie");
+
+    /// <summary>Déploie le LRV replié à côté du vaisseau posé (roues au sol, avant vers l'extérieur).</summary>
+    public Vessel? DeployRover()
+    {
+        if (!CanDeployRover || GroundFor(Vessel.RefBody) is not { } ground)
+            return null;
+        var entry = Craft.Catalog().FirstOrDefault(c => c.Id == "lrv");
+        if (entry.Craft is null || Vessel.FromCraft(entry.Craft, Catalog) is not { } rover)
+            return null;
+        var ship = Vessel;
+        var stowed = ship.Parts.First(p => p.Id == "lrv_replie");
+        var up = ship.Position.Normalized();
+        var where = ship.Position + ship.Attitude.Rotate(stowed.Position - ship.CenterOfMassLocal);
+        var outward = where - ship.Position;
+        outward -= up * outward.Dot(up);
+        outward = outward.LengthSquared() > 1e-6 ? outward.Normalized() : up.AnyPerpendicular().Normalized();
+        var spot = where + outward * 3.0;
+        spot -= up * ground.HeightAbove(spot, System.Ut);
+
+        // Le pli quitte l'étage de descente.
+        stowed.Parent?.Children.Remove(stowed);
+        ship.Parts.Remove(stowed);
+        ship.Rebuild();
+
+        rover.Name = "LRV";
+        rover.RefBody = ship.RefBody;
+        rover.Ground = ship.Ground;
+        rover.Ut = ship.Ut;
+        rover.CurrentStage = -1;
+        rover.Attitude = DQuat.FromBasis(outward.Cross(up), outward, up); // X droite, Y avant, Z haut
+        rover.Position = spot + up * 0.9;
+        rover.Velocity = Vessel.SurfaceVelocity(ship.RefBody, rover.Position);
+        rover.GearDown = true;
+        Others.Add(rover);
+        Log("LRV déployé : un astronaute peut y monter (H), ou le piloter depuis la Terre");
+        return rover;
+    }
 }

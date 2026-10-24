@@ -73,7 +73,7 @@ public static class VesselMesh
                 AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? Models.ModelLibrary.ForPart(part) ?? model, center, q, Glow(part), part.Rotation);
 
             // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
-            if (part.Module<WheelModule>() is { Extension: > 0.02 } wheel)
+            if (!part.Hidden && part.Module<WheelModule>() is { Extension: > 0.02 } wheel)
             {
                 var dir = q.Rotate(DVec3.UnitX);
                 var length = Math.Max((wheel.Grounded ? wheel.Reach - wheel.Compression - wheel.WheelRadius : wheel.Strut) * wheel.Extension, 0.05);

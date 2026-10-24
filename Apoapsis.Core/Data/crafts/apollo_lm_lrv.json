@@ -1,0 +1,161 @@
+{
+	"id": "apollo_lm_lrv",
+	"name": "LM Apollo J (avec LRV)",
+	"version": 2,
+	"description": "Module lunaire des missions J (Apollo 15 à 17) : le rover replié sur l'étage de descente, à déployer une fois posé (J).",
+	"parts": [
+		{
+			"part": "docking_port",
+			"pos": [
+				0,
+				-0.2,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "apollo_lm_remontee",
+			"pos": [
+				0,
+				-2.0,
+				0
+			],
+			"parent": 0,
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "apollo_lm_separation",
+			"pos": [
+				0,
+				-3.76,
+				0
+			],
+			"parent": 1,
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "apollo_lm_descente",
+			"pos": [
+				0,
+				-4.78,
+				0
+			],
+			"parent": 2,
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "apollo_lm_pied",
+			"pos": [
+				3.9,
+				-6.16,
+				0
+			],
+			"parent": 3,
+			"sym": 4,
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"stage": -1
+		},
+		{
+			"part": "apollo_lm_pied",
+			"pos": [
+				-3.9,
+				-6.16,
+				0
+			],
+			"parent": 3,
+			"sym": 4,
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"stage": -1
+		},
+		{
+			"part": "apollo_lm_pied",
+			"pos": [
+				0,
+				-6.16,
+				3.9
+			],
+			"parent": 3,
+			"sym": 4,
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"stage": -1
+		},
+		{
+			"part": "apollo_lm_pied",
+			"pos": [
+				0,
+				-6.16,
+				-3.9
+			],
+			"parent": 3,
+			"sym": 4,
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"stage": -1
+		},
+		{
+			"part": "lrv_replie",
+			"pos": [
+				2.3,
+				-4.7,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 3,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

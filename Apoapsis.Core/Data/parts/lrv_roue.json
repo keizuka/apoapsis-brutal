@@ -1,0 +1,31 @@
+{
+	"id": "lrv_roue",
+	"name": "Roue de LRV",
+	"category": "Roues",
+	"description": "Roue en treillis d'acier zingué et moteur de 0,25 ch.",
+	"mass": 10,
+	"shape": "box",
+	"size": [
+		0.2,
+		0.3,
+		0.2
+	],
+	"radial": true,
+	"color": [
+		0.6,
+		0.6,
+		0.62
+	],
+	"crash_tolerance": 10,
+	"modules": [
+		{
+			"type": "wheel",
+			"radius": 0.41,
+			"strut": 0.3,
+			"steer": 25,
+			"brake": true,
+			"motor": 0.25,
+			"max_speed": 4
+		}
+	]
+}

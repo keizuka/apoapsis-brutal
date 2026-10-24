@@ -1,0 +1,20 @@
+{
+	"id": "lrv_replie",
+	"name": "LRV replié",
+	"category": "Apollo LM",
+	"description": "Le rover plié contre l'étage de descente (quadrant 1) ; une fois le LM posé, J le déploie à côté.",
+	"mass": 210,
+	"shape": "box",
+	"size": [
+		1.0,
+		1.6,
+		0.5
+	],
+	"radial": true,
+	"color": [
+		0.85,
+		0.7,
+		0.3
+	],
+	"crash_tolerance": 20
+}

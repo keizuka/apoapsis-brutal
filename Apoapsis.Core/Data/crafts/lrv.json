@@ -1,0 +1,94 @@
+{
+	"id": "lrv",
+	"name": "LRV",
+	"version": 2,
+	"description": "Rover lunaire d'Apollo.",
+	"editor": "hangar",
+	"parts": [
+		{
+			"part": "lrv",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "lrv_roue",
+			"pos": [
+				1.0,
+				1.15,
+				0.1
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 4
+		},
+		{
+			"part": "lrv_roue",
+			"pos": [
+				-1.0,
+				1.15,
+				0.1
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 4
+		},
+		{
+			"part": "lrv_roue",
+			"pos": [
+				1.0,
+				-1.15,
+				0.1
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 4
+		},
+		{
+			"part": "lrv_roue",
+			"pos": [
+				-1.0,
+				-1.15,
+				0.1
+			],
+			"rot": [
+				0,
+				0.70711,
+				0,
+				0.70711
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 4
+		}
+	]
+}

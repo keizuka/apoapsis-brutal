@@ -1,0 +1,32 @@
+{
+	"id": "perseverance_roue",
+	"name": "Roue de Perseverance",
+	"category": "Roues",
+	"description": "Roue en aluminium à crampons (dessinée par le modèle du rover).",
+	"mass": 10,
+	"shape": "box",
+	"size": [
+		0.2,
+		0.2,
+		0.2
+	],
+	"radial": true,
+	"hidden": true,
+	"color": [
+		0.6,
+		0.6,
+		0.6
+	],
+	"crash_tolerance": 10,
+	"modules": [
+		{
+			"type": "wheel",
+			"radius": 0.26,
+			"strut": 0.15,
+			"steer": 30,
+			"brake": true,
+			"motor": 0.4,
+			"max_speed": 0.6
+		}
+	]
+}

@@ -568,8 +568,19 @@ public sealed partial class Game
                 var below = BodyFrame.At(earth, System.Ut).ToBody(up);
                 level = ground.Field.FlattenPad(below, PadRadius);
             }
-            vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
-            vessel.Position = up * (earth.Radius + level + 0.3 + vessel.CenterOfMassLocal.Y);
+            if (craft.Editor == "hangar")
+            {
+                // Rover ou avion : à plat sur ses roues (Z vers le haut), lâché de 1,5 m.
+                var forward = up.AnyPerpendicular().Normalized();
+                vessel.Attitude = DQuat.FromBasis(forward.Cross(up), forward, up);
+                vessel.Position = up * (earth.Radius + level + 1.5);
+                vessel.GearDown = true;
+            }
+            else
+            {
+                vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
+                vessel.Position = up * (earth.Radius + level + 0.3 + vessel.CenterOfMassLocal.Y);
+            }
             vessel.Velocity = Vessel.SurfaceVelocity(earth, vessel.Position);
         }
 

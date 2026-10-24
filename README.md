@@ -407,6 +407,14 @@ veut de l'air, le magnétomètre l'espace ; la Lune vaut ×4, Mars ×8. Les donn
 récupération du vaisseau ; en carrière, chaque point rapporte 2 000 crédits. Contrats
 « Premières données » et « Science lunaire ».
 
+**Rovers** : le **LRV** d'Apollo (modèle procédural : plateau, sièges, console,
+antenne parapluie, caméra ; 4 roues motrices à 4 m/s, 8,7 kWh) voyage replié sur
+l'étage de descente du `apollo_lm_lrv` ; LM posé, `J` le déploie à côté. Il part vide :
+un astronaute y monte (`H`), ou on le pilote depuis la Terre quand l'antenne a la
+liaison (flèches, RCS coupé). **Perseverance** (modèle NASA, 6 roues, générateur de
+110 W, caméras et station météo pour la science) se pose sur Mars. Un engin du hangar
+démarrant au sol est posé à plat sur ses roues.
+
 **Support de vie** : chaque poste habité emporte de l'oxygène, de l'eau, des vivres et
 des cartouches de CO2 (14 jours par place, 120 à 180 pour les habitats et l'ISS) ; chaque
 astronaute consomme par jour 0,84 kg d'O2, 3 kg d'eau, 1,5 kg de vivres et rejette 1 kg de
