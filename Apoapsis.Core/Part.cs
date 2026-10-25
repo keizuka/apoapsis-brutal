@@ -448,6 +448,16 @@ public sealed class DecouplerModule : PartModule
 /// Bouclier thermique ablatif : au-delà de <see cref="AblateTemp"/>, il absorbe le
 /// flux reçu en consommant son ablateur (port de heatshield_module.gd).
 /// </summary>
+/// <summary>Prise d'air (surface de captation, m²) ; sert au dessin et aux réglages.</summary>
+public sealed class IntakeModule : PartModule
+{
+    public override string Type => "intake";
+
+    public double Area = 0.3;
+
+    public override PartModule Clone() => (IntakeModule)MemberwiseClone();
+}
+
 /// <summary>Scaphandre : réserve d'oxygène (s de temps simulé).</summary>
 public sealed class SuitModule : PartModule
 {

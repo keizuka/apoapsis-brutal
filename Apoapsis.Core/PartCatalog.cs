@@ -345,6 +345,8 @@ public sealed class PartCatalog
                 };
             case "antenna":
                 return new AntennaModule { Power = Num(m, "power", 2e6), Relay = Bool(m, "relay", false) };
+            case "intake":
+                return new IntakeModule { Area = Num(m, "area", 0.3) };
             case "science":
                 return new ScienceModule { Instrument = Str(m, "instrument", "thermometre") };
             case "recycler":

@@ -520,20 +520,43 @@ public sealed class PartModel
         Material = keep;
     }
 
-    /// <summary>Entrée d'air latérale (pièce radiale, +X vers l'extérieur, avant = +Y) : carénage, bouche sombre, lèvre.</summary>
+    /// <summary>
+    /// Entrée d'air latérale (pièce radiale, +X vers l'extérieur, avant = +Y) : carénage
+    /// effilé vers l'arrière, bouche rectangulaire à lèvres métalliques, conduit sombre en
+    /// profondeur avec sa rampe inclinée, séparateur de couche limite sur entretoises.
+    /// </summary>
     private void RadialIntake(Part p, uint body)
     {
         var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
-        // Carénage effilé vers l'arrière.
-        Box(new DVec3(0.0, -sy * 0.1, 0.0), Axes, new DVec3(sx, sy * 0.8, sz), body);
-        Box(new DVec3(-sx * 0.15, -sy * 0.45, 0.0), Axes, new DVec3(sx * 0.7, sy * 0.15, sz * 0.8), body);
-        // Lèvre métallique et bouche sombre à l'avant, séparateur de couche limite côté fuselage.
+        var y0 = sy * 0.3;                         // plan de la bouche
+        var t = Math.Min(sx, sz) * 0.09;           // épaisseur des lèvres
+        // Carénage : corps puis queue effilée.
+        Box(new DVec3(0.0, y0 - sy * 0.35, 0.0), Axes, new DVec3(sx, sy * 0.7, sz), body);
+        Box(new DVec3(-sx * 0.12, -sy * 0.42, 0.0), Axes, new DVec3(sx * 0.76, sy * 0.16, sz * 0.8), body);
         var keep = Material;
         Material = Mat.Brushed;
-        Box(new DVec3(0.0, sy * 0.32, 0.0), Axes, new DVec3(sx * 1.04, sy * 0.06, sz * 1.04), Color(0.62, 0.63, 0.66, Finish.Metal));
-        Box(new DVec3(-sx * 0.55, sy * 0.25, 0.0), Axes, new DVec3(sx * 0.08, sy * 0.3, sz * 0.9), Color(0.5, 0.5, 0.53, Finish.Metal));
+        var lip = Color(0.66, 0.67, 0.7, Finish.Metal);
+        Box(new DVec3(0.0, y0, sz * 0.5 - t * 0.5), Axes, new DVec3(sx + 0.01, 0.05, t), lip);
+        Box(new DVec3(0.0, y0, -sz * 0.5 + t * 0.5), Axes, new DVec3(sx + 0.01, 0.05, t), lip);
+        Box(new DVec3(sx * 0.5 - t * 0.5, y0, 0.0), Axes, new DVec3(t, 0.05, sz), lip);
+        Box(new DVec3(-sx * 0.5 + t * 0.5, y0, 0.0), Axes, new DVec3(t, 0.05, sz), lip);
+        // Séparateur de couche limite (côté fuselage) et ses entretoises.
+        Box(new DVec3(-sx * 0.5 - 0.06, y0 - sy * 0.12, 0.0), Axes, new DVec3(0.015, sy * 0.45, sz * 1.08), lip);
+        foreach (var z in new[] { -sz * 0.3, sz * 0.3 })
+            Box(new DVec3(-sx * 0.5 - 0.03, y0 - sy * 0.15, z), Axes, new DVec3(0.06, 0.03, 0.03), lip);
+        Material = Mat.Plain;
+        var duct = Color(0.05, 0.05, 0.06, Finish.Matte);
+        var depth = Math.Min(sy * 0.45, 0.6);
+        // Conduit : parois intérieures sombres, fond noir, rampe inclinée sous le plafond.
+        Box(new DVec3(0.0, y0 - depth * 0.5, sz * 0.5 - t - 0.005), Axes, new DVec3(sx - 2.0 * t, depth, 0.01), duct);
+        Box(new DVec3(0.0, y0 - depth * 0.5, -sz * 0.5 + t + 0.005), Axes, new DVec3(sx - 2.0 * t, depth, 0.01), duct);
+        Box(new DVec3(sx * 0.5 - t - 0.005, y0 - depth * 0.5, 0.0), Axes, new DVec3(0.01, depth, sz - 2.0 * t), duct);
+        Box(new DVec3(-sx * 0.5 + t + 0.005, y0 - depth * 0.5, 0.0), Axes, new DVec3(0.01, depth, sz - 2.0 * t), duct);
+        Box(new DVec3(0.0, y0 - depth, 0.0), Axes, new DVec3(sx - 2.0 * t, 0.01, sz - 2.0 * t), Color(0.02, 0.02, 0.02, Finish.Matte));
+        var rampTilt = DQuat.FromAxisAngle(DVec3.UnitX, -0.35);
+        Box(new DVec3(0.0, y0 - depth * 0.35, sz * 0.25), (rampTilt.Rotate(DVec3.UnitX), rampTilt.Rotate(DVec3.UnitY), rampTilt.Rotate(DVec3.UnitZ)),
+            new DVec3(sx - 2.0 * t - 0.02, depth * 0.6, 0.01), Color(0.25, 0.25, 0.27, Finish.Metal));
         Material = keep;
-        Box(new DVec3(0.04 * sx, sy * 0.345, 0.0), Axes, new DVec3(sx * 0.82, 0.01, sz * 0.82), Color(0.04, 0.04, 0.05, Finish.Matte));
     }
 
     private void Ogive(Part p, uint body)

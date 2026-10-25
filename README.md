@@ -504,7 +504,10 @@ plan (`"settings"`) et dans les sauvegardes.
 **Peau d'avion** (`pattern: "avion"`) : fuselage en panneaux rectangulaires rivetés,
 liseré bleu et filet rouge sur les flancs, ventre gris ; voilure en panneaux, longerons
 rivetés, bord d'attaque en métal nu et fente des gouvernes ; tuyères de réacteur à
-volets et anneau de post-combustion ; entrées d'air latérales à lèvre et séparateur.
+volets et anneau de post-combustion ; entrées d'air latérales à lèvres, conduit sombre,
+rampe et séparateur sur entretoises. **Train d'atterrissage** : fût peint, tige chromée qui
+rentre avec la compression, compas, essieu, pneus arrondis et jantes à moyeu, roues
+jumelées pour les gros trains.
 
 **Fumée et vapeur** (`Smoke`) : particules dessinées en dernier dans une passe
 transparente (mélange alpha, profondeur testée sans écriture, triées de loin en près) :

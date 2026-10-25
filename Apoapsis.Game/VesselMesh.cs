@@ -74,20 +74,7 @@ public static class VesselMesh
 
             // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
             if (!part.Hidden && part.Module<WheelModule>() is { Extension: > 0.02 } wheel)
-            {
-                var dir = q.Rotate(DVec3.UnitX);
-                var length = Math.Max((wheel.Grounded ? wheel.Reach - wheel.Compression - wheel.WheelRadius : wheel.Strut) * wheel.Extension, 0.05);
-                var metal = MeshVertex.Rgba(0.62f, 0.63f, 0.66f);
-                AddFrustum(scene, center + dir * (length * 0.5), DQuat.FromTo(DVec3.UnitY, dir), 0.07, 0.07, length, metal);
-                var axle = q.Rotate(DVec3.UnitZ);
-                var tire = MeshVertex.Rgba(0.08f, 0.08f, 0.09f);
-                var width = Math.Clamp(wheel.WheelRadius * 0.6, 0.15, 0.5);
-                var axleRot = DQuat.FromTo(DVec3.UnitY, axle);
-                AddFrustum(scene, center + dir * length, axleRot, wheel.WheelRadius, wheel.WheelRadius, width, tire, PartModel.Mat.Tire);
-                // Moyeu : jante métallique de part et d'autre.
-                AddFrustum(scene, center + dir * length, axleRot, wheel.WheelRadius * 0.55, wheel.WheelRadius * 0.55, width * 1.06,
-                    MeshVertex.Rgba(0.7f, 0.71f, 0.74f, 0.85f), PartModel.Mat.Brushed);
-            }
+                AddGear(scene, center, q, wheel);
 
             // Parachute ouvert : dôme dans le sens du vent relatif, suspentes jusqu'à la pièce.
             if (part.Module<ParachuteModule>() is { IsOpen: true } chute)
@@ -269,6 +256,60 @@ public static class VesselMesh
     }
 
     /// <summary>Tronc de cône d'axe local +Y, rayons bas/haut, fermé aux deux bouts.</summary>
+    /// <summary>
+    /// Train d'atterrissage : fût supérieur peint, tige chromée qui rentre avec la
+    /// compression, compas (deux bras articulés), fourche et essieu, pneus arrondis
+    /// (trois bandes), jantes à moyeu et enjoliveur ; roues jumelées pour les gros trains.
+    /// </summary>
+    private static void AddGear(SceneView scene, DVec3 center, DQuat q, WheelModule wheel)
+    {
+        var dir = q.Rotate(DVec3.UnitX);
+        var axle = q.Rotate(DVec3.UnitZ);
+        var fore = q.Rotate(DVec3.UnitY);
+        var length = Math.Max((wheel.Grounded ? wheel.Reach - wheel.Compression - wheel.WheelRadius : wheel.Strut) * wheel.Extension, 0.05);
+        var full = Math.Max(wheel.Strut * wheel.Extension, length);
+        var r = wheel.WheelRadius;
+        var strutR = Math.Clamp(r * 0.16, 0.04, 0.12);
+        var legRot = DQuat.FromTo(DVec3.UnitY, dir);
+        var paint = MeshVertex.Rgba(0.78f, 0.79f, 0.8f, 1f);
+        var chrome = MeshVertex.Rgba(0.86f, 0.87f, 0.9f, 0.85f);
+        var dark = MeshVertex.Rgba(0.2f, 0.2f, 0.22f, 0.85f);
+
+        // Fût (fixe, 60 % de la jambe déployée) et tige coulissante jusqu'à l'essieu.
+        var cylinder = full * 0.6;
+        AddFrustum(scene, center + dir * (cylinder * 0.5), legRot, strutR, strutR * 1.1, cylinder, paint, PartModel.Mat.Brushed);
+        var rodStart = cylinder * 0.85;
+        var rod = Math.Max(length - rodStart, 0.05);
+        AddFrustum(scene, center + dir * (rodStart + rod * 0.5), legRot, strutR * 0.7, strutR * 0.7, rod, chrome, PartModel.Mat.Brushed);
+        // Compas : deux bras du fût à la fourche, coudés vers l'avant.
+        var top = center + dir * (cylinder * 0.7);
+        var bottom = center + dir * (length - r * 0.15);
+        var knee = (top + bottom) * 0.5 + fore * (strutR * 2.5);
+        foreach (var (a, b) in new[] { (top, knee), (knee, bottom) })
+        {
+            var mid = (a + b) * 0.5;
+            AddFrustum(scene, mid, DQuat.FromTo(DVec3.UnitY, (b - a).Normalized()), strutR * 0.3, strutR * 0.3, (b - a).Length(), dark, PartModel.Mat.Brushed);
+        }
+
+        // Essieu et roues (jumelées si la roue est grosse).
+        var hub = center + dir * length;
+        var width = Math.Clamp(r * 0.6, 0.12, 0.45);
+        var twin = r > 0.42;
+        var axleRot = DQuat.FromTo(DVec3.UnitY, axle);
+        var spread = twin ? width * 0.65 : 0.0;
+        AddFrustum(scene, hub, axleRot, strutR * 0.5, strutR * 0.5, (twin ? spread * 2.0 + width : width) * 1.15, dark, PartModel.Mat.Brushed);
+        foreach (var offset in twin ? new[] { -spread, spread } : new[] { 0.0 })
+        {
+            var c = hub + axle * offset;
+            var tire = MeshVertex.Rgba(0.07f, 0.07f, 0.08f, 0.66f);
+            AddFrustum(scene, c, axleRot, r, r, width * 0.7, tire, PartModel.Mat.Tire);
+            AddFrustum(scene, c + axle * (width * 0.425), axleRot, r, r * 0.9, width * 0.15, tire, PartModel.Mat.Tire);
+            AddFrustum(scene, c - axle * (width * 0.425), axleRot, r * 0.9, r, width * 0.15, tire, PartModel.Mat.Tire);
+            AddFrustum(scene, c, axleRot, r * 0.62, r * 0.62, width * 1.02, MeshVertex.Rgba(0.72f, 0.73f, 0.76f, 0.85f), PartModel.Mat.Brushed);
+            AddFrustum(scene, c, axleRot, r * 0.28, r * 0.28, width * 1.08, MeshVertex.Rgba(0.45f, 0.46f, 0.5f, 0.85f), PartModel.Mat.Brushed);
+        }
+    }
+
     private static void AddFrustum(SceneView scene, DVec3 center, DQuat q, double rBottom, double rTop, double height, uint color,
         uint material = 0)
     {
