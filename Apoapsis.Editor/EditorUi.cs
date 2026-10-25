@@ -70,6 +70,8 @@ public static class EditorUi
             MissionsUi.Build(game);
             ScienceUi.Build(game);
         }
+        if (game.View != Apoapsis.Game.ViewMode.Menu)
+            PartMenuUi.Build(game);
 
         if (_showDebug)
             BuildDebugWindow(renderer, game);

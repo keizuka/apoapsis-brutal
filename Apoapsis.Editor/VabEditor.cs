@@ -188,6 +188,19 @@ public sealed class VabEditor
             : null;
         _nodes = Craft.Held is { Template.Radial: false } ? Craft.FreeNodes() : [];
 
+        // Clic droit bref (sans glisser) sur une pièce posée : son menu de réglages.
+        if (right && !_rightWasDown)
+            (_rightPressX, _rightPressY, _rightPressTime) = (mx, my, Environment.TickCount64);
+        if (!right && _rightWasDown && Craft.Held is null && !io.WantCaptureMouse
+            && Math.Abs(mx - _rightPressX) + Math.Abs(my - _rightPressY) < 6.0 && Environment.TickCount64 - _rightPressTime < 400
+            && Craft.Raycast(origin, dir, null) is { } menuHit)
+        {
+            var target = menuHit.Part;
+            var group = Craft.Parts.Where(e => e == target || (target.Sym >= 0 && e.Sym == target.Sym && e.PartId == target.PartId)).Select(e => e.Template);
+            PartMenuUi.Open(target.Template, group, flight: false);
+        }
+        _rightWasDown = right;
+
         // Clic gauche : poser la pièce tenue, ou reprendre une pièce posée.
         if (left && !_leftWasDown && !io.WantCaptureMouse)
         {
@@ -203,6 +216,10 @@ public sealed class VabEditor
         }
         _leftWasDown = left;
     }
+
+    private bool _rightWasDown;
+    private double _rightPressX, _rightPressY;
+    private long _rightPressTime;
 
     private static readonly HashSet<int> Pressed = [];
 

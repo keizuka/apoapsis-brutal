@@ -37,7 +37,7 @@ public sealed partial class Vessel
     }
 
     /// <summary>Ouvre une coiffe : deux demi-coques larguées de part et d'autre, la charge est à nu.</summary>
-    private List<Vessel> Jettison(Part fairingBase, FairingModule f)
+    public List<Vessel> Jettison(Part fairingBase, FairingModule f)
     {
         var debris = new List<Vessel>();
         if (f.Profile.Count < 2)

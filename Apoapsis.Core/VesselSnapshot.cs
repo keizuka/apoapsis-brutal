@@ -73,6 +73,7 @@ public static class VesselSnapshot
                 ["temp"] = Math.Round(p.Temperature, 2),
                 ["origin"] = p.OriginOwner,
                 ["crew"] = p.Crew,
+                ["tweaks"] = new JsonObject(Tweaks.Snapshot(p).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))),
                 ["modules"] = modules,
             });
         }
@@ -152,6 +153,10 @@ public static class VesselSnapshot
             part.Temperature = (double?)e["temp"] ?? 290.0;
             part.OriginOwner = (string?)e["origin"];
             part.Crew = (int?)e["crew"] ?? part.CrewCapacity;
+            if (e["tweaks"] is JsonObject tweaks)
+                foreach (var (key, value) in tweaks)
+                    if (value is not null)
+                        Tweaks.Set(part, key, (double)value);
             var modules = e["modules"] as JsonObject;
             foreach (var m in part.Modules)
             {

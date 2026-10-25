@@ -242,6 +242,7 @@ public sealed class PartCatalog
                 return new DecouplerModule
                 {
                     Impulse = Num(m, "impulse", 2000.0),
+                    BaseImpulse = Num(m, "impulse", 2000.0),
                     Crossfeed = Bool(m, "crossfeed", false),
                 };
             }

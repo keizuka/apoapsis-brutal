@@ -480,6 +480,15 @@ lois, pas le code de Luminary. Depuis 15 km d'orbite, le LM se pose en ~13 min.
 **Rendez-vous et amarrage** avec la cible (moins de ~50 km) : approche au moteur puis
 au RCS, alignement sur le port libre le plus proche, accostage à 0,1–0,8 m/s.
 
+**Menu des pièces (clic droit bref, sans glisser)**, en vol et à l'atelier, appliqué à
+la pièce et à ses symétriques : limiteur de poussée et de cardan, moteur allumé ;
+gouvernes : débattement, angle de déploiement et volet déployé, inversion, axes servis
+(tangage, lacet, roulis) ; roues : freins, moteur, direction et son inversion ; limiteur
+RCS ; réservoirs : remplissage (atelier) et verrouillage ; parachutes : altitude et
+pression d'ouverture ; force d'éjection des découpleurs ; antennes et machines. En vol :
+larguer, ouvrir le parachute, mesurer, désamarrer. Les réglages s'enregistrent dans le
+plan (`"settings"`) et dans les sauvegardes.
+
 **Peau d'avion** (`pattern: "avion"`) : fuselage en panneaux rectangulaires rivetés,
 liseré bleu et filet rouge sur les flancs, ventre gris ; voilure en panneaux, longerons
 rivetés, bord d'attaque en métal nu et fente des gouvernes ; tuyères de réacteur à

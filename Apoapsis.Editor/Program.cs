@@ -95,6 +95,10 @@ public static class Program
         // APOAPSIS_CAPTURE=chemin.png : capture après APOAPSIS_CAPTURE_DELAY s (15 par défaut), puis quitte.
         var capturePath = Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE");
         var evaDebug = Environment.GetEnvironmentVariable("APOAPSIS_EVA") is "1" or "drapeau";
+        // APOAPSIS_MENU_PIECE=id : ouvre le menu de réglages de cette pièce au départ (captures).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_MENU_PIECE") is { Length: > 0 } menuPart
+            && game.Vessel.Parts.FirstOrDefault(p => p.Id == menuPart) is { } menuTarget)
+            PartMenuUi.Open(menuTarget, [menuTarget], flight: true);
         // APOAPSIS_AUTO=orbite : pilote automatique engagé dès le départ (captures du décollage).
         if (Environment.GetEnvironmentVariable("APOAPSIS_AUTO") == "orbite")
             game.Autopilot.StartAscent(200e3);
@@ -197,6 +201,27 @@ public static class Program
             var aspect = (float)renderer.Width / renderer.Height;
             var pixelAngle = 2f * tanFov / renderer.Height;
             audio.Update(game, inCockpit, dt);
+
+            // Clic droit bref (sans glisser) sur une pièce du vaisseau : son menu de réglages.
+            if (game.View == ViewMode.Flight && !inCockpit)
+            {
+                var rightDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_RIGHT) == Glfw.Constants.GLFW_PRESS;
+                Glfw.PInvoke.GetCursorPos(renderer.Window, out var cx, out var cy);
+                if (rightDown && !_rightWasDown)
+                    (_rightPressX, _rightPressY, _rightPressTime) = (cx, cy, Environment.TickCount64);
+                if (!rightDown && _rightWasDown && !ImGui.GetIO().WantCaptureMouse
+                    && Math.Abs(cx - _rightPressX) + Math.Abs(cy - _rightPressY) < 6.0 && Environment.TickCount64 - _rightPressTime < 400
+                    && CursorRay(renderer, forward, up, tanFov, aspect) is { } pickRay
+                    && PartMenuUi.Pick(game.Vessel, game.VesselPosition(), camPos, pickRay) is { } picked)
+                {
+                    // Symétriques : même pièce à la même distance de l'axe et à la même hauteur.
+                    var group = game.Vessel.Parts.Where(q => q.Id == picked.Id
+                        && Math.Abs(q.Position.Y - picked.Position.Y) < 0.05
+                        && Math.Abs(new DVec3(q.Position.X, 0, q.Position.Z).Length() - new DVec3(picked.Position.X, 0, picked.Position.Z).Length()) < 0.05);
+                    PartMenuUi.Open(picked, group, flight: true);
+                }
+                _rightWasDown = rightDown;
+            }
 
             // Cockpit : manette des gaz saisie à la souris, réticule de visée du nez.
             FlightUi.Boresight = null;
@@ -332,6 +357,10 @@ public static class Program
     }
 
     /// <summary>Rayon (repère racine) sous le curseur de la souris.</summary>
+    private static bool _rightWasDown;
+    private static double _rightPressX, _rightPressY;
+    private static long _rightPressTime;
+
     private static DVec3? CursorRay(Renderer renderer, DVec3 forward, DVec3 up, double tanFov, double aspect)
     {
         Glfw.PInvoke.GetCursorPos(renderer.Window, out var mx, out var my);

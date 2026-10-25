@@ -67,7 +67,7 @@ public sealed class CommNetwork
         var best = 0.0;
         foreach (var p in v.Parts)
         {
-            if (p.Module<AntennaModule>() is { } a && (!relayOnly || a.Relay))
+            if (p.Module<AntennaModule>() is { On: true } a && (!relayOnly || a.Relay))
                 best = Math.Max(best, a.Power);
             else if (!relayOnly && p.Module<CommandModule>() is not null)
                 best = Math.Max(best, InternalPower);

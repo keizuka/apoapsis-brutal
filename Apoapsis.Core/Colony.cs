@@ -311,6 +311,9 @@ public sealed class AntennaModule : PartModule
     public override string Type => "antenna";
 
     public double Power = 2e6;
+
+    /// <summary>Réglage : antenne en service.</summary>
+    public bool On = true;
     public bool Relay;
 
     public override string Status() => Relay ? "relais" : "directe";

@@ -15,6 +15,9 @@ public sealed class CraftPart
     public double? Fuel;
     public double? Mono;
     public bool Active;
+
+    /// <summary>Réglages du clic droit (<see cref="Tweaks"/>) qui diffèrent du défaut.</summary>
+    public Dictionary<string, double> Settings = [];
 }
 
 /// <summary>
@@ -67,6 +70,10 @@ public sealed class Craft
                     cp.Fuel = fuel.GetDouble();
                 if (e.TryGetProperty("mono", out var mono) && mono.ValueKind == JsonValueKind.Number)
                     cp.Mono = mono.GetDouble();
+                if (e.TryGetProperty("settings", out var settings) && settings.ValueKind == JsonValueKind.Object)
+                    foreach (var s in settings.EnumerateObject())
+                        if (s.Value.ValueKind == JsonValueKind.Number)
+                            cp.Settings[s.Name] = s.Value.GetDouble();
                 craft.Parts.Add(cp);
             }
             return craft;
@@ -119,6 +126,9 @@ public sealed class Craft
                 sb.Append(FormattableString.Invariant($", \"mono\": {mo:0.###}"));
             if (p.Active)
                 sb.Append(", \"active\": true");
+            if (p.Settings.Count > 0)
+                sb.Append(", \"settings\": {" + string.Join(", ", p.Settings.Select(kv =>
+                    JsonSerializer.Serialize(kv.Key) + FormattableString.Invariant($": {kv.Value:0.####}"))) + "}");
             sb.Append('}');
             if (i + 1 < Parts.Count)
                 sb.Append(',');

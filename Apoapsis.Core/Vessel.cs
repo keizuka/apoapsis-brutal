@@ -195,6 +195,8 @@ public sealed partial class Vessel
                 rcs.Amount = Math.Clamp(mono, 0.0, rcs.Capacity);
             if (part.Module<EngineModule>() is { } engine && entry.Active)
                 engine.Active = true;
+            foreach (var (key, value) in entry.Settings)
+                Tweaks.Set(part, key, value);
 
             v.Parts.Add(part);
         }
@@ -319,7 +321,7 @@ public sealed partial class Vessel
         var got = 0.0;
         foreach (var p in _tankOrder)
         {
-            if (p.Segment != segment || p.Module<TankModule>() is not { } t || t.Amount <= 0.0)
+            if (p.Segment != segment || p.Module<TankModule>() is not { } t || t.Amount <= 0.0 || t.Locked)
                 continue;
             var take = Math.Min(t.Amount, amount - got);
             t.Amount -= take;
@@ -363,7 +365,7 @@ public sealed partial class Vessel
         var t = 0.0;
         foreach (var e in ActiveEngines)
             if (PropellantIn(e.Part.Segment).Amount > 0.0)
-                t += e.ThrustVac * e.IspAt(PressureAtm) / e.IspVac;
+                t += e.ThrustVac * e.ThrustLimit * e.IspAt(PressureAtm) / e.IspVac;
         return t;
     }
 
@@ -536,7 +538,7 @@ public sealed partial class Vessel
                 continue;
 
             var isp = e.IspAt(PressureAtm);
-            var t = e.ThrustVac * th * isp / e.IspVac;
+            var t = e.ThrustVac * e.ThrustLimit * th * isp / e.IspVac;
             var mdot = t / (isp * G0);
             var got = DrawPropellant(e.Part.Segment, mdot * h);
             e.Flameout = got < mdot * h * 0.999;
@@ -550,7 +552,7 @@ public sealed partial class Vessel
             // s'oriente pour donner le couple demandé sur chaque axe (tangage X, lacet Z) ;
             // l'ancien code croisait les axes et faisait basculer la fusée au décollage.
             var lever = (e.Part.Position - CenterOfMassLocal).Length();
-            var g = e.CurrentThrust * Math.Sin(e.Gimbal) * lever;
+            var g = e.CurrentThrust * Math.Sin(e.Gimbal * e.GimbalLimit) * lever;
             torqueLocal += new DVec3(Control.X * g, 0.0, Control.Z * g);
         }
 
@@ -565,7 +567,7 @@ public sealed partial class Vessel
 
             var rcsModules = Parts.Select(p => p.Module<RcsModule>()).OfType<RcsModule>()
                 .Where(r => r.Amount > 0.0 && r.Thrust > 0.0).ToList();
-            var perModule = rcsModules.Sum(r => r.Thrust);
+            var perModule = rcsModules.Sum(r => r.Thrust * r.ThrustLimit);
             var demand = tr.Length() + Control.Length() * 0.5;
             if (perModule > 0.0 && demand > 0.0)
             {
@@ -785,11 +787,11 @@ public sealed partial class Vessel
         var t = ReactionWheelTorque();
         foreach (var p in Parts)
             if (RcsOn && p.Module<RcsModule>() is { Amount: > 0.0 } rcs)
-                t += new DVec3(1.0, 1.0, 1.0) * (rcs.Thrust * Math.Max((p.Position - CenterOfMassLocal).Length(), 0.5));
+                t += new DVec3(1.0, 1.0, 1.0) * (rcs.Thrust * rcs.ThrustLimit * Math.Max((p.Position - CenterOfMassLocal).Length(), 0.5));
         foreach (var e in ActiveEngines)
         {
             var lever = (e.Part.Position - CenterOfMassLocal).Length();
-            var g = e.CurrentThrust * Math.Sin(e.Gimbal) * lever;
+            var g = e.CurrentThrust * Math.Sin(e.Gimbal * e.GimbalLimit) * lever;
             t += new DVec3(g, 0.0, g);
         }
         return t + AeroControlAuthority();

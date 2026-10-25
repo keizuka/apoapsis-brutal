@@ -95,6 +95,10 @@ public sealed class CraftEditor
                 continue;
             }
             var e = new EditorPart(template.Clone()) { Pos = cp.Pos, Rot = cp.Rot, Stage = cp.Stage, Sym = cp.Sym };
+            foreach (var (key, value) in cp.Settings)
+                Tweaks.Set(e.Template, key, value);
+            if (cp.Fuel is { } fuel && e.Template.Module<TankModule>() is { } tank)
+                tank.Amount = Math.Clamp(fuel, 0.0, tank.Capacity);
             made.Add(e);
             Parts.Add(e);
         }
@@ -135,6 +139,8 @@ public sealed class CraftEditor
                 Parent = p.Parent is { } parent ? index[parent] : -1,
                 Stage = p.Stage,
                 Sym = p.Sym,
+                Settings = Tweaks.Snapshot(p.Template),
+                Fuel = p.Template.Module<TankModule>() is { } t && t.Amount < t.Capacity - 1e-6 ? t.Amount : null,
             });
         }
         return craft;

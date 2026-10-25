@@ -231,9 +231,13 @@ public sealed partial class Vessel
                 continue;
 
             var gain = ControlGain(p, surface, wWorld);
-            var want = Math.Clamp(Control.X * Math.Clamp(gain.X * 2.0, -1.0, 1.0)
-                                + Control.Y * Math.Clamp(gain.Y * 2.0, -1.0, 1.0)
-                                + Control.Z * Math.Clamp(gain.Z * 2.0, -1.0, 1.0), -1.0, 1.0) * surface.MaxDeflection;
+            var want = Math.Clamp((surface.PitchOn ? Control.X * Math.Clamp(gain.X * 2.0, -1.0, 1.0) : 0.0)
+                                + (surface.RollOn ? Control.Y * Math.Clamp(gain.Y * 2.0, -1.0, 1.0) : 0.0)
+                                + (surface.YawOn ? Control.Z * Math.Clamp(gain.Z * 2.0, -1.0, 1.0) : 0.0), -1.0, 1.0)
+                       * surface.MaxDeflection * surface.Authority * (surface.Invert ? -1.0 : 1.0);
+            // Volet : angle de déploiement fixe ajouté à la commande.
+            if (surface.Deployed)
+                want += surface.DeployAngle;
             var rate = 150.0 * Math.PI / 180.0 * h;
             surface.Deflection += Math.Clamp(want - surface.Deflection, -rate, rate);
         }

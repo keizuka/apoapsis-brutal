@@ -207,6 +207,9 @@ public sealed class TankModule : PartModule
     public double Capacity;
     public double Amount;
 
+    /// <summary>Réglage : réservoir verrouillé (rien n'en sort).</summary>
+    public bool Locked;
+
     public override double ExtraMass => Amount;
 
     public override string Status() => $"{Amount / 1000.0:0.0} / {Capacity / 1000.0:0.0} t";
@@ -225,6 +228,10 @@ public sealed class EngineModule : PartModule
     public double IspSl = 250.0;
     public double Gimbal; // rad
     public double MinThrottle;
+
+    /// <summary>Réglages : limiteur de poussée et de cardan (0..1).</summary>
+    public double ThrustLimit = 1.0;
+    public double GimbalLimit = 1.0;
     public bool Solid;
     public bool AirBreathing;
 
@@ -271,6 +278,7 @@ public sealed class RcsModule : PartModule
 
     /// <summary>Poussée par axe (N).</summary>
     public double Thrust = 450.0;
+    public double ThrustLimit = 1.0;
     public double Isp = 230.0;
     public double Capacity = 40.0;
     public double Amount = 40.0;
@@ -427,6 +435,7 @@ public sealed class DecouplerModule : PartModule
 
     /// <summary>Impulsion de séparation (N·s).</summary>
     public double Impulse = 2000.0;
+    public double BaseImpulse = 2000.0;
     public bool Crossfeed;
     public bool Fired;
 
@@ -630,6 +639,9 @@ public sealed class WheelModule : PartModule
     public bool Brake = true;
     public double Friction = 0.9;
     public double Motor;          // N
+    /// <summary>Réglages : force des freins (0..1), moteur, direction et son inversion.</summary>
+    public double BrakeForce = 1.0;
+    public bool MotorOn = true, SteerOn = true, SteerInvert;
     public double MaxDriveSpeed = 25.0;
 
     /// <summary>Sortie de la jambe (0 rentrée … 1 sortie), animée.</summary>
@@ -663,6 +675,13 @@ public sealed class AeroSurfaceModule : PartModule
     public double Span = 1.0;
     public double MaxDeflection; // rad
     public double Deflection;    // rad, braquage courant
+
+    /// <summary>Réglages : part du débattement, angle de déploiement (rad) et son état, inversion, axes servis.</summary>
+    public double Authority = 1.0;
+    public double DeployAngle;
+    public bool Deployed;
+    public bool Invert;
+    public bool PitchOn = true, YawOn = true, RollOn = true;
 
     public double Area => Chord * Span;
 
