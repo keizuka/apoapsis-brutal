@@ -27,7 +27,18 @@ data/agc/
 data/spice/
 
 # Relief et textures (tools/setup_terrain.sh, tools/setup_textures.sh)
-data/*/
+data/*
+!data/earth/
+!data/moon/
+!data/mars/
+data/earth/*
+data/moon/*
+data/mars/*
+# Relief fin des sites (tools/relief_local.py, tools/relief_planetes.py) : versionné, sans le cache de tuiles.
+!data/earth/local/
+!data/moon/local/
+!data/mars/local/
+data/earth/local/tuiles/
 
 # Publication (tools/publier.sh)
 build/
