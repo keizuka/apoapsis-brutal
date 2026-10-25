@@ -97,6 +97,29 @@ public sealed partial class Game
 
     private readonly List<LaunchComplex> _complexes = [];
 
+    /// <summary>
+    /// Piste la plus proche sur le corps du vaisseau : seuil d'atterrissage, axe (sens de
+    /// l'atterrissage) et hauteur du revêtement au-dessus de la sphère, repère inertiel.
+    /// </summary>
+    public (DVec3 Threshold, DVec3 Axis, double Level, string Name)? NearestRunway(Vessel v)
+    {
+        GroundFor(v.RefBody);
+        var frame = BodyFrame.At(v.RefBody, System.Ut);
+        (DVec3, DVec3, double, string)? best = null;
+        var bestD = double.PositiveInfinity;
+        foreach (var c in _complexes.Where(c => c.Body == v.RefBody && c.RunwayDirection is not null))
+        {
+            var dir = frame.ToInertial(c.RunwayDirection!.Value);
+            var axis = frame.ToInertial(c.RunwayAxis);
+            var level = c.RunwayLevel + TerrainField.DeckThickness;
+            var threshold = dir * (v.RefBody.Radius + level) - axis * (LaunchComplex.RunwayHalfLength - 250.0);
+            var d = (threshold - v.Position).Length();
+            if (d < bestD)
+                (best, bestD) = ((threshold, axis, level, c.Site.Name), d);
+        }
+        return best;
+    }
+
     /// <summary>Complexe de lancement d'un site (créé avec le sol de son corps).</summary>
     public LaunchComplex? ComplexFor(LaunchSite site)
     {

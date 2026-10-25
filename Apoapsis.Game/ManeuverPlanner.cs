@@ -23,7 +23,7 @@ public sealed class ManeuverNode
 /// mi-durée de combustion avant le nœud et s'éteignent quand le Δv restant est
 /// consommé.
 /// </summary>
-public sealed class ManeuverPlanner
+public sealed partial class ManeuverPlanner
 {
     public List<ManeuverNode> Nodes { get; } = [];
 

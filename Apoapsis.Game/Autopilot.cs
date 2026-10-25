@@ -2,7 +2,14 @@ using Apoapsis.Core;
 
 namespace Apoapsis.Game;
 
-public enum AutopilotMode { Off, Ascent, Landing, LunarLanding, Rendezvous, Docking }
+public enum AutopilotMode { Off, Ascent, Landing, LunarLanding, Rendezvous, Docking, Attitude, Aircraft, RunwayLanding, Translatron }
+
+/// <summary>Orientations du Smart A.S.S.</summary>
+public enum AttitudeMode
+{
+    Prograde, Retrograde, Normal, AntiNormal, RadialOut, RadialIn,
+    SurfacePrograde, SurfaceRetrograde, Up, TargetPlus, TargetMinus, RelativePlus, RelativeMinus, Heading,
+}
 
 /// <summary>
 /// Pilote automatique (à ×1) : il oriente le vaisseau par le SAS (mode nœud, direction
@@ -92,7 +99,7 @@ public sealed class Autopilot
 
     public void Update(Game game, double dt)
     {
-        if (Mode == AutopilotMode.Off || dt <= 0.0)
+        if ((Mode == AutopilotMode.Off && !AutoStage) || dt <= 0.0)
             return;
         var v = game.Vessel;
         if (v.Crashed || game.IsPassenger)
@@ -100,8 +107,28 @@ public sealed class Autopilot
             Stop(v);
             return;
         }
+        // Étagement automatique (indépendant du mode) : étage vide largué.
+        _stageCooldown -= dt;
+        if (AutoStage && v.CurrentStage > 0 && _stageCooldown <= 0.0 && v.Throttle > 0.0
+            && v.ActiveEngines.Any() && v.AvailableThrust() <= 0.0)
+        {
+            game.Stage();
+            _stageCooldown = 1.0;
+        }
         switch (Mode)
         {
+            case AutopilotMode.Attitude:
+                Attitude(game, v);
+                break;
+            case AutopilotMode.Aircraft:
+                Aircraft(game, v, dt);
+                break;
+            case AutopilotMode.RunwayLanding:
+                RunwayLanding(game, v, dt);
+                break;
+            case AutopilotMode.Translatron:
+                Translatron(game, v);
+                break;
             case AutopilotMode.Ascent:
                 Ascent(game, v, dt);
                 break;
@@ -446,5 +473,282 @@ public sealed class Autopilot
         var ourVel = v.PortVelocity(ours) - target.PortVelocity(theirs);
         Translate(v, desired - ourVel, 4.0);
         Phase = aligned ? $"accostage {along:0.0} m" : "alignement";
+    }
+
+    // ------------------------------------------------------------------ Smart A.S.S.
+
+    /// <summary>Étagement automatique hors des modes (moteurs à sec → étage suivant).</summary>
+    public bool AutoStage { get; set; }
+
+    public AttitudeMode AttitudeTarget { get; private set; }
+    public double Heading { get; set; } = 90.0;
+    public double Pitch { get; set; } = 0.0;
+
+    public void StartAttitude(AttitudeMode mode)
+    {
+        Mode = AutopilotMode.Attitude;
+        AttitudeTarget = mode;
+        Phase = mode.ToString();
+    }
+
+    /// <summary>Repère local : haut, nord, est (repère inertiel).</summary>
+    public static (DVec3 Up, DVec3 North, DVec3 East) Local(Vessel v)
+    {
+        var up = v.Position.Normalized();
+        var north = DVec3.UnitY - up * DVec3.UnitY.Dot(up);
+        north = north.LengthSquared() > 1e-9 ? north.Normalized() : up.AnyPerpendicular().Normalized();
+        return (up, north, north.Cross(up));
+    }
+
+    /// <summary>Cap (°, 0 = nord, 90 = est), assiette et inclinaison (°, droite positive) du vaisseau.</summary>
+    public static (double Heading, double Pitch, double Bank) Angles(Vessel v)
+    {
+        var (up, north, east) = Local(v);
+        var nose = v.Nose;
+        var heading = Math.Atan2(nose.Dot(east), nose.Dot(north)) * 180.0 / Math.PI;
+        var pitch = Math.Asin(Math.Clamp(nose.Dot(up), -1.0, 1.0)) * 180.0 / Math.PI;
+        var right = v.Attitude.Rotate(DVec3.UnitX);
+        var bank = Math.Asin(Math.Clamp(-right.Dot(up), -1.0, 1.0)) * 180.0 / Math.PI;
+        return ((heading + 360.0) % 360.0, pitch, bank);
+    }
+
+    private static DVec3 HeadingVector(Vessel v, double headingDeg, double pitchDeg)
+    {
+        var (up, north, east) = Local(v);
+        var h = headingDeg * Math.PI / 180.0;
+        var p = pitchDeg * Math.PI / 180.0;
+        return (north * Math.Cos(h) + east * Math.Sin(h)) * Math.Cos(p) + up * Math.Sin(p);
+    }
+
+    private void Attitude(Game game, Vessel v)
+    {
+        var (up, _, _) = Local(v);
+        var orbit = (v.Velocity, v.Position.Cross(v.Velocity));
+        var surface = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);
+        var radial = (v.Position - v.Velocity.Normalized() * v.Position.Dot(v.Velocity.Normalized())).Normalized();
+        DVec3? dir = AttitudeTarget switch
+        {
+            AttitudeMode.Prograde => v.Velocity,
+            AttitudeMode.Retrograde => -v.Velocity,
+            AttitudeMode.Normal => orbit.Item2,
+            AttitudeMode.AntiNormal => -orbit.Item2,
+            AttitudeMode.RadialOut => radial,
+            AttitudeMode.RadialIn => -radial,
+            AttitudeMode.SurfacePrograde => surface,
+            AttitudeMode.SurfaceRetrograde => -surface,
+            AttitudeMode.Up => up,
+            AttitudeMode.TargetPlus when game.Target is { } t => game.AbsoluteOf(t) - game.AbsoluteOf(v),
+            AttitudeMode.TargetMinus when game.Target is { } t => game.AbsoluteOf(v) - game.AbsoluteOf(t),
+            AttitudeMode.RelativePlus when game.Target is { } t => v.Velocity - t.Velocity,
+            AttitudeMode.RelativeMinus when game.Target is { } t => t.Velocity - v.Velocity,
+            AttitudeMode.Heading => HeadingVector(v, Heading, Pitch),
+            _ => null,
+        };
+        if (dir is { } d && d.LengthSquared() > 1e-9)
+            Point(v, d);
+    }
+
+    // ------------------------------------------------------------------ avion
+
+    public double HoldHeading { get; set; } = 90.0;
+    public double HoldAltitude { get; set; } = 2000.0;
+    public double HoldSpeed { get; set; } = 120.0;
+    public bool HoldHeadingOn { get; set; } = true;
+    public bool HoldAltitudeOn { get; set; } = true;
+    public bool HoldSpeedOn { get; set; } = true;
+
+    private double _lastPitch, _lastBank;
+
+    public void StartAircraft(Vessel v)
+    {
+        Mode = AutopilotMode.Aircraft;
+        Phase = "tenue";
+        var (h, _, _) = Angles(v);
+        HoldHeading = Math.Round(h);
+        HoldAltitude = Math.Round(Math.Max(v.Position.Length() - v.RefBody.Radius, 500.0) / 50.0) * 50.0;
+        var speed = (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length();
+        HoldSpeed = Math.Round(Math.Max(speed, 80.0));
+        ResetRates(v);
+    }
+
+    private void ResetRates(Vessel v)
+    {
+        var (_, p, b) = Angles(v);
+        (_lastPitch, _lastBank) = (p, b);
+        if (v.SasOn)
+            v.ToggleSas();
+    }
+
+    /// <summary>Gouvernes d'avion : assiette et inclinaison visées, gaz pour la vitesse.</summary>
+    private void Fly(Vessel v, double dt, double targetPitch, double targetBank, double? targetSpeed, double rudder = 0.0)
+    {
+        if (v.SasOn)
+            v.ToggleSas();
+        var (_, pitch, bank) = Angles(v);
+        var pitchRate = (pitch - _lastPitch) / dt;
+        var bankRate = (bank - _lastBank) / dt;
+        (_lastPitch, _lastBank) = (pitch, bank);
+        v.UserControl = new DVec3(
+            Math.Clamp(0.08 * (targetPitch - pitch) - 0.03 * pitchRate, -1.0, 1.0),
+            Math.Clamp(0.03 * (targetBank - bank) - 0.035 * bankRate, -1.0, 1.0),
+            Math.Clamp(rudder, -1.0, 1.0));
+        if (targetSpeed is { } want)
+        {
+            var speed = (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length();
+            v.Throttle = Math.Clamp(v.Throttle + (want - speed) * 0.02 * dt * 10.0, 0.0, 1.0);
+        }
+    }
+
+    private static double Wrap180(double deg) => ((deg + 540.0) % 360.0) - 180.0;
+
+    private void Aircraft(Game game, Vessel v, double dt)
+    {
+        var (heading, _, _) = Angles(v);
+        var (up, _, _) = Local(v);
+        var surface = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);
+        var speed = Math.Max(surface.Length(), 30.0);
+        var altitude = v.Position.Length() - v.RefBody.Radius;
+        var vs = surface.Dot(up);
+        var targetVs = HoldAltitudeOn ? Math.Clamp((HoldAltitude - altitude) * 0.08, -25.0, 25.0) : vs;
+        var targetPitch = Math.Clamp(Math.Asin(Math.Clamp(targetVs / speed, -0.5, 0.5)) * 180.0 / Math.PI + 3.0 + (targetVs - vs) * 0.3, -15.0, 20.0);
+        var targetBank = HoldHeadingOn ? Math.Clamp(Wrap180(HoldHeading - heading) * 1.2, -30.0, 30.0) : 0.0;
+        Fly(v, dt, targetPitch, targetBank, HoldSpeedOn ? HoldSpeed : null);
+        Phase = $"cap {heading:000}  alt {altitude:0} m  {speed:0} m/s";
+    }
+
+    // ------------------------------------------------------------------ atterrissage sur piste
+
+    private string _runwayName = "";
+    private double _vsIntegral, _lastHeading;
+
+    public bool StartRunwayLanding(Game game, Vessel v)
+    {
+        if (game.NearestRunway(v) is not { } runway)
+            return false;
+        _runwayName = runway.Name;
+        Mode = AutopilotMode.RunwayLanding;
+        Phase = "ralliement";
+        _vsIntegral = 0.0;
+        ResetRates(v);
+        return true;
+    }
+
+    /// <summary>
+    /// Atterrissage sur la piste la plus proche : ralliement d'un point à 8 km dans l'axe à
+    /// 600 m, finale sur un plan de descente de 3° vers un point à 200 m du seuil (axe tenu
+    /// par l'écart latéral), arrondi sous 12 m, puis gaz coupés et freins jusqu'à l'arrêt.
+    /// </summary>
+    private void RunwayLanding(Game game, Vessel v, double dt)
+    {
+        if (game.NearestRunway(v) is not { } runway)
+        {
+            Stop(v);
+            return;
+        }
+        var (up, _, _) = Local(v);
+        var axis = (runway.Axis - up * runway.Axis.Dot(up)).Normalized();
+        var side = axis.Cross(up);
+        var aim = runway.Threshold + axis * 200.0;
+        var toAim = aim - v.Position;
+        var along = toAim.Dot(axis);          // distance restante jusqu'au point visé (le long de l'axe)
+        var lateral = -toAim.Dot(side);       // écart à droite de l'axe
+        var surface = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);
+        var speed = surface.Length();
+        var height = v.Position.Length() - (v.RefBody.Radius + runway.Level);
+        var (heading, _, _) = Angles(v);
+        double HeadingOf(DVec3 d)
+        {
+            var (_, north, east) = Local(v);
+            return (Math.Atan2(d.Dot(east), d.Dot(north)) * 180.0 / Math.PI + 360.0) % 360.0;
+        }
+
+        if (v.GroundedWheels > 0 || v.Landed)
+        {
+            // Roulage : gaz coupés, freins, nez dans l'axe.
+            Phase = "roulage";
+            v.Throttle = 0.0;
+            v.Brakes = true;
+            // Axe tenu par l'écart latéral, amorti par la vitesse de lacet.
+            var wanted = HeadingOf(axis) - Math.Clamp(lateral / 15.0, -8.0, 8.0);
+            var err = Wrap180(wanted - heading);
+            var yawRate = Wrap180(heading - _lastHeading) / dt;
+            _lastHeading = heading;
+            v.UserControl = new DVec3(0.0, 0.0, Math.Clamp(err * 0.04 - yawRate * 0.15, -1.0, 1.0));
+            if (speed < 1.0)
+            {
+                game.Log($"Pilote auto : posé sur la piste de {_runwayName}");
+                Stop(v);
+            }
+            return;
+        }
+
+        if (height < 2000.0)
+            v.GearDown = true;
+        if (Phase == "ralliement")
+        {
+            // Point d'entrée en finale : 8 km avant, à 600 m.
+            var faf = aim - axis * 8000.0;
+            var toFaf = faf - v.Position;
+            var horizontal = toFaf - up * toFaf.Dot(up);
+            var targetHeading = HeadingOf(horizontal);
+            var targetBank = Math.Clamp(Wrap180(targetHeading - heading) * 1.2, -30.0, 30.0);
+            var vs = surface.Dot(up);
+            var targetVs = Math.Clamp((600.0 - height) * 0.06, -15.0, 15.0);
+            var pitch = Math.Clamp(Math.Asin(Math.Clamp(targetVs / Math.Max(speed, 30.0), -0.5, 0.5)) * 180.0 / Math.PI + 3.0 + (targetVs - vs) * 0.3, -12.0, 15.0);
+            Fly(v, dt, pitch, targetBank, 95.0);
+            if (horizontal.Length() < 1500.0 || (along > 3000.0 && Math.Abs(lateral) < 300.0 && Math.Abs(Wrap180(HeadingOf(axis) - heading)) < 25.0))
+                Phase = "finale";
+            return;
+        }
+
+        // Finale : plan à 3°, axe tenu par l'écart latéral.
+        var glide = Math.Max(along, 0.0) * Math.Tan(3.0 * Math.PI / 180.0);
+        var flare = height < 12.0;
+        var trackHeading = HeadingOf(axis) - Math.Clamp(lateral / 40.0, -25.0, 25.0); // à droite de l'axe → virer à gauche
+        var bankWanted = flare ? 0.0 : Math.Clamp(Wrap180(trackHeading - heading) * 1.5, -20.0, 20.0);
+        var vsNow = surface.Dot(up);
+        double pitchWanted;
+        if (flare)
+        {
+            Phase = "arrondi";
+            pitchWanted = 5.0 + Math.Clamp(-1.5 - vsNow, -2.0, 4.0) * 1.5;
+            v.Throttle = 0.0;
+        }
+        else
+        {
+            Phase = $"finale {along / 1000.0:0.0} km";
+            var targetVs = Math.Clamp((glide - height) * 0.15 - speed * Math.Tan(3.0 * Math.PI / 180.0), -12.0, 4.0);
+            // Intégrateur : l'assiette d'équilibre dépend de la masse et de la vitesse.
+            _vsIntegral = Math.Clamp(_vsIntegral + (targetVs - vsNow) * dt, -40.0, 40.0);
+            pitchWanted = Math.Clamp(Math.Asin(Math.Clamp(targetVs / Math.Max(speed, 30.0), -0.5, 0.5)) * 180.0 / Math.PI + 4.0
+                                     + (targetVs - vsNow) * 0.5 + _vsIntegral * 0.25, -10.0, 15.0);
+        }
+        var rudder = Math.Clamp(Wrap180(HeadingOf(axis) - heading) * (flare ? 0.05 : 0.0), -1.0, 1.0);
+        Fly(v, dt, pitchWanted, bankWanted, flare ? null : 85.0, rudder);
+    }
+
+    // ------------------------------------------------------------------ Translatron
+
+    /// <summary>Vitesse verticale tenue (m/s, + vers le haut) par le Translatron.</summary>
+    public double HoldVerticalSpeed { get; set; }
+
+    public void StartTranslatron(double verticalSpeed)
+    {
+        Mode = AutopilotMode.Translatron;
+        HoldVerticalSpeed = verticalSpeed;
+        Phase = "vitesse verticale";
+    }
+
+    private void Translatron(Game game, Vessel v)
+    {
+        var (up, _, _) = Local(v);
+        var g = v.RefBody.Mu / v.Position.LengthSquared();
+        var amax = MaxAccel(v);
+        var vs = (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Dot(up);
+        Point(v, up);
+        var tilt = Math.Max(v.Nose.Dot(up), 0.2);
+        var want = (g + (HoldVerticalSpeed - vs) * 1.0) / tilt;
+        v.Throttle = amax > 0.0 ? Math.Clamp(want / amax, 0.0, 1.0) : 0.0;
+        Phase = $"vit. verticale {vs:+0.0;-0.0} / {HoldVerticalSpeed:+0.0;-0.0} m/s";
     }
 }

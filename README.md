@@ -165,7 +165,7 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `F2` | MFD : 0, 1 ou 2 écrans (un s'allume en vue cockpit) |
 | `F3` | fenêtre Colonie (gisement, stocks, machines, fondation, carte des ressources) |
 | `F4` | multijoueur : joueurs et chat |
-| `F6` | pilote automatique : mise en orbite, atterrissage |
+| `F6` | pilote automatique façon MechJeb (onglets) |
 | `F7` | contrats et crédits |
 | `F8` | science : mesurer, transmettre |
 | `H` | sortie extravéhiculaire / retour à bord |
@@ -464,6 +464,18 @@ de son axe Z : en roulant, on dirige sa dérive latérale ou on allonge/raccourc
 vol habité, amarrage, géostationnaire, Lune : survol, orbite, alunissage, retour ;
 sortie extravéhiculaire, colonie, Mars), chacun proposé quand le précédent est rempli,
 vérifié chaque seconde sur le vaisseau actif et payé en crédits (sauvegardés).
+
+**MechJeb** (`F6`, onglets) : ascension, atterrissages (dont l'alunissage guidé) ;
+**planificateur** (circulariser, changer apoapse ou périapse, inclinaison aux nœuds sur
+l'équateur, transfert de Hohmann vers la cible au bon angle de phase, égaliser les
+vitesses au plus proche, exécuter ou supprimer le nœud) ; **rendez-vous et amarrage** ;
+**Smart A.S.S.** (prograde, rétrograde, normales, radiales, prograde/rétrograde sol,
+vertical, vers/dos à la cible, vitesse relative ±, cap et assiette donnés) ; **avion** :
+tenue du cap, de l'altitude et de la vitesse, **atterrissage automatique sur la piste**
+la plus proche (ralliement à 8 km dans l'axe, plan de 3°, arrondi, roulage freiné) ;
+**Translatron** (vitesse verticale tenue, vol stationnaire) ; **accéléré** jusqu'à
+l'apoapse, au périapse ou au nœud ; **infos** (orbite, surface, vaisseau, cible et
+rencontre la plus proche) ; étagement automatique.
 
 **Gouvernes animées** : les élevons et la gouverne de direction sont découpés dans le
 modèle NASA de l'orbiteur (`model_cut` : boîte et charnière dans le repère de la gouverne ;
