@@ -99,7 +99,7 @@ public sealed partial class Vessel
             var grip = wheel.Friction * fn;
             var fSide = -Math.Clamp(vSide / SlipRamp, -1.0, 1.0) * grip;
             var fRoll = Brakes && wheel.Brake
-                ? -Math.Clamp(vRoll / SlipRamp, -1.0, 1.0) * grip * 0.8 * wheel.BrakeForce
+                ? -Math.Clamp(vRoll / SlipRamp, -1.0, 1.0) * grip * 0.55 * wheel.BrakeForce
                 : -Math.Clamp(vRoll / SlipRamp, -1.0, 1.0) * fn * 0.02; // roulement
             if (wheel.Motor > 0.0 && wheel.MotorOn && Math.Abs(DriveInput) > 1e-3 && Math.Abs(vRoll) < wheel.MaxDriveSpeed)
                 fRoll += Math.Clamp(wheel.Motor * DriveInput, -grip, grip);

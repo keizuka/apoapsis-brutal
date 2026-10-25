@@ -11,6 +11,7 @@ public sealed class LocalRelief
     public double Lat0, Lat1, Lon0, Lon1;
     public int Width, Height;
     public float[] Data = [];
+    public double Min, Max;
 
     private static readonly Dictionary<string, LocalRelief[]> Cache = [];
 
@@ -36,7 +37,10 @@ public sealed class LocalRelief
                         r.Data = new float[bytes.Length / 4];
                         Buffer.BlockCopy(bytes, 0, r.Data, 0, r.Data.Length * 4);
                         if (r.Data.Length == r.Width * r.Height)
+                        {
+                            (r.Min, r.Max) = (r.Data.Min(), r.Data.Max());
                             list.Add(r);
+                        }
                     }
                     catch (Exception ex)
                     {

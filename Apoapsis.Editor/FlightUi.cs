@@ -174,7 +174,7 @@ public static class FlightUi
             }
 
             if (v.Crashed)
-                ImGui.TextColored(new float4(1f, 0.35f, 0.3f, 1f), $"ÉCRASÉ à {v.ImpactSpeed:0} m/s - B : atelier");
+                ImGui.TextColored(new float4(1f, 0.35f, 0.3f, 1f), $"ÉCRASÉ à {v.ImpactSpeed:0} m/s - Maj+B : atelier");
             else if (v.Landed)
                 ImGui.TextColored(new float4(0.4f, 1f, 0.5f, 1f), "POSÉ"u8);
 
@@ -213,6 +213,15 @@ public static class FlightUi
 
             ImGui.Separator();
             ImGui.Text($"SAS {(v.SasOn ? "ON" : "off")} [{SasLabel(v.SasMode)}]   RCS {(v.RcsOn ? "ON" : "off")}");
+            if (v.Wheels.Any())
+            {
+                ImGui.Text($"Train {(v.GearDown ? "sorti" : "rentré")} (G)   ");
+                ImGui.SameLine();
+                if (v.Brakes)
+                    ImGui.TextColored(new float4(1f, 0.55f, 0.2f, 1f), "FREINS"u8);
+                else
+                    ImGui.TextDisabled("freins : B"u8);
+            }
             ImGui.Text($"Warp x{game.System.WarpRate():0}   {(game.View == Apoapsis.Game.ViewMode.Flight ? "VOL" : "CARTE")}");
         }
         ImGui.End();

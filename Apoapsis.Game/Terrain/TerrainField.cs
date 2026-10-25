@@ -124,6 +124,24 @@ public sealed class TerrainField
         return h;
     }
 
+    /// <summary>Part (0..1) d'aplanissement d'un pas de tir ou d'une piste dans cette direction (1 = plein).</summary>
+    public double FlattenWeight(DVec3 direction)
+    {
+        var w = 0.0;
+        foreach (var pad in _pads)
+        {
+            var reach = (pad.Radius + pad.HalfLength) / Radius;
+            if (direction.Dot(pad.Center) < 1.0 - 0.5 * reach * reach)
+                continue;
+            var arc = ZoneArc(direction, pad);
+            if (arc >= pad.Radius)
+                continue;
+            var t = Math.Clamp((arc - pad.Radius * 0.65) / (pad.Radius * 0.35), 0.0, 1.0);
+            w = Math.Max(w, 1.0 - t * t * (3.0 - 2.0 * t));
+        }
+        return w;
+    }
+
     /// <summary>
     /// Distance signée approchée (m) du point <paramref name="p"/> (repère du
     /// corps) à la surface : r − (R + h), puis les creusements.
@@ -179,6 +197,11 @@ public sealed class TerrainField
 
         var (lo, hi) = _map.RangeOver(lat - dLat, lat + dLat, lon - dLon, lon + dLon);
         double low = lo - DetailAmplitude, high = hi + DetailAmplitude;
+        // Relief fin des sites : ses extrêmes peuvent dépasser ceux de la carte mondiale.
+        var dir = center / r;
+        foreach (var (relief, c, cosReach) in _local)
+            if (dir.Dot(c) >= cosReach - halfDiagonal / Radius)
+                (low, high) = (Math.Min(low, relief.Min - DetailAmplitude), Math.Max(high, relief.Max + DetailAmplitude));
         if (HasSea)
             (low, high) = (Math.Max(low, 0.0), Math.Max(high, 0.0));
         return WithCraters((low, high), min, size);

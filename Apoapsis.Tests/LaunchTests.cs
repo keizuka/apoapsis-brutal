@@ -191,4 +191,24 @@ public class AircraftControlTests
         }
         Assert.True(plane.Nose.Dot(leftOnGround) > 0.05, "au sol, A devrait tourner à gauche");
     }
+
+    [Fact]
+    public void Brakes_Stop_A_Landing_Plane_From_70_Ms_In_Under_25_Seconds()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+        Assert.True(game.Launch("faucon"));
+        var v = game.Vessel;
+        for (var t = 0.0; t < 2.0; t += 1.0 / 60.0)
+            game.Update(1.0 / 60.0);
+        v.Velocity += v.Nose * 70.0;
+        double Speed() => (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length();
+        var time = 0.0;
+        for (; time < 40.0 && Speed() > 1.0; time += 1.0 / 60.0)
+        {
+            v.Brakes = true;
+            game.Update(1.0 / 60.0);
+        }
+        Assert.False(v.Crashed);
+        Assert.True(time < 25.0, $"arrêt en {time:0} s");
+    }
 }

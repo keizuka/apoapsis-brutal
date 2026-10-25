@@ -153,11 +153,12 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `C` | vue cockpit (IVA) / poursuite |
 | `V` | recale la caméra |
 | `M` | carte orbitale |
-| `B` | atelier (VAB / hangar) |
+| `B` (maintenu) | freins des roues (comme KSP) ; `Alt+B` : frein de parc |
+| `Maj+B` | atelier (VAB / hangar) |
 | `Échap` | menu principal (pause) ; depuis le menu, reprend le vol |
 | `Tab` / `Maj+Tab` | vaisseau suivant / précédent (stations, modules séparés) |
 | `G` | train d'atterrissage sorti / rentré |
-| `F` (maintenu) | freins des roues |
+| `F` (maintenu) | freins des roues (aussi) |
 | flèches haut / bas (RCS coupé) | roues motrices (rovers) |
 | `,` / `.` | warp − / + |
 | `Y` | DSKY (AGC) |

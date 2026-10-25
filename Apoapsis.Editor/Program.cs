@@ -99,6 +99,9 @@ public static class Program
         if (Environment.GetEnvironmentVariable("APOAPSIS_MENU_PIECE") is { Length: > 0 } menuPart
             && game.Vessel.Parts.FirstOrDefault(p => p.Id == menuPart) is { } menuTarget)
             PartMenuUi.Open(menuTarget, [menuTarget], flight: true);
+        // APOAPSIS_GAZ=1 : plein gaz au départ (captures d'un décollage d'avion).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_GAZ") == "1")
+            game.Vessel.Throttle = 1.0;
         // APOAPSIS_AUTO=orbite : pilote automatique engagé dès le départ (captures du décollage).
         if (Environment.GetEnvironmentVariable("APOAPSIS_AUTO") == "orbite")
             game.Autopilot.StartAscent(200e3);
@@ -357,6 +360,7 @@ public static class Program
     }
 
     /// <summary>Rayon (repère racine) sous le curseur de la souris.</summary>
+    private static bool _parkingBrake;
     private static bool _rightWasDown;
     private static double _rightPressX, _rightPressY;
     private static long _rightPressTime;
@@ -461,7 +465,8 @@ public static class Program
             if (Edge(window, Glfw.Constants.GLFW_KEY_M))
                 game.View = game.View == ViewMode.Map ? ViewMode.Flight : ViewMode.Map;
 
-            if (Edge(window, Glfw.Constants.GLFW_KEY_B))
+            // Atelier : Maj+B (B seul serre les freins, comme dans KSP) ; depuis l'atelier, B y revient.
+            if (Edge(window, Glfw.Constants.GLFW_KEY_B) && (game.View == ViewMode.Vab || Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT)))
                 game.View = game.View == ViewMode.Vab ? ViewMode.Flight : ViewMode.Vab;
 
             HandleWarp(window, game);
@@ -550,7 +555,11 @@ public static class Program
         // Train (G), freins maintenus (F), roues motrices aux flèches quand le RCS est coupé.
         if (Edge(window, Glfw.Constants.GLFW_KEY_G))
             v.GearDown = !v.GearDown;
-        v.Brakes = Held(window, Glfw.Constants.GLFW_KEY_F);
+        // Freins : B ou F maintenus ; Alt+B serre ou desserre le frein de parc.
+        if (Held(window, Glfw.Constants.GLFW_KEY_LEFT_ALT) && Edge(window, Glfw.Constants.GLFW_KEY_B))
+            _parkingBrake = !_parkingBrake;
+        v.Brakes = _parkingBrake || (!Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) && Held(window, Glfw.Constants.GLFW_KEY_B))
+                   || Held(window, Glfw.Constants.GLFW_KEY_F);
         v.DriveInput = v.RcsOn ? 0.0 : v.Translate.Y;
         if (Edge(window, Glfw.Constants.GLFW_KEY_T))
             v.ToggleSas();

@@ -496,7 +496,10 @@ public sealed class VoxelTerrain
                 for (var i = 0; i < HeightGrid; i++)
                 {
                     var dir = Compose(_sign, u0 + i * _du, v0 + j * _dv).Normalized();
-                    _h[j * HeightGrid + i] = field.Height(dir);
+                    // Tronçon grossier sur une piste ou un pas de tir : abaissé d'une ou deux
+                    // cellules, pour que l'interpolation ne repasse pas au-dessus du revêtement
+                    // (le relief alentour est plus haut) en attendant les tronçons fins.
+                    _h[j * HeightGrid + i] = field.Height(dir) - field.FlattenWeight(dir) * Math.Max(cell - FinestCell, 0.0) * 1.5;
                 }
             }
         }
