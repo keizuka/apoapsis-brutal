@@ -271,7 +271,16 @@ public sealed class PartModel
     {
         var h = p.Height * 0.5;
         var band = Math.Min(0.18, p.Height * 0.05);
+        if (p.Pattern == "avion")
+        {
+            // Tronçon de fuselage : peau lisse (panneaux et rivets au shader), trappes,
+            // antennes et feu anticollision ; pas de cerclages de fusée.
+            Lathe([(p.Radius, -h), (p.RadiusTop, h)], body, caps: true, segs: 40, smooth: true);
+            AirframeDetails(p);
+            return;
+        }
         Lathe([(p.Radius * 0.97, -h), (p.Radius, -h + 0.03), (p.RadiusTop, h - 0.03), (p.RadiusTop * 0.97, h)], body, caps: true);
+        RocketTankDetails(p, h, band);
 
         // Anneaux de jonction en haut et en bas, et cerclages intermédiaires.
         var ring = Color(0.42, 0.43, 0.45, Finish.Metal);
@@ -293,6 +302,75 @@ public sealed class PartModel
             Lathe([(0.09, -h + band), (0.09, h - band)], Color(0.6, 0.6, 0.62, Finish.Metal), segs: 10,
                 offset: new DVec3(r, 0.0, 0.0));
         }
+    }
+
+    /// <summary>
+    /// Équipements d'un tronçon de fuselage d'avion : trappes de visite (plaques un peu
+    /// plus sombres), antenne lame sur le dos, feu anticollision rouge sous le ventre,
+    /// prises statiques.
+    /// </summary>
+    private void AirframeDetails(Part p)
+    {
+        var h = p.Height * 0.5;
+        var r = Math.Max(p.Radius, p.RadiusTop);
+        var keep = Material;
+        Material = Mat.Plain;
+        var hatch = Color(0.62, 0.64, 0.67, Finish.Paint);
+        var dark = Color(0.2, 0.2, 0.22, Finish.Metal);
+        // Trappes de visite sur les flancs (repère : Y axe, dos = +Z).
+        foreach (var side in new[] { -1.0, 1.0 })
+            for (var y = -h + 0.6; y < h - 0.5; y += 1.4)
+            {
+                var a = side * 0.95;
+                var n = new DVec3(Math.Sin(a), 0.0, Math.Cos(a));
+                Box(n * (r + 0.004) + DVec3.UnitY * y, (DVec3.UnitY.Cross(n), DVec3.UnitY, n), new DVec3(0.32, 0.42, 0.01), hatch);
+            }
+        // Antenne lame sur le dos, feu anticollision sous le ventre.
+        if (p.Height > 1.5)
+        {
+            Box(new DVec3(0.0, h * 0.3, r + 0.1), Axes, new DVec3(0.015, 0.22, 0.2), dark);
+            Box(new DVec3(0.0, -h * 0.2, -r - 0.03), Axes, new DVec3(0.07, 0.12, 0.05), Color(1.0, 0.1, 0.05, Finish.Emissive));
+        }
+        Material = keep;
+    }
+
+    /// <summary>
+    /// Équipements extérieurs d'un réservoir de fusée : gaine de câbles (raceway) sur toute
+    /// la hauteur avec ses colliers, conduite d'ergols, raidisseurs verticaux près des
+    /// jonctions, prises de remplissage et de mise à l'air.
+    /// </summary>
+    private void RocketTankDetails(Part p, double h, double band)
+    {
+        var r = Math.Max(p.Radius, p.RadiusTop);
+        if (r < 0.4 || p.Height < 1.0)
+            return;
+        var keep = Material;
+        Material = Mat.Brushed;
+        var tray = Color(0.7, 0.7, 0.72, Finish.Metal);
+        var dark = Color(0.25, 0.25, 0.27, Finish.Metal);
+        // Gaine de câbles à 30°, colliers tous les 0,8 m.
+        var a = Math.PI / 6.0;
+        var n = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+        var t = DVec3.UnitY.Cross(n);
+        var w = Math.Clamp(r * 0.12, 0.06, 0.25);
+        Box(n * (r + w * 0.3), (t, DVec3.UnitY, n), new DVec3(w, p.Height - band * 2.0, w * 0.6), tray);
+        for (var y = -h + band + 0.4; y < h - band - 0.2; y += 0.8)
+            Box(n * (r + w * 0.3) + DVec3.UnitY * y, (t, DVec3.UnitY, n), new DVec3(w * 1.25, 0.04, w * 0.75), dark);
+        // Raidisseurs près des jonctions (courtes nervures verticales).
+        for (var i = 0; i < 24; i++)
+        {
+            var b = 2.0 * Math.PI * i / 24.0;
+            var m = new DVec3(Math.Cos(b), 0.0, Math.Sin(b));
+            foreach (var y in new[] { -h + band + 0.25, h - band - 0.25 })
+                Box(m * (r + 0.01) + DVec3.UnitY * y, (DVec3.UnitY.Cross(m), DVec3.UnitY, m), new DVec3(0.03, 0.45, 0.02), dark);
+        }
+        // Prises de remplissage et de mise à l'air (bas et haut, côté opposé à la gaine).
+        var o = -n;
+        Lathe([(w * 0.6, -0.04), (w * 0.6, 0.04)], dark, segs: 10, caps: true, offset: o * (r + 0.03) + DVec3.UnitY * (-h + band + 0.5),
+            rotation: DQuat.FromTo(DVec3.UnitY, o));
+        Lathe([(w * 0.45, -0.04), (w * 0.45, 0.04)], dark, segs: 10, caps: true, offset: o * (r + 0.03) + DVec3.UnitY * (h - band - 0.5),
+            rotation: DQuat.FromTo(DVec3.UnitY, o));
+        Material = keep;
     }
 
     private void SolidBooster(Part p, uint body, uint accent)
