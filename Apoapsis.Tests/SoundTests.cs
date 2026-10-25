@@ -45,6 +45,7 @@ public class SoundTests
         Assert.True(full.Pitch > 1.0);
 
         Assert.True(SoundMix.Levels(v, cockpit: true, timeWarp: false).Engine.Gain < full.Gain);
+        Assert.True(SoundMix.Levels(v, cockpit: true, timeWarp: false).EngineInside.Gain > 0.0); // grondement assourdi en cabine
         Assert.Equal(0.0, SoundMix.Levels(v, cockpit: false, timeWarp: true).Engine.Gain);
         Assert.True(SoundMix.Levels(v, cockpit: true, timeWarp: false).Cabin.Gain > 0.0);
 

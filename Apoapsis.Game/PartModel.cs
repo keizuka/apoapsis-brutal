@@ -33,7 +33,7 @@ public sealed class PartModel
     /// <summary>Matériaux procéduraux de mesh.frag.</summary>
     public static class Mat
     {
-        public const uint Plain = 0, Panels = 1, Foam = 2, Orbiter = 3, Brushed = 5, Ablator = 6, Solar = 7, Nozzle = 8, Tire = 9, Smoke = 11;
+        public const uint Plain = 0, Panels = 1, Foam = 2, Orbiter = 3, Brushed = 5, Ablator = 6, Solar = 7, Nozzle = 8, Tire = 9, Smoke = 11, Airframe = 12, AirframeWing = 13;
 
         /// <summary>Bit posé à la recopie : face tournée vers le ventre du vaisseau (tuiles d'orbiteur).</summary>
         public const uint BellyBit = 0x100;
@@ -183,6 +183,7 @@ public sealed class PartModel
         {
             "foam" => Mat.Foam,
             "orbiter" => Mat.Orbiter,
+            "avion" => Mat.Airframe,
             _ => metal ? Mat.Brushed : Mat.Panels,
         };
 
@@ -218,6 +219,8 @@ public sealed class PartModel
                 m.LandingLeg(p, body);
             else if (p.Module<WheelModule>() is not null)
                 m.Box(DVec3.Zero, Axes, new DVec3(p.SizeX, p.SizeY, p.SizeZ) * 0.6, body);
+            else if (p.Module("intake") is not null)
+                m.RadialIntake(p, body);
             else if (p.SizeZ < 0.12 * Math.Min(p.SizeX, p.SizeY))
                 m.Panel(p, body);
             else
@@ -430,6 +433,20 @@ public sealed class PartModel
             Box(dir * (rIn * 0.55) + DVec3.UnitY * (h - p.Height * 0.13), (dir, bladeY, bladeY.Cross(dir)),
                 new DVec3(rIn * 0.56, 0.02, p.Height * 0.04), Color(0.45, 0.46, 0.5, Finish.Metal));
         }
+        // Tuyère à volets (métal bleui par la chaleur) et anneau de post-combustion.
+        var keepJet = Material;
+        Material = Mat.Nozzle;
+        var petals = Color(0.36, 0.33, 0.36, Finish.Metal);
+        for (var i = 0; i < 16; i++)
+        {
+            var a = 2.0 * Math.PI * (i + 0.5) / 16.0;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            var tangent = DVec3.UnitY.Cross(dir);
+            var tilt = (DVec3.UnitY * 0.25 - dir * 0.05).Normalized();
+            Box(dir * (rOut * 0.8) + DVec3.UnitY * (-h - p.Height * 0.04), (tangent, DVec3.UnitY, dir), new DVec3(rOut * 0.32, p.Height * 0.1, 0.015), petals);
+        }
+        Material = keepJet;
+        Lathe([(rOut * 0.78, -h + p.Height * 0.06), (rOut * 0.72, -h + 0.02)], Color(0.5, 0.3, 0.18, Finish.Metal), segs: 32, inward: true);
         // Sortie : fond sombre et cône d'échappement.
         Disc(-h + 0.05, 0.0, rOut * 0.8, up: false, Color(0.08, 0.07, 0.07, Finish.Matte));
         Lathe([(rOut * 0.35, -h + 0.05), (0.02, -h - p.Height * 0.08)], Color(0.3, 0.28, 0.27, Finish.Metal), segs: 16);
@@ -443,6 +460,80 @@ public sealed class PartModel
         Lathe([(p.RadiusTop * 0.9, h), (p.RadiusTop * 0.85, h - p.Height * 0.3)], Color(0.08, 0.08, 0.09, Finish.Matte), segs: 32, inward: true);
         Disc(h - p.Height * 0.3, 0.0, p.RadiusTop * 0.86, up: true, Color(0.12, 0.12, 0.13, Finish.Matte));
         Lathe([(p.RadiusTop * 0.45, h - p.Height * 0.3), (0.0, h + p.Height * 0.05)], Color(0.6, 0.6, 0.63, Finish.Metal), segs: 20);
+    }
+
+    /// <summary>
+    /// Verrière d'avion (posée sur la cabine du poste IVA « avion ») : bulle de verre
+    /// teinté en demi-ellipsoïde au-dessus des rails, arceaux et rails métalliques.
+    /// </summary>
+    private void Canopy(Part p, CockpitModule cockpit, Func<double, double> radiusAt)
+    {
+        var eye = cockpit.Eye;
+        var seats = Math.Max(cockpit.Seats, 1);
+        var half = seats == 1 ? 0.44 : Math.Abs(eye.X) + 0.48;
+        var rail = eye.Z - 0.22;
+        var (y0, y1) = (eye.Y - 0.55, eye.Y + 1.05);
+        var top = eye.Z + 0.34;
+        var cy = (y0 + y1) * 0.5;
+        var ry = (y1 - y0) * 0.5;
+        var glass = Color(0.16, 0.2, 0.26, Finish.Glass);
+        var frame = Color(0.18, 0.18, 0.2, Finish.Metal);
+        var keep = Material;
+        Material = Mat.Plain;
+        // Demi-ellipsoïde : 16 tranches le long de l'axe, 12 pas d'un rail à l'autre.
+        const int nu = 16, nv = 12;
+        DVec3 Point(int i, int j)
+        {
+            var t = -1.0 + 2.0 * i / nu;                    // −1 arrière … +1 avant
+            var a = Math.PI * j / nv;                       // 0 … π d'un rail à l'autre
+            var s = Math.Sqrt(Math.Max(0.0, 1.0 - t * t * (t > 0 ? 1.0 : 0.85)));
+            return new DVec3(Math.Cos(a) * half * s, cy + t * ry, rail + Math.Sin(a) * (top - rail) * s);
+        }
+        for (var i = 0; i < nu; i++)
+            for (var j = 0; j < nv; j++)
+            {
+                var (a, b, c, d) = (Point(i, j), Point(i + 1, j), Point(i + 1, j + 1), Point(i, j + 1));
+                var n = (b - a).Cross(d - a);
+                if (n.LengthSquared() < 1e-12)
+                    n = (c - a).Cross(d - b);
+                n = n.Normalized();
+                if (n.Z < 0.0 && Math.Abs(n.Z) > Math.Abs(n.X))
+                    n = -n;
+                var start = Positions.Count;
+                Vertex(a, n, glass); Vertex(b, n, glass); Vertex(c, n, glass); Vertex(d, n, glass);
+                Quad(start, start + 1, start + 2, start + 3);
+            }
+        // Arceaux (pare-brise et arceau principal) et rails.
+        foreach (var t in new[] { 0.42, -0.25 })
+        {
+            var i = (int)Math.Round((t + 1.0) * 0.5 * nu);
+            for (var j = 0; j < nv; j++)
+            {
+                var (a, b) = (Point(i, j), Point(i, j + 1));
+                var mid = (a + b) * 0.5;
+                var along = (b - a).Normalized();
+                Box(mid + mid.Normalized() * 0.0 + new DVec3(0, 0, 0.005), (along, DVec3.UnitY, along.Cross(DVec3.UnitY)), new DVec3((b - a).Length() + 0.01, 0.05, 0.03), frame);
+            }
+        }
+        foreach (var s in new[] { -1.0, 1.0 })
+            Box(new DVec3(s * half, cy, rail), Axes, new DVec3(0.04, ry * 2.0, 0.04), frame);
+        Material = keep;
+    }
+
+    /// <summary>Entrée d'air latérale (pièce radiale, +X vers l'extérieur, avant = +Y) : carénage, bouche sombre, lèvre.</summary>
+    private void RadialIntake(Part p, uint body)
+    {
+        var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
+        // Carénage effilé vers l'arrière.
+        Box(new DVec3(0.0, -sy * 0.1, 0.0), Axes, new DVec3(sx, sy * 0.8, sz), body);
+        Box(new DVec3(-sx * 0.15, -sy * 0.45, 0.0), Axes, new DVec3(sx * 0.7, sy * 0.15, sz * 0.8), body);
+        // Lèvre métallique et bouche sombre à l'avant, séparateur de couche limite côté fuselage.
+        var keep = Material;
+        Material = Mat.Brushed;
+        Box(new DVec3(0.0, sy * 0.32, 0.0), Axes, new DVec3(sx * 1.04, sy * 0.06, sz * 1.04), Color(0.62, 0.63, 0.66, Finish.Metal));
+        Box(new DVec3(-sx * 0.55, sy * 0.25, 0.0), Axes, new DVec3(sx * 0.08, sy * 0.3, sz * 0.9), Color(0.5, 0.5, 0.53, Finish.Metal));
+        Material = keep;
+        Box(new DVec3(0.04 * sx, sy * 0.345, 0.0), Axes, new DVec3(sx * 0.82, 0.01, sz * 0.82), Color(0.04, 0.04, 0.05, Finish.Matte));
     }
 
     private void Ogive(Part p, uint body)
@@ -478,7 +569,10 @@ public sealed class PartModel
         }
         Lathe(profile, body, segs: 40, smooth: true, caps: true);
 
-        CockpitWindows(p, cockpit, RadiusAt, bulge: 1.06);
+        if (cockpit.Style == "avion")
+            Canopy(p, cockpit, RadiusAt);
+        else
+            CockpitWindows(p, cockpit, RadiusAt, bulge: 1.06);
 
         // Pointe : tube de Pitot ; antenne sur le dos.
         var keep = Material;
@@ -695,6 +789,8 @@ public sealed class PartModel
         var thick = p.SizeZ;
         var tipThick = thick * Math.Clamp(tip / Math.Max(root, 0.01), 0.3, 1.0);
         var orbiter = p.Pattern == "orbiter";
+        if (p.Pattern == "avion")
+            Material = Mat.AirframeWing;
         var top = orbiter && p.Ar >= 0f ? Color(p.Ar, p.Ag, p.Ab) : body;
         var bottom = orbiter ? Color(p.Cr, p.Cg, p.Cb, Finish.Matte) : body;
 
@@ -726,6 +822,13 @@ public sealed class PartModel
                     normal = -normal;
                 Vertex(a, normal, sideSign > 0 ? top : bottom);
                 Vertex(b, normal, sideSign > 0 ? top : bottom);
+                if (Material == Mat.AirframeWing)
+                {
+                    // Corde (0 = attaque, 1 = fuite) pour le shader : bord d'attaque, longerons, gouverne.
+                    var chordFraction = (float)(0.5 - 0.5 * Math.Cos((double)i / n * Math.PI));
+                    Tex[^2] = (chordFraction, 0f, -1f);
+                    Tex[^1] = (chordFraction, 1f, -1f);
+                }
             }
             for (var i = 0; i < n; i++)
             {

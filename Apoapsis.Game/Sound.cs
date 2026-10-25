@@ -3,7 +3,7 @@ using Apoapsis.Core;
 namespace Apoapsis.Game;
 
 /// <summary>Boucles sonores générées au lancement (aucun fichier audio).</summary>
-public enum SoundLoop { Engine, Wind, Cabin, Plasma, Radio, Shuttle }
+public enum SoundLoop { Engine, Wind, Cabin, Plasma, Radio, Shuttle, EngineInside }
 
 /// <summary>
 /// Synthèse procédurale des boucles : bruits filtrés et harmoniques, en PCM 16 bits
@@ -86,6 +86,21 @@ public static class SoundSynth
                 }
                 break;
             }
+            case SoundLoop.EngineInside:
+            {
+                // Moteurs entendus de l'intérieur : seulement le grondement grave transmis
+                // par la structure (bruit brun filtré deux fois), sans le souffle aigu.
+                double brown = 0.0, lp = 0.0;
+                for (var i = 0; i < raw.Length; i++)
+                {
+                    var t = (double)i / SampleRate;
+                    brown = brown * 0.996 + White() * 0.05;
+                    lp += (brown - lp) * 0.02;
+                    var throb = 1.0 + 0.2 * Math.Sin(2.0 * Math.PI * 6.0 * t);
+                    raw[i] = lp * throb + 0.08 * Math.Sin(2.0 * Math.PI * 32.0 * t);
+                }
+                break;
+            }
             case SoundLoop.Radio:
             {
                 // Radio coupée : souffle de bande étroite (2 kHz) haché, avec des bribes de
@@ -109,20 +124,20 @@ public static class SoundSynth
             }
             case SoundLoop.Shuttle:
             {
-                // Poste de pilotage de la navette : ventilation forte, avionique (400 Hz et
-                // harmoniques), sifflement aigu des APU hydrauliques, tic des relais.
-                double fan = 0.0, fan2 = 0.0;
+                // Poste de pilotage de la navette : ventilation (bruit doux, sans aigus),
+                // ronflement de l'avionique (400 Hz) et sifflement discret des APU. Les
+                // fréquences tombent juste sur la durée de la boucle : raccord sans clic.
+                double fan = 0.0, fan2 = 0.0, apuPhase = 0.0;
                 for (var i = 0; i < raw.Length; i++)
                 {
                     var t = (double)i / SampleRate;
-                    fan += (White() - fan) * 0.06;
-                    fan2 += (White() - fan2) * 0.3;
-                    var apu = 0.06 * Math.Sin(2.0 * Math.PI * (2350.0 + 15.0 * Math.Sin(t * 1.3)) * t);
-                    var tick = (i % (SampleRate * 7 / 3)) < 60 ? 0.4 * White() : 0.0;
-                    raw[i] = 0.2 * Math.Sin(2.0 * Math.PI * 400.0 * t)
-                             + 0.08 * Math.Sin(2.0 * Math.PI * 800.0 * t)
-                             + 0.15 * Math.Sin(2.0 * Math.PI * 120.0 * t)
-                             + fan * 1.1 + fan2 * 0.15 + apu + tick;
+                    fan += (White() - fan) * 0.04;
+                    fan2 += (fan - fan2) * 0.04;
+                    apuPhase += 2.0 * Math.PI * (1800.0 + 6.0 * Math.Sin(2.0 * Math.PI * 0.5 * t)) / SampleRate;
+                    raw[i] = 0.12 * Math.Sin(2.0 * Math.PI * 400.0 * t)
+                             + 0.04 * Math.Sin(2.0 * Math.PI * 800.0 * t)
+                             + 0.12 * Math.Sin(2.0 * Math.PI * 120.0 * t)
+                             + fan2 * 2.2 + 0.025 * Math.Sin(apuPhase);
                 }
                 break;
             }
@@ -156,7 +171,7 @@ public readonly record struct SoundLevel(double Gain, double Pitch);
 /// </summary>
 public static class SoundMix
 {
-    public static (SoundLevel Engine, SoundLevel Wind, SoundLevel Cabin, SoundLevel Plasma, SoundLevel Radio, SoundLevel Shuttle) Levels(
+    public static (SoundLevel Engine, SoundLevel Wind, SoundLevel Cabin, SoundLevel Plasma, SoundLevel Radio, SoundLevel Shuttle, SoundLevel EngineInside) Levels(
         Vessel v, bool cockpit, bool timeWarp)
     {
         // Le poste de la navette a son ambiance à lui (à la place de celle des capsules).
@@ -164,14 +179,16 @@ public static class SoundMix
         var ambiance = cockpit && !shuttle ? new SoundLevel(0.25, 1.0) : default;
         var orbiter = shuttle ? new SoundLevel(0.3, 1.0) : default;
         if (timeWarp || v.Crashed)
-            return (default, default, ambiance, default, default, orbiter);
+            return (default, default, ambiance, default, default, orbiter, default);
 
         var thrust = v.Throttle > 0.0 ? v.AvailableThrust() * v.Throttle : 0.0;
         // Plus fort pour un gros lanceur : log de la poussée, 1 MN ≈ plein volume.
         var size = Math.Clamp(Math.Log10(1.0 + thrust / 1e3) / 3.0, 0.0, 1.0);
         var air = Math.Clamp(v.Density / 1.225, 0.0, 1.0);
-        var engineGain = size * (0.35 + 0.65 * air) * (cockpit ? 0.7 : 1.0);
-        var engine = new SoundLevel(engineGain, 0.8 + 0.35 * v.Throttle);
+        // En cabine : le grondement assourdi remplace le son extérieur (et ses aigus).
+        var engineGain = size * (0.35 + 0.65 * air);
+        var engine = cockpit ? default : new SoundLevel(engineGain, 0.8 + 0.35 * v.Throttle);
+        var inside = cockpit ? new SoundLevel(engineGain * 0.8, 0.8 + 0.25 * v.Throttle) : default;
 
         var q = v.DynamicPressure;
         var windGain = Math.Clamp(q / 30e3, 0.0, 1.0) * (cockpit ? 0.5 : 0.9);
@@ -185,6 +202,6 @@ public static class SoundMix
         // Navette en vol plané : les APU sifflent plus aigu.
         if (shuttle && v.Throttle <= 0.0 && v.DynamicPressure > 500.0)
             orbiter = new SoundLevel(0.38, 1.08);
-        return (engine, wind, ambiance, plasma, radio, orbiter);
+        return (engine, wind, ambiance, plasma, radio, orbiter, inside);
     }
 }

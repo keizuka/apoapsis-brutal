@@ -51,6 +51,9 @@ public sealed class CockpitInterior
 
     /// <summary>Planche : centre et axes (X droite, Y haut, Z vers le pilote), repère de la pièce.</summary>
     public DVec3 PanelCenter { get; private set; }
+
+    /// <summary>Échelle physique de la planche (la toile garde sa définition) : 1, ou moins dans un petit poste.</summary>
+    public double PanelScale { get; private set; } = 1.0;
     public (DVec3 X, DVec3 Y, DVec3 Z) PanelAxes { get; private set; }
 
     private DVec3 _consoleCenter;
@@ -60,12 +63,14 @@ public sealed class CockpitInterior
 
     private void Build()
     {
-        if (Config.Style is "navette" or "lm")
+        if (Config.Style is "navette" or "lm" or "avion")
         {
             if (Config.Style == "navette")
                 BuildShuttleDeck();
-            else
+            else if (Config.Style == "lm")
                 BuildLmCabin();
+            else
+                BuildAircraftCockpit();
             _staticVertexCount = _vertices.Count;
             _staticIndexCount = _indices.Count;
             return;
@@ -244,6 +249,123 @@ public sealed class CockpitInterior
         var lamp = MeshVertex.Rgba(1f, 0.92f, 0.78f, 0f);
         BoxAt(-0.9, 0.7, ceiling - 0.03, 0.3, 0.08, 0.02, lamp);
         BoxAt(0.9, 0.7, ceiling - 0.03, 0.3, 0.08, 0.02, lamp);
+    }
+
+    // ------------------------------------------------------------- avion
+
+    /// <summary>
+    /// Poste de pilotage d'avion (repère de la pièce : X droite, Y avant, Z haut) : baquet,
+    /// siège éjectable (ou deux sièges côte à côte), verrière à arceaux sur ses rails,
+    /// tableau incliné sous la casquette (la toile, réduite), viseur tête haute,
+    /// consoles latérales couvertes d'interrupteurs, manche central, manette des gaz à
+    /// gauche, palonnier. Tout se cale sur l'œil du pilote.
+    /// </summary>
+    private void BuildAircraftCockpit()
+    {
+        var c = Config;
+        Eye = c.Eye;
+        var d = c.Look.Normalized();
+        var z0 = -d;
+        var x0 = c.Up.Cross(z0).Normalized();
+        Look = (x0, z0.Cross(x0), z0);
+
+        var shell = Rgb(0.34, 0.36, 0.37);
+        var dark = Rgb(0.09, 0.09, 0.1);
+        var panelGrey = Rgb(0.22, 0.23, 0.24);
+        var seats = Math.Max(c.Seats, 1);
+        // Positions des pilotes : un au centre, ou deux côte à côte (l'œil est celui du commandant).
+        var pilots = seats == 1 ? new[] { Eye } : new[] { Eye, new DVec3(-Eye.X, Eye.Y, Eye.Z) };
+        var half = seats == 1 ? 0.46 : Math.Abs(Eye.X) + 0.5;
+        var floor = Eye.Z - 0.95;
+        var rail = Eye.Z - 0.22;
+        var front = Eye.Y + 1.05;
+        var back = Eye.Y - 0.55;
+
+        // Baquet : plancher, flancs jusqu'aux rails de verrière, cloison arrière.
+        BoxAt(0.0, (front + back) * 0.5, floor, half * 2.0, front - back, 0.04, dark);
+        foreach (var s in new[] { -1.0, 1.0 })
+            BoxAt(s * half, (front + back) * 0.5, (floor + rail) * 0.5, 0.03, front - back, rail - floor, shell);
+        BoxAt(0.0, back, (floor + rail + 0.25) * 0.5, half * 2.0, 0.03, rail + 0.25 - floor, shell);
+
+        // Verrière : rails, arceau avant (pare-brise) et arceau principal, montants du pare-brise.
+        var canopyTop = Eye.Z + 0.32;
+        foreach (var s in new[] { -1.0, 1.0 })
+            BoxAt(s * (half - 0.01), (front + back) * 0.5, rail, 0.05, front - back, 0.04, dark);
+        Arch(Eye.Y + 0.62, half, rail, canopyTop - 0.05, 0.045, dark);
+        Arch(Eye.Y - 0.15, half, rail, canopyTop, 0.04, dark);
+        Arch(back + 0.02, half, rail, canopyTop - 0.12, 0.05, dark);
+        foreach (var s in new[] { -1.0, 1.0 })
+            Strip3(new DVec3(s * half * 0.8, Eye.Y + 0.62, rail + 0.12), new DVec3(s * half * 0.35, front, rail - 0.02), 0.035, dark);
+
+        // Tableau sous la casquette : la toile réduite, inclinée vers le pilote.
+        PanelScale = seats == 1 ? 0.62 : 0.9;
+        PanelCenter = new DVec3(0.0, Eye.Y + 0.6, Eye.Z - 0.3);
+        var pz = new DVec3(0.0, -1.0, 0.45).Normalized();
+        var py = (DVec3.UnitZ - pz * DVec3.UnitZ.Dot(pz)).Normalized();
+        PanelAxes = (py.Cross(pz), py, pz);
+        Box(PanelCenter - pz * 0.03, PanelAxes, new DVec3(PanelWidth * PanelScale + 0.1, PanelHeight * PanelScale + 0.08, 0.05), panelGrey);
+        PanelFace();
+        // Casquette au-dessus du tableau, et viseur tête haute (vitre inclinée) sur le dessus.
+        var hood = PanelCenter + py * (PanelHeight * PanelScale * 0.5 + 0.05) - pz * 0.08;
+        Box(hood, (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(PanelWidth * PanelScale + 0.12, 0.22, 0.03), dark);
+        foreach (var p in pilots)
+        {
+            var hud = new DVec3(p.X, hood.Y - 0.02, hood.Z + 0.1);
+            Box(hud - DVec3.UnitZ * 0.08, (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.1, 0.06, 0.05), dark);
+            var g = (DVec3.UnitX * 0.08, new DVec3(0.0, 0.35, 1.0).Normalized() * 0.07);
+            _glass.Add((hud - g.Item1 - g.Item2, hud + g.Item1 - g.Item2, hud + g.Item1 + g.Item2, hud - g.Item1 + g.Item2)); // vitre du viseur
+        }
+
+        // Consoles latérales à interrupteurs.
+        foreach (var s in new[] { -1.0, 1.0 })
+        {
+            var cx = s * (half - 0.11);
+            BoxAt(cx, Eye.Y + 0.1, Eye.Z - 0.6, 0.2, 0.9, 0.04, panelGrey);
+            BoxAt(cx, Eye.Y + 0.1, (floor + Eye.Z - 0.62) * 0.5, 0.2, 0.9, Eye.Z - 0.62 - floor, shell);
+            SwitchGrid(new DVec3(cx - 0.07, Eye.Y - 0.2, Eye.Z - 0.58), DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ, 3, 9, 0.07);
+        }
+
+        // Sièges éjectables, manches, palonniers.
+        foreach (var p in pilots)
+        {
+            BoxAt(p.X, p.Y - 0.05, Eye.Z - 0.78, 0.44, 0.46, 0.09, Rgb(0.2, 0.22, 0.18));           // assise
+            BoxAt(p.X, p.Y - 0.3, Eye.Z - 0.35, 0.44, 0.08, 0.8, Rgb(0.2, 0.22, 0.18));             // dossier
+            BoxAt(p.X, p.Y - 0.32, Eye.Z + 0.12, 0.26, 0.09, 0.22, Rgb(0.15, 0.16, 0.13));          // appui-tête
+            BoxAt(p.X, p.Y - 0.25, Eye.Z + 0.25, 0.16, 0.03, 0.05, Rgb(0.9, 0.75, 0.1));           // poignée d'éjection
+            var stick = new DVec3(p.X, p.Y + 0.38, Eye.Z - 0.72);
+            BoxAt(stick.X, stick.Y, stick.Z, 0.11, 0.11, 0.05, dark);
+            BoxAt(stick.X, stick.Y, stick.Z + 0.15, 0.03, 0.03, 0.28, Rgb(0.3, 0.3, 0.32));
+            BoxAt(stick.X, stick.Y, stick.Z + 0.31, 0.045, 0.06, 0.09, dark);
+            foreach (var s in new[] { -0.13, 0.13 })
+                BoxAt(p.X + s, p.Y + 0.95, floor + 0.12, 0.09, 0.04, 0.2, Rgb(0.25, 0.25, 0.27));     // pédales
+        }
+
+        // Manette des gaz sur la console gauche du commandant : la poignée suit la poussée.
+        _consoleCenter = new DVec3(Eye.X - 0.32, Eye.Y + 0.1, Eye.Z - 0.5);
+        var cz = (Eye - _consoleCenter).Normalized();
+        var cy = (DVec3.UnitY - cz * DVec3.UnitY.Dot(cz)).Normalized();
+        _consoleAxes = (cy.Cross(cz), cy, cz);
+        Box(_consoleCenter, _consoleAxes, new DVec3(0.07, 0.26, 0.03), dark);
+
+        // Éclairage d'ambiance (rampe sous la casquette).
+        Box(hood - DVec3.UnitZ * 0.03 - DVec3.UnitY * 0.08, (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(PanelWidth * PanelScale, 0.02, 0.01),
+            MeshVertex.Rgba(1f, 0.85f, 0.6f, 0f));
+    }
+
+    /// <summary>Arceau de verrière en demi-ellipse (plan XZ à <paramref name="y"/>), en 12 segments.</summary>
+    private void Arch(double y, double halfWidth, double zBase, double zTop, double width, uint color)
+    {
+        DVec3 At(double a) => new(Math.Cos(a) * halfWidth, y, zBase + Math.Sin(a) * (zTop - zBase));
+        for (var i = 0; i < 12; i++)
+            Strip3(At(Math.PI * i / 12), At(Math.PI * (i + 1) / 12), width, color);
+    }
+
+    /// <summary>Baguette (boîte fine) entre deux points.</summary>
+    private void Strip3(DVec3 a, DVec3 b, double width, uint color)
+    {
+        var axis = (b - a).Normalized();
+        var u = axis.AnyPerpendicular().Normalized();
+        Box((a + b) * 0.5, (u, axis, axis.Cross(u)), new DVec3(width, (b - a).Length() + width * 0.5, width), color);
     }
 
     // ------------------------------------------------------------- module lunaire
@@ -508,8 +630,8 @@ public sealed class CockpitInterior
     {
         var (x, y, z) = PanelAxes;
         var c = PanelCenter + z * 0.002;
-        var hx = x * (PanelWidth * 0.5);
-        var hy = y * (PanelHeight * 0.5);
+        var hx = x * (PanelWidth * PanelScale * 0.5);
+        var hy = y * (PanelHeight * PanelScale * 0.5);
         var start = _vertices.Count;
         var white = MeshVertex.Rgba(1f, 1f, 1f);
         _vertices.Add((c - hx + hy, z, 0f, 0f, white));
@@ -669,8 +791,8 @@ public sealed class CockpitInterior
             return null;
 
         var hit = rayOrigin + rayDirection * t - center;
-        var u = hit.Dot(nx) / PanelWidth + 0.5;
-        var v = 0.5 - hit.Dot(ny) / PanelHeight;
+        var u = hit.Dot(nx) / (PanelWidth * PanelScale) + 0.5;
+        var v = 0.5 - hit.Dot(ny) / (PanelHeight * PanelScale);
         if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0)
             return null;
         return ((float)(u * SceneView.CanvasWidth), (float)(v * SceneView.CanvasHeight));

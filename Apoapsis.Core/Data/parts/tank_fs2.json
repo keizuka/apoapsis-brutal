@@ -16,5 +16,6 @@
 			"type": "tank",
 			"propellant": 900
 		}
-	]
+	],
+	"pattern": "avion"
 }

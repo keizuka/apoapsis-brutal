@@ -36,9 +36,9 @@
 				1
 			],
 			"eye": [
-				0,
+				-0.45,
 				-0.2,
-				0.35
+				0.72
 			],
 			"windows": [
 				[
@@ -60,11 +60,13 @@
 					14
 				]
 			],
-			"top_window": 0.35
+			"top_window": 0.35,
+			"style": "avion"
 		},
 		{
 			"type": "battery",
 			"capacity": 3000
 		}
-	]
+	],
+	"pattern": "avion"
 }

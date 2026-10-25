@@ -21,5 +21,6 @@
 			"type": "intake",
 			"area": 0.3
 		}
-	]
+	],
+	"pattern": "avion"
 }

@@ -63,7 +63,8 @@ layout(push_constant) uniform Scene
 
 // Matériaux (MeshVertex.Material, PartModel.Mat).
 const uint M_PLAIN = 0u, M_PANELS = 1u, M_FOAM = 2u, M_ORBITER = 3u, M_BRUSHED = 5u,
-           M_ABLATOR = 6u, M_SOLAR = 7u, M_NOZZLE = 8u, M_TIRE = 9u, M_CANOPY = 10u, M_SMOKE = 11u;
+           M_ABLATOR = 6u, M_SOLAR = 7u, M_NOZZLE = 8u, M_TIRE = 9u, M_CANOPY = 10u, M_SMOKE = 11u,
+           M_AIRFRAME = 12u, M_AIRFRAME_WING = 13u;
 
 const float PI = 3.14159265;
 
@@ -245,6 +246,50 @@ void main()
         baseColor = mix(baseColor, baseColor * vec3(0.8, 0.85, 1.25), 0.35 * heat);
         baseColor = mix(baseColor, baseColor * vec3(1.25, 1.05, 0.7), 0.25 * (1.0 - heat));
         shine = 1.1;
+    }
+    else if (mat == M_AIRFRAME)
+    {
+        // Fuselage d'avion (axe Y, dos = +Z) : panneaux rectangulaires de 0,8 × 0,6 m,
+        // rivets le long des jointures, teinte par panneau ; sur une peinture claire,
+        // liseré bleu et filet rouge sur les flancs, ventre gris.
+        float r = max(length(p.xz), 0.05);
+        float arc = atan(p.x, p.z) * r;
+        vec2 g = vec2(arc / 0.6, p.y / 0.8);
+        vec2 f = abs(fract(g) - 0.5);
+        float edge = max(f.x, f.y);
+        float line = smoothstep(0.482, 0.497, edge);
+        vec2 dots = fract(vec2(arc, p.y) / 0.045) - 0.5;
+        float rivet = (1.0 - smoothstep(0.12, 0.28, length(dots))) * smoothstep(0.43, 0.46, edge) * (1.0 - line);
+        float tint = hash(vec3(floor(g), 3.0));
+        if (dot(baseColor, vec3(0.333)) > 0.6)
+        {
+            float zr = p.z / r;
+            baseColor = mix(baseColor, vec3(0.6, 0.62, 0.65), smoothstep(-0.55, -0.68, zr));
+            baseColor = mix(baseColor, vec3(0.1, 0.17, 0.38), 1.0 - smoothstep(0.06, 0.075, abs(zr - 0.02)));
+            baseColor = mix(baseColor, vec3(0.72, 0.1, 0.08), 1.0 - smoothstep(0.012, 0.02, abs(zr - 0.13)));
+        }
+        baseColor *= (0.95 + 0.07 * tint) * (1.0 - 0.32 * line) * (1.0 - 0.12 * rivet);
+        baseColor *= 0.94 + 0.08 * fbm(vec3(arc * 0.5, p.y * 0.3, 1.0));
+        shine = 0.7;
+    }
+    else if (mat == M_AIRFRAME_WING)
+    {
+        // Voilure : bord d'attaque en métal nu, longerons (lignes de rivets), panneaux
+        // tous les 0,9 m d'envergure, fente de la gouverne au bord de fuite.
+        float chord = v_tex.x;
+        float spanLine = smoothstep(0.482, 0.497, abs(fract(p.x / 0.9) - 0.5));
+        float spar = 0.0;
+        for (int k = 0; k < 3; k++)
+            spar = max(spar, 1.0 - smoothstep(0.003, 0.007, abs(chord - (0.15 + 0.25 * float(k)))));
+        float hinge = 1.0 - smoothstep(0.004, 0.012, abs(chord - 0.76));
+        float dots = 1.0 - smoothstep(0.12, 0.28, length(fract(vec2(p.x / 0.045, chord * 60.0)) - 0.5));
+        float rivet = dots * max(spar, smoothstep(0.43, 0.46, abs(fract(p.x / 0.9) - 0.5)));
+        float tint = hash(vec3(floor(p.x / 0.9), floor(chord * 4.0), 5.0));
+        baseColor *= (0.95 + 0.06 * tint) * (1.0 - 0.28 * spanLine) * (1.0 - 0.18 * spar) * (1.0 - 0.1 * rivet);
+        baseColor *= 1.0 - 0.55 * hinge;
+        float bare = 1.0 - smoothstep(0.06, 0.1, chord);
+        baseColor = mix(baseColor, vec3(0.74, 0.75, 0.78), bare);
+        shine = mix(0.7, 1.4, bare);
     }
     else if (mat == M_TIRE)
     {

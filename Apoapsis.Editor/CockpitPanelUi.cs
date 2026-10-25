@@ -31,6 +31,11 @@ public static class CockpitPanelUi
             BuildShuttle(game);
             return;
         }
+        if (game.Cockpit?.Config.Style == "avion")
+        {
+            BuildAircraft(game);
+            return;
+        }
         var (ox, oy) = CockpitInterior.CanvasOrigin;
         var origin = new float2(ox, oy);
         ImGui.SetNextWindowPos(origin, ImGuiCond.Always);
@@ -138,6 +143,68 @@ public static class CockpitPanelUi
             Label(dl, origin + new float2(1100f, 1110f), $"POUSSEE {v.Throttle * 100.0:0} %", 22f, Ink);
             if (PushButton(dl, origin + new float2(1500f, 1110f), "ETAGE"))
                 game.Stage();
+        }
+        ImGui.End();
+        ImGui.PopStyleVar();
+    }
+
+    /// <summary>
+    /// Tableau d'avion : en haut les voyants maîtres et l'état du pilote automatique ; trois
+    /// écrans (vol primaire avec boule et bandes, VOL, SYS) ; en bas les instruments de
+    /// secours à aiguilles (vitesse, altitude, poussée, carburant), le train et les freins.
+    /// </summary>
+    private static void BuildAircraft(Apoapsis.Game.Game game)
+    {
+        var (ox, oy) = CockpitInterior.CanvasOrigin;
+        var origin = new float2(ox, oy);
+        ImGui.SetNextWindowPos(origin, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(new float2(SceneView.CanvasWidth, SceneView.CanvasHeight), ImGuiCond.Always);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new float2(0f, 0f));
+        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings
+                    | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBackground;
+        if (ImGui.Begin("##planche"u8, flags))
+        {
+            var dl = ImGui.GetWindowDrawList();
+            dl.AddRectFilled(origin, origin + new float2(SceneView.CanvasWidth, SceneView.CanvasHeight), new ImColor8(40, 43, 46, 255));
+            var v = game.Vessel;
+            var fuel = StageFuel(v);
+
+            // Voyants maîtres et pilote automatique.
+            Light(dl, origin + new float2(150f, 60f), "WARNING", v.HottestRatio > 0.8 || v.Crashed, (255, 60, 40));
+            Light(dl, origin + new float2(330f, 60f), "CAUTION", fuel < 0.1 && v.ActiveEngines.Any(), (255, 170, 30));
+            Light(dl, origin + new float2(510f, 60f), "SAS", v.SasOn, (90, 230, 120));
+            Light(dl, origin + new float2(690f, 60f), "PA", game.Autopilot.Mode != Apoapsis.Game.AutopilotMode.Off, (90, 200, 255));
+            Label(dl, origin + new float2(1250f, 60f), game.Autopilot.Mode == Apoapsis.Game.AutopilotMode.Off ? "PILOTE AUTO : COUPE" : $"PILOTE AUTO : {game.Autopilot.Phase.ToUpperInvariant()}", 22f, Ink);
+
+            // Écrans : vol primaire (gauche), VOL et SYS.
+            Mdu(dl, origin + new float2(48f, 140f), new float2(560f, 580f), "PFD");
+            Pfd(game, dl, origin + new float2(60f, 182f), new float2(536f, 526f));
+            Mdu(dl, origin + new float2(660f, 160f), new float2(504f, 500f), "ND");
+            MfdUi.DrawPanelScreen(game, 0, origin + new float2(672f, 186f));
+            Mdu(dl, origin + new float2(1230f, 160f), new float2(504f, 500f), "EICAS");
+            MfdUi.DrawPanelScreen(game, 2, origin + new float2(1242f, 186f));
+
+            // Instruments de secours à aiguilles.
+            var airspeed = v.AirSpeed * 3.6;
+            Gauge(dl, origin + new float2(150f, 900f), airspeed, 1500.0, $"VITESSE {airspeed:0} km/h", redAbove: 1200.0);
+            Gauge(dl, origin + new float2(360f, 900f), v.AltitudeM / 1000.0, 20.0, $"ALTITUDE {v.AltitudeM / 1000.0:0.0} km");
+            Gauge(dl, origin + new float2(570f, 900f), v.Throttle * 100.0, 100.0, $"POUSSEE {v.Throttle * 100.0:0} %");
+            Gauge(dl, origin + new float2(780f, 900f), fuel * 100.0, 100.0, $"CARBURANT {fuel * 100.0:0} %", redBelow: 10.0);
+
+            // Train (trois vertes), freins, interrupteurs.
+            var down = v.GearDown;
+            for (var i = 0; i < 3; i++)
+            {
+                var c = origin + new float2(1010f + i * 70f, 860f);
+                dl.AddCircleFilled(c, 26f, Bezel, 24);
+                dl.AddCircleFilled(c, 20f, down ? new ImColor8(70, 230, 100, 255) : new ImColor8(20, 40, 25, 255), 24);
+            }
+            Label(dl, origin + new float2(1080f, 910f), down ? "TRAIN SORTI" : "TRAIN RENTRE", 18f, down ? new ImColor8(120, 255, 150, 255) : DimInk);
+            if (Switch(dl, origin + new float2(1300f, 900f), "TRAIN", down))
+                v.GearDown = !v.GearDown;
+            Light(dl, origin + new float2(1480f, 860f), "FREINS", v.Brakes, (255, 120, 40));
+            if (Switch(dl, origin + new float2(1660f, 900f), "SAS", v.SasOn))
+                v.ToggleSas();
         }
         ImGui.End();
         ImGui.PopStyleVar();

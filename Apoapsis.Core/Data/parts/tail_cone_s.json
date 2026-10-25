@@ -12,5 +12,6 @@
 		0.87,
 		0.88
 	],
-	"drag_base": 0.15
+	"drag_base": 0.15,
+	"pattern": "avion"
 }

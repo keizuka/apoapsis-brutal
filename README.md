@@ -395,6 +395,13 @@ d'interrupteurs (caches rouges, disjoncteurs), console centrale à claviers, deu
 sièges et leurs manches, manette de poussée à gauche du commandant ; l'œil est
 derrière les vrais hublots du modèle NASA.
 
+Le **poste d'avion** (`style: "avion"`, Faucon et Condor) : baquet, siège éjectable
+(ou deux sièges côte à côte), verrière à arceaux sur ses rails, casquette et viseur
+tête haute, tableau incliné (écran de vol primaire, VOL, EICAS ; instruments de
+secours à aiguilles, trois vertes du train, freins), consoles latérales,
+manche central, manette des gaz à gauche, palonnier. À l'extérieur, la même verrière
+en verre teinté dépasse du dos du fuselage.
+
 La **cabine du LM** (`style: "lm"`, étage de remontée) : équipage debout retenu par
 des câbles, deux hublots triangulaires (côté vertical à l'extérieur, cadres sombres)
 et le hublot d'amarrage au plafond au-dessus du commandant, panneaux 1 et 2 avec
@@ -472,6 +479,11 @@ d'Apollo (a = 6(r_T − r)/t² − (4v + 2v_T)/t + g) ; c'est une réimplémenta
 lois, pas le code de Luminary. Depuis 15 km d'orbite, le LM se pose en ~13 min.
 **Rendez-vous et amarrage** avec la cible (moins de ~50 km) : approche au moteur puis
 au RCS, alignement sur le port libre le plus proche, accostage à 0,1–0,8 m/s.
+
+**Peau d'avion** (`pattern: "avion"`) : fuselage en panneaux rectangulaires rivetés,
+liseré bleu et filet rouge sur les flancs, ventre gris ; voilure en panneaux, longerons
+rivetés, bord d'attaque en métal nu et fente des gouvernes ; tuyères de réacteur à
+volets et anneau de post-combustion ; entrées d'air latérales à lèvre et séparateur.
 
 **Fumée et vapeur** (`Smoke`) : particules dessinées en dernier dans une passe
 transparente (mélange alpha, profondeur testée sans écriture, triées de loin en près) :

@@ -21,5 +21,6 @@
 			"max_mach": 3.3,
 			"spool": 0.5
 		}
-	]
+	],
+	"pattern": "avion"
 }
