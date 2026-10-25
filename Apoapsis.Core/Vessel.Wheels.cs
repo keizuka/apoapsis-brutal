@@ -91,7 +91,7 @@ public sealed partial class Vessel
             var roll = q.Rotate(DVec3.UnitY);
             roll = (roll - n * roll.Dot(n)).Normalized();
             if (wheel.Steer > 0.0 && Math.Abs(Control.Z) > 1e-3)
-                roll = DQuat.FromAxisAngle(n, -wheel.Steer * Control.Z).Rotate(roll);
+                roll = DQuat.FromAxisAngle(n, wheel.Steer * Control.Z).Rotate(roll); // même sens que la gouverne de direction
             var side = n.Cross(roll);
 
             var vRoll = v.Dot(roll);

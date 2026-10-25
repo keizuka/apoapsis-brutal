@@ -232,6 +232,11 @@ public sealed partial class Vessel
     /// <summary>Au moins une place d'équipage : pilotable sans liaison avec le sol.</summary>
     public bool IsCrewed => Parts.Any(p => p.Crew > 0);
 
+    /// <summary>Avion : poste de pilotage « avion », ou des ailes et des roues.</summary>
+    public bool IsAircraft =>
+        Parts.Any(p => p.Module<CockpitModule>() is { Style: "avion" })
+        || Parts.Any(p => p.Shape == "wing") && Parts.Any(p => p.Module<WheelModule>() is not null);
+
     /// <summary>Échantillons de sol à bord (« corps:lat:lon », cellules de 1°).</summary>
     public List<string> Samples { get; } = [];
 

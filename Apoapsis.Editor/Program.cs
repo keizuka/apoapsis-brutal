@@ -471,9 +471,12 @@ public static class Program
             return;
         }
 
-        // Rotation : W/S tangage, A/D lacet, Q/E roulis (sens inversés à la demande du joueur).
+        // Rotation : W/S tangage, A/D lacet, Q/E roulis. Fusées : tangage inversé à la demande
+        // du joueur ; avions : sens d'un manche (W pique, S cabre). A tourne à gauche, en vol
+        // comme au sol (roues directrices).
+        var plane = v.IsAircraft ? -1.0 : 1.0;
         v.UserControl = new DVec3(
-            (Held(window, Glfw.Constants.GLFW_KEY_W) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_S) ? 1.0 : 0.0),
+            plane * ((Held(window, Glfw.Constants.GLFW_KEY_W) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_S) ? 1.0 : 0.0)),
             (Held(window, Glfw.Constants.GLFW_KEY_E) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_Q) ? 1.0 : 0.0),
             (Held(window, Glfw.Constants.GLFW_KEY_A) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_D) ? 1.0 : 0.0));
 

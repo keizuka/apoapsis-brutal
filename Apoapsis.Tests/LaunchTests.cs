@@ -130,3 +130,65 @@ public class LaunchTests(ITestOutputHelper output)
         Assert.Contains(v.ActiveEngines, e => e.Part.Id == "saturn_s2");
     }
 }
+
+public class AircraftControlTests
+{
+    private static (Apoapsis.Game.Game Game, Vessel V) Flying()
+    {
+        var game = new Apoapsis.Game.Game();
+        game.LaunchBody = game.System.GetBody("earth");
+        game.LaunchHeight = 3000.0;
+        Assert.True(game.Launch("faucon"));
+        var v = game.Vessel;
+        // En palier vers l'est à 150 m/s, dos vers le haut.
+        var up = v.Position.Normalized();
+        var east = DVec3.UnitY.Cross(up).Normalized();
+        v.Attitude = DQuat.FromBasis(east.Cross(up), east, up);
+        v.Velocity = Vessel.SurfaceVelocity(v.RefBody, v.Position) + east * 150.0;
+        v.AngularVelocity = DVec3.Zero;
+        v.SetSas(SasMode.Stability);
+        v.ToggleSas();
+        Assert.True(v.IsAircraft);
+        return (game, v);
+    }
+
+    [Fact]
+    public void W_Pitches_The_Nose_Down_And_A_Yaws_Left()
+    {
+        // Ce que Program envoie pour W (tangage) et A (lacet) sur un avion.
+        var (game, v) = Flying();
+        var up0 = v.Position.Normalized();
+        var noseUp0 = v.Nose.Dot(up0);
+        for (var t = 0.0; t < 1.5; t += 1.0 / 60.0)
+        {
+            v.UserControl = new DVec3(-1.0, 0.0, 0.0);
+            game.Update(1.0 / 60.0);
+        }
+        Assert.True(v.Nose.Dot(v.Position.Normalized()) < noseUp0 - 0.02, "W devrait faire piquer");
+
+        (game, v) = Flying();
+        var left = -v.Attitude.Rotate(DVec3.UnitX);
+        for (var t = 0.0; t < 1.5; t += 1.0 / 60.0)
+        {
+            v.UserControl = new DVec3(0.0, 0.0, 1.0); // A
+            game.Update(1.0 / 60.0);
+        }
+        Assert.True(v.Nose.Dot(left) > 0.01, "A devrait tourner le nez à gauche");
+
+        // Au sol, A tourne aussi à gauche (roues directrices).
+        var ground = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+        Assert.True(ground.Launch("faucon"));
+        var plane = ground.Vessel;
+        for (var t = 0.0; t < 2.0; t += 1.0 / 60.0)
+            ground.Update(1.0 / 60.0);
+        var leftOnGround = -plane.Attitude.Rotate(DVec3.UnitX);
+        plane.Throttle = 0.6;
+        for (var t = 0.0; t < 10.0; t += 1.0 / 60.0)
+        {
+            plane.Brakes = false;
+            plane.UserControl = new DVec3(0.0, 0.0, t > 3.0 ? 1.0 : 0.0);
+            ground.Update(1.0 / 60.0);
+        }
+        Assert.True(plane.Nose.Dot(leftOnGround) > 0.05, "au sol, A devrait tourner à gauche");
+    }
+}
