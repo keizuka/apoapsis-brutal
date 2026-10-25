@@ -176,6 +176,7 @@ public sealed class VabScene
             VesselMesh.AddLight(s, World(node.Pos) - camPos, System.Numerics.Vector3.UnitX, System.Numerics.Vector3.UnitY,
                 System.Numerics.Vector3.UnitZ, size, MeshVertex.Rgba(0.3f, 1f, 0.4f, 0f));
         }
+        VesselMesh.FlushGlass(s);
         return s;
     }
 

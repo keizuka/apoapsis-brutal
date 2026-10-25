@@ -17,6 +17,9 @@ public static class VesselMesh
     private const int Segments = 20;
 
     /// <summary>Ajoute <paramref name="vessel"/> à la scène ; <paramref name="vesselAbs"/> est son centre de masse.</summary>
+    /// <summary>Vaisseau dont on occupe la tête du pilote (vue intérieure) : son pilote n'est pas dessiné.</summary>
+    public static Vessel? HidePilotOf;
+
     public static void Append(Vessel vessel, DVec3 vesselAbs, DVec3 camPos, SceneView scene)
     {
         var origin = vesselAbs - camPos;
@@ -71,6 +74,21 @@ public static class VesselMesh
             var model = PartModel.For(part);
             if (!part.Hidden)
                 AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? Models.ModelLibrary.ForPart(part) ?? model, center, q, Glow(part), part.Rotation);
+
+            // Équipage assis au poste (pas le pilote dont on occupe la tête en vue intérieure).
+            if (part.Crew > 0 && part.Module<CockpitModule>() is { } seats && part.Id != "astronaute")
+            {
+                var (eyes, frame) = CrewFigure.Seats(seats);
+                var figure = CrewFigure.Seated();
+                for (var i = 0; i < Math.Min(part.Crew, eyes.Count); i++)
+                {
+                    if (i == 0 && vessel == HidePilotOf)
+                        continue;
+                    var (hips, rot) = CrewFigure.Place(eyes[i], frame);
+                    var at = origin + vessel.Attitude.Rotate(part.Position + part.Rotation.Rotate(hips) - com);
+                    AddModel(scene, figure, at, vessel.Attitude * part.Rotation * rot);
+                }
+            }
 
             // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
             if (!part.Hidden && part.Module<WheelModule>() is { Extension: > 0.02 } wheel)
@@ -136,8 +154,25 @@ public static class VesselMesh
     /// <paramref name="partFrame"/> : rotation de la pièce dans son vaisseau, pour décider
     /// quelles faces regardent le ventre (−Z du vaisseau : tuiles noires d'orbiteur).
     /// </summary>
+    /// <summary>Vitrages repoussés à la passe transparente (après tous les opaques).</summary>
+    private static readonly List<(PartModel Model, DVec3 Center, DQuat Q, DQuat? Frame)> DeferredGlass = [];
+
+    /// <summary>Dessine les vitrages repoussés : début de la passe transparente.</summary>
+    public static void FlushGlass(SceneView scene)
+    {
+        if (DeferredGlass.Count == 0)
+            return;
+        if (scene.MeshBlendStart < 0)
+            scene.MeshBlendStart = scene.MeshIndexCount;
+        foreach (var (model, center, q, frame) in DeferredGlass)
+            AddModel(scene, model, center, q, 0.0, frame);
+        DeferredGlass.Clear();
+    }
+
     public static void AddModel(SceneView scene, PartModel model, DVec3 center, DQuat q, double glow = 0.0, DQuat? partFrame = null)
     {
+        if (model.Glass is { } glassModel && scene.MeshBlendStart < 0)
+            DeferredGlass.Add((glassModel, center, q, partFrame));
         var count = model.Positions.Count;
         if (scene.MeshVertexCount + count > SceneView.MaxMeshVertices
             || scene.MeshIndexCount + model.Indices.Count > SceneView.MaxMeshIndices)

@@ -331,5 +331,11 @@ void main()
         flood = vec3(1.0, 0.9, 0.72) * fall * (0.35 + 0.65 * max(dot(n, normalize(toLamp)), 0.0));
     }
     vec3 lit = baseColor * (0.06 + 0.9 * ndl + skyLight + flood) + env + specColor * spec;
+    // Verrière (passe transparente) : on voit au travers, le reflet monte en incidence rasante.
+    if (mat == M_CANOPY)
+    {
+        o_color = vec4(lit, clamp(0.22 + 0.7 * fresnel + spec * 0.5, 0.0, 0.95));
+        return;
+    }
     o_color = vec4(lit, 1.0);
 }

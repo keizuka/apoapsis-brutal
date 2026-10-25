@@ -906,6 +906,7 @@ public sealed partial class Game
             // Pas de point en vue de vol ; rayon négatif = l'ombre du vaisseau sur le sol.
             scene.VesselRadius = -(float)(Math.Max(Vessel.BoundingRadius, 1.0) / 1000.0);
             var tVessel = global::System.Diagnostics.Stopwatch.GetTimestamp();
+            VesselMesh.HidePilotOf = cockpitView ? Vessel : null;
             VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
 
             // Ombres projetées : carte centrée sur le vaisseau, plus large posé (tour, pas de tir).
@@ -945,7 +946,8 @@ public sealed partial class Game
                 if ((abs - camPos).Length() < 50e3)
                     VesselMesh.Append(debris, abs, camPos, scene);
             }
-            // Fumée et vapeur : passe transparente, après tous les maillages opaques.
+            // Vitrages puis fumée et vapeur : passe transparente, après tous les maillages opaques.
+            VesselMesh.FlushGlass(scene);
             Smoke.Append(scene, System.AbsolutePosition(Vessel.RefBody, ut), camPos);
             var tTerrain = global::System.Diagnostics.Stopwatch.GetTimestamp();
             BuildTerrain(camPos, ut, scene);

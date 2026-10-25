@@ -403,6 +403,11 @@ secours à aiguilles, trois vertes du train, freins), consoles latérales,
 manche central, manette des gaz à gauche, palonnier. À l'extérieur, la même verrière
 en verre teinté dépasse du dos du fuselage.
 
+**Équipage visible** : les astronautes à bord sont assis à leur poste (modèle NASA de
+l'astronaute replié en position assise, mains vers les commandes) — vus de l'extérieur à
+travers la verrière des avions (désormais vraiment transparente, dessinée dans la passe
+transparente) et les hublots, et depuis l'intérieur pour le copilote et les passagers.
+
 La **cabine du LM** (`style: "lm"`, étage de remontée) : équipage debout retenu par
 des câbles, deux hublots triangulaires (côté vertical à l'extérieur, cadres sombres)
 et le hublot d'amarrage au plafond au-dessus du commandant, panneaux 1 et 2 avec

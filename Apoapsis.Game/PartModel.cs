@@ -28,12 +28,15 @@ public sealed class PartModel
 
     /// <summary>Coordonnées de texture et couche des modèles importés (couche −1 : pas de texture).</summary>
     public readonly List<(float U, float V, float Layer)> Tex = [];
+
+    /// <summary>Vitrage transparent (verrière), dessiné après tous les opaques.</summary>
+    public PartModel? Glass;
     public readonly List<Nozzle> Nozzles = [];
 
     /// <summary>Matériaux procéduraux de mesh.frag.</summary>
     public static class Mat
     {
-        public const uint Plain = 0, Panels = 1, Foam = 2, Orbiter = 3, Brushed = 5, Ablator = 6, Solar = 7, Nozzle = 8, Tire = 9, Smoke = 11, Airframe = 12, AirframeWing = 13;
+        public const uint Plain = 0, Panels = 1, Foam = 2, Orbiter = 3, Brushed = 5, Ablator = 6, Solar = 7, Nozzle = 8, Tire = 9, Canopy = 10, Smoke = 11, Airframe = 12, AirframeWing = 13;
 
         /// <summary>Bit posé à la recopie : face tournée vers le ventre du vaisseau (tuiles d'orbiteur).</summary>
         public const uint BellyBit = 0x100;
@@ -480,6 +483,8 @@ public sealed class PartModel
         var frame = Color(0.18, 0.18, 0.2, Finish.Metal);
         var keep = Material;
         Material = Mat.Plain;
+        // La bulle va dans un maillage à part, dessiné dans la passe transparente.
+        var bubble = Glass ??= new PartModel { Material = Mat.Canopy };
         // Demi-ellipsoïde : 16 tranches le long de l'axe, 12 pas d'un rail à l'autre.
         const int nu = 16, nv = 12;
         DVec3 Point(int i, int j)
@@ -499,9 +504,9 @@ public sealed class PartModel
                 n = n.Normalized();
                 if (n.Z < 0.0 && Math.Abs(n.Z) > Math.Abs(n.X))
                     n = -n;
-                var start = Positions.Count;
-                Vertex(a, n, glass); Vertex(b, n, glass); Vertex(c, n, glass); Vertex(d, n, glass);
-                Quad(start, start + 1, start + 2, start + 3);
+                var start = bubble.Positions.Count;
+                bubble.Vertex(a, n, glass); bubble.Vertex(b, n, glass); bubble.Vertex(c, n, glass); bubble.Vertex(d, n, glass);
+                bubble.Quad(start, start + 1, start + 2, start + 3);
             }
         // Arceaux (pare-brise et arceau principal) et rails.
         foreach (var t in new[] { 0.42, -0.25 })

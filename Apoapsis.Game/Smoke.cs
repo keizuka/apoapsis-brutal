@@ -152,7 +152,8 @@ public sealed class Smoke
     {
         if (_puffs.Count == 0)
             return;
-        scene.MeshBlendStart = scene.MeshIndexCount;
+        if (scene.MeshBlendStart < 0)
+            scene.MeshBlendStart = scene.MeshIndexCount;
         // Du plus loin au plus proche : le mélange alpha veut cet ordre.
         var order = Enumerable.Range(0, _puffs.Count)
             .Select(i => (i, d: (bodyAbs + _puffs[i].Pos - camPos).LengthSquared()))

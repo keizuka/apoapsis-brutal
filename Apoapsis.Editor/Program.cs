@@ -186,7 +186,11 @@ public static class Program
             {
                 // Près du sol (altitude radar < 20 km), caméra calée sur l'horizon.
                 DVec3? localUp = game.RadarAltitude < 20_000.0 ? game.Vessel.Position.Normalized() : null;
-                flightCamera.GetBasis(game.Vessel, game.VesselPosition(), out camPos, out forward, out up, localUp);
+                // APOAPSIS_CAMERA_PIECE=id : caméra centrée sur cette pièce (captures).
+                var focus = game.VesselPosition();
+                if (FocusPart is { Length: > 0 } fp && game.Vessel.Parts.FirstOrDefault(p => p.Id == fp) is { } fpart)
+                    focus += game.Vessel.Attitude.Rotate(fpart.Position - game.Vessel.CenterOfMassLocal);
+                flightCamera.GetBasis(game.Vessel, focus, out camPos, out forward, out up, localUp);
 
                 // Caméra poursuite sous le relief : on la remonte et on revise le vaisseau.
                 var lifted = game.KeepAboveGround(camPos);
@@ -360,6 +364,7 @@ public static class Program
     }
 
     /// <summary>Rayon (repère racine) sous le curseur de la souris.</summary>
+    private static readonly string? FocusPart = Environment.GetEnvironmentVariable("APOAPSIS_CAMERA_PIECE");
     private static bool _parkingBrake;
     private static bool _rightWasDown;
     private static double _rightPressX, _rightPressY;

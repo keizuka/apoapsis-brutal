@@ -71,6 +71,7 @@ public sealed class CockpitInterior
                 BuildLmCabin();
             else
                 BuildAircraftCockpit();
+            AddCrewmates();
             _staticVertexCount = _vertices.Count;
             _staticIndexCount = _indices.Count;
             return;
@@ -119,6 +120,7 @@ public sealed class CockpitInterior
         var lamp = MeshVertex.Rgba(1f, 0.9f, 0.72f, 0f);
         Box(Eye + yv * 0.5 + z * 0.1, Look, new DVec3(0.12, 0.03, 0.12), lamp);
         Box(PanelCenter + yv * 0.42 - d * 0.05, Look, new DVec3(0.3, 0.03, 0.06), lamp);
+        AddCrewmates();
 
         _staticVertexCount = _vertices.Count;
         _staticIndexCount = _indices.Count;
@@ -495,6 +497,28 @@ public sealed class CockpitInterior
         var along = (b - a).Normalized();
         var side = DVec3.UnitZ.Cross(along) * (width * 0.5);
         Quad(a - side, b - side, b + side, a + side, color);
+    }
+
+    /// <summary>
+    /// Équipiers assis aux autres places (le pilote, c'est la caméra) : la figure
+    /// d'astronaute, au plus deux pour rester dans le budget de sommets du poste.
+    /// </summary>
+    private void AddCrewmates()
+    {
+        var (eyes, frame) = CrewFigure.Seats(Config);
+        var figure = CrewFigure.Seated();
+        var count = Math.Min(Math.Min(Part.Crew, eyes.Count), 3);
+        for (var i = 1; i < count; i++)
+        {
+            if (_vertices.Count + figure.Positions.Count > SceneView.MaxCockpitVertices - 4000)
+                break;
+            var (hips, rot) = CrewFigure.Place(eyes[i], frame);
+            var first = _vertices.Count;
+            for (var k = 0; k < figure.Positions.Count; k++)
+                _vertices.Add((hips + rot.Rotate(figure.Positions[k]), rot.Rotate(figure.Normals[k]), -1f, -1f, figure.Colors[k] | 0xFF000000u));
+            foreach (var index in figure.Indices)
+                _indices.Add(first + index);
+        }
     }
 
     /// <summary>Boîte alignée sur les axes de la pièce ; <paramref name="side"/> : mur latéral (épaisseur selon X).</summary>
