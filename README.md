@@ -365,6 +365,19 @@ portes de soute), le réservoir externe et les propulseurs d'appoint ont les leu
 les autres pièces de l'orbiteur gardent leur physique (ailes, gouvernes, dérive,
 OMS) sans être dessinées. Sans `data/models`, tout reste procédural.
 
+`data/models/f1_rocketdyne_engine.glb` est le modèle F-1 Rocketdyne de
+[Rowen Halpern sur Sketchfab](https://sketchfab.com/3d-models/f1-rocketdyne-engine-9d84d45055094a06bf75a232b36713ba),
+employé sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Il est conservé comme source de référence à simplifier avant son intégration : ses
+2,6 millions de triangles dépassent le budget de rendu d'une pièce de jeu.
+
+Le train d'atterrissage de [Victor Garrido sur Sketchfab](https://sketchfab.com/3d-models/landing-gear-c46a2d86dc6e41c98db7b004337247a6)
+(CC BY 4.0) est préparé par `tools/node/prepare_landing_gear.mjs`. Le script applique
+les transformations Blender, soude les doublons et le ramène de 53 612 à 32 923
+triangles. Le résultat `landing_gear_heavy.glb` équipe le **Train lourd TL-4** ; son
+orientation, son échelle et son point de fixation sont adaptés à la physique des roues
+du jeu.
+
 Une **Saturn V** jouable vient du modèle NASA découpé par tranches de hauteur
 (`"clip"`) : S-IC, S-II, S-IVB (avec la case à équipements et l'adaptateur), module
 de service, module de commande (bouclier, parachutes) et tour de sauvetage, avec
@@ -416,6 +429,22 @@ dessous, manche ACA et manette TTCA de chaque côté, capot du moteur de remont�
 fond ; le regard plonge vers le sol par le hublot du commandant.
 
 ## Modèles des pièces
+
+Les pièces de révolution peuvent définir leur propre maillage avec `radial_profile` dans
+leur JSON. Chaque point est `[rayon_normalisé, hauteur_normalisée]` : le rayon est
+multiplié par `radius`, la hauteur par `height` et va de `-0.5` (bas) à `+0.5` (haut).
+Deux points au minimum sont requis. Cela permet de dessiner un fuselage, un réservoir
+bombé ou un cône de nez par une suite de sections, sans fichier de modèle externe :
+
+```json
+"height": 4.0,
+"radius": 1.0,
+"radial_profile": [[0.8, -0.5], [1.0, -0.4], [1.0, 0.2], [0.65, 0.4], [0.0, 0.5]]
+```
+
+Les ailes utilisent déjà `shape: "wing"`, `size: [envergure, corde_emplanture, épaisseur]`,
+`tip_chord` et `sweep`. Les coiffes restent générées depuis la charge utile par le module
+`fairing`; leur profil est calculé automatiquement dans l'atelier.
 
 **Mode carrière** (menu → Nouvelle carrière, 100 000 crédits) : chaque pièce a un
 prix (`"cost"` dans son JSON, sinon calculé : masse sèche, poussée, ergols, places,

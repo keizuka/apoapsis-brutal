@@ -40,6 +40,8 @@ public sealed class Part
     public float Ar = -1f, Ag, Ab;
     public string Pattern = "";
     public string Profile = "";
+    /// <summary>Profil radial optionnel, couples (rayon normalisé, hauteur normalisée) de −0,5 à +0,5.</summary>
+    public List<(double Radius, double Height)> RadialProfile = [];
     public double Metallic = 0.2;
     public double TipChord = -1.0;
     public double Sweep;

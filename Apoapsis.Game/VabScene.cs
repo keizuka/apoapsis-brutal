@@ -139,8 +139,13 @@ public sealed class VabScene
         foreach (var p in editor.Parts)
         {
             if (!p.Template.Hidden)
-                VesselMesh.AddModel(s, Models.ModelLibrary.ForPart(p.Template) ?? PartModel.For(p.Template), World(p.Pos) - camPos,
-                    display * p.Rot, partFrame: p.Rot);
+            {
+                var model = PartModel.For(p.Template);
+                var position = World(p.Pos) - camPos;
+                var rotation = display * p.Rot;
+                VesselMesh.AddModel(s, Models.ModelLibrary.ForPart(p.Template) ?? model, position, rotation, partFrame: p.Rot);
+                VesselMesh.AddProceduralControl(s, model, position, rotation, partFrame: p.Rot);
+            }
 
             // Coiffe : seule la moitié du fond est dessinée, la charge reste visible.
             if (p.Template.Module<FairingModule>() is { } fairing)
@@ -159,13 +164,25 @@ public sealed class VabScene
             {
                 foreach (var (_, pos, rot) in ghost.Poses)
                     foreach (var (part, rel, relRot) in Relative(held))
-                        VesselMesh.AddModel(s, PartModel.For(part.Template), World(pos + rot.Rotate(rel)) - camPos, display * rot * relRot);
+                    {
+                        var model = PartModel.For(part.Template);
+                        var position = World(pos + rot.Rotate(rel)) - camPos;
+                        var rotation = display * rot * relRot;
+                        VesselMesh.AddModel(s, model, position, rotation);
+                        VesselMesh.AddProceduralControl(s, model, position, rotation);
+                    }
             }
             else
             {
                 var floating = camPos + forward * Math.Max(held.Template.MaxRadius * 4.0, 6.0);
                 foreach (var (part, rel, relRot) in Relative(held))
-                    VesselMesh.AddModel(s, PartModel.For(part.Template), floating + display.Rotate(rel) - camPos, display * relRot, glow: 0.25);
+                {
+                    var model = PartModel.For(part.Template);
+                    var position = floating + display.Rotate(rel) - camPos;
+                    var rotation = display * relRot;
+                    VesselMesh.AddModel(s, model, position, rotation, glow: 0.25);
+                    VesselMesh.AddProceduralControl(s, model, position, rotation, glow: 0.25);
+                }
             }
         }
 

@@ -31,6 +31,9 @@ public sealed class PartModel
 
     /// <summary>Vitrage transparent (verrière), dessiné après tous les opaques.</summary>
     public PartModel? Glass;
+    /// <summary>Gouverne arrière séparée et son axe de charnière, générées avec l'aile.</summary>
+    public PartModel? ControlSurface;
+    public DVec3 ControlHinge;
     public readonly List<Nozzle> Nozzles = [];
 
     /// <summary>Matériaux procéduraux de mesh.frag.</summary>
@@ -221,7 +224,10 @@ public sealed class PartModel
             else if (p.Leg)
                 m.LandingLeg(p, body);
             else if (p.Module<WheelModule>() is not null)
-                m.Box(DVec3.Zero, Axes, new DVec3(p.SizeX, p.SizeY, p.SizeZ) * 0.6, body);
+            {
+                var gearSize = new DVec3(p.SizeX, p.SizeY, p.SizeZ) * 0.6;
+                m.RoundedBox(DVec3.Zero, Axes, gearSize, Math.Min(gearSize.X, Math.Min(gearSize.Y, gearSize.Z)) * 0.24, body);
+            }
             else if (p.Module("intake") is not null)
                 m.RadialIntake(p, body);
             else if (p.SizeZ < 0.12 * Math.Min(p.SizeX, p.SizeY))
@@ -250,6 +256,8 @@ public sealed class PartModel
             m.PlaneCockpit(p, cockpit, body);
         else if (p.Module<CockpitModule>() is { } capsule && p.RadiusTop < p.Radius * 0.8)
             m.Capsule(p, capsule, body, accent);
+        else if (p.RadialProfile.Count >= 2)
+            m.CustomRadial(p, body);
         else if (p.Profile == "ogive")
             m.Ogive(p, body);
         else if (p.Module("intake") is not null)
@@ -279,7 +287,10 @@ public sealed class PartModel
             AirframeDetails(p);
             return;
         }
-        Lathe([(p.Radius * 0.97, -h), (p.Radius, -h + 0.03), (p.RadiusTop, h - 0.03), (p.RadiusTop * 0.97, h)], body, caps: true);
+        if (p.RadialProfile.Count >= 2)
+            CustomRadial(p, body);
+        else
+            Lathe([(p.Radius * 0.97, -h), (p.Radius, -h + 0.03), (p.RadiusTop, h - 0.03), (p.RadiusTop * 0.97, h)], body, caps: true);
         RocketTankDetails(p, h, band);
 
         // Anneaux de jonction en haut et en bas, et cerclages intermédiaires.
@@ -302,6 +313,15 @@ public sealed class PartModel
             Lathe([(0.09, -h + band), (0.09, h - band)], Color(0.6, 0.6, 0.62, Finish.Metal), segs: 10,
                 offset: new DVec3(r, 0.0, 0.0));
         }
+    }
+
+    /// <summary>Révolution d'un profil normalisé déclaré dans le JSON de la pièce.</summary>
+    private void CustomRadial(Part p, uint color)
+    {
+        var profile = p.RadialProfile
+            .Select(q => (Math.Max(0.0, q.Radius) * p.Radius, q.Height * p.Height))
+            .ToList();
+        Lathe(profile, color, caps: true, segs: 48, smooth: true);
     }
 
     /// <summary>
@@ -614,15 +634,19 @@ public sealed class PartModel
         var y0 = sy * 0.3;                         // plan de la bouche
         var t = Math.Min(sx, sz) * 0.09;           // épaisseur des lèvres
         // Carénage : corps puis queue effilée.
-        Box(new DVec3(0.0, y0 - sy * 0.35, 0.0), Axes, new DVec3(sx, sy * 0.7, sz), body);
-        Box(new DVec3(-sx * 0.12, -sy * 0.42, 0.0), Axes, new DVec3(sx * 0.76, sy * 0.16, sz * 0.8), body);
+        RoundedBox(new DVec3(0.0, y0 - sy * 0.35, 0.0), Axes, new DVec3(sx, sy * 0.7, sz), Math.Min(sx, sz) * 0.14, body);
+        RoundedBox(new DVec3(-sx * 0.12, -sy * 0.42, 0.0), Axes, new DVec3(sx * 0.76, sy * 0.16, sz * 0.8), Math.Min(sx, sz) * 0.1, body);
         var keep = Material;
         Material = Mat.Brushed;
         var lip = Color(0.66, 0.67, 0.7, Finish.Metal);
-        Box(new DVec3(0.0, y0, sz * 0.5 - t * 0.5), Axes, new DVec3(sx + 0.01, 0.05, t), lip);
-        Box(new DVec3(0.0, y0, -sz * 0.5 + t * 0.5), Axes, new DVec3(sx + 0.01, 0.05, t), lip);
-        Box(new DVec3(sx * 0.5 - t * 0.5, y0, 0.0), Axes, new DVec3(t, 0.05, sz), lip);
-        Box(new DVec3(-sx * 0.5 + t * 0.5, y0, 0.0), Axes, new DVec3(t, 0.05, sz), lip);
+        RoundedBox(new DVec3(0.0, y0, sz * 0.5 - t * 0.5), Axes, new DVec3(sx + 0.01, 0.05, t), t * 0.3, lip);
+        RoundedBox(new DVec3(0.0, y0, -sz * 0.5 + t * 0.5), Axes, new DVec3(sx + 0.01, 0.05, t), t * 0.3, lip);
+        RoundedBox(new DVec3(sx * 0.5 - t * 0.5, y0, 0.0), Axes, new DVec3(t, 0.05, sz), t * 0.3, lip);
+        RoundedBox(new DVec3(-sx * 0.5 + t * 0.5, y0, 0.0), Axes, new DVec3(t, 0.05, sz), t * 0.3, lip);
+        // Lèvre elliptique visible dans la bouche : un panneau sombre arrondi donne
+        // une vraie profondeur à l'entrée au lieu d'une ouverture carrée traversante.
+        RoundedPanel(new DVec3(0.0, y0 + 0.012, 0.0), sx - 2.0 * t, sz - 2.0 * t,
+            Math.Min(sx, sz) * 0.12, Color(0.035, 0.04, 0.05, Finish.Matte));
         // Séparateur de couche limite (côté fuselage) et ses entretoises.
         Box(new DVec3(-sx * 0.5 - 0.06, y0 - sy * 0.12, 0.0), Axes, new DVec3(0.015, sy * 0.45, sz * 1.08), lip);
         foreach (var z in new[] { -sz * 0.3, sz * 0.3 })
@@ -645,14 +669,14 @@ public sealed class PartModel
     private void Ogive(Part p, uint body)
     {
         var h = p.Height * 0.5;
-        const int rings = 16;
+        const int rings = 28;
         var profile = new List<(double R, double Y)>();
         for (var i = rings; i >= 0; i--)
         {
             var t = (double)i / rings; // 1 = base, 0 = pointe
             profile.Add((Lerp(p.RadiusTop, p.Radius, Math.Pow(t, 0.62)), h - t * p.Height));
         }
-        Lathe(profile, body, caps: true, segs: 32, smooth: true);
+        Lathe(profile, body, caps: true, segs: 48, smooth: true);
     }
 
     /// <summary>
@@ -841,7 +865,7 @@ public sealed class PartModel
             if (f.Half != 0)
                 (start, sweep) = (f.Half > 0 ? -Math.PI / 2.0 : Math.PI / 2.0, Math.PI);
             var paint = Color(part.Cr, part.Cg, part.Cb);
-            var segs = Math.Max(8, (int)(48 * sweep / (2.0 * Math.PI)));
+        var segs = Math.Max(12, (int)(64 * sweep / (2.0 * Math.PI)));
             m.Lathe(f.Profile, paint, segs: segs, smooth: true, offset: f.Origin, start: start, sweep: sweep);
             var inside = f.Profile.Select(q => (q.R * 0.985, q.Y)).ToList();
             m.Lathe(inside, Color(0.55, 0.56, 0.58, Finish.Matte), segs: segs, smooth: true, offset: f.Origin, inward: true,
@@ -900,25 +924,45 @@ public sealed class PartModel
         var top = orbiter && p.Ar >= 0f ? Color(p.Ar, p.Ag, p.Ab) : body;
         var bottom = orbiter ? Color(p.Cr, p.Cg, p.Cb, Finish.Matte) : body;
 
-        // Profil d'aile symétrique (NACA 00xx) en 14 points de chaque côté, du bord
-        // d'attaque (+Y) au bord de fuite ; loft emplanture → saumon.
-        const int n = 14;
+        // Profil d'aile symétrique (NACA 00xx) du bord d'attaque au bord de fuite.
+        const int n = 24;
+        var control = p.Shape == "wing" ? p.Module<AeroSurfaceModule>() : null;
+        var hasFlap = control is { IsControl: true };
+        var x0 = -span * 0.5;
+        var x1 = span * 0.5;
+        var lead0 = root * 0.5;
+        var lead1 = root * 0.5 - sweep;
+        const double hingeFraction = 0.72;
+        var hingeParameter = Math.Acos(1.0 - 2.0 * hingeFraction) / Math.PI;
+        var hingeIndex = Math.Clamp((int)Math.Round(n * hingeParameter), 2, n - 2);
+        var actualHingeParameter = hingeParameter;
+        var hingeChord = Lerp(root, tip, 0.5);
+        var hingeLead = Lerp(lead0, lead1, 0.5);
+        var hinge = new DVec3(0.0, hingeLead - actualHingeParameter * hingeChord, 0.0);
+        var flapModel = hasFlap ? new PartModel { Material = Material } : null;
+
+        double Parameter(int i)
+        {
+            if (!hasFlap)
+                return (double)i / n;
+            if (i <= hingeIndex)
+                return hingeParameter * i / hingeIndex;
+            return hingeParameter + (1.0 - hingeParameter) * (i - hingeIndex) / (n - hingeIndex);
+        }
+
         DVec3 Section(double x, double chord, double lead, double t, int i, int sideSign)
         {
-            var u = (double)i / n;                           // 0 = attaque, 1 = fuite
+            var u = Parameter(i);                            // 0 = attaque, 1 = fuite
             var c = 0.5 - 0.5 * Math.Cos(u * Math.PI);       // resserré aux bords
             var yt = 5.0 * (t / Math.Max(chord, 1e-6)) * (0.2969 * Math.Sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c * c * c - 0.1036 * c * c * c * c);
             return new DVec3(x, lead - c * chord, sideSign * yt * chord);
         }
 
-        var x0 = -span * 0.5;
-        var x1 = span * 0.5;
-        var lead0 = root * 0.5;
-        var lead1 = root * 0.5 - sweep;
-        foreach (var sideSign in new[] { 1, -1 })
+        void Skin(PartModel destination, int from, int to, bool moving, int sideSign)
         {
-            var start = Positions.Count;
-            for (var i = 0; i <= n; i++)
+            var start = destination.Positions.Count;
+            var shift = moving ? hinge : DVec3.Zero;
+            for (var i = from; i <= to; i++)
             {
                 var a = Section(x0, root, lead0, thick, i, sideSign);
                 var b = Section(x1, tip, lead1, tipThick, i, sideSign);
@@ -926,36 +970,76 @@ public sealed class PartModel
                 var normal = (b - a).Cross(a2).Normalized() * (sideSign > 0 ? 1.0 : -1.0);
                 if (normal.Z * sideSign < 0.0)
                     normal = -normal;
-                Vertex(a, normal, sideSign > 0 ? top : bottom);
-                Vertex(b, normal, sideSign > 0 ? top : bottom);
-                if (Material == Mat.AirframeWing)
+                destination.Vertex(a - shift, normal, sideSign > 0 ? top : bottom);
+                destination.Vertex(b - shift, normal, sideSign > 0 ? top : bottom);
+                if (destination.Material == Mat.AirframeWing)
                 {
                     // Corde (0 = attaque, 1 = fuite) pour le shader : bord d'attaque, longerons, gouverne.
-                    var chordFraction = (float)(0.5 - 0.5 * Math.Cos((double)i / n * Math.PI));
-                    Tex[^2] = (chordFraction, 0f, -1f);
-                    Tex[^1] = (chordFraction, 1f, -1f);
+                    var chordFraction = (float)(0.5 - 0.5 * Math.Cos(Parameter(i) * Math.PI));
+                    destination.Tex[^2] = (chordFraction, 0f, -1f);
+                    destination.Tex[^1] = (chordFraction, 1f, -1f);
                 }
             }
-            for (var i = 0; i < n; i++)
+            for (var i = from; i < to; i++)
             {
-                var k = start + i * 2;
-                Quad(k, k + 2, k + 3, k + 1);
+                var k = start + (i - from) * 2;
+                destination.Quad(k, k + 2, k + 3, k + 1);
             }
         }
+
+        foreach (var sideSign in new[] { 1, -1 })
+        {
+            if (hasFlap)
+            {
+                Skin(this, 0, hingeIndex, false, sideSign);
+                Skin(flapModel!, hingeIndex, n, true, sideSign);
+            }
+            else
+                Skin(this, 0, n, false, sideSign);
+        }
         // Flancs d'emplanture et de saumon.
+        void WingEnd(PartModel destination, int from, int to, bool moving, double x, double chord, double lead, double t, double sign)
+        {
+            var start = destination.Positions.Count;
+            var shift = moving ? hinge : DVec3.Zero;
+            for (var i = from; i <= to; i++)
+            {
+                destination.Vertex(Section(x, chord, lead, t, i, 1) - shift, DVec3.UnitX * sign, accent);
+                destination.Vertex(Section(x, chord, lead, t, i, -1) - shift, DVec3.UnitX * sign, accent);
+            }
+            for (var i = from; i < to; i++)
+            {
+                var k = start + (i - from) * 2;
+                destination.Quad(k, k + 2, k + 3, k + 1);
+            }
+        }
         foreach (var (x, chord, lead, t, sign) in new[] { (x0, root, lead0, thick, -1.0), (x1, tip, lead1, tipThick, 1.0) })
         {
-            var start = Positions.Count;
-            for (var i = 0; i <= n; i++)
+            if (hasFlap)
             {
-                Vertex(Section(x, chord, lead, t, i, 1), DVec3.UnitX * sign, accent);
-                Vertex(Section(x, chord, lead, t, i, -1), DVec3.UnitX * sign, accent);
+                WingEnd(this, 0, hingeIndex, false, x, chord, lead, t, sign);
+                WingEnd(flapModel!, hingeIndex, n, true, x, chord, lead, t, sign);
             }
-            for (var i = 0; i < n; i++)
+            else
+                WingEnd(this, 0, n, false, x, chord, lead, t, sign);
+        }
+
+        if (hasFlap)
+        {
+            ControlHinge = hinge;
+            ControlSurface = flapModel;
+            // Charnières et petites plaques de renfort sur la partie fixe.
+            var keep = Material;
+            Material = Mat.Brushed;
+            var metal = Color(0.54, 0.56, 0.6, Finish.Metal);
+            for (var i = 0; i < 4; i++)
             {
-                var k = start + i * 2;
-                Quad(k, k + 2, k + 3, k + 1);
+                var x = Lerp(x0, x1, (i + 0.5) / 4.0);
+                var frac = (x - x0) / Math.Max(span, 1e-6);
+                var yy = Lerp(lead0, lead1, frac) - hingeParameter * Lerp(root, tip, frac);
+                Box(new DVec3(x, yy, 0.0), Axes, new DVec3(span * 0.055, thick * 0.12, thick * 0.88), metal);
             }
+            Material = keep;
         }
 
         // Feux de navigation en bout d'aile (avions) : un petit plot émissif.
@@ -1040,9 +1124,9 @@ public sealed class PartModel
     {
         var h = p.SizeY * 0.5;
         var r = Math.Min(p.SizeX, p.SizeZ) * 0.25;
-        Lathe([(r * 1.4, h), (r * 1.4, h * 0.2)], body, segs: 12, caps: true);           // fourreau
-        Lathe([(r * 0.9, h * 0.2), (r * 0.9, -h + 0.08)], Color(0.75, 0.76, 0.78, Finish.Metal), segs: 12); // piston
-        Lathe([(r * 0.6, -h + 0.08), (r * 3.0, -h + 0.02), (r * 3.0, -h)], Color(0.35, 0.35, 0.37, Finish.Metal), segs: 16, caps: true); // patin
+        Lathe([(r * 1.12, h), (r * 1.38, h - 0.08), (r * 1.38, h * 0.2), (r * 1.15, h * 0.12)], body, segs: 36, caps: true); // fourreau profilé
+        Lathe([(r * 0.78, h * 0.2), (r * 0.95, h * 0.12), (r * 0.82, -h + 0.12), (r * 0.72, -h + 0.08)], Color(0.75, 0.76, 0.78, Finish.Metal), segs: 36); // piston poli
+        Lathe([(r * 0.62, -h + 0.12), (r * 0.88, -h + 0.04), (r * 1.8, -h + 0.01), (r * 2.55, -h + 0.02), (r * 2.9, -h + 0.08), (r * 2.65, -h + 0.13)], Color(0.35, 0.36, 0.38, Finish.Metal), segs: 36, caps: true); // patin arrondi
     }
 
     private void Panel(Part p, uint body)
@@ -1072,7 +1156,7 @@ public sealed class PartModel
     /// entre segments du profil, sauf <paramref name="smooth"/> (normales moyennées).
     /// <paramref name="inward"/> : normales vers l'axe (intérieur d'une tuyère).
     /// </summary>
-    public void Lathe(IReadOnlyList<(double R, double Y)> profile, uint color, int segs = 32, bool caps = false,
+    public void Lathe(IReadOnlyList<(double R, double Y)> profile, uint color, int segs = 48, bool caps = false,
         DVec3 offset = default, DQuat? rotation = null, bool inward = false, bool smooth = false,
         double start = 0.0, double sweep = 2.0 * Math.PI)
     {
@@ -1162,6 +1246,74 @@ public sealed class PartModel
     public void Band(double y, double height, double radius, uint color, DVec3 offset = default, int segs = 32) =>
         Lathe([(radius * 0.985, y - height * 0.5), (radius, y - height * 0.3), (radius, y + height * 0.3), (radius * 0.985, y + height * 0.5)],
             color, segs: segs, offset: offset);
+
+    /// <summary>Boîte à coins arrondis, maillée pour garder un reflet continu sur les arêtes.</summary>
+    public void RoundedBox(DVec3 center, (DVec3 X, DVec3 Y, DVec3 Z) axes, DVec3 size, double radius, uint color, int steps = 6)
+    {
+        var half = size * 0.5;
+        radius = Math.Clamp(radius, 1e-4, Math.Min(half.X, Math.Min(half.Y, half.Z)) * 0.48);
+        var faces = new[]
+        {
+            (N: DVec3.UnitX, U: DVec3.UnitY, V: DVec3.UnitZ, HU: half.Y, HV: half.Z, HN: half.X),
+            (N: -DVec3.UnitX, U: DVec3.UnitZ, V: DVec3.UnitY, HU: half.Z, HV: half.Y, HN: half.X),
+            (N: DVec3.UnitY, U: DVec3.UnitZ, V: DVec3.UnitX, HU: half.Z, HV: half.X, HN: half.Y),
+            (N: -DVec3.UnitY, U: DVec3.UnitX, V: DVec3.UnitZ, HU: half.X, HV: half.Z, HN: half.Y),
+            (N: DVec3.UnitZ, U: DVec3.UnitX, V: DVec3.UnitY, HU: half.X, HV: half.Y, HN: half.Z),
+            (N: -DVec3.UnitZ, U: DVec3.UnitY, V: DVec3.UnitX, HU: half.Y, HV: half.X, HN: half.Z),
+        };
+        foreach (var face in faces)
+        {
+            var first = Positions.Count;
+            for (var j = 0; j <= steps; j++)
+                for (var i = 0; i <= steps; i++)
+                {
+                    var u = (2.0 * i / steps - 1.0) * face.HU;
+                    var v = (2.0 * j / steps - 1.0) * face.HV;
+                    var point = face.N * face.HN + face.U * u + face.V * v;
+                    var inner = new DVec3(
+                        Math.Clamp(point.X, -half.X + radius, half.X - radius),
+                        Math.Clamp(point.Y, -half.Y + radius, half.Y - radius),
+                        Math.Clamp(point.Z, -half.Z + radius, half.Z - radius));
+                    var delta = point - inner;
+                    var normal = delta.LengthSquared() < 1e-12 ? face.N : delta.Normalized();
+                    var rounded = inner + normal * radius;
+                    var world = center + axes.X * rounded.X + axes.Y * rounded.Y + axes.Z * rounded.Z;
+                    var worldNormal = (axes.X * normal.X + axes.Y * normal.Y + axes.Z * normal.Z).Normalized();
+                    Vertex(world, worldNormal, color);
+                }
+            for (var j = 0; j < steps; j++)
+                for (var i = 0; i < steps; i++)
+                {
+                    var a = first + j * (steps + 1) + i;
+                    Quad(a, a + 1, a + steps + 2, a + steps + 1);
+                }
+        }
+    }
+
+    /// <summary>Face intérieure d'entrée d'air à contour arrondi.</summary>
+    private void RoundedPanel(DVec3 center, double width, double height, double radius, uint color, int cornerSteps = 8)
+    {
+        var hx = width * 0.5;
+        var hz = height * 0.5;
+        radius = Math.Clamp(radius, 1e-4, Math.Min(hx, hz) * 0.48);
+        var corners = new[] { (X: hx - radius, Z: hz - radius, Start: 0.0),
+            (X: -hx + radius, Z: hz - radius, Start: Math.PI * 0.5),
+            (X: -hx + radius, Z: -hz + radius, Start: Math.PI),
+            (X: hx - radius, Z: -hz + radius, Start: Math.PI * 1.5) };
+        var outline = new List<DVec3>();
+        foreach (var c in corners)
+            for (var i = 0; i <= cornerSteps; i++)
+            {
+                var a = c.Start + Math.PI * 0.5 * i / cornerSteps;
+                outline.Add(center + new DVec3(c.X + radius * Math.Cos(a), 0.0, c.Z + radius * Math.Sin(a)));
+            }
+        var hub = Positions.Count;
+        Vertex(center, DVec3.UnitY, color);
+        foreach (var point in outline)
+            Vertex(point, DVec3.UnitY, color);
+        for (var i = 0; i < outline.Count; i++)
+            Tri(hub, hub + 1 + (i + 1) % outline.Count, hub + 1 + i);
+    }
 
     public void Box(DVec3 center, (DVec3 X, DVec3 Y, DVec3 Z) axes, DVec3 size, uint color)
     {

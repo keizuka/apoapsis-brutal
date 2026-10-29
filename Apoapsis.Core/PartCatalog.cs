@@ -96,6 +96,12 @@ public sealed class PartCatalog
                 CrewCapacity = (int)Num(r, "crew_capacity", 0.0),
                 Crew = (int)Num(r, "crew_start", Num(r, "crew_capacity", 0.0)),
             };
+            if (r.TryGetProperty("radial_profile", out var radialProfile) && radialProfile.ValueKind == JsonValueKind.Array)
+                foreach (var point in radialProfile.EnumerateArray())
+                    if (point.ValueKind == JsonValueKind.Array && point.GetArrayLength() >= 2
+                        && point[0].TryGetDouble(out var radius) && point[1].TryGetDouble(out var height)
+                        && double.IsFinite(radius) && double.IsFinite(height))
+                        part.RadialProfile.Add((Math.Max(0.0, radius), Math.Clamp(height, -0.5, 0.5)));
             if (r.TryGetProperty("model", out var model) && model.ValueKind == JsonValueKind.Object)
             {
                 part.ModelFile = Str(model, "file", "");

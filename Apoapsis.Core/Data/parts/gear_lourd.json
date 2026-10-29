@@ -2,7 +2,7 @@
 	"id": "gear_lourd",
 	"name": "Train lourd TL-4",
 	"category": "Roues",
-	"description": "Train pour avions lourds et navettes.",
+	"description": "Train double bogie pour avions lourds et navettes.",
 	"mass": 400,
 	"shape": "box",
 	"size": [
@@ -25,5 +25,19 @@
 			"brake": true,
 			"friction": 1.0
 		}
-	]
+	],
+	"model": {
+		"file": "landing_gear_heavy.glb",
+		"scale": 0.67,
+		"axes": [
+			"Y",
+			"-X",
+			"Z"
+		],
+		"offset": [
+			1.88,
+			0,
+			0
+		]
+	}
 }

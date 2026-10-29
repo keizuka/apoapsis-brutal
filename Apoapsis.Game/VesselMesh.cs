@@ -56,7 +56,11 @@ public static class VesselMesh
             if (part.Shielded)
                 continue; // caché sous une coiffe
             var q = vessel.Attitude * part.Rotation;
-            if (part.Module<AeroSurfaceModule>() is { IsControl: true } control)
+            var model = PartModel.For(part);
+            var imported = Models.ModelLibrary.ForPart(part);
+            var wheel = part.Module<WheelModule>();
+            var control = part.Module<AeroSurfaceModule>();
+            if (control is { IsControl: true } && model.ControlSurface is null)
                 q *= DQuat.FromAxisAngle(DVec3.UnitX, control.Deflection); // gouverne braquée
             var center = origin + vessel.Attitude.Rotate(part.Position - com);
             // Coiffe : la base et sa coque entière, ou une demi-coque larguée seule.
@@ -71,9 +75,16 @@ public static class VesselMesh
 
             // Modèle glTF de la pièce s'il existe ; une pièce cachée (couverte par le modèle
             // d'une autre) n'est pas dessinée mais garde ses flammes.
-            var model = PartModel.For(part);
             if (!part.Hidden)
-                AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? Models.ModelLibrary.ForPart(part) ?? model, center, q, Glow(part), part.Rotation);
+            {
+                // Un train importé forme déjà la jambe et ses roues : le modèle procédural
+                // resterait superposé. Une fois complètement rentré on garde seulement le
+                // petit logement de la pièce.
+                var visual = wheel is { Extension: <= 0.02 } ? model : imported ?? model;
+                AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? visual, center, q, Glow(part), part.Rotation);
+                if (control is not null && model.ControlSurface is not null)
+                    AddProceduralControl(scene, model, center, q, control.Deflection, Glow(part), part.Rotation);
+            }
 
             // Équipage assis au poste (pas le pilote dont on occupe la tête en vue intérieure).
             if (part.Crew > 0 && part.Module<CockpitModule>() is { } seats && part.Id != "astronaute")
@@ -91,7 +102,7 @@ public static class VesselMesh
             }
 
             // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
-            if (!part.Hidden && part.Module<WheelModule>() is { Extension: > 0.02 } wheel)
+            if (!part.Hidden && imported is null && wheel is { Extension: > 0.02 })
                 AddGear(scene, center, q, wheel);
 
             // Parachute ouvert : dôme dans le sens du vent relatif, suspentes jusqu'à la pièce.
@@ -229,6 +240,16 @@ public static class VesselMesh
         scene.MeshIndexCount = at;
     }
 
+    /// <summary>Ajoute la gouverne générée avec une aile autour de sa vraie charnière.</summary>
+    public static void AddProceduralControl(SceneView scene, PartModel wing, DVec3 center, DQuat q,
+        double deflection = 0.0, double glow = 0.0, DQuat? partFrame = null)
+    {
+        if (wing.ControlSurface is not { } flap)
+            return;
+        var hinge = center + q.Rotate(wing.ControlHinge);
+        AddModel(scene, flap, hinge, q * DQuat.FromAxisAngle(DVec3.UnitX, deflection), glow, partFrame);
+    }
+
     /// <summary>
     /// Plasma de rentrée : traînées émissives dans le sens du vent autour de la face
     /// exposée, d'autant plus longues et chaudes que le flux thermique est fort.
@@ -337,12 +358,48 @@ public static class VesselMesh
         {
             var c = hub + axle * offset;
             var tire = MeshVertex.Rgba(0.07f, 0.07f, 0.08f, 0.66f);
-            AddFrustum(scene, c, axleRot, r, r, width * 0.7, tire, PartModel.Mat.Tire);
-            AddFrustum(scene, c + axle * (width * 0.425), axleRot, r, r * 0.9, width * 0.15, tire, PartModel.Mat.Tire);
-            AddFrustum(scene, c - axle * (width * 0.425), axleRot, r * 0.9, r, width * 0.15, tire, PartModel.Mat.Tire);
+            AddRoundedTire(scene, c, axle, q.Rotate(DVec3.UnitX), q.Rotate(DVec3.UnitY), r, width * 0.36, tire);
             AddFrustum(scene, c, axleRot, r * 0.62, r * 0.62, width * 1.02, MeshVertex.Rgba(0.72f, 0.73f, 0.76f, 0.85f), PartModel.Mat.Brushed);
             AddFrustum(scene, c, axleRot, r * 0.28, r * 0.28, width * 1.08, MeshVertex.Rgba(0.45f, 0.46f, 0.5f, 0.85f), PartModel.Mat.Brushed);
         }
+    }
+
+    /// <summary>Pneu torique : flancs bombés plutôt qu'un cylindre à arêtes vives.</summary>
+    private static void AddRoundedTire(SceneView scene, DVec3 center, DVec3 axle, DVec3 radialX, DVec3 radialY,
+        double outerRadius, double tubeRadius, uint color)
+    {
+        const int around = 36, section = 12;
+        var major = Math.Max(outerRadius - tubeRadius, outerRadius * 0.55);
+        var first = scene.MeshVertexCount;
+        if (first + around * section > SceneView.MaxMeshVertices || scene.MeshIndexCount + around * section * 6 > SceneView.MaxMeshIndices)
+            return;
+        for (var i = 0; i < around; i++)
+        {
+            var a = 2.0 * Math.PI * i / around;
+            var radial = radialX * Math.Cos(a) + radialY * Math.Sin(a);
+            for (var j = 0; j < section; j++)
+            {
+                var b = 2.0 * Math.PI * j / section;
+                var normal = radial * Math.Cos(b) + axle * Math.Sin(b);
+                var point = radial * (major + tubeRadius * Math.Cos(b)) + axle * (tubeRadius * Math.Sin(b));
+                Add(scene, center, DQuat.Identity, point, normal, color);
+                scene.MeshVertices[scene.MeshVertexCount - 1].Material = PartModel.Mat.Tire;
+            }
+        }
+        for (var i = 0; i < around; i++)
+            for (var j = 0; j < section; j++)
+            {
+                var a = first + i * section + j;
+                var b = first + ((i + 1) % around) * section + j;
+                var c = first + ((i + 1) % around) * section + (j + 1) % section;
+                var d = first + i * section + (j + 1) % section;
+                scene.MeshIndices[scene.MeshIndexCount++] = (uint)a;
+                scene.MeshIndices[scene.MeshIndexCount++] = (uint)b;
+                scene.MeshIndices[scene.MeshIndexCount++] = (uint)c;
+                scene.MeshIndices[scene.MeshIndexCount++] = (uint)a;
+                scene.MeshIndices[scene.MeshIndexCount++] = (uint)c;
+                scene.MeshIndices[scene.MeshIndexCount++] = (uint)d;
+            }
     }
 
     private static void AddFrustum(SceneView scene, DVec3 center, DQuat q, double rBottom, double rTop, double height, uint color,
