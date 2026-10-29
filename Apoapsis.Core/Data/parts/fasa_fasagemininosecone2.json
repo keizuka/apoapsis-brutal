@@ -1,0 +1,35 @@
+{
+ "id": "fasa_fasagemininosecone2",
+ "name": "Gemini Docking Nosecone Fairing",
+ "category": "Découpleurs",
+ "description": "This nosecone contains a decoupler, a docking guide bar, and Standard Jr. sized docking port.  This goes on top of the parachute. Remember to eject it before you deploy the parachute. (FASA)",
+ "mass": 100.0,
+ "height": 0.8,
+ "radius": 0.39,
+ "radius_top": 0.39,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 12.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_NoseCone2/GeminiNosecone.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "decoupler",
+   "impulse": 30000
+  },
+  {
+   "type": "docking_port"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "id": "fasa_gemini_lander_leg_part",
+ "name": "Gemini Lander Leg",
+ "category": "Structure",
+ "description": "The Gemini Lander leg as a separate part. (FASA)",
+ "mass": 100.0,
+ "height": 0.787,
+ "radius": 0.336,
+ "radius_top": 0.336,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2400.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_Lander_Legs/Gemini_Lander_Leg_Part.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": []
+}

@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasageminilftshortwhite",
+ "name": "Gemini Small White Liquid Fuel Tank",
+ "category": "Réservoirs",
+ "description": "A small white liquid fuel tank for the Gemini-Titan rocket. A modern variant with slightly improved stats. (FASA)",
+ "mass": 500.0,
+ "height": 2.6,
+ "radius": 1.243,
+ "radius_top": 1.243,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_LR91_Pack/LFT_Gemini_Short_White.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 7000
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasamercuryfairing",
+ "name": "Mercury Atlas Fairing Decoupler",
+ "category": "Découpleurs",
+ "description": "A decoupler for the booster engines of Atlas. Place this on top of the main engines, then add the boosters. (FASA)",
+ "mass": 500.0,
+ "height": 5.59,
+ "radius": 2.298,
+ "radius_top": 2.298,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 18.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Mercury/FASA_Mercury_Atlas/Mercury_Atlas_Fairing.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "decoupler",
+   "impulse": 10000
+  }
+ ]
+}

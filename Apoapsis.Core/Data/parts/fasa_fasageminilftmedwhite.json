@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasageminilftmedwhite",
+ "name": "Gemini Medium White Liquid Fuel Tank",
+ "category": "Réservoirs",
+ "description": "A medium liquid fuel tank for the second stage of the Gemini-Titan rocket. A modern variant with slightly improved stats. (FASA)",
+ "mass": 750.0,
+ "height": 4.8,
+ "radius": 1.244,
+ "radius_top": 1.244,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2800.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_LR91_Pack/LFT_Gemini_Med_White.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 14000
+  }
+ ]
+}

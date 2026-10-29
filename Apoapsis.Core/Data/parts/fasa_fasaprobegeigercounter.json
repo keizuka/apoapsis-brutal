@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaprobegeigercounter",
+ "name": "Geiger Counter",
+ "category": "Science",
+ "description": "This Geiger counter measures gamma rays and stores that data for scientific study. (FASA)",
+ "mass": 5.0,
+ "height": 0.129,
+ "radius": 0.114,
+ "radius_top": 0.114,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 6.0,
+ "max_temp": 1200.0,
+ "model": {
+  "file": "fasa/Probes/FASA_Probe_Parts/Probe_GeigerCounter.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "science",
+   "instrument": "camera"
+  }
+ ]
+}

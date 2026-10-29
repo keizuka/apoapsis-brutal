@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasasolarmini",
+ "name": "Solar Panel Mini",
+ "category": "Énergie",
+ "description": "A probe sized solar panel for your smaller electric needs. (FASA)",
+ "mass": 1.0,
+ "height": 0.25,
+ "radius": 0.1,
+ "radius_top": 0.1,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 3.0,
+ "max_temp": 1000.0,
+ "model": {
+  "file": "fasa/Misc/FASA_Solar_Panels/Solar_Mini.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "solar",
+   "power": 50.0
+  }
+ ]
+}

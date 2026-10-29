@@ -1,0 +1,31 @@
+{
+ "id": "fasa_fasaagenadocking",
+ "name": "Agena Docking Port",
+ "category": "Structure",
+ "description": "The Agena docking port is specially designed for the Gemini docking nosecone.  Raise the indexing bar on the nosecone for an aligned fit. (FASA)",
+ "mass": 100.0,
+ "height": 0.25,
+ "radius": 0.625,
+ "radius_top": 0.625,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 1000.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Agena/Agena_Docking.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "docking_port"
+  }
+ ]
+}

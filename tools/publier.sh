@@ -70,10 +70,10 @@ if [[ "$donnees" == 1 ]]; then
         mkdir -p "$sortie/data/$corps"
         cp -L "$src" "$sortie/data/$corps/"
     done
-    # Modèles 3D de la NASA (tools/setup_models.sh).
+    # Modèles 3D de la NASA (tools/setup_models.sh) et mods (data/models/<mod>/).
     if compgen -G "$racine/data/models/*.glb" > /dev/null; then
         mkdir -p "$sortie/data/models"
-        cp -L "$racine"/data/models/*.glb "$sortie/data/models/"
+        cp -rL "$racine"/data/models/. "$sortie/data/models/"
     else
         echo "   data/models absent (modèles procéduraux)"
     fi

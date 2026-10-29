@@ -1,0 +1,36 @@
+{
+ "id": "fasa_fasaagena_engine",
+ "name": "Agena Rocket Engine",
+ "category": "Moteurs",
+ "description": "A small engine for the Agena Target Vehicle. Warning do not aim at face! (FASA)",
+ "mass": 600.0,
+ "height": 0.75,
+ "radius": 0.625,
+ "radius_top": 0.625,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 1000.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Agena/Agena_Engine.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "engine",
+   "thrust_vac": 65.0,
+   "isp_vac": 390.0,
+   "isp_sl": 210.0,
+   "gimbal": 2.5,
+   "min_throttle": 0.0
+  }
+ ]
+}

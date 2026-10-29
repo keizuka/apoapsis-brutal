@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasageminilftextsmmono",
+ "name": "External RCS Tank",
+ "category": "Réservoirs",
+ "description": "A small external RCS tank (FASA)",
+ "mass": 10.0,
+ "height": 0.35,
+ "radius": 0.143,
+ "radius_top": 0.143,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 10.0,
+ "max_temp": 1400.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_LFT_Ext_Sm/FASA_LFT_Ext_SmMono.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 80
+  }
+ ]
+}

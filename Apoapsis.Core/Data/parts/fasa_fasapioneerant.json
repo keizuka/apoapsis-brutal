@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasapioneerant",
+ "name": "Pioneer Probe Ant",
+ "category": "Communication",
+ "description": "Antenna for the Pioneer probe. (FASA)",
+ "mass": 5.0,
+ "height": 1.251,
+ "radius": 0.454,
+ "radius_top": 0.454,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 1200.0,
+ "model": {
+  "file": "fasa/Probes/Pioneer/Pioneer_ProbeAnt.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "antenna",
+   "power": 10000000.0
+  }
+ ]
+}

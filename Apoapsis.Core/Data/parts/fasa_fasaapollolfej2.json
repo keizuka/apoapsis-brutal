@@ -1,0 +1,36 @@
+{
+ "id": "fasa_fasaapollolfej2",
+ "name": "Apollo J2 Engine",
+ "category": "Moteurs",
+ "description": "Second stage engine for the Saturn 1B and Saturn V rockets. (FASA)",
+ "mass": 3250.0,
+ "height": 1.664,
+ "radius": 0.576,
+ "radius_top": 0.576,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 18.0,
+ "max_temp": 2200.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Eng/LFE_J2.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "engine",
+   "thrust_vac": 550.0,
+   "isp_vac": 390.0,
+   "isp_sl": 180.0,
+   "gimbal": 2.0,
+   "min_throttle": 0.0
+  }
+ ]
+}

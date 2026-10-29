@@ -1,0 +1,27 @@
+{
+ "id": "fasa_fasalaunchclamp125",
+ "name": "FASA 1.25m Redstone Launch Clamp",
+ "category": "Structure",
+ "description": "Rockets getting stuck? Use the \"Redstone Clamp\", it attaches to the bottom of small 1.25m rockets. (FASA)",
+ "mass": 100.0,
+ "height": 1.212,
+ "radius": 0.795,
+ "radius_top": 0.795,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 1000.0,
+ "max_temp": 15000.0,
+ "model": {
+  "file": "fasa/Misc/FASA_Launch_Clamp_125/FASA_Launch_Clamp_125.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": []
+}

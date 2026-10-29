@@ -1,0 +1,27 @@
+{
+ "id": "fasa_apollo_float_round",
+ "name": "Float Spheres",
+ "category": "Structure",
+ "description": "Floats spheres for water landings. They have a high heat resistance and impact rating for use as aero breaks and airbags. (FASA)",
+ "mass": 50.0,
+ "height": 0.104,
+ "radius": 0.052,
+ "radius_top": 0.052,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 180.0,
+ "max_temp": 4800.0,
+ "model": {
+  "file": "fasa/Apollo/ApolloCSM/FASAApollo_Float_Round.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": []
+}

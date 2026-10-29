@@ -1,0 +1,36 @@
+{
+ "id": "fasa_fasamercuryatlasengbooster",
+ "name": "Mercury Atlas Booster Rocket Engine",
+ "category": "Moteurs",
+ "description": "A small light booster engine for the Atlas rocket. Place these on the end of the Atlas fairing. (FASA)",
+ "mass": 1000.0,
+ "height": 1.286,
+ "radius": 0.623,
+ "radius_top": 0.623,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Mercury/FASA_Mercury_Atlas_Eng/Mercury_Atlas_Eng_Booster.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "engine",
+   "thrust_vac": 180.0,
+   "isp_vac": 295.0,
+   "isp_sl": 275.0,
+   "gimbal": 0.0,
+   "min_throttle": 0.0
+  }
+ ]
+}

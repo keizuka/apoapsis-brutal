@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaapollo_subsatant",
+ "name": "Apollo Sub-Satellite Antenna",
+ "category": "Communication",
+ "description": "Antenna for the Pioneer probe. (FASA)",
+ "mass": 5.0,
+ "height": 0.37,
+ "radius": 0.143,
+ "radius_top": 0.143,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 1100.0,
+ "model": {
+  "file": "fasa/Probes/Pioneer/Apollo_SubSatAnt.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "antenna",
+   "power": 1000000.0
+  }
+ ]
+}

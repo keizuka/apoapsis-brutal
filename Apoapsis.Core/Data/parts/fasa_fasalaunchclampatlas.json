@@ -1,0 +1,27 @@
+{
+ "id": "fasa_fasalaunchclampatlas",
+ "name": "FASA Atlas Launch Clamp",
+ "category": "Structure",
+ "description": "The \"Atlas Clamp\" attaches to the sides of rockets to help stop the launch wiggles. This clamp works just like the stock launch clamps except they do not provide electricity. (FASA)",
+ "mass": 100.0,
+ "height": 3.663,
+ "radius": 1.739,
+ "radius_top": 1.739,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 1000.0,
+ "max_temp": 15000.0,
+ "model": {
+  "file": "fasa/Misc/FASA_Launch_Clamp_125/FASA_Launch_Clamp_Atlas.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": []
+}

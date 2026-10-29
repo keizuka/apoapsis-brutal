@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasageminilftextsmh2o2",
+ "name": "External Rocket Fuel Tank",
+ "category": "Réservoirs",
+ "description": "A small external fuel tank full of rocket fuel. Contains both liquid fuel and oxidizer. (FASA)",
+ "mass": 10.0,
+ "height": 0.3,
+ "radius": 0.143,
+ "radius_top": 0.143,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 10.0,
+ "max_temp": 1400.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_LFT_Ext_Sm/FASA_LFT_Ext_SmH2O2.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 100
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaapallolfts1bstage1",
+ "name": "Apollo 3.75m Saturn 1B Stage 1 LFT",
+ "category": "Réservoirs",
+ "description": "A large liquid fuel tank for the first stage of Saturn 1B or twenty third stage of the Saturn XVI Nova. Eloo and back in 30 minuets or less (FASA)",
+ "mass": 7000.0,
+ "height": 10.612,
+ "radius": 1.875,
+ "radius_top": 1.875,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 48.0,
+ "max_temp": 2800.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Str/LFT_S1B_Stage1.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 60000
+  }
+ ]
+}

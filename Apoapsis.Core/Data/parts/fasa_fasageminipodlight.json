@@ -1,0 +1,27 @@
+{
+ "id": "fasa_fasageminipodlight",
+ "name": "Gemini Light",
+ "category": "Structure",
+ "description": "A small, low profile light for the exterior of your Gemini Pod (FASA)",
+ "mass": 5.0,
+ "height": 0.19,
+ "radius": 0.117,
+ "radius_top": 0.117,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 3800.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_Pod2/Gemini_Pod_Light.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": []
+}

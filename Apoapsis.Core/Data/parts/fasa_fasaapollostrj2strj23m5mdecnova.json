@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaapollostrj2strj23m5mdecnova",
+ "name": "Nova 5m to 7.75m Decoupler and Engine Fairing",
+ "category": "Découpleurs",
+ "description": "Attach this to 5m Saturn and 7.75m Nova parts.  It functions as a decoupler. (FASA)",
+ "mass": 5000.0,
+ "height": 6.25,
+ "radius": 3.75,
+ "radius_top": 3.75,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 48.0,
+ "max_temp": 12600.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Str/Str_Nova_Dec.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "decoupler",
+   "impulse": 170000
+  }
+ ]
+}

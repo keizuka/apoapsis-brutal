@@ -1,0 +1,27 @@
+{
+ "id": "fasa_gemininosecone625m",
+ "name": "Fairing Nosecone 0.625m",
+ "category": "Structure",
+ "description": "A lighter 0.625m nosecone for covering up exposed areas of small rockets. (FASA)",
+ "mass": 10.0,
+ "height": 0.652,
+ "radius": 0.312,
+ "radius_top": 0.312,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 10.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_LR91_Pack/FairingNosecone625m.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": []
+}

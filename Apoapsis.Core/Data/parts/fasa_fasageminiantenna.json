@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasageminiantenna",
+ "name": "Gemini Antenna",
+ "category": "Communication",
+ "description": "This antenna is specially designed to fit on the Gemini nosecone, also doubles as a sandwich press. (FASA)",
+ "mass": 15.0,
+ "height": 0.083,
+ "radius": 0.321,
+ "radius_top": 0.321,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 5.0,
+ "max_temp": 2800.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_NoseCone2/GeminiAntenna.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "antenna",
+   "power": 1000000000.0
+  }
+ ]
+}

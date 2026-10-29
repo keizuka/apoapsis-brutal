@@ -1,0 +1,34 @@
+{
+ "id": "fasa_winggeminicontsurf",
+ "name": "Gemini Winged Control Surface",
+ "category": "Aérodynamique",
+ "description": "Helps Gemini fly!  Put two of these stubby little control surfaces on the bottom of the Gemini wing. (FASA)",
+ "mass": 20.0,
+ "height": 0.289,
+ "radius": 0.589,
+ "radius_top": 0.589,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 12.0,
+ "max_temp": 3200.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_WingGemini/WingGemini_ContSurf.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "aero_surface",
+   "chord": 0.59,
+   "span": 1.18,
+   "control": 20.0
+  }
+ ]
+}

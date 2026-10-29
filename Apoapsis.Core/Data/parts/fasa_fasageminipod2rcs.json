@@ -1,0 +1,38 @@
+{
+ "id": "fasa_fasageminipod2rcs",
+ "name": "Gemini RCS Thruster Pack",
+ "category": "Réservoirs",
+ "description": "Gemini thrusters go on the Top of your Gemini pod. (FASA)",
+ "mass": 10.0,
+ "height": 0.3,
+ "radius": 0.39,
+ "radius_top": 0.39,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_Pod2/Gemini_Pod2_RCS.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 40
+  },
+  {
+   "type": "rcs",
+   "thrust": 0.75,
+   "isp": 240.0,
+   "propellant": 40
+  }
+ ]
+}

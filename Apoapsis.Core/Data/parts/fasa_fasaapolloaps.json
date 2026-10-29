@@ -1,0 +1,42 @@
+{
+ "id": "fasa_fasaapolloaps",
+ "name": "Apollo APS Flight Pack",
+ "category": "Moteurs",
+ "description": "This is a radial attached liquid fuelled engine and RCS combo. Great for probes and control on larger rockets. (FASA)",
+ "mass": 100.0,
+ "height": 0.837,
+ "radius": 0.185,
+ "radius_top": 0.185,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 10.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Eng/Apollo_APS.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "engine",
+   "thrust_vac": 10.0,
+   "isp_vac": 365.0,
+   "isp_sl": 270.0,
+   "gimbal": 5.0,
+   "min_throttle": 0.0
+  },
+  {
+   "type": "rcs",
+   "thrust": 2.0,
+   "isp": 240.0,
+   "propellant": 40
+  }
+ ]
+}

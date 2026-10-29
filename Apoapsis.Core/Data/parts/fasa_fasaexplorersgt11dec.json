@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaexplorersgt11dec",
+ "name": "FASA Explorer Sargent 11x Decoupler",
+ "category": "Découpleurs",
+ "description": "A light decoupler for your Explorer Sargent 11x engine.  This attaches to the TOP  of the Sargent 3x rocket. This is part #5 for the Explorer Probe. (FASA)",
+ "mass": 20.0,
+ "height": 0.062,
+ "radius": 0.324,
+ "radius_top": 0.324,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 1000.0,
+ "model": {
+  "file": "fasa/Probes/Explorer/Explorer_Sgt_11_Dec.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "decoupler",
+   "impulse": 10000
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "id": "fasa_fasageminimolequipstack",
+ "name": "Gemini MOL-E Cargo Bay",
+ "category": "Structure",
+ "description": "The MOL-E is a small Bay for all your science support needs. This version is stackable to allow for larger bay creation. (FASA)",
+ "mass": 500.0,
+ "height": 2.0,
+ "radius": 2.686,
+ "radius_top": 2.686,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2800.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_MOL/GeminiMOLEquipStack.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "storage",
+   "resource": "brut",
+   "capacity": 5000
+  }
+ ]
+}

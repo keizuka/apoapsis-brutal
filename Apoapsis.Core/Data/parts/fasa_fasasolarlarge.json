@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasasolarlarge",
+ "name": "Station Solar Panel Large",
+ "category": "Énergie",
+ "description": "A large unfolding station solar panel for your stations electrical needs. It does not track the sun! (FASA)",
+ "mass": 750.0,
+ "height": 0.459,
+ "radius": 2.148,
+ "radius_top": 2.148,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 3.0,
+ "max_temp": 1200.0,
+ "model": {
+  "file": "fasa/Misc/FASA_Solar_Panels/Solar_Large.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "solar",
+   "power": 52000.0
+  }
+ ]
+}

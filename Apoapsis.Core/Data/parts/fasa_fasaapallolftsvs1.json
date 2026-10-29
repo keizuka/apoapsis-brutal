@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaapallolftsvs1",
+ "name": "Apollo Saturn V 5m Large Liquid Fuel Tank",
+ "category": "Réservoirs",
+ "description": "First stage liquid fuel tank of the Saturn V. (FASA)",
+ "mass": 20000.0,
+ "height": 12.5,
+ "radius": 2.494,
+ "radius_top": 2.494,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2800.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Str/LFT_SV_Stage1.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 200000
+  }
+ ]
+}

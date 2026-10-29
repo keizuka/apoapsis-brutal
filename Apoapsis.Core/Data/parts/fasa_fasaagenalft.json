@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaagenalft",
+ "name": "Agena Liquid Fuel tank",
+ "category": "Réservoirs",
+ "description": "A small liquid fuel tank for the Agena Target Vehicle. (FASA)",
+ "mass": 100.0,
+ "height": 2.5,
+ "radius": 0.656,
+ "radius_top": 0.656,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 1000.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Agena/Agena_LFT.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 1400
+  }
+ ]
+}

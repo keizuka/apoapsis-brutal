@@ -1,0 +1,44 @@
+{
+ "id": "fasa_fasaapollodecsv5m",
+ "name": "Apollo 5m Decoupler and Retro-Rockets",
+ "category": "Moteurs",
+ "description": "Attach this to the bottom of the J2 Saturn V 3m to 5m Decoupler to get that classic separation look. This decouples from the top and has set of small retro-rockets in it. (FASA)",
+ "mass": 2500.0,
+ "height": 0.5,
+ "radius": 2.519,
+ "radius_top": 2.519,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 12600.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Str/Dec_SV_5m.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "engine",
+   "thrust_vac": 250.0,
+   "isp_vac": 290.0,
+   "isp_sl": 310.0,
+   "gimbal": 0.0,
+   "min_throttle": 0.0
+  },
+  {
+   "type": "tank",
+   "propellant": 112
+  },
+  {
+   "type": "decoupler",
+   "impulse": 80000
+  }
+ ]
+}

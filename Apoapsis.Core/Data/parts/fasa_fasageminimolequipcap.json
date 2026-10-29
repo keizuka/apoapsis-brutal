@@ -1,0 +1,27 @@
+{
+ "id": "fasa_fasageminimolequipcap",
+ "name": "Gemini MOL Equipment Module Cap",
+ "category": "Structure",
+ "description": "The equipment cap goes on the end of the Equipment stack to make attaching center mounted utilities easier. Zoom in closer to the part to help with placement. (FASA)",
+ "mass": 250.0,
+ "height": 0.376,
+ "radius": 1.249,
+ "radius_top": 1.249,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2800.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_MOL/GeminiMOLEquipCap.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": []
+}

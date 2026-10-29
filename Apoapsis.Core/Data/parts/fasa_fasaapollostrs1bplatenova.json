@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaapollostrs1bplatenova",
+ "name": "Nova 7.75m Engine Plate",
+ "category": "Réservoirs",
+ "description": "7.75m engine mount - For Extreme Launches! (FASA)",
+ "mass": 10000.0,
+ "height": 2.058,
+ "radius": 4.356,
+ "radius_top": 4.356,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Str/Str_Nova_Plate.glb",
+  "scale": 2.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 77500
+  }
+ ]
+}

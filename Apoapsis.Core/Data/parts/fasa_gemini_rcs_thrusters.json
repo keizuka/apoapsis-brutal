@@ -1,0 +1,34 @@
+{
+ "id": "fasa_gemini_rcs_thrusters",
+ "name": "Gemini RCS Thruster Pack",
+ "category": "Structure",
+ "description": "Gemini thrusters go on the bottom of your Gemini pack. They only thrust laterally, meaning only Left and Right. (FASA)",
+ "mass": 5.0,
+ "height": 0.182,
+ "radius": 0.118,
+ "radius_top": 0.118,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 12.0,
+ "max_temp": 1800.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_RCS_Thruster/GeminiRCSThruster.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "rcs",
+   "thrust": 0.5,
+   "isp": 240.0,
+   "propellant": 40
+  }
+ ]
+}

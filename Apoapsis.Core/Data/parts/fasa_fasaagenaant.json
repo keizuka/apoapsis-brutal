@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaagenaant",
+ "name": "Agena Antenna",
+ "category": "Communication",
+ "description": "This antenna is specially designed to fit on the Agena Target Vehicle, also doubles as a back scratcher. (FASA)",
+ "mass": 5.0,
+ "height": 0.192,
+ "radius": 0.114,
+ "radius_top": 0.114,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 3.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Agena/Agena_Ant.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "antenna",
+   "power": 200000000.0
+  }
+ ]
+}

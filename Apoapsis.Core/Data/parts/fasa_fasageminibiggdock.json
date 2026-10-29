@@ -1,0 +1,49 @@
+{
+ "id": "fasa_fasageminibiggdock",
+ "name": "Gemini Big \"G\" Science Bay",
+ "category": "Commande",
+ "description": "Contains a science research lab, materials bay and mystery goo unit for running experiments. Attach the extendible docking ring for mini space stations. Also has mono fuel for orbital operations. But why is it right side up now?  Look a bear!!!.... (FASA)",
+ "mass": 2000.0,
+ "height": 1.725,
+ "radius": 1.883,
+ "radius_top": 1.883,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 1200.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_BigG/GeminiBigGSci.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 800
+  },
+  {
+   "type": "command",
+   "torque": 5.0
+  },
+  {
+   "type": "cockpit",
+   "seats": 3
+  },
+  {
+   "type": "science",
+   "instrument": "camera"
+  },
+  {
+   "type": "science",
+   "instrument": "camera"
+  }
+ ],
+ "crew_capacity": 3
+}

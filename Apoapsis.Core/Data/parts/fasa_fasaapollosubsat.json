@@ -1,0 +1,40 @@
+{
+ "id": "fasa_fasaapollosubsat",
+ "name": "Apollo Sub-Satellite",
+ "category": "Commande",
+ "description": "The Apollo Sub-Satellite is a mini deployable survey satellite for Apollo to provide information on a planet or moons natural resources. Also has its own solar power. (FASA)",
+ "mass": 50.0,
+ "height": 0.57,
+ "radius": 0.133,
+ "radius_top": 0.133,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 1200.0,
+ "model": {
+  "file": "fasa/Probes/Pioneer/Apollo_SubSat.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "command",
+   "torque": 0.1
+  },
+  {
+   "type": "solar",
+   "power": 50.0
+  },
+  {
+   "type": "antenna",
+   "power": 5000.0
+  }
+ ]
+}

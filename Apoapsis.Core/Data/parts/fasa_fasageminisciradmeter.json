@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasageminisciradmeter",
+ "name": "Mini GooTM Radiometer",
+ "category": "Science",
+ "description": "Houses a mystery goo unit sample and exposes it to different types of radiation. Also extremely fragile! (FASA)",
+ "mass": 5.0,
+ "height": 0.311,
+ "radius": 0.1,
+ "radius_top": 0.1,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 6.0,
+ "max_temp": 800.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_BigG/Gemini_Sci_Goo.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "science",
+   "instrument": "camera"
+  }
+ ]
+}

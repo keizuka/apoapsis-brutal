@@ -1,0 +1,45 @@
+{
+ "id": "fasa_fasageminibiggwhite",
+ "name": "Gemini Big \"G\" Crew Compartment Rescue",
+ "category": "Commande",
+ "description": "Need to rescue more Kerbals in orbit? This may help.  The Big G crew compartment has space for 6 Wounded Kerbals. Also has striped down science equipment space to help with weight and carry additional fuel for rescue operations. (FASA)",
+ "mass": 2750.0,
+ "height": 1.25,
+ "radius": 1.322,
+ "radius_top": 1.322,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2900.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_BigG/GeminiBigG.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 280
+  },
+  {
+   "type": "command",
+   "torque": 5.0
+  },
+  {
+   "type": "cockpit",
+   "seats": 6
+  },
+  {
+   "type": "decoupler",
+   "impulse": 50000
+  }
+ ],
+ "crew_capacity": 6
+}

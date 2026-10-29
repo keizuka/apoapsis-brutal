@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaprobedecoupler",
+ "name": "Probe Decoupler",
+ "category": "Découpleurs",
+ "description": "A probe sized radial decoupler, like most other decouplers, is equipped with a small explosive charge that will sever the structural linkage between itself and whatever it's connected to. (FASA)",
+ "mass": 5.0,
+ "height": 0.069,
+ "radius": 0.152,
+ "radius_top": 0.152,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 8.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Probes/Pioneer/Probe_Decoupler.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "decoupler",
+   "impulse": 10000
+  }
+ ]
+}

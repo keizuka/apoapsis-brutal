@@ -1,0 +1,44 @@
+{
+ "id": "fasa_fasageminiles",
+ "name": "Gemini Launch Escape System",
+ "category": "Moteurs",
+ "description": "Attach this to the top of your Big G capsule, in case there is an emergency. (FASA)",
+ "mass": 100.0,
+ "height": 3.263,
+ "radius": 0.244,
+ "radius_top": 0.244,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 7.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_LES/model.glb",
+  "scale": 1.25,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "engine",
+   "thrust_vac": 275.0,
+   "isp_vac": 240.0,
+   "isp_sl": 230.0,
+   "gimbal": 0.0,
+   "min_throttle": 0.0
+  },
+  {
+   "type": "tank",
+   "propellant": 562
+  },
+  {
+   "type": "decoupler",
+   "impulse": 10000
+  }
+ ]
+}

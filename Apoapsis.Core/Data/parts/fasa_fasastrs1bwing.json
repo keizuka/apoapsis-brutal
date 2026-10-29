@@ -1,0 +1,27 @@
+{
+ "id": "fasa_fasastrs1bwing",
+ "name": "Apollo Saturn S-1B Wing",
+ "category": "Structure",
+ "description": "Fins to help stabilize the first stage of the Saturn S-1B. (FASA)",
+ "mass": 100.0,
+ "height": 2.741,
+ "radius": 0.946,
+ "radius_top": 0.946,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2800.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Str/Str_S1B_Wing.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": []
+}

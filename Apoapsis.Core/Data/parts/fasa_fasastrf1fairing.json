@@ -1,0 +1,27 @@
+{
+ "id": "fasa_fasastrf1fairing",
+ "name": "Apollo Saturn V 5m F1 Engine Fairing",
+ "category": "Structure",
+ "description": "Fairing wall cone to cover the Saturn V F1 engines. (FASA)",
+ "mass": 100.0,
+ "height": 4.379,
+ "radius": 1.53,
+ "radius_top": 1.53,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 25.0,
+ "max_temp": 3200.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Str/Str_F1_Fairing.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": []
+}

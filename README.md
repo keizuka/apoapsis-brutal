@@ -428,6 +428,26 @@ leurs boules FDAI et indicateurs croisés, toile des instruments au centre, DSKY
 dessous, manche ACA et manette TTCA de chaque côté, capot du moteur de remontée au
 fond ; le regard plonge vers le sol par le hublot du commandant.
 
+## Pièces FASA (Kerbal Space Program)
+
+Le mod **FASA Light** fournit 148 pièces historiques (Mercury, Gemini, Apollo,
+Saturn V, sondes Explorer et Agena, RCS, découpleurs, panneaux solaires,
+amarrages, instruments). Ses modèles sont au format KSP `.mu`, convertis en glTF
+par l'addon Blender `io_object_mu` puis exportés en `.glb` centrés, en mètres,
+avec **+Y = nez** et textures embarquées. Les JSON correspondants
+(`Apoapsis.Core/Data/parts/fasa_*.json`) sont générés depuis les `.cfg` d'origine
+— masse, hauteur des nœuds, ergols, poussée et Isp (`atmosphereCurve`), gimbal,
+équipage, instruments.
+
+Les modèles vivent dans `data/models/fasa/` et ne sont **pas versionnés**
+(`data/*` est ignoré) : ils sont embarqués dans l'archive de publication par
+`tools/publier.sh`. Le dossier de conversion `~/ApoapsisFASA` contient la
+chaîne complète (`batch.py`, `make_manifest.py`, `make_parts.py`) et se relance
+avec `blender -b --factory-startup -P batch.py` puis `python3 make_parts.py`.
+
+Les animations et les tuyères ne sont pas reprises : les moteurs FASA sont des
+maillages fixes, sans `nozzles`.
+
 ## Modèles des pièces
 
 Les pièces de révolution peuvent définir leur propre maillage avec `radial_profile` dans

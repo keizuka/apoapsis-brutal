@@ -1,0 +1,40 @@
+{
+ "id": "fasa_fasageminiminisrb",
+ "name": "Gemini Mini SRB",
+ "category": "Moteurs",
+ "description": "A mini SRB for all your rocket needs... (FASA)",
+ "mass": 10.0,
+ "height": 0.346,
+ "radius": 0.125,
+ "radius_top": 0.125,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 6.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_Engine_Fuel2/Gemini_Mini_SRB.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "engine",
+   "thrust_vac": 15.0,
+   "isp_vac": 290.0,
+   "isp_sl": 260.0,
+   "gimbal": 0.0,
+   "min_throttle": 0.0
+  },
+  {
+   "type": "tank",
+   "propellant": 75
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasageminibiggdec",
+ "name": "FASA Big \"G\" Decoupler",
+ "category": "Découpleurs",
+ "description": "A lighter decoupler for Big G. (FASA)",
+ "mass": 10.0,
+ "height": 0.02,
+ "radius": 1.342,
+ "radius_top": 1.342,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 20.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_BigG/GeminiBigGDec.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "decoupler",
+   "impulse": 30000
+  }
+ ]
+}

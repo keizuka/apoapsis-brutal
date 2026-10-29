@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasageminilfecentartwin",
+ "name": "Gemini Transtage",
+ "category": "Réservoirs",
+ "description": "Transtage, liquid rocket fuel and RCS propellent for the Gemini Centaur pack. Attach RCS thrusters to this section for extra control. (FASA)",
+ "mass": 3000.0,
+ "height": 4.3,
+ "radius": 1.245,
+ "radius_top": 1.245,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Gemini2/FASA_Gemini_Centaur/LFE_Gemini_Centaur_Twin.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 8160
+  }
+ ]
+}

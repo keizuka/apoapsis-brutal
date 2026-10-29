@@ -1,0 +1,36 @@
+{
+ "id": "fasa_mercury_redstone_eng",
+ "name": "Mercury Redstone A-6 Rocket Engine",
+ "category": "Moteurs",
+ "description": "-----DO NOT SET ON GROUND-----                                             Use the launch clamp, or it will get stuck in the ground!!                          The Redstone A-6 was originality designed for long range missiles. Why not put a person on the end instead?. Perfect for sub-orbital hops or cheap first stage boosters. (FASA)",
+ "mass": 750.0,
+ "height": 1.165,
+ "radius": 0.912,
+ "radius_top": 0.912,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 24.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Mercury/FASA_Mercury_Redstone_Eng/Mercury_Redstone_Eng.glb",
+  "scale": 1.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "engine",
+   "thrust_vac": 150.0,
+   "isp_vac": 260.0,
+   "isp_sl": 225.0,
+   "gimbal": 10.0,
+   "min_throttle": 0.0
+  }
+ ]
+}

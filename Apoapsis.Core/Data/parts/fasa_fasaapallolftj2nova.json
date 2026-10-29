@@ -1,0 +1,32 @@
+{
+ "id": "fasa_fasaapallolftj2nova",
+ "name": "Nova 7.75m Liquid Fuel Tank",
+ "category": "Réservoirs",
+ "description": "A 7.75m, extremely large liquid fuel tank for the Nova rocket. (FASA)",
+ "mass": 10500.0,
+ "height": 11.0,
+ "radius": 3.823,
+ "radius_top": 3.823,
+ "color": [
+  0.82,
+  0.82,
+  0.8
+ ],
+ "crash_tolerance": 16.0,
+ "max_temp": 2600.0,
+ "model": {
+  "file": "fasa/Apollo/FASA_Apollo_Str/LFT_J2.glb",
+  "scale": 2.0,
+  "axes": [
+   "X",
+   "Y",
+   "Z"
+  ]
+ },
+ "modules": [
+  {
+   "type": "tank",
+   "propellant": 150000
+  }
+ ]
+}
