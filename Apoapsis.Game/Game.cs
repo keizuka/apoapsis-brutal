@@ -907,6 +907,7 @@ public sealed partial class Game
             scene.VesselRadius = -(float)(Math.Max(Vessel.BoundingRadius, 1.0) / 1000.0);
             var tVessel = global::System.Diagnostics.Stopwatch.GetTimestamp();
             VesselMesh.HidePilotOf = cockpitView ? Vessel : null;
+            VesselMesh.HideHullOf = cockpitView ? Cockpit?.Part : null;
             VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
 
             // Ombres projetées : carte centrée sur le vaisseau, plus large posé (tour, pas de tir).

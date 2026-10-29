@@ -118,6 +118,14 @@ public static class CrewFigure
         return (eyes, (x, y, z));
     }
 
+    /// <summary>Index du siège du pilote : celui dont on occupe l'œil en vue intérieure.</summary>
+    public static int PilotSeat(CockpitModule c)
+    {
+        var n = Math.Max(c.Seats, 1);
+        // Navette, LEM, avion : le pilote est à gauche ; capsule : au milieu.
+        return c.Style is "navette" or "lm" or "avion" ? 0 : (n - 1) / 2;
+    }
+
     /// <summary>Position des hanches et rotation de la figure pour un œil donné (repère de la pièce).</summary>
     public static (DVec3 Hips, DQuat Rotation) Place(DVec3 eye, (DVec3 X, DVec3 Y, DVec3 Z) frame)
     {

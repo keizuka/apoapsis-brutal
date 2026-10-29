@@ -77,9 +77,16 @@ public sealed class CockpitInterior
             return;
         }
         var c = Config;
-        var h = Part.Height;
-        var rb = Part.Radius;
-        var rt = Part.RadiusTop;
+        // Petit habitacle importé (capsule Mercury, Gemini…) : l'œil par défaut tomberait
+        // hors de la coque et la planche ne tiendrait pas. On construit alors une cabine
+        // de taille standard (comme KSP, dont l'IVA est indépendant du modèle externe) ;
+        // la coque de la pièce est masquée en vue intérieure.
+        var tiny = Part.Height < 2.4 || Part.Radius < 1.0;
+        var h = tiny ? 2.6 : Part.Height;
+        var rb = tiny ? 1.15 : Part.Radius;
+        var rt = tiny ? 0.8 : Part.RadiusTop;
+        if (!c.EyeSet)
+            c.Eye = new DVec3(0.0, -h / 2.0 + 0.85, 0.24 * rb);
         var y0 = -h / 2.0 + 0.15;
         var y1 = h / 2.0 - 0.05;
         double RAt(double y) => rb + (rt - rb) * ((y + h / 2.0) / h) - Wall;
@@ -508,8 +515,11 @@ public sealed class CockpitInterior
         var (eyes, frame) = CrewFigure.Seats(Config);
         var figure = CrewFigure.Seated();
         var count = Math.Min(Math.Min(Part.Crew, eyes.Count), 3);
-        for (var i = 1; i < count; i++)
+        var pilot = CrewFigure.PilotSeat(Config);
+        for (var i = 0; i < count; i++)
         {
+            if (i == pilot)
+                continue; // le pilote, c'est nous
             if (_vertices.Count + figure.Positions.Count > SceneView.MaxCockpitVertices - 4000)
                 break;
             var (hips, rot) = CrewFigure.Place(eyes[i], frame);

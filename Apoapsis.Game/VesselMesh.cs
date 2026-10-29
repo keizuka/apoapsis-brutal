@@ -20,6 +20,9 @@ public static class VesselMesh
     /// <summary>Vaisseau dont on occupe la tête du pilote (vue intérieure) : son pilote n'est pas dessiné.</summary>
     public static Vessel? HidePilotOf;
 
+    /// <summary>Coque de la pièce habitée (vue intérieure) : masquée, sinon elle cache l'habitacle.</summary>
+    public static Part? HideHullOf;
+
     public static void Append(Vessel vessel, DVec3 vesselAbs, DVec3 camPos, SceneView scene)
     {
         var origin = vesselAbs - camPos;
@@ -75,7 +78,7 @@ public static class VesselMesh
 
             // Modèle glTF de la pièce s'il existe ; une pièce cachée (couverte par le modèle
             // d'une autre) n'est pas dessinée mais garde ses flammes.
-            if (!part.Hidden)
+            if (!part.Hidden && part != HideHullOf)
             {
                 // Un train importé forme déjà la jambe et ses roues : le modèle procédural
                 // resterait superposé. Une fois complètement rentré on garde seulement le
@@ -91,9 +94,10 @@ public static class VesselMesh
             {
                 var (eyes, frame) = CrewFigure.Seats(seats);
                 var figure = CrewFigure.Seated();
+                var pilot = CrewFigure.PilotSeat(seats);
                 for (var i = 0; i < Math.Min(part.Crew, eyes.Count); i++)
                 {
-                    if (i == 0 && vessel == HidePilotOf)
+                    if (i == pilot && vessel == HidePilotOf)
                         continue;
                     var (hips, rot) = CrewFigure.Place(eyes[i], frame);
                     var at = origin + vessel.Attitude.Rotate(part.Position + part.Rotation.Rotate(hips) - com);

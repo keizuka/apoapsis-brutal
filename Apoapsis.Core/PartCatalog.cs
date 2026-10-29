@@ -295,7 +295,10 @@ public sealed class PartCatalog
                     Style = Str(m, "style", ""),
                 };
                 if (Vec(m, "eye") is { } eye)
+                {
                     c.Eye = eye;
+                    c.EyeSet = true;
+                }
                 if (Vec(m, "look") is { } look)
                     c.Look = look.Normalized();
                 if (Vec(m, "up") is { } up)
