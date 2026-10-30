@@ -52,7 +52,7 @@ public static class Program
         // APOAPSIS_VUE=atelier (VAB) ou hangar (le Faucon) : démarre dans l'éditeur.
         // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
         string[] debugStart = ["APOAPSIS_SITE", "APOAPSIS_VAISSEAU", "APOAPSIS_DEPART", "APOAPSIS_COCKPIT", "APOAPSIS_VUE",
-            "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE"];
+            "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE", "APOAPSIS_TUTORIEL"];
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "menu"
             || debugStart.All(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v))))
             game.View = ViewMode.Menu;
@@ -70,6 +70,10 @@ public static class Program
                 EditorUi.Vab(game).Frame();
             }
         }
+
+        // APOAPSIS_TUTORIEL=orbite|amarrage|alunissage : démarre ce tutoriel (mise au point).
+        if (Tutorials.All.FirstOrDefault(t => t.Id == Environment.GetEnvironmentVariable("APOAPSIS_TUTORIEL")) is { } tutorial)
+            game.Tutorial.Begin(game, tutorial);
 
         // APOAPSIS_COCKPIT=1 : démarre en vue intérieure (mise au point).
         flightCamera.Cockpit = Environment.GetEnvironmentVariable("APOAPSIS_COCKPIT") == "1";

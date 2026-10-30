@@ -475,6 +475,9 @@ public sealed partial class Game
     /// <summary>Site de départ (null : orbite basse) ; choisi dans l'atelier ou par APOAPSIS_SITE.</summary>
     public LaunchSite? Site { get; set; }
 
+    /// <summary>Tutoriel guidé en cours (menu principal, « Tutoriels »).</summary>
+    public Tutorials Tutorial { get; } = new();
+
     /// <summary>Rayon du pas de tir aplani sous un départ au sol (m).</summary>
     public const double PadRadius = 45.0;
 
@@ -723,6 +726,7 @@ public sealed partial class Game
         // Pilote automatique (à ×1) puis l'AGC : ils commandent avant l'intégration.
         Autopilot.Update(this, rate <= 1.0 ? dt : 0.0);
         Missions.Update(this, dt);
+        Tutorial.Update(this, dt);
         // L'AGC tourne à vitesse réelle et commande le vaisseau avant l'intégration.
         Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
 

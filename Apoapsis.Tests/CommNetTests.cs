@@ -52,6 +52,21 @@ public class CommNetTests
     }
 
     [Fact]
+    public void Signal_Map_Is_Linked_Above_A_Station_And_Dead_Far_Away()
+    {
+        var game = new Apoapsis.Game.Game();
+        var probe = Probe(game);
+        game.Network.Update(game, 0.0, force: true);
+        var earth = game.System.GetBody("earth")!;
+        var earthAbs = game.System.AbsolutePosition(earth, game.System.Ut);
+        var power = CommNetwork.Power(probe, relayOnly: false);
+
+        Assert.True(game.Network.SignalAt(game.System, game.System.Ut, earthAbs + Above(game, "Goldstone", 500e3), power, probe) > 0.9);
+        Assert.Equal(0.0, game.Network.SignalAt(game.System, game.System.Ut, earthAbs + Above(game, "Goldstone", 200_000e3), power, probe));
+        Assert.Contains(game.Network.Ranges(power, probe), r => r.Ground && Math.Abs(r.Radius - Math.Sqrt(power * 2.5e11)) < 1.0);
+    }
+
+    [Fact]
     public void Lunar_Distance_Needs_A_Real_Antenna()
     {
         var game = new Apoapsis.Game.Game();
