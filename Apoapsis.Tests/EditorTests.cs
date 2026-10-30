@@ -83,6 +83,38 @@ public class EditorTests
     }
 
     [Fact]
+    public void Hand_Made_Staging_Survives_New_Placements_Until_Auto_Staging()
+    {
+        var editor = Aurore();
+        var before = editor.StageNumbers();
+        Assert.Equal(2, before.Count);
+        var engine = editor.Parts.First(p => p.PartId == "engine_sirocco");
+        var first = engine.Stage;
+
+        // Le découpleur seul dans un nouvel étage allumé en dernier : trois étages, sans trou.
+        var decoupler = editor.Parts.Single(p => p.Stage >= 0 && p.Stage != first && p.Template.Module<EngineModule>() is null);
+        editor.SetStage([decoupler], -1);
+        Assert.True(editor.ManualStaging);
+        Assert.Equal([2, 1, 0], editor.StageNumbers());
+        Assert.Equal((0, 2), (decoupler.Stage, engine.Stage));
+
+        // Ordre d'allumage échangé ; une nouvelle pièce ne recalcule pas tout.
+        editor.SwapStages(0, 2);
+        Assert.Equal((2, 0), (decoupler.Stage, engine.Stage));
+        var bottom = engine.Pos - DVec3.UnitY * engine.HalfHeight;
+        editor.Grab("tank_t30");
+        Assert.True(editor.Place(editor.FindPlacement(new DVec3(0, 0, 50), -DVec3.UnitZ, Front, Front(bottom)!.Value)!));
+        Assert.Equal((2, 0), (decoupler.Stage, engine.Stage));
+
+        // Les étages se voient dans le bilan, et le bouton automatique revient au calcul.
+        var v = editor.Preview()!;
+        Assert.Equal(3, StageStats.Compute(v.Parts).Stages.Count);
+        editor.AutoStage();
+        Assert.False(editor.ManualStaging);
+        Assert.Equal(first, engine.Stage);
+    }
+
+    [Fact]
     public void Angle_Snap_Rounds_Radial_Poses_To_15_Degrees_Unless_Turned_Off()
     {
         var editor = Aurore();

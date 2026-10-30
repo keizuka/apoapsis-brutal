@@ -780,15 +780,12 @@ public sealed class VabEditor
                 Craft.AutoStage();
                 _statsRevision = -1;
             }
-            var stages = Craft.Parts.Where(p => p.Stage >= 0).GroupBy(p => p.Stage).OrderByDescending(g => g.Key);
-            foreach (var g in stages)
+            if (Craft.ManualStaging)
             {
-                var info = _stats.Stages.FirstOrDefault(s => s.Stage == g.Key);
-                ImGui.TextColored(new float4(1f, 0.8f, 0.35f, 1f),
-                    $"Étage {g.Key + 1}  -  {info.DvVac / 1000.0:0.00} km/s, TWR {info.TwrAsl:0.00}");
-                foreach (var part in g.GroupBy(p => p.Template.Name))
-                    ImGui.Text($"   {part.Key}{(part.Count() > 1 ? $" x{part.Count()}" : "")}");
+                ImGui.SameLine();
+                ImGui.TextDisabled("(à la main)"u8);
             }
+            BuildStages();
         }
 
         ImGui.Separator();
@@ -827,6 +824,85 @@ public sealed class VabEditor
             ImGui.TextWrapped(_status);
         }
         ImGui.End();
+    }
+
+    // Ligne d'étage tirée à la souris : pièces de ce nom dans cet étage.
+    private (int Stage, string Name)? _stageDrag;
+
+    /// <summary>
+    /// Étages, du premier allumé au dernier, avec leur Δv et leur TWR (recalculés à chaque
+    /// changement). Glisser une ligne sur un autre étage l'y range ; sur « nouvel étage »,
+    /// elle en crée un ; les flèches changent l'ordre d'allumage.
+    /// </summary>
+    private void BuildStages()
+    {
+        if (_stageDrag is not null && ImGui.GetDragDropPayload().IsNull())
+            _stageDrag = null; // lâchée ailleurs
+        var numbers = Craft.StageNumbers();
+        DropZone("+ nouvel étage (allumé en premier)", numbers.Count == 0 ? 0 : numbers[0] + 1);
+        for (var k = 0; k < numbers.Count; k++)
+        {
+            var stage = numbers[k];
+            var info = _stats.Stages.FirstOrDefault(s => s.Stage == stage);
+            ImGui.PushID(stage);
+            if (k > 0 && ImGui.ArrowButton("##haut"u8, ImGuiDir.Up))
+                Restage(() => Craft.SwapStages(stage, numbers[k - 1]));
+            if (k > 0)
+                ImGui.SameLine();
+            if (k + 1 < numbers.Count && ImGui.ArrowButton("##bas"u8, ImGuiDir.Down))
+                Restage(() => Craft.SwapStages(stage, numbers[k + 1]));
+            if (k + 1 < numbers.Count)
+                ImGui.SameLine();
+            ImGui.PushStyleColor(ImGuiCol.Text, new float4(1f, 0.8f, 0.35f, 1f));
+            ImGui.Selectable($"Étage {numbers.Count - k}  -  {info.DvVac / 1000.0:0.00} km/s, TWR {info.TwrAsl:0.00}");
+            ImGui.PopStyleColor();
+            DropTarget(stage);
+
+            foreach (var group in Craft.Parts.Where(p => p.Stage == stage).GroupBy(p => p.Template.Name))
+            {
+                ImGui.Selectable($"   {group.Key}{(group.Count() > 1 ? $" x{group.Count()}" : "")}##{group.Key}");
+                if (ImGui.BeginDragDropSource(ImGuiDragDropFlags.None))
+                {
+                    _stageDrag = (stage, group.Key);
+                    ImGui.SetDragDropPayload("ETAGE"u8, default, 0, ImGuiCond.None);
+                    ImGui.Text($"{group.Key}{(group.Count() > 1 ? $" x{group.Count()}" : "")}");
+                    ImGui.EndDragDropSource();
+                }
+                DropTarget(stage);
+            }
+            ImGui.PopID();
+        }
+        DropZone("+ nouvel étage (allumé en dernier)", -1);
+    }
+
+    private void DropZone(string label, int stage)
+    {
+        if (_stageDrag is null)
+            return;
+        ImGui.TextDisabled(label);
+        DropTarget(stage);
+    }
+
+    /// <summary>Cible de dépôt : la ligne tirée passe dans l'étage <paramref name="stage"/>.</summary>
+    private void DropTarget(int stage)
+    {
+        if (!ImGui.BeginDragDropTarget())
+            return;
+        if (!ImGui.AcceptDragDropPayload("ETAGE"u8, ImGuiDragDropFlags.None).IsNull() && _stageDrag is { } drag)
+        {
+            var moved = Craft.Parts.Where(p => p.Stage == drag.Stage && p.Template.Name == drag.Name).ToList();
+            if (drag.Stage != stage)
+                Restage(() => Craft.SetStage(moved, stage));
+            _stageDrag = null;
+        }
+        ImGui.EndDragDropTarget();
+    }
+
+    private void Restage(Action change)
+    {
+        Craft.Checkpoint();
+        change();
+        _statsRevision = -1;
     }
 
     private void BuildHelp()

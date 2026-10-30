@@ -142,9 +142,9 @@ public sealed class CraftEditor
     /// <summary>Recharge un état de l'historique sans toucher au nom ni au bâtiment en cours.</summary>
     private void Restore(Craft state)
     {
-        var (name, description, mode, symmetry) = (Name, Description, Mode, Symmetry);
+        var (name, description, mode, symmetry, manual) = (Name, Description, Mode, Symmetry, ManualStaging);
         Load(state);
-        (Name, Description, Mode, Symmetry) = (name, description, mode, symmetry);
+        (Name, Description, Mode, Symmetry, ManualStaging) = (name, description, mode, symmetry, manual);
     }
 
     // ------------------------------------------------------------------ plans
@@ -155,6 +155,7 @@ public sealed class CraftEditor
         Root = null;
         Held = null;
         _heldFromCraft = false;
+        ManualStaging = false;
         Revision++;
     }
 
@@ -224,8 +225,20 @@ public sealed class CraftEditor
         return craft;
     }
 
+    /// <summary>
+    /// L'étagement a été retouché à la main : les poses suivantes ne le recalculent plus,
+    /// elles rangent seulement les nouvelles pièces (jusqu'au bouton « Étagement automatique »).
+    /// </summary>
+    public bool ManualStaging;
+
     /// <summary>Étagement automatique (comme le jeu Godot) recopié sur les pièces posées.</summary>
     public void AutoStage()
+    {
+        ManualStaging = false;
+        ApplyAutoStages(onlyNew: false);
+    }
+
+    private void ApplyAutoStages(bool onlyNew)
     {
         if (Root is null)
             return;
@@ -235,8 +248,57 @@ public sealed class CraftEditor
             cp.Stage = -1;
         var v = Vessel.FromCraft(craft, _catalog);
         StageStats.AutoStage(v.Parts);
+        var last = Parts.Count == 0 ? -1 : Parts.Max(p => p.Stage);
         for (var i = 0; i < order.Count && i < v.Parts.Count; i++)
-            order[i].Stage = v.Parts[i].Stage;
+        {
+            if (!onlyNew)
+                order[i].Stage = v.Parts[i].Stage;
+            else if (order[i].Stage < 0 && v.Parts[i].Stage >= 0)
+                order[i].Stage = Math.Min(v.Parts[i].Stage, Math.Max(last, 0)); // dans les étages existants
+        }
+    }
+
+    // ------------------------------------------------------------- étages à la main
+
+    /// <summary>Numéros d'étage utilisés, du premier allumé (le plus grand) au dernier.</summary>
+    public List<int> StageNumbers() => Parts.Where(p => p.Stage >= 0).Select(p => p.Stage).Distinct().OrderDescending().ToList();
+
+    /// <summary>
+    /// Range des pièces dans l'étage <paramref name="stage"/>. Un numéro au-dessus du plus grand
+    /// crée un étage allumé en premier ; −1 en crée un allumé en dernier (les autres montent d'un cran).
+    /// </summary>
+    public void SetStage(IEnumerable<EditorPart> parts, int stage)
+    {
+        var moved = parts.ToList();
+        if (stage < 0)
+        {
+            foreach (var p in Parts.Where(p => p.Stage >= 0))
+                p.Stage++;
+            stage = 0;
+        }
+        foreach (var p in moved)
+            p.Stage = stage;
+        CompactStages();
+        ManualStaging = true;
+        Revision++;
+    }
+
+    /// <summary>Échange deux étages (ordre d'allumage).</summary>
+    public void SwapStages(int a, int b)
+    {
+        foreach (var p in Parts)
+            p.Stage = p.Stage == a ? b : p.Stage == b ? a : p.Stage;
+        ManualStaging = true;
+        Revision++;
+    }
+
+    /// <summary>Renumérote les étages sans trou (0 = dernier allumé), dans le même ordre.</summary>
+    private void CompactStages()
+    {
+        var map = Parts.Where(p => p.Stage >= 0).Select(p => p.Stage).Distinct().Order()
+            .Select((stage, i) => (stage, i)).ToDictionary(t => t.stage, t => t.i);
+        foreach (var p in Parts.Where(p => p.Stage >= 0))
+            p.Stage = map[p.Stage];
     }
 
     /// <summary>Vaisseau d'aperçu (bilan Δv/TWR), null si le plan est vide.</summary>
@@ -373,7 +435,10 @@ public sealed class CraftEditor
         }
 
         Held = null;
-        AutoStage();
+        if (ManualStaging)
+            ApplyAutoStages(onlyNew: true);
+        else
+            AutoStage();
         Revision++;
         return true;
     }
