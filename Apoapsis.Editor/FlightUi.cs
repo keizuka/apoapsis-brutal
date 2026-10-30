@@ -163,12 +163,12 @@ public static class FlightUi
             // Réseau : force du signal et premier relais ; sonde coupée du sol = commandes bloquées.
             var link = game.Network.ConnectionOf(v);
             if (game.IsPassenger)
-                ImGui.TextColored(new float4(0.5f, 0.85f, 1f, 1f), $"Passager    {v.Owner} pilote (Tab : changer de vaisseau)");
+                ImGui.TextColored(new float4(0.5f, 0.85f, 1f, 1f), $"Passager    {v.Owner ?? "?"} pilote (Tab : changer de vaisseau)");
             else if (game.IsEva && v.Parts[0].Module<SuitModule>() is { } suit)
                 ImGui.TextColored(suit.Oxygen < 1800.0 ? new float4(1f, 0.4f, 0.3f, 1f) : new float4(0.6f, 0.9f, 1f, 1f),
                     $"Scaphandre  O2 {TimeSpan.FromSeconds(suit.Oxygen):h\\hmm}   échantillons {v.Samples.Count}   (P drapeau, K échantillon, H bord)");
             else if (v.RadioBlackout)
-                ImGui.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée");
+                ImGui.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée"u8);
             else if (link.Connected)
             {
                 var s = (float)link.Strength;
@@ -176,9 +176,9 @@ public static class FlightUi
                     $"Signal    {link.Strength * 100.0:0} %  via {string.Join(" > ", link.Path)}");
             }
             else if (v.IsCrewed)
-                ImGui.TextColored(new float4(0.9f, 0.75f, 0.3f, 1f), "Signal    aucun (équipage à bord)");
+                ImGui.TextColored(new float4(0.9f, 0.75f, 0.3f, 1f), "Signal    aucun (équipage à bord)"u8);
             else
-                ImGui.TextColored(new float4(1f, 0.3f, 0.25f, 1f), "PAS DE SIGNAL : sonde hors de contrôle");
+                ImGui.TextColored(new float4(1f, 0.3f, 0.25f, 1f), "PAS DE SIGNAL : sonde hors de contrôle"u8);
 
             // Près du sol : altitude radar, vitesses par rapport au sol qui tourne.
             var radar = game.RadarAltitude;

@@ -119,19 +119,35 @@ domaine public ; Mars et les autres corps viennent de Solar System Scope
 
 ## Publication
 
-`tools/publier.sh [version] [--sans-donnees]` fabrique l'archive du launcher
-(`build/apoapsis-brutal-<version>-linux.zip`) : publication .NET autonome
+`tools/publier.sh [version] [--complet] [--donnees]` fabrique l'archive du launcher
+(`build/apoapsis-brutal-<version>-linux.zip`, ≈ 52 Mo) : publication .NET autonome
 linux-x64, exécutable renommé `apoapsis.x86_64`, shaders, `libcspice.so`,
-`libyaagc.so`, puis `data/` (éphémérides, cordes, relief) et `licences/`.
+`libyaagc.so` et `licences/`.
+
+Les données (éphémérides, cordes, relief, textures, modèles 3D) forment un paquet
+à part, `build/apoapsis-brutal-donnees-<N>.zip` (≈ 365 Mo, N = `DataPack.Version`),
+publié une seule fois sous le tag `apoapsis-brutal-donnees-v<N>`. Au premier
+lancement, le menu propose de le télécharger dans `~/.local/share/apoapsis-brutal/data`
+(`$APOAPSIS_DONNEES` pour un autre dossier), partagé par toutes les versions.
+Quand les données changent, on incrémente `DataPack.Version` : le jeu propose la
+mise à jour. Un dossier `data/` à côté de l'exécutable ou au-dessus (dépôt de dev,
+`--complet`) passe avant le paquet partagé.
 
 Le launcher (`~/Projects/launcher`) lit `catalogue.json` depuis GitHub et
 télécharge la dernière release dont le tag commence par `apoapsis-brutal-v`
 avec un fichier `*-linux.zip`. Après le build :
 
 ```sh
+gh release create apoapsis-brutal-donnees-v1 build/apoapsis-brutal-donnees-1.zip \
+    --repo keizuka/launcher --title "Apoapsis (BRUTAL) : données 1" --latest=false --notes "…"
 gh release create apoapsis-brutal-v0.4.0 build/apoapsis-brutal-0.4.0-linux.zip \
     --repo keizuka/launcher --title "Apoapsis (BRUTAL) 0.4.0" --notes "…"
 ```
+
+`tools/verif_captures.sh` lance le jeu sur quelques vues fixes (menu, VAB, gizmo,
+hangar, carte, tutoriel) et compare chaque capture à sa référence locale
+(`--reference` pour les enregistrer) : il signale un plantage, une image vide ou
+un écart de plus de 1 % (`SEUIL=…`).
 
 Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 `Ahwoo.Brutal.ShaderC`), pas de glslangValidator à installer.
@@ -715,3 +731,7 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_PROFIL=1` | temps moyens par image (scène, interface, rendu, physique) dans la console |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |
+| `APOAPSIS_DONNEES=dossier` / `APOAPSIS_DONNEES_URL=url` | autre dossier pour le paquet de données partagé / autre adresse pour le télécharger |
+| `APOAPSIS_TUTORIEL=orbite` | démarre un tutoriel (`orbite`, `amarrage`, `alunissage`) |
+| `APOAPSIS_GIZMO=2` | VAB : outil déplacer (2) ou tourner (3) sur la dernière pièce |
+| `APOAPSIS_CARTE_DISTANCE=150000` | recul de la caméra de la carte (km) au départ |

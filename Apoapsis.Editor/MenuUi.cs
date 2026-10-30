@@ -49,10 +49,10 @@ public static class MenuUi
         // Titre.
         var left = 56f;
         var top = display.Y * 0.14f;
-        dl.AddText(ImGui.GetFont(), 76f, new float2(left, top), new ImColor8(240, 244, 250, 255), "APOAPSIS");
+        dl.AddText(ImGui.GetFont(), 76f, new float2(left, top), new ImColor8(240, 244, 250, 255), "APOAPSIS"u8);
         dl.AddLine(new float2(left, top + 92f), new float2(left + 300f, top + 92f), Accent, 2f);
         dl.AddText(ImGui.GetFont(), 20f, new float2(left, top + 104f), new ImColor8(170, 185, 205, 255),
-            "Le vrai système solaire, de la rampe à la Lune");
+            "Le vrai système solaire, de la rampe à la Lune"u8);
 
         ImGui.SetCursorPos(new float2(left, top + 160f));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 6f);
@@ -88,7 +88,7 @@ public static class MenuUi
         ImGui.PopStyleVar(2);
 
         dl.AddText(new float2(left, display.Y - 34f), new ImColor8(120, 130, 145, 255),
-            "Apoapsis (BRUTAL)  -  Échap : menu   B : atelier   M : carte   F5/F9 : sauvegarde rapide");
+            "Apoapsis (BRUTAL)  -  Échap : menu   B : atelier   M : carte   F5/F9 : sauvegarde rapide"u8);
         ImGui.End();
     }
 

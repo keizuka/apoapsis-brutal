@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Vérification visuelle automatique : lance le jeu sur quelques vues fixes, capture
+# chacune et la compare à sa référence.
+#
+#   tools/verif_captures.sh              captures dans build/captures/, comparées aux références
+#   tools/verif_captures.sh --reference  les captures du jour deviennent les références
+#
+# Une vue échoue si le jeu plante (exception dans le journal), si l'image est vide
+# (noire ou unie) ou si elle s'écarte de sa référence de plus de SEUIL % (moyenne des
+# écarts de gris, image réduite : l'heure et les FPS ne comptent presque pas).
+# Les références (build/captures/reference/) ne sont pas versionnées : elles valent
+# pour cette machine et cette taille de fenêtre.
+set -uo pipefail
+
+racine="$(cd "$(dirname "$0")/.." && pwd)"
+export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
+export PATH="$DOTNET_ROOT:$PATH"
+dossier="$racine/build/captures"
+reference="$dossier/reference"
+seuil="${SEUIL:-1}"
+mkdir -p "$dossier" "$reference"
+
+echo "→ Compilation…"
+dotnet build "$racine/apoapsis.sln" -v q -nologo > "$dossier/build.log" 2>&1 || { tail -20 "$dossier/build.log"; exit 1; }
+jeu="$racine/Apoapsis.Editor/bin/Debug/net10.0/Apoapsis.Editor"
+
+# nom|délai (s)|variables
+vues=(
+    "menu|6|APOAPSIS_VUE=menu"
+    "vab|8|APOAPSIS_VUE=atelier APOAPSIS_CAMERA=70,40,10"
+    "vab_gizmo|8|APOAPSIS_VUE=atelier APOAPSIS_CAMERA=70,40,10 APOAPSIS_GIZMO=3"
+    "hangar|8|APOAPSIS_VUE=hangar APOAPSIS_CAMERA=40,40,15"
+    "carte|10|APOAPSIS_VUE=carte APOAPSIS_DEPART=terre:33000000 APOAPSIS_CARTE_DISTANCE=150000"
+    "tutoriel|10|APOAPSIS_TUTORIEL=orbite"
+)
+
+echecs=0
+for vue in "${vues[@]}"; do
+    IFS='|' read -r nom delai variables <<< "$vue"
+    image="$dossier/$nom.png"
+    rm -f "$image"
+    # shellcheck disable=SC2086
+    env $variables APOAPSIS_SON=0 APOAPSIS_CAPTURE="$image" APOAPSIS_CAPTURE_DELAY="$delai" \
+        timeout 120 "$jeu" > "$dossier/$nom.log" 2>&1
+    if grep -q "Unhandled exception\|Exception:" "$dossier/$nom.log"; then
+        echo "✗ $nom : exception (voir $dossier/$nom.log)"
+        echecs=$((echecs + 1))
+        continue
+    fi
+    if [[ ! -f "$image" ]]; then
+        echo "✗ $nom : pas de capture (voir $dossier/$nom.log)"
+        echecs=$((echecs + 1))
+        continue
+    fi
+    if [[ "${1:-}" == "--reference" ]]; then
+        cp "$image" "$reference/$nom.png"
+        echo "• $nom : référence enregistrée"
+        continue
+    fi
+    verdict="$(python3 -I - "$image" "$reference/$nom.png" "$seuil" <<'EOF'
+import os, sys
+from PIL import Image, ImageChops, ImageStat
+image, ref, seuil = sys.argv[1], sys.argv[2], float(sys.argv[3])
+im = Image.open(image).convert("L")
+if ImageStat.Stat(im).stddev[0] < 3.0:
+    print("VIDE image unie ou noire"); sys.exit()
+if not os.path.exists(ref):
+    print("NEUF pas de référence (tools/verif_captures.sh --reference)"); sys.exit()
+r = Image.open(ref).convert("L")
+if r.size != im.size:
+    print(f"TAILLE {im.size} au lieu de {r.size}"); sys.exit()
+petit = (max(im.size[0] // 8, 1), max(im.size[1] // 8, 1))
+ecart = ImageStat.Stat(ImageChops.difference(im.resize(petit), r.resize(petit))).mean[0] / 255.0 * 100.0
+print(f"{'CHANGE' if ecart > seuil else 'OK'} écart {ecart:.1f} %")
+EOF
+)"
+    case "$verdict" in
+        OK*|NEUF*) echo "✓ $nom : ${verdict#* }" ;;
+        *) echo "✗ $nom : $verdict ($image)"; echecs=$((echecs + 1)) ;;
+    esac
+done
+
+echo
+if [[ "$echecs" -gt 0 ]]; then
+    echo "$echecs vue(s) à regarder dans $dossier"
+    exit 1
+fi
+echo "Toutes les vues sont conformes."

@@ -553,7 +553,7 @@ public sealed class VabEditor
         ImGui.SetNextItemWidth(-1f);
         if (ImGui.BeginCombo("##categorie"u8, _categoryFilter ?? "Toutes les catégories"))
         {
-            if (ImGui.Selectable("Toutes les catégories", _categoryFilter is null))
+            if (ImGui.Selectable("Toutes les catégories"u8, _categoryFilter is null))
                 _categoryFilter = null;
             foreach (var category in categories)
                 if (ImGui.Selectable($"{category}##cat{category}", _categoryFilter == category))
@@ -579,7 +579,7 @@ public sealed class VabEditor
 
         var visible = _game.Catalog.All.Where(Keep).ToList();
         if (visible.Count == 0)
-            ImGui.TextDisabled("Aucune pièce ne correspond.");
+            ImGui.TextDisabled("Aucune pièce ne correspond."u8);
         else if (_categoryFilter is not null)
         {
             // Catégorie choisie : liste à plat, sans en-tête repliable.
@@ -801,7 +801,7 @@ public sealed class VabEditor
                     (_game.Site, BuildColony) = (site, null);
             // Colonies à chantier : construction sur place, payée en matériaux et ergols.
             foreach (var colony in _game.Colonies.Where(x => x.Parts.Any(p => p.Module("shipyard") is not null)))
-                if (ImGui.Selectable($"Colonie {Apoapsis.Game.Game.ColonyName(colony)} ({colony.RefBody.Name})##col{colony.GetHashCode()}", BuildColony == colony))
+                if (ImGui.Selectable($"Colonie {Apoapsis.Game.Game.ColonyName(colony) ?? "?"} ({colony.RefBody.Name})##col{colony.GetHashCode()}", BuildColony == colony))
                     BuildColony = colony;
             ImGui.EndCombo();
         }

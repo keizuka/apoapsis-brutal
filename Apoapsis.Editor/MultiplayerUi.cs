@@ -170,7 +170,7 @@ public static class MultiplayerUi
         if (game.IsPassenger)
         {
             ImGui.Separator();
-            ImGui.Text($"Passager : {game.Vessel.Owner} pilote");
+            ImGui.Text($"Passager : {game.Vessel.Owner ?? "?"} pilote");
             if (ImGui.Button("Demander le désamarrage"u8))
                 session.Request(game, "undock");
             ImGui.SameLine();
