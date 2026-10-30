@@ -371,6 +371,47 @@ public sealed class CraftEditor
         return copy;
     }
 
+    // ------------------------------------------------------- outils déplacer / tourner
+
+    /// <summary>Une pièce posée et ses copies symétriques.</summary>
+    public List<EditorPart> Group(EditorPart part) =>
+        part.Sym >= 0 ? Parts.Where(p => p.Sym == part.Sym && p.PartId == part.PartId).ToList() : [part];
+
+    /// <summary>
+    /// Décale une pièce posée (avec ce qui y est accroché) de <paramref name="delta"/>
+    /// (repère du plan) ; ses copies symétriques suivent, chacune dans son propre sens.
+    /// </summary>
+    public void MoveGroup(EditorPart part, DVec3 delta)
+    {
+        var inv = part.Rot.Conjugate();
+        foreach (var member in Group(part))
+        {
+            var d = (member.Rot * inv).Rotate(delta);
+            foreach (var p in member.Subtree())
+                p.Pos += d;
+        }
+        Revision++;
+    }
+
+    /// <summary>
+    /// Tourne une pièce posée (avec ce qui y est accroché) autour d'un de ses axes
+    /// locaux ; ses copies symétriques tournent de la même façon dans leur repère.
+    /// </summary>
+    public void RotateGroup(EditorPart part, DVec3 localAxis, double angle)
+    {
+        foreach (var member in Group(part))
+        {
+            var turn = DQuat.FromAxisAngle(member.Rot.Rotate(localAxis), angle);
+            var pivot = member.Pos;
+            foreach (var p in member.Subtree())
+            {
+                p.Pos = pivot + turn.Rotate(p.Pos - pivot);
+                p.Rot = (turn * p.Rot).Normalized();
+            }
+        }
+        Revision++;
+    }
+
     // ------------------------------------------------------------- attaches
 
     /// <summary>Points d'attache libres : haut et bas des pièces en pile, face extérieure des radiales.</summary>

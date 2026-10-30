@@ -34,6 +34,19 @@ public sealed class VabEditor
     private DVec3 _camPos, _forward, _up;
     private bool _cameraLocked;
 
+    // Projection de la dernière image (gizmo, points d'attache).
+    private double _tanFov = Math.Tan(60.0 * Math.PI / 360.0), _aspect = 16.0 / 9.0;
+    private float2 _display = new(1280f, 720f);
+
+    /// <summary>Outils de l'atelier, comme KSP : poser / reprendre, déplacer, tourner (touches 1, 2, 3).</summary>
+    private enum Tool { Place, Move, Rotate }
+
+    private Tool _tool;
+    private EditorPart? _selected;
+    private int _gizmoHover = -1, _gizmoAxis = -1;
+    private double _gizmoRaw, _gizmoApplied, _gizmoLastAngle;
+    private static readonly DVec3[] Axes = [DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ];
+
     private int _statsRevision = -1;
     private (double Mass, double Height, double DvVac, double DvAsl, double Twr, List<StageInfo> Stages, int Count) _stats;
     private string _status = "";
@@ -60,6 +73,10 @@ public sealed class VabEditor
             && double.TryParse(y, System.Globalization.CultureInfo.InvariantCulture, out var yaw)
             && double.TryParse(p, System.Globalization.CultureInfo.InvariantCulture, out var pitch))
             (_distance, _yaw, _pitch, _cameraLocked) = (dist, yaw * Math.PI / 180.0, pitch * Math.PI / 180.0, true);
+
+        // APOAPSIS_GIZMO=2|3 : outil déplacer / tourner sur la dernière pièce posée (captures).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_GIZMO") is "2" or "3" && Craft.Parts.Count > 0)
+            (_tool, _selected) = (Environment.GetEnvironmentVariable("APOAPSIS_GIZMO") == "2" ? Tool.Move : Tool.Rotate, Craft.Parts[^1]);
     }
 
     public bool Hangar => Craft.Mode == "hangar";
@@ -179,6 +196,12 @@ public sealed class VabEditor
                 Craft.DropHeld();
             if (Edge(window, Glfw.Constants.GLFW_KEY_V))
                 Frame();
+            if (Edge(window, Glfw.Constants.GLFW_KEY_1))
+                SetTool(Tool.Place);
+            if (Edge(window, Glfw.Constants.GLFW_KEY_2))
+                SetTool(Tool.Move);
+            if (Edge(window, Glfw.Constants.GLFW_KEY_3))
+                SetTool(Tool.Rotate);
 
             // Rotation de la pièce tenue, comme KSP : W/S tangage, A/D lacet, Q/E roulis,
             // par 15° (5° avec Maj) ; Espace la remet droite.
@@ -201,22 +224,25 @@ public sealed class VabEditor
 
         // Rayon sous le curseur, dans le repère du plan.
         var display = io.DisplaySize;
-        var tanFov = Math.Tan(60.0 * Math.PI / 360.0);
-        var aspect = (double)renderer.Width / renderer.Height;
+        (_display, _aspect) = (display, (double)renderer.Width / renderer.Height);
+        var (tanFov, aspect) = (_tanFov, _aspect);
         var nx = 2.0 * mx / display.X - 1.0;
         var ny = 2.0 * my / display.Y - 1.0;
         var camRight = _forward.Cross(_up).Normalized();
         var ray = (_forward + camRight * (nx * tanFov * aspect) - _up * (ny * tanFov)).Normalized();
         var (origin, dir) = VabScene.ToCraft(Craft, Hangar, _camPos, ray);
+        (double X, double Y)? ToScreen(DVec3 craftPoint) => ScreenOf(craftPoint);
 
-        (double X, double Y)? ToScreen(DVec3 craftPoint)
+        // Outils déplacer / tourner : gizmo sur la pièce choisie (sans pièce en main).
+        if (_selected is not null && !Craft.Parts.Contains(_selected))
+            _selected = null; // retirée, ou remplacée par Ctrl+Z
+        if (_tool != Tool.Place && Craft.Held is null)
         {
-            var p = VabScene.ToWorld(Craft, Hangar, craftPoint) - _camPos;
-            var z = p.Dot(_forward);
-            if (z <= 0.1)
-                return null;
-            return ((p.Dot(camRight) / (z * tanFov * aspect) * 0.5 + 0.5) * display.X,
-                    (-p.Dot(_up) / (z * tanFov) * 0.5 + 0.5) * display.Y);
+            UpdateGizmo(mx, my, left, shift, io.WantCaptureMouse, origin, dir);
+            _rightWasDown = right;
+            _ghost = null;
+            _nodes = [];
+            return;
         }
 
         _ghost = Craft.Held is not null && !io.WantCaptureMouse
@@ -251,6 +277,183 @@ public sealed class VabEditor
             }
         }
         _leftWasDown = left;
+    }
+
+    /// <summary>Point du plan à l'écran (pixels), null derrière la caméra.</summary>
+    private (double X, double Y)? ScreenOf(DVec3 craftPoint)
+    {
+        var p = VabScene.ToWorld(Craft, Hangar, craftPoint) - _camPos;
+        var z = p.Dot(_forward);
+        if (z <= 0.1)
+            return null;
+        var camRight = _forward.Cross(_up).Normalized();
+        return ((p.Dot(camRight) / (z * _tanFov * _aspect) * 0.5 + 0.5) * _display.X,
+                (-p.Dot(_up) / (z * _tanFov) * 0.5 + 0.5) * _display.Y);
+    }
+
+    private void SetTool(Tool tool)
+    {
+        _tool = tool;
+        _gizmoAxis = -1;
+        if (tool == Tool.Place)
+            _selected = null;
+    }
+
+    /// <summary>Longueur (m) qui fait environ <paramref name="pixels"/> à l'écran au point donné.</summary>
+    private double MetersFor(DVec3 craftPoint, double pixels)
+    {
+        var depth = Math.Max((VabScene.ToWorld(Craft, Hangar, craftPoint) - _camPos).Dot(_forward), 0.5);
+        return pixels * depth * 2.0 * _tanFov / _display.Y;
+    }
+
+    /// <summary>Axes du gizmo (repère du plan) : ceux du plan pour déplacer, ceux de la pièce pour tourner.</summary>
+    private DVec3 GizmoAxis(int i) => _tool == Tool.Rotate ? _selected!.Rot.Rotate(Axes[i]) : Axes[i];
+
+    /// <summary>Poignées du gizmo à l'écran : un segment par axe (déplacer) ou un anneau (tourner).</summary>
+    private List<(double X, double Y)> GizmoPolyline(int i)
+    {
+        var points = new List<(double X, double Y)>();
+        if (_selected is null)
+            return points;
+        var center = _selected.Pos;
+        var size = MetersFor(center, 85.0);
+        var axis = GizmoAxis(i);
+        if (_tool == Tool.Move)
+        {
+            foreach (var t in new[] { 0.18, 1.0 })
+                if (ScreenOf(center + axis * (size * t)) is { } p)
+                    points.Add(p);
+            return points;
+        }
+        var u = Math.Abs(axis.Y) < 0.9 ? axis.Cross(DVec3.UnitY).Normalized() : axis.Cross(DVec3.UnitX).Normalized();
+        var v = axis.Cross(u);
+        for (var k = 0; k <= 48; k++)
+        {
+            var a = 2.0 * Math.PI * k / 48;
+            if (ScreenOf(center + (u * Math.Cos(a) + v * Math.Sin(a)) * (size * (0.75 + 0.1 * i))) is { } p)
+                points.Add(p);
+        }
+        return points;
+    }
+
+    private int GizmoPick(double mx, double my)
+    {
+        var (best, bestDistance) = (-1, 9.0);
+        for (var i = 0; i < 3; i++)
+        {
+            var line = GizmoPolyline(i);
+            for (var k = 0; k + 1 < line.Count; k++)
+            {
+                var d = SegmentDistance(mx, my, line[k], line[k + 1]);
+                if (d < bestDistance)
+                    (best, bestDistance) = (i, d);
+            }
+        }
+        return best;
+    }
+
+    private static double SegmentDistance(double x, double y, (double X, double Y) a, (double X, double Y) b)
+    {
+        var (dx, dy) = (b.X - a.X, b.Y - a.Y);
+        var len = dx * dx + dy * dy;
+        var t = len < 1e-9 ? 0.0 : Math.Clamp(((x - a.X) * dx + (y - a.Y) * dy) / len, 0.0, 1.0);
+        var (px, py) = (a.X + dx * t - x, a.Y + dy * t - y);
+        return Math.Sqrt(px * px + py * py);
+    }
+
+    /// <summary>
+    /// Outils déplacer et tourner : clic sur une pièce pour la choisir, puis glisser une
+    /// poignée. Le geste entier ne fait qu'une étape d'historique. Aimantation (C) :
+    /// pas de 0,1 m et de 15° ; Maj la coupe le temps du geste.
+    /// </summary>
+    private void UpdateGizmo(double mx, double my, bool left, bool shift, bool overUi, DVec3 origin, DVec3 dir)
+    {
+        _gizmoHover = _selected is not null && _gizmoAxis < 0 && !overUi ? GizmoPick(mx, my) : _gizmoAxis;
+        if (left && !_leftWasDown && !overUi)
+        {
+            if (_gizmoHover >= 0)
+            {
+                Craft.Checkpoint();
+                (_gizmoAxis, _gizmoRaw, _gizmoApplied) = (_gizmoHover, 0.0, 0.0);
+                _gizmoLastAngle = ScreenOf(_selected!.Pos) is { } c ? Math.Atan2(my - c.Y, mx - c.X) : 0.0;
+            }
+            else
+                _selected = Craft.Raycast(origin, dir, null)?.Part;
+        }
+        if (!left)
+            _gizmoAxis = -1;
+
+        if (_gizmoAxis >= 0 && _selected is { } part && ScreenOf(part.Pos) is { } center)
+        {
+            var axis = GizmoAxis(_gizmoAxis);
+            var snap = Snap && !shift;
+            if (_tool == Tool.Move)
+            {
+                // Glissement projeté sur l'axe vu à l'écran.
+                if (ScreenOf(part.Pos + axis) is { } tip)
+                {
+                    var (ax, ay) = (tip.X - center.X, tip.Y - center.Y);
+                    var pixelsPerMeter = Math.Sqrt(ax * ax + ay * ay);
+                    if (pixelsPerMeter > 1e-3)
+                        _gizmoRaw += ((mx - _lastMoveX) * ax + (my - _lastMoveY) * ay) / (pixelsPerMeter * pixelsPerMeter);
+                }
+                var target = snap ? Math.Round(_gizmoRaw / 0.1) * 0.1 : _gizmoRaw;
+                if (Math.Abs(target - _gizmoApplied) > 1e-9)
+                {
+                    Craft.MoveGroup(part, axis * (target - _gizmoApplied));
+                    _gizmoApplied = target;
+                }
+            }
+            else
+            {
+                // Angle du curseur autour du centre ; sens selon que l'axe fuit ou vient vers l'œil.
+                var angle = Math.Atan2(my - center.Y, mx - center.X);
+                var delta = Math.IEEERemainder(angle - _gizmoLastAngle, 2.0 * Math.PI);
+                _gizmoLastAngle = angle;
+                var away = Display().Rotate(axis).Dot(_forward) > 0.0;
+                _gizmoRaw += away ? delta : -delta;
+                var step = 15.0 * Math.PI / 180.0;
+                var target = snap ? Math.Round(_gizmoRaw / step) * step : _gizmoRaw;
+                if (Math.Abs(target - _gizmoApplied) > 1e-9)
+                {
+                    Craft.RotateGroup(part, Axes[_gizmoAxis], target - _gizmoApplied);
+                    _gizmoApplied = target;
+                }
+            }
+        }
+        (_lastMoveX, _lastMoveY) = (mx, my);
+        _leftWasDown = left;
+    }
+
+    private double _lastMoveX, _lastMoveY;
+
+    private DQuat Display() => VabScene.Display(Hangar);
+
+    /// <summary>Aimantation des outils et des poses radiales (C).</summary>
+    public bool Snap { get; set; } = true;
+
+    /// <summary>Gizmo de la pièce choisie, dessiné par-dessus la vue 3D.</summary>
+    private void DrawGizmo()
+    {
+        if (_tool == Tool.Place || _selected is null || Craft.Held is not null)
+            return;
+        var dl = ImGui.GetForegroundDrawList();
+        ImColor8[] colors = [new(235, 80, 70, 230), new(110, 220, 90, 230), new(80, 140, 255, 230)];
+        var hot = new ImColor8(255, 220, 80, 255);
+        foreach (var member in Craft.Group(_selected))
+            if (ScreenOf(member.Pos) is { } c)
+                dl.AddCircle(new float2((float)c.X, (float)c.Y), 5f, new ImColor8(255, 255, 255, 200), 16, 1.5f);
+        for (var i = 0; i < 3; i++)
+        {
+            var line = GizmoPolyline(i);
+            if (line.Count < 2)
+                continue;
+            var points = line.Select(p => new float2((float)p.X, (float)p.Y)).ToArray();
+            var color = i == _gizmoHover || i == _gizmoAxis ? hot : colors[i];
+            dl.AddPolyline(points, color, ImDrawFlags.None, i == _gizmoHover ? 4f : 2.5f);
+            if (_tool == Tool.Move)
+                dl.AddCircleFilled(points[^1], 5f, color);
+        }
     }
 
     public void Undo()
@@ -319,6 +522,7 @@ public sealed class VabEditor
         BuildCatalog();
         BuildPlan(ref launch);
         BuildHelp();
+        DrawGizmo();
     }
 
     private void BuildCatalog()
@@ -519,6 +723,17 @@ public sealed class VabEditor
         }
 
         ImGui.Separator();
+        (Tool Tool, string Label)[] tools = [(Tool.Place, "1 Poser"), (Tool.Move, "2 Déplacer"), (Tool.Rotate, "3 Tourner")];
+        foreach (var (tool, label) in tools)
+        {
+            if (tool != Tool.Place)
+                ImGui.SameLine();
+            if (ImGui.RadioButton(label, _tool == tool))
+                SetTool(tool);
+        }
+        if (_tool != Tool.Place)
+            ImGui.TextWrapped(_selected is null ? "Clique sur une pièce posée."
+                : $"{_selected.Template.Name} : glisse une poignée{(Snap ? " (Maj : sans aimantation)" : "")}.");
         ImGui.Text("Symétrie (X) :"u8);
         foreach (var n in CraftEditor.SymmetryChoices)
         {
@@ -614,7 +829,7 @@ public sealed class VabEditor
                                        | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing;
         ImGui.SetNextWindowBgAlpha(0.55f);
         if (ImGui.Begin("##aide_vab"u8, flags))
-            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   clic : poser / reprendre   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {Craft.Symmetry}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
+            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   1/2/3 : poser, déplacer, tourner   clic : poser / reprendre   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {Craft.Symmetry}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
         ImGui.End();
     }
 

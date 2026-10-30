@@ -83,6 +83,39 @@ public class EditorTests
     }
 
     [Fact]
+    public void Move_And_Rotate_Tools_Carry_Symmetric_Copies_And_Children()
+    {
+        var editor = Aurore();
+        editor.Symmetry = 4;
+        editor.Grab("fin_f3");
+        Assert.True(editor.Place(editor.FindPlacement(new DVec3(30, -15, 0), -DVec3.UnitX, Front, (0, 0))!));
+        var fins = editor.Group(editor.Parts.Last(p => p.PartId == "fin_f3"));
+        Assert.Equal(4, fins.Count);
+        var radii = fins.Select(f => new DVec3(f.Pos.X, 0, f.Pos.Z).Length()).ToList();
+        var heights = fins.Select(f => f.Pos.Y).ToList();
+
+        // Vers l'extérieur (+X local) d'un aileron : les quatre s'écartent du réservoir.
+        var fin = fins[0];
+        editor.MoveGroup(fin, fin.Rot.Rotate(DVec3.UnitX) * 0.5);
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(radii[i] + 0.5, new DVec3(fins[i].Pos.X, 0, fins[i].Pos.Z).Length(), 6);
+            Assert.Equal(heights[i], fins[i].Pos.Y, 6);
+        }
+
+        // Tangage de 30° autour du Z local : tous inclinés pareil, positions inchangées.
+        editor.RotateGroup(fin, DVec3.UnitZ, Math.PI / 6);
+        foreach (var f in fins)
+            Assert.Equal(Math.Cos(Math.PI / 6), f.Rot.Rotate(DVec3.UnitY).Y, 6);
+
+        // Le moteur du bas emporte tout ce qui lui est accroché.
+        var engine = editor.Parts.First(p => p.PartId == "engine_sirocco");
+        var below = engine.Subtree().Skip(1).Select(p => p.Pos).ToList();
+        editor.MoveGroup(engine, DVec3.UnitZ * 2.0);
+        Assert.Equal(below.Select(p => p + DVec3.UnitZ * 2.0), engine.Subtree().Skip(1).Select(p => p.Pos));
+    }
+
+    [Fact]
     public void Held_Part_Rotation_Is_Applied_To_Stack_And_Radial_Poses()
     {
         var editor = Aurore();
