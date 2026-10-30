@@ -42,6 +42,47 @@ public class EditorTests
     }
 
     [Fact]
+    public void Undo_And_Redo_Walk_Through_Placements_Moves_And_Deletions()
+    {
+        var editor = Aurore();
+        var start = editor.Parts.Count;
+        var engine = editor.Parts.First(p => p.PartId == "engine_sirocco");
+        var bottom = engine.Pos - DVec3.UnitY * engine.HalfHeight;
+        Assert.False(editor.CanUndo);
+
+        // Pose d'une pièce neuve, annulée puis rétablie.
+        editor.Grab("tank_t30");
+        Assert.True(editor.Place(editor.FindPlacement(new DVec3(0, 0, 50), -DVec3.UnitZ, Front, Front(bottom)!.Value)!));
+        Assert.Equal(start + 1, editor.Parts.Count);
+        Assert.True(editor.Undo());
+        Assert.Equal(start, editor.Parts.Count);
+        Assert.True(editor.Redo());
+        Assert.Equal(start + 1, editor.Parts.Count);
+        Assert.False(editor.CanRedo);
+
+        // Pièce reprise puis jetée : Ctrl+Z la remet en place, même pendant qu'on la tient.
+        var tank = editor.Parts.Last(p => p.PartId == "tank_t30");
+        editor.PickUp(tank);
+        Assert.Equal(start, editor.Parts.Count);
+        Assert.True(editor.Undo());
+        Assert.Null(editor.Held);
+        Assert.Equal(start + 1, editor.Parts.Count);
+
+        editor.PickUp(editor.Parts.Last(p => p.PartId == "tank_t30"));
+        editor.DropHeld();
+        Assert.Equal(start, editor.Parts.Count);
+        Assert.True(editor.Undo());
+        Assert.Equal(start + 1, editor.Parts.Count);
+        Assert.Equal("Aurore", editor.Name);
+
+        // Une pièce neuve en main est simplement lâchée, sans toucher au vaisseau.
+        editor.Grab("tank_t30");
+        Assert.True(editor.Undo());
+        Assert.Null(editor.Held);
+        Assert.Equal(start + 1, editor.Parts.Count);
+    }
+
+    [Fact]
     public void Held_Part_Rotation_Is_Applied_To_Stack_And_Radial_Poses()
     {
         var editor = Aurore();

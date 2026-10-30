@@ -80,6 +80,65 @@ public sealed class CraftEditor
     /// <summary>Incrémenté à chaque modification (pour recalculer le bilan à la demande).</summary>
     public int Revision { get; private set; }
 
+    // ------------------------------------------------------------ historique
+
+    private const int HistoryDepth = 100;
+    private readonly List<Craft> _undo = [];
+    private readonly List<Craft> _redo = [];
+
+    /// <summary>La pièce tenue a été reprise sur le vaisseau (l'état d'avant est déjà dans l'historique).</summary>
+    private bool _heldFromCraft;
+
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
+
+    /// <summary>Mémorise l'état courant avant une modification (Ctrl+Z y reviendra).</summary>
+    public void Checkpoint()
+    {
+        _undo.Add(ToCraft());
+        if (_undo.Count > HistoryDepth)
+            _undo.RemoveAt(0);
+        _redo.Clear();
+    }
+
+    /// <summary>
+    /// Revient à l'état précédent. Une pièce reprise et encore en main retourne à sa
+    /// place ; une pièce neuve en main est simplement lâchée.
+    /// </summary>
+    public bool Undo()
+    {
+        if (Held is not null && !_heldFromCraft)
+        {
+            DropHeld();
+            return true;
+        }
+        if (_undo.Count == 0)
+            return false;
+        if (Held is null)
+            _redo.Add(ToCraft());
+        Restore(_undo[^1]);
+        _undo.RemoveAt(_undo.Count - 1);
+        return true;
+    }
+
+    public bool Redo()
+    {
+        if (_redo.Count == 0)
+            return false;
+        _undo.Add(ToCraft());
+        Restore(_redo[^1]);
+        _redo.RemoveAt(_redo.Count - 1);
+        return true;
+    }
+
+    /// <summary>Recharge un état de l'historique sans toucher au nom ni au bâtiment en cours.</summary>
+    private void Restore(Craft state)
+    {
+        var (name, description, mode, symmetry) = (Name, Description, Mode, Symmetry);
+        Load(state);
+        (Name, Description, Mode, Symmetry) = (name, description, mode, symmetry);
+    }
+
     // ------------------------------------------------------------------ plans
 
     public void Clear()
@@ -87,6 +146,7 @@ public sealed class CraftEditor
         Parts.Clear();
         Root = null;
         Held = null;
+        _heldFromCraft = false;
         Revision++;
     }
 
@@ -183,9 +243,14 @@ public sealed class CraftEditor
             return;
         Held = new EditorPart(template.Clone());
         HeldRotation = DQuat.Identity;
+        _heldFromCraft = false;
     }
 
-    public void DropHeld() => Held = null;
+    public void DropHeld()
+    {
+        Held = null;
+        _heldFromCraft = false;
+    }
 
     /// <summary>
     /// Prend une pièce posée avec son sous-arbre ; ses copies symétriques disparaissent
@@ -193,6 +258,8 @@ public sealed class CraftEditor
     /// </summary>
     public void PickUp(EditorPart part)
     {
+        Checkpoint();
+        _heldFromCraft = true;
         // Pièce en pile : elle garde sa rotation par rapport à sa porteuse.
         HeldRotation = part.Parent is { } carrier && !part.Template.Radial
             ? (carrier.Rot.Conjugate() * part.Rot).Normalized()
@@ -248,6 +315,11 @@ public sealed class CraftEditor
             return false;
         if (placement.Parent is null && Root is not null)
             return false;
+
+        // Une pièce reprise a déjà son point de retour (pris à la reprise).
+        if (!_heldFromCraft)
+            Checkpoint();
+        _heldFromCraft = false;
 
         var sym = placement.Poses.Count > 1 ? _nextSym++ : -1;
         for (var k = 0; k < placement.Poses.Count; k++)

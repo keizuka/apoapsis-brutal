@@ -149,9 +149,25 @@ public sealed class VabEditor
 
         UpdateCamera();
 
-        // Clavier : symétrie, jeter la pièce tenue.
+        // Clavier : symétrie, jeter la pièce tenue, annuler.
         if (!io.WantCaptureKeyboard)
         {
+            var ctrl = Glfw.PInvoke.GetKey(window, Glfw.Constants.GLFW_KEY_LEFT_CONTROL) == Glfw.Constants.GLFW_PRESS
+                       || Glfw.PInvoke.GetKey(window, Glfw.Constants.GLFW_KEY_RIGHT_CONTROL) == Glfw.Constants.GLFW_PRESS;
+            if (ctrl)
+            {
+                // Lus seulement avec Ctrl : sur AZERTY, le Z est la touche de tangage (W physique).
+                var undo = Edge(window, LetterKey('z'));
+                var redo = Edge(window, LetterKey('y'));
+                // Ctrl+Z annule, Ctrl+Y ou Ctrl+Maj+Z rétablit ; les touches de rotation sont laissées de côté.
+                if (undo && !shift)
+                    Undo();
+                else if (redo || (undo && shift))
+                    Redo();
+                _leftWasDown = left;
+                return;
+            }
+
             if (Edge(window, Glfw.Constants.GLFW_KEY_X))
             {
                 var i = Array.IndexOf(CraftEditor.SymmetryChoices, Craft.Symmetry);
@@ -236,6 +252,39 @@ public sealed class VabEditor
         }
         _leftWasDown = left;
     }
+
+    public void Undo()
+    {
+        if (Craft.Undo())
+            (_status, _statsRevision) = ("", -1);
+    }
+
+    public void Redo()
+    {
+        if (Craft.Redo())
+            (_status, _statsRevision) = ("", -1);
+    }
+
+    /// <summary>
+    /// Touche qui porte la lettre <paramref name="letter"/> dans la disposition du clavier
+    /// (Ctrl+Z doit tomber sur le Z d'un AZERTY, pas sur la touche physique du W).
+    /// </summary>
+    private static int LetterKey(char letter)
+    {
+        if (KeyByLetter.TryGetValue(letter, out var key))
+            return key;
+        key = Glfw.Constants.GLFW_KEY_A + (letter - 'a');
+        for (var k = Glfw.Constants.GLFW_KEY_A; k <= Glfw.Constants.GLFW_KEY_Z; k++)
+            if (Glfw.GetKeyName((GlfwKey)k, 0) is { Length: 1 } name && char.ToLowerInvariant(name[0]) == letter)
+            {
+                key = k;
+                break;
+            }
+        KeyByLetter[letter] = key;
+        return key;
+    }
+
+    private static readonly Dictionary<char, int> KeyByLetter = [];
 
     private bool _rightWasDown;
     private double _rightPressX, _rightPressY;
@@ -422,8 +471,19 @@ public sealed class VabEditor
             Frame();
         }
 
+        ImGui.BeginDisabled(!Craft.CanUndo && Craft.Held is null);
+        if (ImGui.Button("Annuler"u8))
+            Undo();
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!Craft.CanRedo);
+        if (ImGui.Button("Rétablir"u8))
+            Redo();
+        ImGui.EndDisabled();
+        ImGui.SameLine();
         if (ImGui.Button("Nouveau"u8))
         {
+            Craft.Checkpoint();
             Craft.Clear();
             Craft.Name = "Nouveau vaisseau";
             Frame();
@@ -449,6 +509,7 @@ public sealed class VabEditor
                 var label = $"{craft.Name}{(craft.Editor == "hangar" ? "  (avion)" : "")}{(source != "fourni" ? "  *" : "")}##{id}";
                 if (ImGui.Selectable(label))
                 {
+                    Craft.Checkpoint();
                     Craft.Load(craft);
                     Frame();
                     _status = $"Chargé : {craft.Name}";
@@ -492,6 +553,7 @@ public sealed class VabEditor
         {
             if (ImGui.SmallButton("Étagement automatique"u8))
             {
+                Craft.Checkpoint();
                 Craft.AutoStage();
                 _statsRevision = -1;
             }
@@ -552,7 +614,7 @@ public sealed class VabEditor
                                        | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing;
         ImGui.SetNextWindowBgAlpha(0.55f);
         if (ImGui.Begin("##aide_vab"u8, flags))
-            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   clic : poser / reprendre   Suppr : jeter   X : symétrie {Craft.Symmetry}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
+            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   clic : poser / reprendre   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {Craft.Symmetry}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
         ImGui.End();
     }
 
