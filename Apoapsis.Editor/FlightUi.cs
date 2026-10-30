@@ -21,6 +21,9 @@ public static class FlightUi
     /// <summary>Réticule de visée (vue cockpit) : direction du nez à l'écran, posée chaque frame.</summary>
     public static float2? Boresight;
 
+    /// <summary>Pièces chaudes à l'écran : position, température / limite, ablateur restant (−1 : pas de bouclier).</summary>
+    public static readonly List<(float2 Screen, double Ratio, double Ablator)> HeatGauges = [];
+
     private static double _statsAt = double.NaN;
     private static int _statsStage = -2;
     private static double _dvLeft;
@@ -38,6 +41,7 @@ public static class FlightUi
     {
         var v = game.Vessel;
         var display = ImGui.GetIO().DisplaySize;
+        DrawHeatGauges();
 
         // En cockpit, la planche montre tout : un bandeau compact suffit (comme le jeu Godot).
         if (camera.Cockpit && game.Cockpit is not null)
@@ -52,6 +56,32 @@ public static class FlightUi
         BuildSystemsPanel(game, v);
         BuildAttitude(v, game.LiveTarget, display);
         BuildLog(game, display);
+    }
+
+    /// <summary>
+    /// Jauges des pièces chaudes, comme KSP : barre de température (vert → rouge à la
+    /// limite de destruction) et, pour un bouclier, ablateur restant en bleu.
+    /// </summary>
+    private static void DrawHeatGauges()
+    {
+        var dl = ImGui.GetForegroundDrawList();
+        foreach (var (p, ratio, ablator) in HeatGauges)
+        {
+            var origin = p + new float2(14f, -10f);
+            var size = new float2(46f, 6f);
+            var r = (float)Math.Clamp(ratio, 0.0, 1.0);
+            dl.AddRectFilled(origin, origin + size, new ImColor8(20, 20, 20, 170));
+            var color = r < 0.6f ? new ImColor8(90, 220, 90, 230) : r < 0.85f ? new ImColor8(255, 170, 40, 230) : new ImColor8(255, 60, 40, 255);
+            dl.AddRectFilled(origin, origin + new float2(size.X * r, size.Y), color);
+            dl.AddRect(origin, origin + size, new ImColor8(230, 230, 230, 160));
+            if (ablator >= 0.0)
+            {
+                var o2 = origin + new float2(0f, size.Y + 2f);
+                dl.AddRectFilled(o2, o2 + size, new ImColor8(20, 20, 20, 170));
+                dl.AddRectFilled(o2, o2 + new float2(size.X * (float)Math.Clamp(ablator, 0.0, 1.0), size.Y), new ImColor8(80, 160, 255, 230));
+                dl.AddRect(o2, o2 + size, new ImColor8(230, 230, 230, 160));
+            }
+        }
     }
 
     /// <summary>Réticule de visée : cercle et croix là où pointe le nez (amarrage, alignement).</summary>

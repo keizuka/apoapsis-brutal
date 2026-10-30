@@ -233,6 +233,23 @@ public static class Program
                 _rightWasDown = rightDown;
             }
 
+            // Jauges d'échauffement sur les pièces chaudes (vue extérieure).
+            FlightUi.HeatGauges.Clear();
+            if (game.View == ViewMode.Flight && !inCockpit)
+            {
+                var vesselRel = game.VesselPosition() - camPos;
+                foreach (var part in game.Vessel.Parts)
+                {
+                    var ratio = part.Temperature / part.MaxTemp;
+                    var shield = part.Module<HeatshieldModule>();
+                    if (ratio < 0.4 && shield is not { Ablating: > 0.0 })
+                        continue;
+                    var at = vesselRel + game.Vessel.Attitude.Rotate(part.Position - game.Vessel.CenterOfMassLocal);
+                    if (ScreenPoint(at, forward, up, tanFov, aspect) is { } screen)
+                        FlightUi.HeatGauges.Add((screen, ratio, shield is null ? -1.0 : shield.Ablator / Math.Max(shield.Capacity, 1e-9)));
+                }
+            }
+
             // Cockpit : manette des gaz saisie à la souris, réticule de visée du nez.
             FlightUi.Boresight = null;
             if (inCockpit && game.Cockpit is { } grip)
