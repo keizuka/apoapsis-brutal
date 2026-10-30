@@ -103,10 +103,14 @@ public class EditorTests
             Assert.Equal(heights[i], fins[i].Pos.Y, 6);
         }
 
-        // Tangage de 30° autour du Z local : tous inclinés pareil, positions inchangées.
+        // Tangage de 30° autour du Z local : tous inclinés pareil, autour de leur point d'attache.
+        var faces = fins.Select(CraftEditor.AttachPoint).ToList();
         editor.RotateGroup(fin, DVec3.UnitZ, Math.PI / 6);
-        foreach (var f in fins)
-            Assert.Equal(Math.Cos(Math.PI / 6), f.Rot.Rotate(DVec3.UnitY).Y, 6);
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(Math.Cos(Math.PI / 6), fins[i].Rot.Rotate(DVec3.UnitY).Y, 6);
+            Assert.True((CraftEditor.AttachPoint(fins[i]) - faces[i]).Length() < 1e-9);
+        }
 
         // Le moteur du bas emporte tout ce qui lui est accroché.
         var engine = editor.Parts.First(p => p.PartId == "engine_sirocco");
@@ -136,8 +140,11 @@ public class EditorTests
         Assert.Equal(DQuat.Identity, editor.HeldRotation);
         editor.RotateHeld(DVec3.UnitZ, Math.PI / 6);
         var radial = editor.FindPlacement(new DVec3(30, -15, 0), -DVec3.UnitX, Front, (0, 0));
-        var (_, _, finRot) = Assert.Single(radial!.Poses);
+        var (tankPart, finPos, finRot) = Assert.Single(radial!.Poses);
         Assert.Equal(Math.Cos(Math.PI / 6), finRot.Rotate(DVec3.UnitY).Y, 6);
+        // Pivot au point d'attache : la face de l'aileron reste sur la coque (rayon 2 m).
+        var face = finPos - finRot.Rotate(DVec3.UnitX) * Catalog.Template("fin_f3")!.SizeX * 0.5;
+        Assert.Equal(2.0, new DVec3(face.X - tankPart.Pos.X, 0, face.Z - tankPart.Pos.Z).Length(), 3);
 
         // Posée puis reprise, une pièce en pile garde sa rotation.
         editor.Grab("tank_t30");

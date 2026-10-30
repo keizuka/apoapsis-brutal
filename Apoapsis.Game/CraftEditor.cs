@@ -377,6 +377,10 @@ public sealed class CraftEditor
     public List<EditorPart> Group(EditorPart part) =>
         part.Sym >= 0 ? Parts.Where(p => p.Sym == part.Sym && p.PartId == part.PartId).ToList() : [part];
 
+    /// <summary>Pivot d'une pièce : son point d'attache si elle est radiale, son centre sinon.</summary>
+    public static DVec3 AttachPoint(EditorPart part) =>
+        part.Template.Radial ? part.Pos - part.Rot.Rotate(DVec3.UnitX) * part.RadialOffset : part.Pos;
+
     /// <summary>
     /// Décale une pièce posée (avec ce qui y est accroché) de <paramref name="delta"/>
     /// (repère du plan) ; ses copies symétriques suivent, chacune dans son propre sens.
@@ -402,7 +406,7 @@ public sealed class CraftEditor
         foreach (var member in Group(part))
         {
             var turn = DQuat.FromAxisAngle(member.Rot.Rotate(localAxis), angle);
-            var pivot = member.Pos;
+            var pivot = AttachPoint(member);
             foreach (var p in member.Subtree())
             {
                 p.Pos = pivot + turn.Rotate(p.Pos - pivot);
@@ -527,7 +531,8 @@ public sealed class CraftEditor
             var p = turn.Rotate(local);
             var outward = turn.Rotate(normal);
             var rotLocal = RadialRotation(outward) * HeldRotation;
-            var center = p + outward * held.RadialOffset;
+            // Pivot au point d'attache : la face (-X de la pièce tournée) reste sur le point visé.
+            var center = p + rotLocal.Rotate(DVec3.UnitX) * held.RadialOffset;
             poses.Add((parent, parent.Pos + parent.Rot.Rotate(center), parent.Rot * rotLocal));
         }
         return new Placement(parent, poses, true);

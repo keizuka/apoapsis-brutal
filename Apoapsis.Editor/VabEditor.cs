@@ -315,7 +315,7 @@ public sealed class VabEditor
         var points = new List<(double X, double Y)>();
         if (_selected is null)
             return points;
-        var center = _selected.Pos;
+        var center = CraftEditor.AttachPoint(_selected);
         var size = MetersFor(center, 85.0);
         var axis = GizmoAxis(i);
         if (_tool == Tool.Move)
@@ -375,7 +375,7 @@ public sealed class VabEditor
             {
                 Craft.Checkpoint();
                 (_gizmoAxis, _gizmoRaw, _gizmoApplied) = (_gizmoHover, 0.0, 0.0);
-                _gizmoLastAngle = ScreenOf(_selected!.Pos) is { } c ? Math.Atan2(my - c.Y, mx - c.X) : 0.0;
+                _gizmoLastAngle = ScreenOf(CraftEditor.AttachPoint(_selected!)) is { } c ? Math.Atan2(my - c.Y, mx - c.X) : 0.0;
             }
             else
                 _selected = Craft.Raycast(origin, dir, null)?.Part;
@@ -383,14 +383,14 @@ public sealed class VabEditor
         if (!left)
             _gizmoAxis = -1;
 
-        if (_gizmoAxis >= 0 && _selected is { } part && ScreenOf(part.Pos) is { } center)
+        if (_gizmoAxis >= 0 && _selected is { } part && ScreenOf(CraftEditor.AttachPoint(part)) is { } center)
         {
             var axis = GizmoAxis(_gizmoAxis);
             var snap = Snap && !shift;
             if (_tool == Tool.Move)
             {
                 // Glissement projeté sur l'axe vu à l'écran.
-                if (ScreenOf(part.Pos + axis) is { } tip)
+                if (ScreenOf(CraftEditor.AttachPoint(part) + axis) is { } tip)
                 {
                     var (ax, ay) = (tip.X - center.X, tip.Y - center.Y);
                     var pixelsPerMeter = Math.Sqrt(ax * ax + ay * ay);
