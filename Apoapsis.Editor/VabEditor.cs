@@ -273,7 +273,13 @@ public sealed class VabEditor
             }
             else if (Craft.Raycast(origin, dir, null) is { } hit)
             {
-                Craft.PickUp(hit.Part);
+                // Alt+clic : une copie en main ; clic seul : reprendre la pièce.
+                var alt = Glfw.PInvoke.GetKey(window, Glfw.Constants.GLFW_KEY_LEFT_ALT) == Glfw.Constants.GLFW_PRESS
+                          || Glfw.PInvoke.GetKey(window, Glfw.Constants.GLFW_KEY_RIGHT_ALT) == Glfw.Constants.GLFW_PRESS;
+                if (alt)
+                    Craft.Duplicate(hit.Part);
+                else
+                    Craft.PickUp(hit.Part);
             }
         }
         _leftWasDown = left;
@@ -829,7 +835,7 @@ public sealed class VabEditor
                                        | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing;
         ImGui.SetNextWindowBgAlpha(0.55f);
         if (ImGui.Begin("##aide_vab"u8, flags))
-            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   1/2/3 : poser, déplacer, tourner   clic : poser / reprendre   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {Craft.Symmetry}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
+            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   1/2/3 : poser, déplacer, tourner   clic : poser / reprendre   Alt+clic : copier   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {Craft.Symmetry}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
         ImGui.End();
     }
 

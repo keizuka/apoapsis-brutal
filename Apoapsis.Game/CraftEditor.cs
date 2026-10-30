@@ -246,6 +246,29 @@ public sealed class CraftEditor
         _heldFromCraft = false;
     }
 
+    /// <summary>
+    /// Prend en main une copie d'une pièce posée et de tout ce qui y est accroché (Alt+clic,
+    /// comme KSP) : mêmes réglages, même rotation ; la symétrie prend le nombre de ses copies.
+    /// </summary>
+    public void Duplicate(EditorPart part)
+    {
+        var copy = CloneSubtree(part);
+        var remap = new Dictionary<int, int>();
+        foreach (var p in copy.Subtree().Skip(1))
+            if (p.Sym >= 0)
+                p.Sym = remap.TryGetValue(p.Sym, out var id) ? id : remap[p.Sym] = _nextSym++;
+        copy.Sym = -1;
+        copy.Stage = -1;
+        HeldRotation = part.Parent is { } carrier && !part.Template.Radial
+            ? (carrier.Rot.Conjugate() * part.Rot).Normalized()
+            : DQuat.Identity;
+        if (part.Sym >= 0)
+            Symmetry = Math.Clamp(Group(part).Count, 1, 8);
+        MakeRelative(copy);
+        Held = copy;
+        _heldFromCraft = false;
+    }
+
     public void DropHeld()
     {
         Held = null;

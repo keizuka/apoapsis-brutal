@@ -83,6 +83,36 @@ public class EditorTests
     }
 
     [Fact]
+    public void Alt_Click_Copies_A_Part_With_Its_Children_And_Fresh_Symmetry()
+    {
+        var editor = Aurore();
+        editor.Symmetry = 4;
+        editor.Grab("fin_f3");
+        Assert.True(editor.Place(editor.FindPlacement(new DVec3(30, -15, 0), -DVec3.UnitX, Front, (0, 0))!));
+        var fin = editor.Parts.Last(p => p.PartId == "fin_f3");
+        var count = editor.Parts.Count;
+
+        // Le moteur du bas et ce qui lui est accroché : copie en main, l'original reste.
+        var engine = editor.Parts.First(p => p.PartId == "engine_sirocco");
+        editor.Duplicate(engine);
+        Assert.NotNull(editor.Held);
+        Assert.Equal(count, editor.Parts.Count);
+        Assert.Equal(engine.Subtree().Count(), editor.Held!.Subtree().Count());
+        Assert.DoesNotContain(editor.Held.Subtree(), p => editor.Parts.Contains(p));
+
+        // Un aileron en symétrie 4 : la symétrie revient à 4, nouveau groupe à la pose.
+        editor.DropHeld();
+        editor.Symmetry = 1;
+        editor.Duplicate(fin);
+        Assert.Equal(4, editor.Symmetry);
+        Assert.True(editor.Place(editor.FindPlacement(new DVec3(30, -10, 0), -DVec3.UnitX, Front, (0, 0))!));
+        Assert.Equal(count + 4, editor.Parts.Count);
+        Assert.Equal(4, editor.Group(fin).Count);
+        Assert.Equal(4, editor.Group(editor.Parts[^1]).Count);
+        Assert.NotEqual(fin.Sym, editor.Parts[^1].Sym);
+    }
+
+    [Fact]
     public void Move_And_Rotate_Tools_Carry_Symmetric_Copies_And_Children()
     {
         var editor = Aurore();
