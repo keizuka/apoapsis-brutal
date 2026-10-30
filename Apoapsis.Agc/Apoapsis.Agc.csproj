@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Apoapsis.Core/Apoapsis.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Construite par tools/setup_agc.sh (non versionnée) : copiée à côté de l'exécutable. -->
     <None Include="../native/linux-x64/libyaagc.so" Link="libyaagc.so"
           CopyToOutputDirectory="PreserveNewest" Condition="Exists('../native/linux-x64/libyaagc.so')" />

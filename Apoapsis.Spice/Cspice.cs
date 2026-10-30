@@ -66,13 +66,13 @@ public static unsafe class Cspice
 
     /// <summary>
     /// Dossier data/spice : cherché en remontant depuis l'exécutable
-    /// (bin/Debug/net10.0 → racine du dépôt). Null s'il est introuvable.
+    /// (bin/Debug/net10.0 → racine du dépôt), puis dans le paquet de données. Null s'il est introuvable.
     /// </summary>
     public static string? FindKernelDirectory()
     {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        foreach (var root in Apoapsis.Core.DataPaths.Roots())
         {
-            var candidate = Path.Combine(dir.FullName, "data", "spice");
+            var candidate = Path.Combine(root, "spice");
             if (File.Exists(Path.Combine(candidate, DefaultKernels[^1])))
                 return candidate;
         }

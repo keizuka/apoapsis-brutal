@@ -92,14 +92,57 @@ public static class MenuUi
         ImGui.End();
     }
 
+    /// <summary>
+    /// Données du jeu absentes (version sans données) : téléchargement du paquet partagé,
+    /// avec sa progression, puis relance du jeu pour les charger.
+    /// </summary>
+    private static void DataPackBanner(Renderer renderer, float left)
+    {
+        if (DataPack.Installed && !DataPack.Done)
+            return;
+        ImGui.SetCursorPosX(left);
+        ImGui.BeginGroup();
+        ImGui.PushTextWrapPos(left + 330f);
+        if (DataPack.Done)
+        {
+            ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), "Données installées."u8);
+            if (Big("Relancer le jeu"))
+            {
+                System.Diagnostics.Process.Start(Environment.ProcessPath!);
+                renderer.RequestClose();
+            }
+        }
+        else if (DataPack.Busy)
+        {
+            var total = Math.Max(DataPack.Total, 1);
+            ImGui.Text($"Téléchargement des données : {DataPack.Received / 1e6:0} / {DataPack.Total / 1e6:0} Mo");
+            ImGui.ProgressBar((float)(DataPack.Received / (double)total), new float2(330f, 0f));
+        }
+        else
+        {
+            ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), DataPack.Outdated
+                ? "Les données du jeu ont changé : relief, textures et modèles 3D à mettre à jour."
+                : "Données du jeu absentes : sans elles, pas de relief réel, de textures, de modèles 3D ni d'éphémérides NASA.");
+            if (DataPack.Error is { } error)
+                ImGui.TextColored(new float4(1f, 0.4f, 0.35f, 1f), $"Échec : {error}");
+            if (Big("Télécharger les données (env. 365 Mo)"))
+                DataPack.StartDownload();
+        }
+        ImGui.PopTextWrapPos();
+        ImGui.EndGroup();
+    }
+
     private static bool Big(string label)
     {
         ImGui.SetCursorPosX(56f);
-        return ImGui.Button(label, new float2(330f, 46f));
+        // Fenêtre basse : boutons moins hauts, pour que tout le menu tienne au-dessus du pied de page.
+        return ImGui.Button(label, new float2(330f, ImGui.GetIO().DisplaySize.Y < 1200f ? 34f : 46f));
     }
 
     private static void MainPage(Apoapsis.Game.Game game, Renderer renderer, float left)
     {
+        DataPackBanner(renderer, left);
+
         if (FlightStarted && Big("Reprendre le vol"))
             game.View = ViewMode.Flight;
 

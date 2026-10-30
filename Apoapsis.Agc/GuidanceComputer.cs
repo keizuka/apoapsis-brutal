@@ -42,12 +42,12 @@ public sealed unsafe class GuidanceComputer : IDisposable
         return new GuidanceComputer(h, commandModule);
     }
 
-    /// <summary>Dossier data/agc, cherché en remontant depuis l'exécutable.</summary>
+    /// <summary>Dossier data/agc, cherché en remontant depuis l'exécutable puis dans le paquet de données.</summary>
     public static string? FindRopeDirectory()
     {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        foreach (var root in Apoapsis.Core.DataPaths.Roots())
         {
-            var candidate = Path.Combine(dir.FullName, "data", "agc");
+            var candidate = Path.Combine(root, "agc");
             if (Directory.Exists(candidate))
                 return candidate;
         }

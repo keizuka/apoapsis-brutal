@@ -101,7 +101,10 @@ public sealed class ElevationMap
         return (0, 0);
     }
 
-    /// <summary>Dossiers où chercher les données d'un corps : $APOAPSIS_TERRAIN puis data/&lt;corps&gt; en remontant.</summary>
+    /// <summary>
+    /// Dossiers où chercher les données d'un corps : $APOAPSIS_TERRAIN, puis data/&lt;corps&gt;
+    /// en remontant depuis l'exécutable, puis le paquet de données partagé.
+    /// </summary>
     internal static IEnumerable<string> CandidateDirectories(string id)
     {
         var env = Environment.GetEnvironmentVariable("APOAPSIS_TERRAIN");
@@ -111,10 +114,10 @@ public sealed class ElevationMap
             yield return env;
         }
 
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        foreach (var root in DataPaths.Roots())
         {
-            yield return Path.Combine(dir.FullName, "data", id);
-            yield return Path.Combine(dir.FullName, "data", "terrain", id);
+            yield return Path.Combine(root, id);
+            yield return Path.Combine(root, "terrain", id);
         }
     }
 

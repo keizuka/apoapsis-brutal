@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 # Fabrique l'archive Linux publiée pour le launcher (voir ~/Projects/launcher).
 #
-#   tools/publier.sh [version] [--sans-donnees]
+#   tools/publier.sh [version] [--complet] [--donnees]
 #
 # Produit build/apoapsis-brutal-<version>-linux.zip, avec :
 #   apoapsis.x86_64        l'exécutable (runtime .NET inclus, autonome)
 #   shaders/               GLSL compilés au lancement
 #   libcspice.so, libyaagc.so
-#   data/spice, data/agc   éphémérides et cordes Apollo (si présents)
-#   data/<corps>           relief réel ETOPO5/LOLA/MOLA et textures (si présents)
 #   licences/              licences des composants redistribués
+#
+# Les données (≈ 365 Mo compressées : éphémérides, cordes Apollo, relief, textures, modèles 3D)
+# vont dans un paquet à part, build/apoapsis-brutal-donnees-<N>.zip (N = DataPack.Version),
+# publié une seule fois : le jeu le télécharge au premier lancement dans
+# ~/.local/share/apoapsis-brutal/data, partagé par toutes les versions. Il n'est refait
+# que s'il manque (ou avec --donnees) ; on incrémente DataPack.Version quand les données
+# changent. --complet met en plus les données dans l'archive du jeu (jeu hors ligne).
 #
 # Le launcher extrait le zip dans <données du launcher>/jeux/<id>/<version>/ et
 # lance l'exécutable indiqué par catalogue.json (apoapsis.x86_64).
@@ -17,10 +22,13 @@ set -euo pipefail
 
 racine="$(cd "$(dirname "$0")/.." && pwd)"
 version="1.0.0"
-donnees=1
+complet=0
+refaire_donnees=0
 for arg in "$@"; do
     case "$arg" in
-        --sans-donnees) donnees=0 ;;
+        --complet) complet=1 ;;
+        --donnees) refaire_donnees=1 ;;
+        --sans-donnees) ;; # ancien réglage : c'est maintenant le comportement par défaut
         -*) echo "Option inconnue : $arg" >&2; exit 1 ;;
         *) version="$arg" ;;
     esac
@@ -41,12 +49,13 @@ dotnet publish "$racine/Apoapsis.Editor/Apoapsis.Editor.csproj" \
 mv "$sortie/Apoapsis.Editor" "$sortie/apoapsis.x86_64"
 rm -f "$sortie"/*.pdb
 
-if [[ "$donnees" == 1 ]]; then
-    echo "→ Données (éphémérides, cordes, relief, textures)…"
-    mkdir -p "$sortie/data"
+# Copie les données du dépôt dans le dossier $1 (qui joue le rôle de data/).
+copier_donnees() {
+    local dest="$1"
+    mkdir -p "$dest"
     for dossier in spice agc; do
         if [[ -d "$racine/data/$dossier" ]]; then
-            cp -rL "$racine/data/$dossier" "$sortie/data/$dossier"
+            cp -rL "$racine/data/$dossier" "$dest/$dossier"
         else
             echo "   data/$dossier absent (fonctionnalité désactivée au lancement)"
         fi
@@ -54,29 +63,49 @@ if [[ "$donnees" == 1 ]]; then
     for corps in earth moon mars; do
         src="$racine/data/$corps"
         [[ -f "$src/elevation.f32" ]] || { echo "   relief $corps absent (repli procédural)"; continue; }
-        mkdir -p "$sortie/data/$corps"
-        cp -L "$src/elevation.f32" "$sortie/data/$corps/"
-        [[ -f "$src/elevation.json" ]] && cp -L "$src/elevation.json" "$sortie/data/$corps/"
+        mkdir -p "$dest/$corps"
+        cp -L "$src/elevation.f32" "$dest/$corps/"
+        [[ -f "$src/elevation.json" ]] && cp -L "$src/elevation.json" "$dest/$corps/"
         # Relief fin autour des sites (tools/relief_local.py).
         if compgen -G "$src/local/*.f32" > /dev/null; then
-            mkdir -p "$sortie/data/$corps/local"
-            cp -L "$src"/local/*.f32 "$src"/local/*.json "$sortie/data/$corps/local/"
+            mkdir -p "$dest/$corps/local"
+            cp -L "$src"/local/*.f32 "$src"/local/*.json "$dest/$corps/local/"
         fi
     done
     # Textures des corps (tools/setup_textures.sh).
     for src in "$racine"/data/*/albedo.jpg "$racine"/data/*/surface.jpg "$racine"/data/*/clouds.jpg "$racine"/data/*/night.jpg; do
         [[ -f "$src" ]] || continue
         corps="$(basename "$(dirname "$src")")"
-        mkdir -p "$sortie/data/$corps"
-        cp -L "$src" "$sortie/data/$corps/"
+        mkdir -p "$dest/$corps"
+        cp -L "$src" "$dest/$corps/"
     done
     # Modèles 3D de la NASA (tools/setup_models.sh) et mods (data/models/<mod>/).
     if compgen -G "$racine/data/models/*.glb" > /dev/null; then
-        mkdir -p "$sortie/data/models"
-        cp -rL "$racine"/data/models/. "$sortie/data/models/"
+        mkdir -p "$dest/models"
+        cp -rL "$racine"/data/models/. "$dest/models/"
     else
         echo "   data/models absent (modèles procéduraux)"
     fi
+}
+
+# Paquet de données partagé (seulement s'il manque pour cette version des données).
+version_donnees="$(sed -n 's/.*public const int Version = \([0-9]*\);.*/\1/p' "$racine/Apoapsis.Game/DataPack.cs")"
+paquet="$racine/build/apoapsis-brutal-donnees-$version_donnees.zip"
+if [[ "$refaire_donnees" == 1 || ! -f "$paquet" ]]; then
+    echo "→ Paquet de données $version_donnees (éphémérides, cordes, relief, textures, modèles)…"
+    temp_donnees="$racine/build/donnees-$version_donnees"
+    rm -rf "$temp_donnees" "$paquet"
+    copier_donnees "$temp_donnees"
+    (cd "$temp_donnees" && zip -qr9 "$paquet" .)
+    rm -rf "$temp_donnees"
+    nouveau_paquet=1
+else
+    nouveau_paquet=0
+fi
+
+if [[ "$complet" == 1 ]]; then
+    echo "→ Données incluses dans l'archive du jeu (--complet)…"
+    copier_donnees "$sortie/data"
 fi
 
 echo "→ Licences…"
@@ -106,7 +135,12 @@ echo "→ Archive…"
 (cd "$sortie" && zip -qr9 "$archive" .)
 echo "Prêt : $archive ($(du -h "$archive" | cut -f1))"
 echo "Taille décompressée : $(du -sh "$sortie" | cut -f1)"
+echo "Paquet de données : $paquet ($(du -h "$paquet" | cut -f1))"
 echo
 echo "Publication (à faire depuis le dépôt du launcher) :"
+if [[ "$nouveau_paquet" == 1 ]] && ! gh release view "apoapsis-brutal-donnees-v$version_donnees" --repo keizuka/launcher > /dev/null 2>&1; then
+    echo "  gh release create apoapsis-brutal-donnees-v$version_donnees '$paquet' \\"
+    echo "      --repo keizuka/launcher --title 'Apoapsis (BRUTAL) : données $version_donnees' --latest=false --notes '…'"
+fi
 echo "  gh release create apoapsis-brutal-v$version '$archive' \\"
 echo "      --repo keizuka/launcher --title 'Apoapsis (BRUTAL) $version' --notes '…'"
