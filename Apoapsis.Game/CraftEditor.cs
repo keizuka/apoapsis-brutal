@@ -67,6 +67,16 @@ public sealed class CraftEditor
 
     public static readonly int[] SymmetryChoices = [1, 2, 3, 4, 6, 8];
 
+    /// <summary>
+    /// Rotation propre de la pièce tenue, dans son repère, appliquée par-dessus la pose
+    /// (pile, surface ou racine) : tangage, lacet et roulis choisis au clavier.
+    /// </summary>
+    public DQuat HeldRotation = DQuat.Identity;
+
+    /// <summary>Tourne la pièce tenue autour d'un de ses axes locaux (X tangage, Z lacet, Y roulis).</summary>
+    public void RotateHeld(DVec3 localAxis, double angle) =>
+        HeldRotation = (HeldRotation * DQuat.FromAxisAngle(localAxis, angle)).Normalized();
+
     /// <summary>Incrémenté à chaque modification (pour recalculer le bilan à la demande).</summary>
     public int Revision { get; private set; }
 
@@ -172,6 +182,7 @@ public sealed class CraftEditor
         if (_catalog.Template(partId) is not { } template)
             return;
         Held = new EditorPart(template.Clone());
+        HeldRotation = DQuat.Identity;
     }
 
     public void DropHeld() => Held = null;
@@ -182,6 +193,10 @@ public sealed class CraftEditor
     /// </summary>
     public void PickUp(EditorPart part)
     {
+        // Pièce en pile : elle garde sa rotation par rapport à sa porteuse.
+        HeldRotation = part.Parent is { } carrier && !part.Template.Radial
+            ? (carrier.Rot.Conjugate() * part.Rot).Normalized()
+            : part == Root ? part.Rot : DQuat.Identity;
         if (part == Root)
         {
             Held = Root;
@@ -339,7 +354,11 @@ public sealed class CraftEditor
             return null;
 
         if (Root is null)
-            return new Placement(null, [(null!, new DVec3(0.0, -held.HalfHeight, 0.0), DQuat.Identity)], false);
+        {
+            // Sommet de la pièce tournée en Y = 0.
+            var top = Math.Abs(HeldRotation.Rotate(DVec3.UnitY).Y) * held.HalfHeight;
+            return new Placement(null, [(null!, new DVec3(0.0, -top, 0.0), HeldRotation)], false);
+        }
 
         if (held.Template.Radial)
             return SurfacePlacement(held, rayOrigin, rayDir);
@@ -365,14 +384,17 @@ public sealed class CraftEditor
             var poses = group.Select(owner =>
             {
                 var dir = owner.Rot.Rotate(DVec3.UnitX);
-                return (owner, owner.Pos + dir * (owner.RadialOffset + held.Template.MaxRadius), owner.Rot);
+                return (owner, owner.Pos + dir * (owner.RadialOffset + held.Template.MaxRadius), owner.Rot * HeldRotation);
             }).ToList();
             return new Placement(n.Owner, poses, false);
         }
 
-        // En pile : même orientation que la pièce porteuse, nœuds opposés jointifs.
-        var center = n.Pos + n.Dir * held.HalfHeight;
-        return new Placement(n.Owner, [(n.Owner, center, n.Owner.Rot)], false);
+        // En pile : orientation de la pièce porteuse (plus la rotation choisie), le nœud de la
+        // pièce tenue le plus tourné vers la porteuse posé sur le nœud libre.
+        var rot = n.Owner.Rot * HeldRotation;
+        var axis = rot.Rotate(DVec3.UnitY);
+        var center = n.Pos + axis * (axis.Dot(n.Dir) < 0.0 ? -held.HalfHeight : held.HalfHeight);
+        return new Placement(n.Owner, [(n.Owner, center, rot)], false);
     }
 
     private Placement? SurfacePlacement(EditorPart held, DVec3 rayOrigin, DVec3 rayDir)
@@ -391,7 +413,7 @@ public sealed class CraftEditor
             var turn = DQuat.FromAxisAngle(DVec3.UnitY, 2.0 * Math.PI * k / n);
             var p = turn.Rotate(local);
             var outward = turn.Rotate(normal);
-            var rotLocal = RadialRotation(outward);
+            var rotLocal = RadialRotation(outward) * HeldRotation;
             var center = p + outward * held.RadialOffset;
             poses.Add((parent, parent.Pos + parent.Rot.Rotate(center), parent.Rot * rotLocal));
         }

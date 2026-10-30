@@ -44,7 +44,7 @@ public sealed class VabEditor
     /// <summary>Colonie à chantier choisie comme départ : le vaisseau y sera construit.</summary>
     public Vessel? BuildColony { get; private set; }
 
-    public CraftEditor Craft { get; }
+    public CraftEditor Craft { get; set; }
 
     public VabEditor(Apoapsis.Game.Game game)
     {
@@ -163,6 +163,24 @@ public sealed class VabEditor
                 Craft.DropHeld();
             if (Edge(window, Glfw.Constants.GLFW_KEY_V))
                 Frame();
+
+            // Rotation de la pièce tenue, comme KSP : W/S tangage, A/D lacet, Q/E roulis,
+            // par 15° (5° avec Maj) ; Espace la remet droite.
+            if (Craft.Held is not null)
+            {
+                var step = (shift ? 5.0 : 15.0) * Math.PI / 180.0;
+                (int Key, DVec3 Axis, double Sign)[] turns =
+                [
+                    (Glfw.Constants.GLFW_KEY_W, DVec3.UnitX, 1.0), (Glfw.Constants.GLFW_KEY_S, DVec3.UnitX, -1.0),
+                    (Glfw.Constants.GLFW_KEY_A, DVec3.UnitZ, 1.0), (Glfw.Constants.GLFW_KEY_D, DVec3.UnitZ, -1.0),
+                    (Glfw.Constants.GLFW_KEY_Q, DVec3.UnitY, 1.0), (Glfw.Constants.GLFW_KEY_E, DVec3.UnitY, -1.0),
+                ];
+                foreach (var (key, axis, sign) in turns)
+                    if (Edge(window, key))
+                        Craft.RotateHeld(axis, sign * step);
+                if (Edge(window, Glfw.Constants.GLFW_KEY_SPACE))
+                    Craft.HeldRotation = DQuat.Identity;
+            }
         }
 
         // Rayon sous le curseur, dans le repère du plan.
@@ -534,7 +552,7 @@ public sealed class VabEditor
                                        | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing;
         ImGui.SetNextWindowBgAlpha(0.55f);
         if (ImGui.Begin("##aide_vab"u8, flags))
-            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   clic : poser / reprendre   Suppr : jeter   X : symétrie {Craft.Symmetry}   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
+            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   clic : poser / reprendre   Suppr : jeter   X : symétrie {Craft.Symmetry}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
         ImGui.End();
     }
 

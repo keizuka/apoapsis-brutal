@@ -42,6 +42,40 @@ public class EditorTests
     }
 
     [Fact]
+    public void Held_Part_Rotation_Is_Applied_To_Stack_And_Radial_Poses()
+    {
+        var editor = Aurore();
+        var engine = editor.Parts.First(p => p.PartId == "engine_sirocco");
+        var bottom = engine.Pos - DVec3.UnitY * engine.HalfHeight;
+
+        // Roulis de 90° en pile : l'axe reste celui de la porteuse, le nœud reste jointif.
+        editor.Grab("tank_t30");
+        editor.RotateHeld(DVec3.UnitY, Math.PI / 2);
+        var stack = editor.FindPlacement(new DVec3(0, 0, 50), -DVec3.UnitZ, Front, Front(bottom)!.Value);
+        var (_, pos, rot) = Assert.Single(stack!.Poses);
+        Assert.Equal(bottom.Y - Catalog.Template("tank_t30")!.Height * 0.5, pos.Y, 6);
+        Assert.True(rot.Rotate(DVec3.UnitY).Dot(engine.Rot.Rotate(DVec3.UnitY)) > 0.999);
+        Assert.True(Math.Abs(rot.Rotate(DVec3.UnitX).Dot(engine.Rot.Rotate(DVec3.UnitZ))) > 0.999);
+
+        // Tangage de 30° d'un aileron : son +Y n'est plus vers le nez.
+        editor.Grab("fin_f3");
+        Assert.Equal(DQuat.Identity, editor.HeldRotation);
+        editor.RotateHeld(DVec3.UnitZ, Math.PI / 6);
+        var radial = editor.FindPlacement(new DVec3(30, -15, 0), -DVec3.UnitX, Front, (0, 0));
+        var (_, _, finRot) = Assert.Single(radial!.Poses);
+        Assert.Equal(Math.Cos(Math.PI / 6), finRot.Rotate(DVec3.UnitY).Y, 6);
+
+        // Posée puis reprise, une pièce en pile garde sa rotation.
+        editor.Grab("tank_t30");
+        editor.RotateHeld(DVec3.UnitY, Math.PI / 2);
+        stack = editor.FindPlacement(new DVec3(0, 0, 50), -DVec3.UnitZ, Front, Front(bottom)!.Value);
+        Assert.True(editor.Place(stack!));
+        var tank = editor.Parts.Last(p => p.PartId == "tank_t30");
+        editor.PickUp(tank);
+        Assert.Equal(1.0, Math.Abs(editor.HeldRotation.Rotate(DVec3.UnitX).Dot(DVec3.UnitZ)), 6);
+    }
+
+    [Fact]
     public void Radial_Fins_Are_Placed_In_Fourfold_Symmetry_And_Picked_Up_Together()
     {
         var editor = Aurore();
