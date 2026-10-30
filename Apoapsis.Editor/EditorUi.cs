@@ -185,6 +185,7 @@ public static class EditorUi
             }
 
             ImGui.Separator();
+            ImGui.Checkbox("Réseau (N) : portées, orbite rouge sans liaison"u8, ref game.ShowCommNet);
             ImGui.TextDisabled("Clic gauche sur l'orbite : poser un noeud de manoeuvre."u8);
             ImGui.Text($"Distance caméra : {camera.Distance / 1000.0:0.###} km");
             ImGui.TextDisabled("Glisser bouton droit : orbite. Molette : zoom."u8);

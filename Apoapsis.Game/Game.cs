@@ -1024,7 +1024,36 @@ public sealed partial class Game
 
         var refAbs = System.AbsolutePosition(Vessel.RefBody, ut);
         var orbitPts = Vessel.OsculatingOrbit.SamplePoints(256, Vessel.RefBody.Soi);
-        AddLineLoop(orbitPts, refAbs - camPos, LineVertex.Rgb(50, 230, 90), scene);
+        if (ShowCommNet)
+        {
+            // Réseau : portées de l'antenne du vaisseau autour des relais et des stations, et
+            // orbite en rouge là où aucune liaison ne passerait (relais à leur place actuelle).
+            // Chaque sphère de portée est coupée par le plan de l'orbite : le cercle qu'on y voit
+            // est exactement la limite que l'orbite franchit.
+            var power = CommNetwork.Power(Vessel, relayOnly: false);
+            var normal = Vessel.Position.Cross(Vessel.Velocity);
+            if (normal.LengthSquared() > 1e-9)
+            {
+                normal = normal.Normalized();
+                var u = (Vessel.Position - normal * Vessel.Position.Dot(normal)).Normalized();
+                var w = normal.Cross(u);
+                foreach (var (center, radius, ground) in Network.Ranges(power, Vessel))
+                {
+                    var off = (center - refAbs).Dot(normal);
+                    if (Math.Abs(off) < radius)
+                        AddCircle(center - normal * off - camPos, Math.Sqrt(radius * radius - off * off), u, w, camForward,
+                            ground ? LineVertex.Rgb(70, 150, 200) : LineVertex.Rgb(60, 120, 150), scene);
+                }
+            }
+            for (var i = 0; i + 1 < orbitPts.Length; i++)
+            {
+                var linked = Network.SignalAt(System, ut, refAbs + (orbitPts[i] + orbitPts[i + 1]) * 0.5, power, Vessel) > 0.0;
+                AddSegment(refAbs + orbitPts[i] - camPos, refAbs + orbitPts[i + 1] - camPos,
+                    linked ? LineVertex.Rgb(50, 230, 90) : LineVertex.Rgb(235, 60, 50), scene);
+            }
+        }
+        else
+            AddLineLoop(orbitPts, refAbs - camPos, LineVertex.Rgb(50, 230, 90), scene);
 
         // Nœud de manœuvre : orbite prévue après l'impulsion (cyan) et marque du nœud.
         var markSize = (camPos - VesselPosition()).Length() * 0.015;
@@ -1081,6 +1110,24 @@ public sealed partial class Game
         scene.Lines[scene.LineVertexCount++] = new LineVertex { X = (float)a.X, Y = (float)a.Y, Z = (float)a.Z, Color = color };
         scene.Lines[scene.LineVertexCount++] = new LineVertex { X = (float)b.X, Y = (float)b.Y, Z = (float)b.Z, Color = color };
     }
+
+    /// <summary>Cercle (m relatifs caméra) dans le plan (u, w) ; les morceaux derrière la caméra sont omis.</summary>
+    private static void AddCircle(DVec3 centerRelCam, double radius, DVec3 u, DVec3 w, DVec3 forward, uint color, SceneView scene)
+    {
+        const int n = 128;
+        for (var k = 0; k < n; k++)
+        {
+            var a0 = 2.0 * Math.PI * k / n;
+            var a1 = 2.0 * Math.PI * (k + 1) / n;
+            var p0 = centerRelCam + (u * Math.Cos(a0) + w * Math.Sin(a0)) * radius;
+            var p1 = centerRelCam + (u * Math.Cos(a1) + w * Math.Sin(a1)) * radius;
+            if (p0.Dot(forward) > 0.0 && p1.Dot(forward) > 0.0)
+                AddSegment(p0, p1, color, scene);
+        }
+    }
+
+    /// <summary>Réseau sur la carte (N) : portées des antennes et zones de l'orbite sans liaison.</summary>
+    public bool ShowCommNet = true;
 
     /// <summary>Croix de trois segments (km relatifs caméra) autour d'un point (m relatifs caméra).</summary>
     private static void AddCross(DVec3 pointRelCam, double size, uint color, SceneView scene)

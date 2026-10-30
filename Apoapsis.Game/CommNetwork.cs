@@ -47,6 +47,7 @@ public sealed class CommNetwork
         public required double Power;       // puissance pour ses propres liaisons
         public required double RelayPower;  // > 0 : fait passer le signal des autres
         public Vessel? Vessel;
+        public string? BodyId;              // station au sol : son corps
         public double Strength;             // meilleure force depuis le sol
         public Node? From;
     }
@@ -102,7 +103,7 @@ public sealed class CommNetwork
             var frame = BodyFrame.At(body, ut);
             var height = game.GroundFor(body)?.Field.Height(s.BodyDirection()) ?? 0.0;
             var pos = system.AbsolutePosition(body, ut) + frame.ToInertial(s.BodyDirection() * (body.Radius + Math.Max(height, 0.0) + 30.0));
-            nodes.Add(new Node { Name = s.Name, Position = pos, Power = s.Power, RelayPower = s.Power, Strength = 1.0 });
+            nodes.Add(new Node { Name = s.Name, Position = pos, Power = s.Power, RelayPower = s.Power, Strength = 1.0, BodyId = s.BodyId });
             StationPositions.Add((s.Name, pos));
         }
         var groundCount = nodes.Count;
@@ -148,6 +149,8 @@ public sealed class CommNetwork
             }
         }
 
+        _relays = nodes.Where(n => n.RelayPower > 0.0 && n.Strength > 0.0).ToList();
+
         // Chaque vaisseau : meilleur relais (ou station) à portée de sa propre antenne.
         _connections.Clear();
         Links.Clear();
@@ -182,11 +185,47 @@ public sealed class CommNetwork
         }
     }
 
-    private static double Edge(SolarSystem system, double ut, Node a, double pa, Node b, double pb)
+    private static double Edge(SolarSystem system, double ut, Node a, double pa, Node b, double pb) =>
+        Edge(system, ut, a.Position, pa, b.Position, pb);
+
+    private static double Edge(SolarSystem system, double ut, DVec3 a, double pa, DVec3 b, double pb)
     {
-        var d = (a.Position - b.Position).Length();
+        var d = (a - b).Length();
         var s = LinkStrength(d, Math.Sqrt(pa * pb));
-        return s > 0.0 && LineOfSight(system, ut, a.Position, b.Position) ? s : 0.0;
+        return s > 0.0 && LineOfSight(system, ut, a, b) ? s : 0.0;
+    }
+
+    // Stations et relais reliés au sol lors du dernier calcul (pour la carte).
+    private List<Node> _relays = [];
+
+    /// <summary>
+    /// Force du signal qu'aurait une antenne de puissance <paramref name="power"/> au point
+    /// <paramref name="position"/> (repère racine), relais figés à leur place actuelle ;
+    /// 0 : pas de liaison. <paramref name="self"/> ne se relaie pas lui-même.
+    /// </summary>
+    public double SignalAt(SolarSystem system, double ut, DVec3 position, double power, Vessel? self)
+    {
+        var best = 0.0;
+        if (power <= 0.0)
+            return best;
+        foreach (var u in _relays)
+            if (u.Vessel != self || self is null)
+                best = Math.Max(best, u.Strength * Edge(system, ut, u.Position, u.RelayPower, position, power));
+        return best;
+    }
+
+    /// <summary>
+    /// Portées d'une antenne de puissance <paramref name="power"/> : une sphère (centre, rayon)
+    /// par station au sol et par relais relié au réseau.
+    /// </summary>
+    public List<(DVec3 Center, double Radius, bool Ground)> Ranges(double power, Vessel? self)
+    {
+        var ranges = new List<(DVec3, double, bool)>();
+        if (power <= 0.0)
+            return ranges;
+        foreach (var u in _relays.Where(n => n.Vessel is null || n.Vessel != self))
+            ranges.Add((u.Position, Math.Sqrt(power * u.RelayPower), u.BodyId is not null));
+        return ranges;
     }
 
     /// <summary>Aucun corps entre <paramref name="a"/> et <paramref name="b"/> (repère racine).</summary>

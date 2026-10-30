@@ -45,6 +45,9 @@ public static class Program
         {
             game.View = ViewMode.Map;
             mapCamera.Distance = 2.5e7;
+            // APOAPSIS_CARTE_DISTANCE=km : recul de la caméra (captures).
+            if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_CARTE_DISTANCE"), System.Globalization.CultureInfo.InvariantCulture, out var mapKm))
+                mapCamera.Distance = mapKm * 1000.0;
         }
         // APOAPSIS_VUE=atelier (VAB) ou hangar (le Faucon) : démarre dans l'éditeur.
         // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
@@ -469,6 +472,8 @@ public static class Program
         {
             if (Edge(window, Glfw.Constants.GLFW_KEY_M))
                 game.View = game.View == ViewMode.Map ? ViewMode.Flight : ViewMode.Map;
+            if (Edge(window, Glfw.Constants.GLFW_KEY_N) && game.View == ViewMode.Map)
+                game.ShowCommNet = !game.ShowCommNet;
 
             // Atelier : Maj+B (B seul serre les freins, comme dans KSP) ; depuis l'atelier, B y revient.
             if (Edge(window, Glfw.Constants.GLFW_KEY_B) && (game.View == ViewMode.Vab || Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT)))
