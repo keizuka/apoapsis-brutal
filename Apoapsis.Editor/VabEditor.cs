@@ -196,6 +196,8 @@ public sealed class VabEditor
                 Craft.DropHeld();
             if (Edge(window, Glfw.Constants.GLFW_KEY_V))
                 Frame();
+            if (Edge(window, LetterKey('c')))
+                Craft.Snap = !Craft.Snap;
             if (Edge(window, Glfw.Constants.GLFW_KEY_1))
                 SetTool(Tool.Place);
             if (Edge(window, Glfw.Constants.GLFW_KEY_2))
@@ -392,7 +394,7 @@ public sealed class VabEditor
         if (_gizmoAxis >= 0 && _selected is { } part && ScreenOf(CraftEditor.AttachPoint(part)) is { } center)
         {
             var axis = GizmoAxis(_gizmoAxis);
-            var snap = Snap && !shift;
+            var snap = Craft.Snap && !shift;
             if (_tool == Tool.Move)
             {
                 // Glissement projeté sur l'axe vu à l'écran.
@@ -434,9 +436,6 @@ public sealed class VabEditor
     private double _lastMoveX, _lastMoveY;
 
     private DQuat Display() => VabScene.Display(Hangar);
-
-    /// <summary>Aimantation des outils et des poses radiales (C).</summary>
-    public bool Snap { get; set; } = true;
 
     /// <summary>Gizmo de la pièce choisie, dessiné par-dessus la vue 3D.</summary>
     private void DrawGizmo()
@@ -739,7 +738,10 @@ public sealed class VabEditor
         }
         if (_tool != Tool.Place)
             ImGui.TextWrapped(_selected is null ? "Clique sur une pièce posée."
-                : $"{_selected.Template.Name} : glisse une poignée{(Snap ? " (Maj : sans aimantation)" : "")}.");
+                : $"{_selected.Template.Name} : glisse une poignée{(Craft.Snap ? " (Maj : sans aimantation)" : "")}.");
+        var snapOn = Craft.Snap;
+        if (ImGui.Checkbox("Aimantation 15° (C)"u8, ref snapOn))
+            Craft.Snap = snapOn;
         ImGui.Text("Symétrie (X) :"u8);
         foreach (var n in CraftEditor.SymmetryChoices)
         {
@@ -835,7 +837,7 @@ public sealed class VabEditor
                                        | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing;
         ImGui.SetNextWindowBgAlpha(0.55f);
         if (ImGui.Begin("##aide_vab"u8, flags))
-            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   1/2/3 : poser, déplacer, tourner   clic : poser / reprendre   Alt+clic : copier   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {Craft.Symmetry}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
+            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   1/2/3 : poser, déplacer, tourner   clic : poser / reprendre   Alt+clic : copier   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {Craft.Symmetry}   C : aimantation {(Craft.Snap ? "oui" : "non")}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
         ImGui.End();
     }
 

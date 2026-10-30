@@ -83,6 +83,27 @@ public class EditorTests
     }
 
     [Fact]
+    public void Angle_Snap_Rounds_Radial_Poses_To_15_Degrees_Unless_Turned_Off()
+    {
+        var editor = Aurore();
+        editor.Grab("fin_f3");
+        // Rayon horizontal vers l'axe du grand réservoir, à 10° de +X.
+        var a = 10.0 * Math.PI / 180.0;
+        var from = new DVec3(Math.Cos(a), 0, -Math.Sin(a)) * 30.0 + new DVec3(0, -15, 0);
+        var toAxis = new DVec3(-Math.Cos(a), 0, Math.Sin(a));
+
+        double PoseAngle()
+        {
+            var (parent, pos, _) = Assert.Single(editor.FindPlacement(from, toAxis, Front, (0, 0))!.Poses);
+            return Math.Atan2(-(pos.Z - parent.Pos.Z), pos.X - parent.Pos.X) * 180.0 / Math.PI;
+        }
+
+        Assert.Equal(15.0, PoseAngle(), 6);
+        editor.Snap = false;
+        Assert.Equal(10.0, PoseAngle(), 6);
+    }
+
+    [Fact]
     public void Alt_Click_Copies_A_Part_With_Its_Children_And_Fresh_Symmetry()
     {
         var editor = Aurore();

@@ -68,6 +68,14 @@ public sealed class CraftEditor
     public static readonly int[] SymmetryChoices = [1, 2, 3, 4, 6, 8];
 
     /// <summary>
+    /// Aimantation (C) : poses radiales par pas de 15° autour de l'axe du parent, outils
+    /// par pas de 0,1 m et de 15°. Coupée, la pièce suit exactement le curseur.
+    /// </summary>
+    public bool Snap = true;
+
+    public const double SnapAngle = 15.0 * Math.PI / 180.0;
+
+    /// <summary>
     /// Rotation propre de la pièce tenue, dans son repère, appliquée par-dessus la pose
     /// (pile, surface ou racine) : tangage, lacet et roulis choisis au clavier.
     /// </summary>
@@ -544,6 +552,14 @@ public sealed class CraftEditor
         var parent = hit.Part;
         var local = hit.LocalPoint;
         var normal = hit.LocalNormal;
+
+        // Aimantation : flanc d'une pièce ronde, angle autour de son axe arrondi à 15°.
+        if (Snap && parent.Template.Shape is not ("box" or "wing") && Math.Abs(normal.Y) < 1e-6)
+        {
+            var angle = Math.Atan2(-local.Z, local.X);
+            var snapped = DQuat.FromAxisAngle(DVec3.UnitY, Math.Round(angle / SnapAngle) * SnapAngle - angle);
+            (local, normal) = (snapped.Rotate(local), snapped.Rotate(normal));
+        }
 
         var poses = new List<(EditorPart, DVec3, DQuat)>();
         var n = Math.Max(Symmetry, 1);
