@@ -77,6 +77,7 @@ public sealed partial class Game
     {
         if (LaunchState is null || Session is not null || !LoadState((JsonObject)LaunchState.DeepClone()))
             return false;
+        Recorder.Start(this);
         Log("Retour au lancement");
         return true;
     }
@@ -154,6 +155,7 @@ public sealed partial class Game
                 return false;
             if (!LoadState(o))
                 return false;
+            Recorder.Start(this);
             Log($"Partie chargée ({Path.GetFileNameWithoutExtension(path)})");
             return true;
         }
@@ -167,6 +169,7 @@ public sealed partial class Game
     /// <summary>Remet la partie dans un état sauvegardé (fichier, ou état gardé au lancement).</summary>
     public bool LoadState(JsonObject o)
     {
+        Replay = null; // une partie chargée arrête la lecture d'un vol
         try
         {
             if (o["vessel"] is not JsonObject activeJson

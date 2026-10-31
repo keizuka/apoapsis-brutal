@@ -244,8 +244,9 @@ public static class MenuUi
             }
         }
 
+        var listHeight = Math.Max((ImGui.GetIO().DisplaySize.Y - ImGui.GetCursorPosY() - 230f) / 2f, 110f);
         ImGui.SetCursorPosX(left);
-        if (ImGui.BeginChild("##sauvegardes"u8, new float2(420f, Math.Max(ImGui.GetIO().DisplaySize.Y - ImGui.GetCursorPosY() - 150f, 140f)), ImGuiChildFlags.Borders))
+        if (ImGui.BeginChild("##sauvegardes"u8, new float2(420f, listHeight), ImGuiChildFlags.Borders))
         {
             var slots = Apoapsis.Game.Game.Slots();
             if (slots.Count == 0)
@@ -261,6 +262,47 @@ public static class MenuUi
                     FlightStarted = true;
                     game.View = ViewMode.Flight;
                 }
+                ImGui.SameLine();
+                if (ImGui.SmallButton(_deleteArmed == path ? $"Sûr ?##{path}" : $"Suppr.##{path}"))
+                {
+                    if (_deleteArmed == path)
+                    {
+                        File.Delete(path);
+                        _deleteArmed = null;
+                    }
+                    else
+                        _deleteArmed = path;
+                }
+            }
+        }
+        ImGui.EndChild();
+
+        // Vols enregistrés : garder le vol en cours, rejouer, supprimer.
+        ImGui.SetCursorPosX(left);
+        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "VOLS ENREGISTRÉS"u8);
+        if (FlightStarted && game.Replay is null && game.Recorder.Duration > 1.0)
+        {
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Garder le vol en cours ({TimeSpan.FromSeconds(game.Recorder.Duration):h\\:mm\\:ss})"))
+            {
+                var name = System.Text.Encoding.UTF8.GetString(SaveName.ValueSpan).Trim();
+                game.KeepFlight(name.Length > 0 ? name : $"{game.Recorder.Name} {DateTime.Now:yyyy-MM-dd HH-mm}");
+            }
+        }
+        ImGui.SetCursorPosX(left);
+        if (ImGui.BeginChild("##vols"u8, new float2(420f, listHeight), ImGuiChildFlags.Borders))
+        {
+            var flights = FlightRecorder.Saved();
+            if (flights.Count == 0)
+                ImGui.TextDisabled("Aucun vol gardé (le précédent l'est au lancement suivant)."u8);
+            foreach (var (name, path, written) in flights)
+            {
+                ImGui.Text(name);
+                ImGui.SameLine(170f);
+                ImGui.TextDisabled($"{written:dd/MM HH:mm}");
+                ImGui.SameLine(275f);
+                if (game.Session is null && ImGui.SmallButton($"Rejouer##{path}") && FlightRecorder.Load(path) is { } flight && game.StartReplay(flight))
+                    FlightStarted = true;
                 ImGui.SameLine();
                 if (ImGui.SmallButton(_deleteArmed == path ? $"Sûr ?##{path}" : $"Suppr.##{path}"))
                 {

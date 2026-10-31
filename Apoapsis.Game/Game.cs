@@ -546,6 +546,7 @@ public sealed partial class Game
         }
         if (Career)
             Missions.Funds -= CostOf(craft);
+        Replay = null; // un lancement arrête la lecture d'un vol
 
         var earth = (Site is { } chosen ? System.GetBody(chosen.BodyId) : null) ?? LaunchBody ?? System.GetBody("earth")!;
         var vessel = Vessel.FromCraft(craft, Catalog)
@@ -638,6 +639,7 @@ public sealed partial class Game
         System.WarpIndex = 0;
         Paused = false;
         LaunchState = SaveState();
+        Recorder.Start(this);
         return true;
     }
 
@@ -705,6 +707,11 @@ public sealed partial class Game
     /// <summary>Avance le temps : physique à ×1, rails au-delà ; gère les SOI.</summary>
     public void Update(double dt)
     {
+        if (Replay is not null)
+        {
+            StepReplay(dt);
+            return;
+        }
         if (Paused || dt <= 0.0)
             return;
 
@@ -819,6 +826,7 @@ public sealed partial class Game
         foreach (var d in Debris.Concat(Others).Concat(Remote))
             CheckSoi(d);
         Prediction.Update(Vessel, dt);
+        Recorder.Record(this);
         if (Maneuvers.Current is { } node && node.Ut > System.Ut)
         {
             var after = ManeuverPlanner.OrbitAfter(Vessel.OsculatingOrbit, node);

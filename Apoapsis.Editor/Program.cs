@@ -39,6 +39,7 @@ public static class Program
         using var renderer = new Renderer("Apoapsis", 1600, 900);
         Controls.Load();
         var game = new Apoapsis.Game.Game();
+        game.Recorder.AutoKeep = true;
         var mapCamera = new MapCamera();
         var flightCamera = new FlightCamera();
         // APOAPSIS_VUE=carte : démarre sur la carte (mise au point).
@@ -53,7 +54,7 @@ public static class Program
         // APOAPSIS_VUE=atelier (VAB) ou hangar (le Faucon) : démarre dans l'éditeur.
         // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
         string[] debugStart = ["APOAPSIS_SITE", "APOAPSIS_VAISSEAU", "APOAPSIS_DEPART", "APOAPSIS_COCKPIT", "APOAPSIS_VUE",
-            "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE", "APOAPSIS_TUTORIEL"];
+            "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE", "APOAPSIS_TUTORIEL", "APOAPSIS_VOL"];
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "menu" or "options" or "sauvegardes"
             || debugStart.All(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v))))
             game.View = ViewMode.Menu;
@@ -74,6 +75,14 @@ public static class Program
                 EditorUi.Vab(game).Craft.Load(loaded);
                 EditorUi.Vab(game).Frame();
             }
+        }
+
+        // APOAPSIS_VOL=fichier.json : rejoue ce vol enregistré (mise au point), à mi-parcours.
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VOL") is { Length: > 0 } volPath && FlightRecorder.Load(volPath) is { } vol && game.StartReplay(vol))
+        {
+            MenuUi.FlightStarted = true;
+            game.Replay!.Time = (vol.Frames[0].Ut + vol.Frames[^1].Ut) / 2.0;
+            game.Replay.Playing = false;
         }
 
         // APOAPSIS_TUTORIEL=orbite|amarrage|alunissage : démarre ce tutoriel (mise au point).
@@ -544,6 +553,18 @@ public static class Program
         }
 
         var v = game.Vessel;
+
+        // Lecture d'un vol enregistré : la maquette ne se pilote pas.
+        if (game.Replay is not null)
+        {
+            v.UserControl = DVec3.Zero;
+            v.Translate = DVec3.Zero;
+            if (Controls.Edge(window, Command.Cockpit))
+                flightCamera.ToggleCockpit();
+            if (Controls.Edge(window, Command.CameraReset))
+                flightCamera.Reset();
+            return;
+        }
 
         // Sonde sans liaison avec le sol (CommNet) : plus de commandes ; seuls la vue,
         // le changement de vaisseau et le SAS (autonome) répondent.

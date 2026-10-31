@@ -81,6 +81,7 @@ public static class EditorUi
             MissionsUi.Build(game);
             ScienceUi.Build(game);
             TutorialUi.Build(game);
+            ReplayUi.Build(game);
         }
         if (game.View != Apoapsis.Game.ViewMode.Menu)
             PartMenuUi.Build(game);
