@@ -34,6 +34,7 @@ public static class EditorUi
             case Apoapsis.Game.ViewMode.Map:
                 BuildMapPanel(game, mapCamera);
                 DrawMapLabels(game);
+                TransferUi.Build(game);
                 break;
 
             case Apoapsis.Game.ViewMode.Vab:
@@ -189,6 +190,8 @@ public static class EditorUi
 
             ImGui.Separator();
             ImGui.Checkbox("Réseau (N) : portées, orbite rouge sans liaison"u8, ref game.ShowCommNet);
+            if (ImGui.Button("Fenêtres de tir (vers une autre planète)"u8))
+                TransferUi.Open = !TransferUi.Open;
             ImGui.TextDisabled("Clic gauche sur l'orbite : poser un noeud de manoeuvre."u8);
             ImGui.Text($"Distance caméra : {camera.Distance / 1000.0:0.###} km");
             ImGui.TextDisabled("Glisser bouton droit : orbite. Molette : zoom."u8);
