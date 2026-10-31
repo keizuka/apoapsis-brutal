@@ -37,6 +37,7 @@ public static class Program
             return;
         }
         using var renderer = new Renderer("Apoapsis", 1600, 900);
+        Controls.Load();
         var game = new Apoapsis.Game.Game();
         var mapCamera = new MapCamera();
         var flightCamera = new FlightCamera();
@@ -53,11 +54,13 @@ public static class Program
         // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
         string[] debugStart = ["APOAPSIS_SITE", "APOAPSIS_VAISSEAU", "APOAPSIS_DEPART", "APOAPSIS_COCKPIT", "APOAPSIS_VUE",
             "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE", "APOAPSIS_TUTORIEL"];
-        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "menu"
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "menu" or "options"
             || debugStart.All(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v))))
             game.View = ViewMode.Menu;
         else
             MenuUi.FlightStarted = true;
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "options")
+            MenuUi.ShowOptions();
 
         var editorView = Environment.GetEnvironmentVariable("APOAPSIS_VUE");
         if (editorView is "atelier" or "hangar")
@@ -438,6 +441,15 @@ public static class Program
     {
         var io = ImGui.GetIO();
 
+        // Page Options : la touche suivante devient celle de la commande choisie.
+        if (Controls.PollListening(window))
+        {
+            Down.Add(Glfw.Constants.GLFW_KEY_ESCAPE); // Échap annule sans quitter le menu
+            game.Vessel.UserControl = DVec3.Zero;
+            game.Vessel.Translate = DVec3.Zero;
+            return;
+        }
+
         if (Edge(window, Glfw.Constants.GLFW_KEY_F1))
             EditorUi.ToggleDebug();
 
@@ -486,14 +498,14 @@ public static class Program
                 game.Load(Apoapsis.Game.Game.QuickSavePath);
         }
 
-        if (Edge(window, Glfw.Constants.GLFW_KEY_Y) && !io.WantCaptureKeyboard && game.Apollo is not null)
+        if (Controls.Edge(window, Command.Dsky) && !io.WantCaptureKeyboard && game.Apollo is not null)
             EditorUi.ToggleDsky();
 
         if (!io.WantCaptureKeyboard)
         {
-            if (Edge(window, Glfw.Constants.GLFW_KEY_M))
+            if (Controls.Edge(window, Command.Map))
                 game.View = game.View == ViewMode.Map ? ViewMode.Flight : ViewMode.Map;
-            if (Edge(window, Glfw.Constants.GLFW_KEY_N) && game.View == ViewMode.Map)
+            if (Controls.Edge(window, Command.CommNet) && game.View == ViewMode.Map)
                 game.ShowCommNet = !game.ShowCommNet;
 
             // Atelier : Maj+B (B seul serre les freins, comme dans KSP) ; depuis l'atelier, B y revient.
@@ -527,11 +539,11 @@ public static class Program
             v.Translate = DVec3.Zero;
             if (Edge(window, Glfw.Constants.GLFW_KEY_TAB))
                 game.SwitchVessel(Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) ? -1 : 1);
-            if (Edge(window, Glfw.Constants.GLFW_KEY_T))
+            if (Controls.Edge(window, Command.Sas))
                 v.ToggleSas();
-            if (Edge(window, Glfw.Constants.GLFW_KEY_C))
+            if (Controls.Edge(window, Command.Cockpit))
                 flightCamera.ToggleCockpit();
-            if (Edge(window, Glfw.Constants.GLFW_KEY_V))
+            if (Controls.Edge(window, Command.CameraReset))
                 flightCamera.Reset();
             return;
         }
@@ -541,28 +553,28 @@ public static class Program
         // comme au sol (roues directrices).
         var plane = v.IsAircraft ? -1.0 : 1.0;
         v.UserControl = new DVec3(
-            plane * ((Held(window, Glfw.Constants.GLFW_KEY_W) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_S) ? 1.0 : 0.0)),
-            (Held(window, Glfw.Constants.GLFW_KEY_E) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_Q) ? 1.0 : 0.0),
-            (Held(window, Glfw.Constants.GLFW_KEY_A) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_D) ? 1.0 : 0.0));
+            plane * ((Controls.Held(window, Command.PitchUp) ? 1.0 : 0.0) - (Controls.Held(window, Command.PitchDown) ? 1.0 : 0.0)),
+            (Controls.Held(window, Command.RollRight) ? 1.0 : 0.0) - (Controls.Held(window, Command.RollLeft) ? 1.0 : 0.0),
+            (Controls.Held(window, Command.YawLeft) ? 1.0 : 0.0) - (Controls.Held(window, Command.YawRight) ? 1.0 : 0.0));
 
         // Translation RCS : flèches (x droite, y nez, z haut).
         v.Translate = new DVec3(
-            (Held(window, Glfw.Constants.GLFW_KEY_RIGHT) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_LEFT) ? 1.0 : 0.0),
-            (Held(window, Glfw.Constants.GLFW_KEY_UP) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_DOWN) ? 1.0 : 0.0),
-            (Held(window, Glfw.Constants.GLFW_KEY_PAGE_UP) ? 1.0 : 0.0) - (Held(window, Glfw.Constants.GLFW_KEY_PAGE_DOWN) ? 1.0 : 0.0));
+            (Controls.Held(window, Command.TranslateRight) ? 1.0 : 0.0) - (Controls.Held(window, Command.TranslateLeft) ? 1.0 : 0.0),
+            (Controls.Held(window, Command.TranslateForward) ? 1.0 : 0.0) - (Controls.Held(window, Command.TranslateBack) ? 1.0 : 0.0),
+            (Controls.Held(window, Command.TranslateUp) ? 1.0 : 0.0) - (Controls.Held(window, Command.TranslateDown) ? 1.0 : 0.0));
 
         // Poussée : Maj/Ctrl progressif, Z pleine, X coupée.
-        if (Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT))
+        if (Controls.Held(window, Command.ThrottleUp))
             v.Throttle = Math.Min(1.0, v.Throttle + dt * 0.7);
-        if (Held(window, Glfw.Constants.GLFW_KEY_LEFT_CONTROL))
+        if (Controls.Held(window, Command.ThrottleDown))
             v.Throttle = Math.Max(0.0, v.Throttle - dt * 0.7);
 
-        if (Edge(window, Glfw.Constants.GLFW_KEY_Z))
+        if (Controls.Edge(window, Command.ThrottleFull))
             v.Throttle = 1.0;
-        if (Edge(window, Glfw.Constants.GLFW_KEY_X))
+        if (Controls.Edge(window, Command.ThrottleCut))
             v.Throttle = 0.0;
 
-        if (Edge(window, Glfw.Constants.GLFW_KEY_SPACE))
+        if (Controls.Edge(window, Command.Stage))
             game.Stage();
 
         // Tab / Maj+Tab : vaisseau suivant / précédent.
@@ -570,54 +582,54 @@ public static class Program
             game.SwitchVessel(Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) ? -1 : 1);
 
         // H : sortie extravéhiculaire, ou retour à bord pour un astronaute.
-        if (Edge(window, Glfw.Constants.GLFW_KEY_H) && !(game.IsEva ? game.Board() : game.StartEva()))
+        if (Controls.Edge(window, Command.Eva) && !(game.IsEva ? game.Board() : game.StartEva()))
             game.Log(game.IsEva ? "Aucun vaisseau habité à portée" : "Personne à bord pour sortir");
 
         // J : déploie le LRV replié d'un LM posé.
-        if (game.CanDeployRover && Edge(window, Glfw.Constants.GLFW_KEY_J))
+        if (game.CanDeployRover && Controls.Edge(window, Command.Rover))
             game.DeployRover();
 
         // Astronaute au sol : P plante un drapeau, K prélève un échantillon.
-        if (game.IsEva && Edge(window, Glfw.Constants.GLFW_KEY_P) && !game.PlantFlag())
+        if (game.IsEva && Controls.Edge(window, Command.Flag) && !game.PlantFlag())
             game.Log("Il faut être posé au sol pour planter un drapeau");
-        if (game.IsEva && Edge(window, Glfw.Constants.GLFW_KEY_K))
+        if (game.IsEva && Controls.Edge(window, Command.Sample))
             game.CollectSample();
 
         // Train (G), freins maintenus (F), roues motrices aux flèches quand le RCS est coupé.
-        if (Edge(window, Glfw.Constants.GLFW_KEY_G))
+        if (Controls.Edge(window, Command.Gear))
             v.GearDown = !v.GearDown;
         // Freins : B ou F maintenus ; Alt+B serre ou desserre le frein de parc.
         if (Held(window, Glfw.Constants.GLFW_KEY_LEFT_ALT) && Edge(window, Glfw.Constants.GLFW_KEY_B))
             _parkingBrake = !_parkingBrake;
         v.Brakes = _parkingBrake || (!Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) && Held(window, Glfw.Constants.GLFW_KEY_B))
-                   || Held(window, Glfw.Constants.GLFW_KEY_F);
+                   || Controls.Held(window, Command.Brakes);
         v.DriveInput = v.RcsOn ? 0.0 : v.Translate.Y;
-        if (Edge(window, Glfw.Constants.GLFW_KEY_T))
+        if (Controls.Edge(window, Command.Sas))
             v.ToggleSas();
-        if (Edge(window, Glfw.Constants.GLFW_KEY_R))
+        if (Controls.Edge(window, Command.Rcs))
             v.RcsOn = !v.RcsOn;
-        if (Edge(window, Glfw.Constants.GLFW_KEY_C))
+        if (Controls.Edge(window, Command.Cockpit))
             flightCamera.ToggleCockpit();
-        if (Edge(window, Glfw.Constants.GLFW_KEY_V))
+        if (Controls.Edge(window, Command.CameraReset))
             flightCamera.Reset();
 
         // Modes SAS : 1 stabilité, 2 prograde, 3 rétrograde, 4/5 radial, 6/7 normal.
-        if (Edge(window, Glfw.Constants.GLFW_KEY_1)) v.SetSas(SasMode.Stability);
-        if (Edge(window, Glfw.Constants.GLFW_KEY_2)) v.SetSas(SasMode.Prograde);
-        if (Edge(window, Glfw.Constants.GLFW_KEY_3)) v.SetSas(SasMode.Retrograde);
-        if (Edge(window, Glfw.Constants.GLFW_KEY_4)) v.SetSas(SasMode.RadialOut);
-        if (Edge(window, Glfw.Constants.GLFW_KEY_5)) v.SetSas(SasMode.RadialIn);
-        if (Edge(window, Glfw.Constants.GLFW_KEY_6)) v.SetSas(SasMode.NormalPlus);
-        if (Edge(window, Glfw.Constants.GLFW_KEY_7)) v.SetSas(SasMode.NormalMinus);
+        if (Controls.Edge(window, Command.SasStability)) v.SetSas(SasMode.Stability);
+        if (Controls.Edge(window, Command.SasPrograde)) v.SetSas(SasMode.Prograde);
+        if (Controls.Edge(window, Command.SasRetrograde)) v.SetSas(SasMode.Retrograde);
+        if (Controls.Edge(window, Command.SasRadialOut)) v.SetSas(SasMode.RadialOut);
+        if (Controls.Edge(window, Command.SasRadialIn)) v.SetSas(SasMode.RadialIn);
+        if (Controls.Edge(window, Command.SasNormalPlus)) v.SetSas(SasMode.NormalPlus);
+        if (Controls.Edge(window, Command.SasNormalMinus)) v.SetSas(SasMode.NormalMinus);
 
         _ = mapCamera;
     }
 
     private static void HandleWarp(GlfwWindow window, Apoapsis.Game.Game game)
     {
-        if (Edge(window, Glfw.Constants.GLFW_KEY_COMMA))
+        if (Controls.Edge(window, Command.WarpDown))
             game.System.WarpIndex = Math.Max(game.System.WarpIndex - 1, 0);
-        if (Edge(window, Glfw.Constants.GLFW_KEY_PERIOD))
+        if (Controls.Edge(window, Command.WarpUp))
             game.System.WarpIndex = Math.Min(game.System.WarpIndex + 1, SolarSystem.WarpRails.Length - 1);
     }
 

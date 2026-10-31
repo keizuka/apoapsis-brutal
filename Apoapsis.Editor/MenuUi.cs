@@ -17,6 +17,9 @@ public static class MenuUi
     private enum Page { Main, QuickFlight, Options, Multiplayer, Tutorials }
 
     private static Page _page = Page.Main;
+
+    /// <summary>Ouvre la page Options (mise au point : APOAPSIS_VUE=options).</summary>
+    public static void ShowOptions() => _page = Page.Options;
     private static string _craftId = "aurore";
 
     /// <summary>Un vol est en cours (lancé ou chargé) : « Reprendre » est proposé.</summary>
@@ -275,12 +278,31 @@ public static class MenuUi
         if (ImGui.Checkbox("Écrans multifonctions (F2)"u8, ref mfd))
             MfdUi.Open = mfd;
 
+        // Touches : clic sur une touche, puis appui sur la nouvelle (Échap annule).
         ImGui.SetCursorPosX(left);
-        ImGui.TextDisabled("Commandes : W/S tangage, A/D lacet, Q/E roulis,"u8);
+        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "TOUCHES"u8);
         ImGui.SetCursorPosX(left);
-        ImGui.TextDisabled("Maj/Ctrl gaz, Espace étage, T SAS, R RCS, G train,"u8);
+        var height = Math.Max(ImGui.GetIO().DisplaySize.Y - ImGui.GetCursorPosY() - 150f, 140f);
+        if (ImGui.BeginChild("##touches"u8, new float2(420f, height), ImGuiChildFlags.Borders))
+        {
+            foreach (var (command, label) in Controls.All)
+            {
+                ImGui.Text(label);
+                ImGui.SameLine(220f);
+                var text = Controls.Listening == command ? "appuie sur une touche..." : Controls.Name(Controls.KeyOf(command));
+                if (ImGui.Button($"{text}##{command}", new float2(170f, 0f)))
+                    Controls.Listening = command;
+            }
+        }
+        ImGui.EndChild();
         ImGui.SetCursorPosX(left);
-        ImGui.TextDisabled("C cockpit, M carte, , et . accéléré."u8);
+        if (ImGui.Button("Touches par défaut"u8))
+        {
+            Controls.ResetAll();
+            Controls.Save();
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled("Une touche déjà prise échange sa place."u8);
 
         if (Big("Retour"))
             _page = Page.Main;

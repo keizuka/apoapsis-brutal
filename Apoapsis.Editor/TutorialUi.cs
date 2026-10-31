@@ -64,8 +64,9 @@ public static partial class TutorialUi
     }
 
     /// <summary>
-    /// {W}, {.}… → la touche du joueur à cette place (GLFW nomme les touches par leur place
-    /// QWERTY ; le nom affiché suit la disposition du clavier).
+    /// {W}, {.}… → la touche que le joueur a choisie pour la commande qui est par défaut à
+    /// cette place (GLFW nomme les touches par leur place QWERTY ; le nom affiché suit la
+    /// disposition du clavier).
     /// </summary>
     private static string Keys(string text) => KeyPattern().Replace(text, m =>
     {
@@ -76,8 +77,7 @@ public static partial class TutorialUi
             ',' => Glfw.Constants.GLFW_KEY_COMMA,
             _ => Glfw.Constants.GLFW_KEY_A + (char.ToUpperInvariant(c) - 'A'),
         };
-        var name = Glfw.GetKeyName((GlfwKey)key, 0);
-        return string.IsNullOrEmpty(name) ? c.ToString() : name.ToUpperInvariant();
+        return Controls.NameForDefault(key);
     });
 
     [GeneratedRegex(@"\{([A-Za-z.,])\}")]
