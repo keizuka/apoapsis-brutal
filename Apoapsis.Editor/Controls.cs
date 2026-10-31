@@ -76,16 +76,12 @@ public static class Controls
 
     public static int DefaultOf(Command c) => Table.First(t => t.Command == c).Key;
 
-    /// <summary>Fichier des réglages : $XDG_CONFIG_HOME (ou ~/.config)/apoapsis-brutal/touches.json.</summary>
+    /// <summary>Fichier des réglages : <see cref="Apoapsis.Core.DataPaths.UserConfig"/>/apoapsis-brutal/touches.json.</summary>
     public static string Path
     {
         get
         {
-            var xdg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
-            var root = string.IsNullOrWhiteSpace(xdg)
-                ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config")
-                : xdg;
-            return System.IO.Path.Combine(root, "apoapsis-brutal", "touches.json");
+            return System.IO.Path.Combine(Apoapsis.Core.DataPaths.UserConfig, "apoapsis-brutal", "touches.json");
         }
     }
 

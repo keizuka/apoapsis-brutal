@@ -34,4 +34,10 @@
     <Exec Command="chmod +x &quot;$(LanceurFichier)&quot;" />
   </Target>
 
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <!-- Windows : CSPICE et yaAGC croisés par tools/setup_windows.sh (non versionnés). -->
+    <None Include="../native/win-x64/cspice.dll" Link="cspice.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../native/win-x64/cspice.dll')" />
+    <None Include="../native/win-x64/yaagc.dll" Link="yaagc.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../native/win-x64/yaagc.dll')" />
+  </ItemGroup>
+
 </Project>

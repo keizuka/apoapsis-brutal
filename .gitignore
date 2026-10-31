@@ -23,6 +23,7 @@ imgui.ini
 # Natifs et noyaux (tools/setup_spice.sh)
 native/build/
 native/linux-x64/
+native/win-x64/
 data/agc/
 data/spice/
 

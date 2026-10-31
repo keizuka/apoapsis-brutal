@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Fabrique l'archive Linux publiée pour le launcher (voir ~/Projects/launcher).
 #
-#   tools/publier.sh [version] [--complet] [--donnees]
+#   tools/publier.sh [version] [--complet] [--donnees] [--windows]
 #
 # Produit build/apoapsis-brutal-<version>-linux.zip, avec :
 #   apoapsis.x86_64        l'exécutable (runtime .NET inclus, autonome)
 #   shaders/               GLSL compilés au lancement
 #   libcspice.so, libyaagc.so
 #   licences/              licences des composants redistribués
+# --windows : build/apoapsis-brutal-<version>-windows.zip (apoapsis.exe, cspice.dll,
+# yaagc.dll ; natifs croisés par tools/setup_windows.sh), dans build/publish-windows.
 #
 # Les données (≈ 365 Mo compressées : éphémérides, cordes Apollo, relief, textures, modèles 3D)
 # vont dans un paquet à part, build/apoapsis-brutal-donnees-<N>.zip (N = DataPack.Version),
@@ -24,10 +26,12 @@ racine="$(cd "$(dirname "$0")/.." && pwd)"
 version="1.0.0"
 complet=0
 refaire_donnees=0
+windows=0
 for arg in "$@"; do
     case "$arg" in
         --complet) complet=1 ;;
         --donnees) refaire_donnees=1 ;;
+        --windows) windows=1 ;;
         --sans-donnees) ;; # ancien réglage : c'est maintenant le comportement par défaut
         -*) echo "Option inconnue : $arg" >&2; exit 1 ;;
         *) version="$arg" ;;
@@ -37,16 +41,32 @@ done
 export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
 export PATH="$DOTNET_ROOT:$PATH"
 
-sortie="$racine/build/publish"
-archive="$racine/build/apoapsis-brutal-$version-linux.zip"
+if [[ "$windows" == 1 ]]; then
+    rid=win-x64
+    sortie="$racine/build/publish-windows"
+    archive="$racine/build/apoapsis-brutal-$version-windows.zip"
+    for dll in cspice yaagc; do
+        [[ -f "$racine/native/win-x64/$dll.dll" ]] || { echo "native/win-x64/$dll.dll absent : tools/setup_windows.sh" >&2; exit 1; }
+    done
+else
+    rid=linux-x64
+    sortie="$racine/build/publish"
+    archive="$racine/build/apoapsis-brutal-$version-linux.zip"
+fi
 
-echo "→ Publication .NET (linux-x64, autonome)…"
+echo "→ Publication .NET ($rid, autonome)…"
 rm -rf "$sortie" "$archive"
 dotnet publish "$racine/Apoapsis.Editor/Apoapsis.Editor.csproj" \
-    -c Release -r linux-x64 --self-contained true -o "$sortie" -v q
+    -c Release -r "$rid" --self-contained true -o "$sortie" -v q
 
-# L'apphost porte le nom de l'assemblage ; le catalogue attend « apoapsis.x86_64 ».
-mv "$sortie/Apoapsis.Editor" "$sortie/apoapsis.x86_64"
+# L'apphost porte le nom de l'assemblage ; le catalogue attend « apoapsis.x86_64 » (Linux)
+# et « apoapsis.exe » (Windows).
+if [[ "$windows" == 1 ]]; then
+    mv "$sortie/Apoapsis.Editor.exe" "$sortie/apoapsis.exe"
+    rm -f "$sortie"/*.so # copiés par les projets Spice et Agc (natifs Linux)
+else
+    mv "$sortie/Apoapsis.Editor" "$sortie/apoapsis.x86_64"
+fi
 rm -f "$sortie"/*.pdb
 
 # Copie les données du dépôt dans le dossier $1 (qui joue le rôle de data/).
@@ -142,5 +162,5 @@ if [[ "$nouveau_paquet" == 1 ]] && ! gh release view "apoapsis-brutal-donnees-v$
     echo "  gh release create apoapsis-brutal-donnees-v$version_donnees '$paquet' \\"
     echo "      --repo keizuka/launcher --title 'Apoapsis (BRUTAL) : données $version_donnees' --latest=false --notes '…'"
 fi
-echo "  gh release create apoapsis-brutal-v$version '$archive' \\"
+echo "  gh release create apoapsis-brutal-v$version '$archive' [archive -windows.zip] \\"
 echo "      --repo keizuka/launcher --title 'Apoapsis (BRUTAL) $version' --notes '…'"

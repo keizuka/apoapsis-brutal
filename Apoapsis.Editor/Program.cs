@@ -21,6 +21,24 @@ public static class Program
 
     public static void Main(string[] args)
     {
+        // Journal dans un fichier : APOAPSIS_JOURNAL, et toujours sous Windows (pas de console).
+        var journal = Environment.GetEnvironmentVariable("APOAPSIS_JOURNAL") is { Length: > 0 } path ? path
+            : OperatingSystem.IsWindows() ? Path.Combine(Apoapsis.Core.DataPaths.UserData, "apoapsis-brutal", "journal.txt") : null;
+        if (journal is not null)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(journal))!);
+                var writer = new StreamWriter(journal, append: false) { AutoFlush = true };
+                Console.SetOut(writer);
+                Console.SetError(writer);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Pas de journal : le jeu tourne quand même.
+            }
+        }
+
         // --serveur [port] [--relais adresse] [--partie fichier] : serveur dédié sans fenêtre.
         if (args is ["--serveur", ..])
         {

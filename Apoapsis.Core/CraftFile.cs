@@ -154,11 +154,7 @@ public sealed class Craft
     {
         get
         {
-            var xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-            var root = string.IsNullOrWhiteSpace(xdg)
-                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share")
-                : xdg;
-            return Path.Combine(root, "apoapsis", "crafts");
+            return Path.Combine(DataPaths.UserData, "apoapsis", "crafts");
         }
     }
 

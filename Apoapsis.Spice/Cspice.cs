@@ -176,10 +176,10 @@ public static unsafe class Cspice
         lock (Gate)
         {
             var v = stackalloc double[16];
-            long n;
+            int n;
             Native.bodvrd_c(body, item, 16, &n, v);
             Check();
-            return new ReadOnlySpan<double>(v, (int)n).ToArray();
+            return new ReadOnlySpan<double>(v, n).ToArray();
         }
     }
 

@@ -10,7 +10,7 @@ public static class DataPaths
 {
     /// <summary>
     /// Paquet de données partagé : $APOAPSIS_DONNEES, sinon
-    /// $XDG_DATA_HOME/apoapsis-brutal/data (~/.local/share/apoapsis-brutal/data).
+    /// <see cref="UserData"/>/apoapsis-brutal/data (~/.local/share/apoapsis-brutal/data).
     /// </summary>
     public static string Shared
     {
@@ -19,11 +19,38 @@ public static class DataPaths
             var env = Environment.GetEnvironmentVariable("APOAPSIS_DONNEES");
             if (!string.IsNullOrWhiteSpace(env))
                 return env;
+            return Path.Combine(UserData, "apoapsis-brutal", "data");
+        }
+    }
+
+    /// <summary>
+    /// Données de l'utilisateur : $XDG_DATA_HOME, sinon ~/.local/share sous Linux,
+    /// %LOCALAPPDATA% sous Windows.
+    /// </summary>
+    public static string UserData
+    {
+        get
+        {
             var xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-            var root = string.IsNullOrWhiteSpace(xdg)
-                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share")
-                : xdg;
-            return Path.Combine(root, "apoapsis-brutal", "data");
+            if (!string.IsNullOrWhiteSpace(xdg))
+                return xdg;
+            return OperatingSystem.IsWindows()
+                ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+        }
+    }
+
+    /// <summary>Réglages de l'utilisateur : $XDG_CONFIG_HOME, sinon ~/.config sous Linux, %APPDATA% sous Windows.</summary>
+    public static string UserConfig
+    {
+        get
+        {
+            var xdg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+            if (!string.IsNullOrWhiteSpace(xdg))
+                return xdg;
+            return OperatingSystem.IsWindows()
+                ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
         }
     }
 
