@@ -37,6 +37,12 @@ public static class FlightUi
         _ => $"{meters / 1e9:0.###} Gm",
     };
 
+    private static string Duration(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(seconds, 0.0));
+        return t.TotalDays >= 1.0 ? $"{(int)t.TotalDays} j {t:hh\\:mm}" : t.TotalHours >= 1.0 ? $"{t:h\\:mm\\:ss}" : $"{t:m\\:ss}";
+    }
+
     public static void Build(Apoapsis.Game.Game game, FlightCamera camera)
     {
         var v = game.Vessel;
@@ -201,6 +207,15 @@ public static class FlightUi
             {
                 var hot = (float)Math.Clamp((v.HottestRatio - 0.5) * 2.0, 0.0, 1.0);
                 ImGui.TextColored(new float4(1f, 1f - 0.6f * hot, 0.3f, 1f), $"Échauffement {v.HottestRatio * 100.0:0} % de la limite");
+            }
+
+            // Impact prévu (roue libre, air et relief compris).
+            if (!v.Landed && !v.Crashed && game.Prediction.Current?.Impact is { } impact)
+            {
+                var dtImpact = impact.Ut - game.System.Ut;
+                ImGui.TextColored(impact.Speed > 12.0 ? new float4(1f, 0.45f, 0.35f, 1f) : new float4(1f, 0.85f, 0.4f, 1f),
+                    $"Impact    {Duration(dtImpact)}   {impact.Speed:0} m/s");
+                ImGui.Text($"          {Math.Abs(impact.Latitude):0.00}°{(impact.Latitude >= 0 ? "N" : "S")} {Math.Abs(impact.Longitude):0.00}°{(impact.Longitude >= 0 ? "E" : "O")}");
             }
 
             if (v.Crashed)

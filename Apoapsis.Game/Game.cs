@@ -478,6 +478,9 @@ public sealed partial class Game
     /// <summary>Tutoriel guidé en cours (menu principal, « Tutoriels »).</summary>
     public Tutorials Tutorial { get; } = new();
 
+    /// <summary>Trajectoire prévue (impact, traversée de l'atmosphère), refaite deux fois par seconde.</summary>
+    public TrajectoryPredictor Prediction { get; } = new();
+
     /// <summary>Rayon du pas de tir aplani sous un départ au sol (m).</summary>
     public const double PadRadius = 45.0;
 
@@ -811,6 +814,7 @@ public sealed partial class Game
         CheckSoi(Vessel);
         foreach (var d in Debris.Concat(Others).Concat(Remote))
             CheckSoi(d);
+        Prediction.Update(Vessel, dt);
     }
 
     private void CheckSoi(Vessel vessel)
@@ -1059,8 +1063,17 @@ public sealed partial class Game
         else
             AddLineLoop(orbitPts, refAbs - camPos, LineVertex.Rgb(50, 230, 90), scene);
 
-        // Nœud de manœuvre : orbite prévue après l'impulsion (cyan) et marque du nœud.
+        // Trajectoire prévue (air, relief) : chemin jaune jusqu'au point d'impact (croix rouge).
         var markSize = (camPos - VesselPosition()).Length() * 0.015;
+        if (Prediction.Current is { } path && path.Body == Vessel.RefBody)
+        {
+            for (var i = 0; i + 1 < path.Points.Length; i++)
+                AddSegment(refAbs + path.Points[i] - camPos, refAbs + path.Points[i + 1] - camPos, LineVertex.Rgb(255, 210, 80), scene);
+            if (path.Impact is { } impact)
+                AddCross(refAbs + impact.Position - camPos, markSize, LineVertex.Rgb(255, 60, 40), scene);
+        }
+
+        // Nœud de manœuvre : orbite prévue après l'impulsion (cyan) et marque du nœud.
         if (Maneuvers.Current is { } node)
         {
             var after = ManeuverPlanner.OrbitAfter(Vessel.OsculatingOrbit, node);
