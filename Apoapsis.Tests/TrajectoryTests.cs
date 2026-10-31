@@ -103,7 +103,9 @@ public class TrajectoryTests(ITestOutputHelper output)
         node.Dv = new DVec3(-60.0, 0.0, 0.0); // rétrograde : périapse dans l'air
         Assert.Null(game.Prediction.Current);
 
-        for (var i = 0; i < 200 && game.NodePrediction.Current is null; i++)
+        // Calcul en tâche de fond : on lui laisse le temps même quand toute la suite tourne en parallèle.
+        var watch = global::System.Diagnostics.Stopwatch.StartNew();
+        while (game.NodePrediction.Current is null && watch.Elapsed.TotalSeconds < 15.0)
         {
             game.Update(1.0 / 50.0);
             global::System.Threading.Thread.Sleep(5);

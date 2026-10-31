@@ -57,6 +57,8 @@ public sealed class TrajectoryPredictor
         Measure(vessel);
         if (_pending is { IsCompleted: true } done)
         {
+            if (done.Exception is { } failure)
+                Console.WriteLine($"[apoapsis] prévision de trajectoire impossible : {failure.GetBaseException()}");
             Current = done.IsCompletedSuccessfully ? done.Result : null;
             _pending = null;
         }
@@ -69,8 +71,8 @@ public sealed class TrajectoryPredictor
             Current = null;
             return;
         }
-        var job = Snapshot(vessel, start);
-        _pending = Task.Run(job);
+        // Fil dédié : le pool partagé peut être pris (maillage du terrain) et retarder la prévision.
+        _pending = Task.Factory.StartNew(Snapshot(vessel, start), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     /// <summary>Oublie la prévision (plus de nœud, par exemple).</summary>
