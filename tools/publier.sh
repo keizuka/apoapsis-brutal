@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Fabrique l'archive Linux publiée pour le launcher (voir ~/Projects/launcher).
 #
-#   tools/publier.sh [version] [--complet] [--donnees] [--windows]
+#   tools/publier.sh [version] [--complet] [--donnees] [--windows] [--sans-verif]
+#
+# Avant de publier : les tests (dotnet test) et la vérification visuelle
+# (tools/verif_captures.sh) doivent passer. Une vue qui a changé exprès se valide avec
+# tools/verif_captures.sh --reference ; --sans-verif saute ces contrôles.
 #
 # Produit build/apoapsis-brutal-<version>-linux.zip, avec :
 #   apoapsis.x86_64        l'exécutable (runtime .NET inclus, autonome)
@@ -27,11 +31,13 @@ version="1.0.0"
 complet=0
 refaire_donnees=0
 windows=0
+verifier=1
 for arg in "$@"; do
     case "$arg" in
         --complet) complet=1 ;;
         --donnees) refaire_donnees=1 ;;
         --windows) windows=1 ;;
+        --sans-verif) verifier=0 ;;
         --sans-donnees) ;; # ancien réglage : c'est maintenant le comportement par défaut
         -*) echo "Option inconnue : $arg" >&2; exit 1 ;;
         *) version="$arg" ;;
@@ -40,6 +46,22 @@ done
 
 export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
 export PATH="$DOTNET_ROOT:$PATH"
+
+if [[ "$verifier" == 1 ]]; then
+    echo "→ Tests…"
+    if ! dotnet test "$racine/Apoapsis.Tests" -v q -nologo > "$racine/build/tests.log" 2>&1; then
+        grep -E "Failed |Error Message" -A2 "$racine/build/tests.log" | head -30
+        echo "Tests en échec (build/tests.log) : publication annulée." >&2
+        exit 1
+    fi
+    tail -1 "$racine/build/tests.log"
+    echo "→ Vérification des captures…"
+    if ! "$racine/tools/verif_captures.sh"; then
+        echo "Des vues ont changé : regarder build/captures/, puis tools/verif_captures.sh --reference" >&2
+        echo "si c'est voulu (ou --sans-verif). Publication annulée." >&2
+        exit 1
+    fi
+fi
 
 if [[ "$windows" == 1 ]]; then
     rid=win-x64

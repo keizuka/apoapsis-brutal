@@ -24,9 +24,18 @@ echo "→ Compilation…"
 dotnet build "$racine/apoapsis.sln" -v q -nologo > "$dossier/build.log" 2>&1 || { tail -20 "$dossier/build.log"; exit 1; }
 jeu="$racine/Apoapsis.Editor/bin/Debug/net10.0/Apoapsis.Editor"
 
+# Dossiers utilisateur vides : réglages de touches et sauvegardes par défaut, d'une machine à l'autre.
+vide="$dossier/vide"
+rm -rf "$vide" && mkdir -p "$vide/config" "$vide/donnees"
+isole="XDG_CONFIG_HOME=$vide/config XDG_DATA_HOME=$vide/donnees"
+
 # nom|délai (s)|variables
 vues=(
-    "menu|6|APOAPSIS_VUE=menu"
+    "menu|6|APOAPSIS_VUE=menu $isole"
+    "options|6|APOAPSIS_VUE=options $isole"
+    "sauvegardes|6|APOAPSIS_VUE=sauvegardes $isole"
+    "transfert|8|APOAPSIS_VUE=carte APOAPSIS_TRANSFERT=mars $isole"
+    "impact|10|APOAPSIS_VUE=carte APOAPSIS_DEPART=lune:3000 APOAPSIS_CARTE_DISTANCE=6000 $isole"
     "vab|8|APOAPSIS_VUE=atelier APOAPSIS_CAMERA=70,40,10"
     "vab_gizmo|8|APOAPSIS_VUE=atelier APOAPSIS_CAMERA=70,40,10 APOAPSIS_GIZMO=3"
     "hangar|8|APOAPSIS_VUE=hangar APOAPSIS_CAMERA=40,40,15"

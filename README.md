@@ -87,6 +87,7 @@ tools/setup_spice.sh    # libcspice.so + noyaux NAIF (data/spice)
 tools/setup_agc.sh      # libyaagc.so + Luminary099/Comanche055 (data/agc)
 tools/setup_terrain.sh  # liens vers le relief du projet Godot (data/<corps>)
 tools/setup_textures.sh # textures d'albédo des corps (data/<corps>/albedo.jpg)
+tools/setup_windows.sh  # Windows : cspice.dll + yaagc.dll croisés avec zig (native/win-x64)
 
 dotnet build apoapsis.sln
 dotnet test Apoapsis.Tests
@@ -119,10 +120,18 @@ domaine public ; Mars et les autres corps viennent de Solar System Scope
 
 ## Publication
 
-`tools/publier.sh [version] [--complet] [--donnees]` fabrique l'archive du launcher
-(`build/apoapsis-brutal-<version>-linux.zip`, ≈ 52 Mo) : publication .NET autonome
-linux-x64, exécutable renommé `apoapsis.x86_64`, shaders, `libcspice.so`,
-`libyaagc.so` et `licences/`.
+`tools/publier.sh [version] [--complet] [--donnees] [--windows] [--sans-verif]` fabrique
+l'archive du launcher (`build/apoapsis-brutal-<version>-linux.zip`, ≈ 52 Mo) :
+publication .NET autonome linux-x64, exécutable renommé `apoapsis.x86_64`, shaders,
+`libcspice.so`, `libyaagc.so` et `licences/`. Avec `--windows` :
+`build/apoapsis-brutal-<version>-windows.zip` (`apoapsis.exe`, `cspice.dll`,
+`yaagc.dll`, après `tools/setup_windows.sh`), essayé sous Wine ; sous Windows, le
+journal va dans `%LOCALAPPDATA%\apoapsis-brutal\journal.txt` et les données
+partagées dans `%LOCALAPPDATA%\apoapsis-brutal\data`.
+
+Avant de publier, le script lance les tests et `tools/verif_captures.sh` : il
+s'arrête si l'un échoue. Une vue qui a changé exprès se valide avec
+`tools/verif_captures.sh --reference` ; `--sans-verif` saute ces contrôles.
 
 Les données (éphémérides, cordes, relief, textures, modèles 3D) forment un paquet
 à part, `build/apoapsis-brutal-donnees-<N>.zip` (≈ 365 Mo, N = `DataPack.Version`),
@@ -135,7 +144,7 @@ mise à jour. Un dossier `data/` à côté de l'exécutable ou au-dessus (dépô
 
 Le launcher (`~/Projects/launcher`) lit `catalogue.json` depuis GitHub et
 télécharge la dernière release dont le tag commence par `apoapsis-brutal-v`
-avec un fichier `*-linux.zip`. Après le build :
+avec un fichier `*-linux.zip` (`*-windows.zip` sous Windows). Après le build :
 
 ```sh
 gh release create apoapsis-brutal-donnees-v1 build/apoapsis-brutal-donnees-1.zip \
@@ -144,8 +153,8 @@ gh release create apoapsis-brutal-v0.4.0 build/apoapsis-brutal-0.4.0-linux.zip \
     --repo keizuka/launcher --title "Apoapsis (BRUTAL) 0.4.0" --notes "…"
 ```
 
-`tools/verif_captures.sh` lance le jeu sur quelques vues fixes (menu, VAB, gizmo,
-hangar, carte, tutoriel) et compare chaque capture à sa référence locale
+`tools/verif_captures.sh` lance le jeu sur quelques vues fixes (menu, options,
+sauvegardes, fenêtres de tir, impact, VAB, gizmo, hangar, carte, tutoriel) et compare chaque capture à sa référence locale
 (`--reference` pour les enregistrer) : il signale un plantage, une image vide ou
 un écart de plus de 1 % (`SEUIL=…`).
 
@@ -724,7 +733,7 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_STATION=150` | station Héliade à 150 m devant, ciblée (rendez-vous) |
 | `APOAPSIS_SON=0` | coupe le son |
 | `APOAPSIS_COCKPIT=1` | démarre en vue intérieure (cockpit IVA) |
-| `APOAPSIS_VUE=carte` | démarre sur la carte (`menu` : force le menu ; `atelier` / `hangar` : l'éditeur) |
+| `APOAPSIS_VUE=carte` | démarre sur la carte (`menu` : force le menu ; `options` / `sauvegardes` : ces pages ; `atelier` / `hangar` : l'éditeur) |
 | `APOAPSIS_CAMERA=60,40,-10` | caméra poursuite au départ : distance (m), lacet et tangage (degrés) |
 | `APOAPSIS_HEBERGER=1` / `APOAPSIS_REJOINDRE=ip[:port]` | session multijoueur dès le lancement (`APOAPSIS_JOUEUR=nom`) |
 | `APOAPSIS_COLONIE=1` | ouvre la fenêtre Colonie au lancement |
@@ -732,6 +741,9 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |
 | `APOAPSIS_DONNEES=dossier` / `APOAPSIS_DONNEES_URL=url` | autre dossier pour le paquet de données partagé / autre adresse pour le télécharger |
-| `APOAPSIS_TUTORIEL=orbite` | démarre un tutoriel (`orbite`, `amarrage`, `alunissage`) |
+| `APOAPSIS_TUTORIEL=orbite` | démarre un tutoriel (`orbite`, `amarrage`, `lune`, `alunissage`, `rover`, `rentree`) |
+| `APOAPSIS_TRANSFERT=mars` | carte : ouvre les fenêtres de tir vers ce corps, diagramme calculé |
+| `APOAPSIS_VOL=fichier.json` | rejoue un vol enregistré (à mi-parcours, en pause) |
+| `APOAPSIS_JOURNAL=fichier` | écrit le journal dans ce fichier (toujours le cas sous Windows) |
 | `APOAPSIS_GIZMO=2` | VAB : outil déplacer (2) ou tourner (3) sur la dernière pièce |
 | `APOAPSIS_CARTE_DISTANCE=150000` | recul de la caméra de la carte (km) au départ |
