@@ -183,7 +183,9 @@ public static class EditorUi
             {
                 ImGui.Separator();
                 ImGui.TextColored(new float4(0.3f, 0.8f, 1f, 1f), $"Noeud dans {Duration(node.Ut - ut)} : {node.Total:0.0} m/s (MFD MAN pour régler)");
+                PredictionLines(game, game.NodePrediction.Current, "Après le noeud");
             }
+            PredictionLines(game, game.Prediction.Current, "Trajectoire");
 
             ImGui.Separator();
             ImGui.Checkbox("Réseau (N) : portées, orbite rouge sans liaison"u8, ref game.ShowCommNet);
@@ -256,6 +258,27 @@ public static class EditorUi
             var at = (label.Kind == Apoapsis.Game.MapLabelKind.Body ? p + new float2(8f, 6f) : p + new float2(14f, -22f)) + new float2(0f, shift);
             dl.AddText(font, size, at + new float2(1f, 1f), new ImColor8(0, 0, 0, 200), label.Name);
             dl.AddText(font, size, at, color, label.Name);
+        }
+    }
+
+    /// <summary>Résumé d'une trajectoire prévue : impact, ou orbite après la traversée de l'atmosphère.</summary>
+    private static void PredictionLines(Apoapsis.Game.Game game, Apoapsis.Game.Trajectory? path, string title)
+    {
+        if (path is null || (path.Impact is null && path.Exit is null))
+            return;
+        ImGui.Separator();
+        var radius = path.Body.Radius;
+        if (path.Impact is { } impact)
+        {
+            ImGui.TextColored(new float4(1f, 0.4f, 0.3f, 1f), $"{title} : impact dans {Duration(impact.Ut - game.System.Ut)}");
+            ImGui.Text($"  {impact.Speed:0} m/s, {Math.Abs(impact.Latitude):0.00}°{(impact.Latitude >= 0 ? "N" : "S")} {Math.Abs(impact.Longitude):0.00}°{(impact.Longitude >= 0 ? "E" : "O")}");
+        }
+        else if (path.Exit is { } exit)
+        {
+            ImGui.TextColored(new float4(0.65f, 1f, 0.65f, 1f), $"{title} : aérofreinage");
+            ImGui.Text(exit.E < 1.0
+                ? $"  ensuite Apo {Dist(exit.Apoapsis() - radius)}, Péri {Dist(exit.Periapsis() - radius)}"
+                : $"  ensuite trajectoire d'évasion, Péri {Dist(exit.Periapsis() - radius)}");
         }
     }
 

@@ -481,6 +481,9 @@ public sealed partial class Game
     /// <summary>Trajectoire prévue (impact, traversée de l'atmosphère), refaite deux fois par seconde.</summary>
     public TrajectoryPredictor Prediction { get; } = new();
 
+    /// <summary>Trajectoire prévue après le nœud de manœuvre (aérofreinage, impact) ; vide sans nœud.</summary>
+    public TrajectoryPredictor NodePrediction { get; } = new();
+
     /// <summary>Rayon du pas de tir aplani sous un départ au sol (m).</summary>
     public const double PadRadius = 45.0;
 
@@ -815,6 +818,13 @@ public sealed partial class Game
         foreach (var d in Debris.Concat(Others).Concat(Remote))
             CheckSoi(d);
         Prediction.Update(Vessel, dt);
+        if (Maneuvers.Current is { } node && node.Ut > System.Ut)
+        {
+            var after = ManeuverPlanner.OrbitAfter(Vessel.OsculatingOrbit, node);
+            NodePrediction.Update(Vessel, dt, (after.PositionAt(node.Ut), after.VelocityAt(node.Ut), node.Ut));
+        }
+        else
+            NodePrediction.Clear();
     }
 
     private void CheckSoi(Vessel vessel)
@@ -1071,6 +1081,9 @@ public sealed partial class Game
                 AddSegment(refAbs + path.Points[i] - camPos, refAbs + path.Points[i + 1] - camPos, LineVertex.Rgb(255, 210, 80), scene);
             if (path.Impact is { } impact)
                 AddCross(refAbs + impact.Position - camPos, markSize, LineVertex.Rgb(255, 60, 40), scene);
+            // Aérofreinage : orbite au sortir de l'atmosphère (vert pâle).
+            if (path.Exit is { } exit)
+                AddLineLoop(exit.SamplePoints(256, Vessel.RefBody.Soi), refAbs - camPos, LineVertex.Rgb(170, 255, 170), scene);
         }
 
         // Nœud de manœuvre : orbite prévue après l'impulsion (cyan) et marque du nœud.
@@ -1079,6 +1092,16 @@ public sealed partial class Game
             var after = ManeuverPlanner.OrbitAfter(Vessel.OsculatingOrbit, node);
             AddLineLoop(after.SamplePoints(256, Vessel.RefBody.Soi), refAbs - camPos, LineVertex.Rgb(70, 200, 255), scene);
             AddCross(refAbs + Vessel.OsculatingOrbit.PositionAt(node.Ut) - camPos, markSize, LineVertex.Rgb(70, 200, 255), scene);
+            // Après le nœud, si l'on passe dans l'air ou touche le sol : chemin prévu, impact, orbite de sortie.
+            if (NodePrediction.Current is { } nodePath && nodePath.Body == Vessel.RefBody)
+            {
+                for (var i = 0; i + 1 < nodePath.Points.Length; i++)
+                    AddSegment(refAbs + nodePath.Points[i] - camPos, refAbs + nodePath.Points[i + 1] - camPos, LineVertex.Rgb(150, 230, 255), scene);
+                if (nodePath.Impact is { } nodeImpact)
+                    AddCross(refAbs + nodeImpact.Position - camPos, markSize, LineVertex.Rgb(255, 60, 40), scene);
+                if (nodePath.Exit is { } nodeExit)
+                    AddLineLoop(nodeExit.SamplePoints(256, Vessel.RefBody.Soi), refAbs - camPos, LineVertex.Rgb(170, 255, 170), scene);
+            }
         }
 
         // Cible : son orbite (orange) et la plus proche approche (magenta, sur les deux trajectoires).

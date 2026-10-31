@@ -94,4 +94,28 @@ public class TrajectoryTests(ITestOutputHelper output)
         Assert.NotNull(path);
         Assert.True(watch.Elapsed.TotalMilliseconds < 400.0);
     }
+
+    [Fact]
+    public void Node_Lowering_Periapsis_Predicts_Reentry_In_Background()
+    {
+        var game = new Apoapsis.Game.Game(); // orbite basse de 200 km
+        var node = game.Maneuvers.AddAt(game.System.Ut + 600.0);
+        node.Dv = new DVec3(-60.0, 0.0, 0.0); // rétrograde : périapse dans l'air
+        Assert.Null(game.Prediction.Current);
+
+        for (var i = 0; i < 200 && game.NodePrediction.Current is null; i++)
+        {
+            game.Update(1.0 / 50.0);
+            global::System.Threading.Thread.Sleep(5);
+        }
+        var path = game.NodePrediction.Current;
+        Assert.NotNull(path);
+        Assert.True(path!.Atmospheric);
+        Assert.True(path.Impact is not null || path.Exit is not null);
+        Assert.True(path.Points[0].Length() > game.Vessel.RefBody.Radius + 150e3, "le chemin doit partir du noeud, en orbite");
+
+        game.Maneuvers.Remove();
+        game.Update(1.0 / 50.0);
+        Assert.Null(game.NodePrediction.Current);
+    }
 }

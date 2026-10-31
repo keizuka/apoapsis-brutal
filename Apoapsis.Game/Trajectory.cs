@@ -51,7 +51,8 @@ public sealed class TrajectoryPredictor
     /// Refait la prévision deux fois par seconde (temps réel), en tâche de fond : le
     /// calcul (quelques dizaines de ms près du relief) ne doit pas faire hoqueter l'image.
     /// </summary>
-    public void Update(Vessel vessel, double dt)
+    /// <param name="start">Départ ailleurs que l'état actuel (après un nœud de manœuvre) : position, vitesse, heure.</param>
+    public void Update(Vessel vessel, double dt, (DVec3 R, DVec3 V, double Ut)? start = null)
     {
         Measure(vessel);
         if (_pending is { IsCompleted: true } done)
@@ -68,9 +69,12 @@ public sealed class TrajectoryPredictor
             Current = null;
             return;
         }
-        var job = Snapshot(vessel);
+        var job = Snapshot(vessel, start);
         _pending = Task.Run(job);
     }
+
+    /// <summary>Oublie la prévision (plus de nœud, par exemple).</summary>
+    public void Clear() => (Current, _clock) = (null, double.PositiveInfinity);
 
     /// <summary>Calcul immédiat (tests, outils).</summary>
     public Trajectory? Predict(Vessel vessel)
@@ -80,9 +84,10 @@ public sealed class TrajectoryPredictor
     }
 
     /// <summary>Copie de l'état du vaisseau, utilisable hors du fil principal.</summary>
-    private Func<Trajectory?> Snapshot(Vessel vessel)
+    private Func<Trajectory?> Snapshot(Vessel vessel, (DVec3 R, DVec3 V, double Ut)? start = null)
     {
-        var (body, ground, r, v, ut, mass) = (vessel.RefBody, vessel.Ground, vessel.Position, vessel.Velocity, vessel.Ut, Math.Max(vessel.Mass, 1.0));
+        var (body, ground, mass) = (vessel.RefBody, vessel.Ground, Math.Max(vessel.Mass, 1.0));
+        var (r, v, ut) = start ?? (vessel.Position, vessel.Velocity, vessel.Ut);
         var dragArea = vessel.Id == _vesselId && _dragArea > 0.0 ? _dragArea : EstimatedDragArea(vessel);
         var chuteArea = ChuteArea(vessel, open: false);
         var chute = vessel.Parts.Select(p => p.Module<ParachuteModule>()).OfType<ParachuteModule>().FirstOrDefault()?.Clone() as ParachuteModule;
