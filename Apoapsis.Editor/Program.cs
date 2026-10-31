@@ -515,6 +515,18 @@ public static class Program
             HandleWarp(window, game);
         }
 
+        // Manette : carte (Back) et accéléré (croix haut / bas), hors saisie de texte.
+        var pad = Gamepad.Read();
+        if (pad is { } p && !io.WantCaptureKeyboard)
+        {
+            if (p.Map && game.View is ViewMode.Flight or ViewMode.Map)
+                game.View = game.View == ViewMode.Map ? ViewMode.Flight : ViewMode.Map;
+            if (p.WarpDown)
+                game.System.WarpIndex = Math.Max(game.System.WarpIndex - 1, 0);
+            if (p.WarpUp)
+                game.System.WarpIndex = Math.Min(game.System.WarpIndex + 1, SolarSystem.WarpRails.Length - 1);
+        }
+
         if (game.View == ViewMode.Vab)
         {
             game.Vessel.UserControl = DVec3.Zero;
@@ -612,6 +624,34 @@ public static class Program
             flightCamera.ToggleCockpit();
         if (Controls.Edge(window, Command.CameraReset))
             flightCamera.Reset();
+
+        // Manette ou joystick : ajoutés au clavier.
+        if (pad is { } g)
+        {
+            var r = g.Rotation;
+            v.UserControl = new DVec3(
+                Math.Clamp(v.UserControl.X + plane * r.X, -1.0, 1.0),
+                Math.Clamp(v.UserControl.Y + r.Y, -1.0, 1.0),
+                Math.Clamp(v.UserControl.Z + r.Z, -1.0, 1.0));
+            v.Translate = new DVec3(
+                Math.Clamp(v.Translate.X + g.Translation.X, -1.0, 1.0),
+                Math.Clamp(v.Translate.Y + g.Translation.Y, -1.0, 1.0),
+                v.Translate.Z);
+            v.DriveInput = v.RcsOn ? 0.0 : v.Translate.Y;
+            v.Throttle = Math.Clamp(g.Throttle ?? v.Throttle + g.ThrottleRate * dt * 0.7, 0.0, 1.0);
+            if (g.Stage)
+                game.Stage();
+            if (g.Sas)
+                v.ToggleSas();
+            if (g.Rcs)
+                v.RcsOn = !v.RcsOn;
+            if (g.Gear)
+                v.GearDown = !v.GearDown;
+            if (g.Prograde)
+                v.SetSas(SasMode.Prograde);
+            if (g.Retrograde)
+                v.SetSas(SasMode.Retrograde);
+        }
 
         // Modes SAS : 1 stabilité, 2 prograde, 3 rétrograde, 4/5 radial, 6/7 normal.
         if (Controls.Edge(window, Command.SasStability)) v.SetSas(SasMode.Stability);

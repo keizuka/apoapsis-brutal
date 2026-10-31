@@ -98,6 +98,7 @@ public static class Controls
             foreach (var (name, value) in json)
                 if (Enum.TryParse<Command>(name, out var c) && value?.GetValueKind() == JsonValueKind.Number)
                     Keys[c] = (int)value;
+            Gamepad.InvertPitch = json["manette.inverser"]?.GetValueKind() == JsonValueKind.True;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -112,6 +113,8 @@ public static class Controls
         foreach (var (c, _, key) in Table)
             if (Keys[c] != key)
                 json[c.ToString()] = Keys[c];
+        if (Gamepad.InvertPitch)
+            json["manette.inverser"] = true;
         try
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);

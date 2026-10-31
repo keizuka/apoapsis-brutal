@@ -282,7 +282,7 @@ public static class MenuUi
         ImGui.SetCursorPosX(left);
         ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "TOUCHES"u8);
         ImGui.SetCursorPosX(left);
-        var height = Math.Max(ImGui.GetIO().DisplaySize.Y - ImGui.GetCursorPosY() - 150f, 140f);
+        var height = Math.Max(ImGui.GetIO().DisplaySize.Y - ImGui.GetCursorPosY() - 290f, 140f);
         if (ImGui.BeginChild("##touches"u8, new float2(420f, height), ImGuiChildFlags.Borders))
         {
             foreach (var (command, label) in Controls.All)
@@ -303,6 +303,21 @@ public static class MenuUi
         }
         ImGui.SameLine();
         ImGui.TextDisabled("Une touche déjà prise échange sa place."u8);
+
+        // Manette : appareil détecté, tangage inversé.
+        Gamepad.Read();
+        ImGui.SetCursorPosX(left);
+        if (Gamepad.Name is { } pad)
+            ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"Manette : {pad}{(Gamepad.IsGamepad ? "" : " (joystick)")}");
+        else
+            ImGui.TextDisabled("Manette : aucune (branche-la, elle est prise en compte tout de suite)"u8);
+        ImGui.SetCursorPosX(left);
+        if (ImGui.Checkbox("Tangage inversé (stick vers soi = piquer)"u8, ref Gamepad.InvertPitch))
+            Controls.Save();
+        ImGui.SetCursorPosX(left);
+        ImGui.TextDisabled("Stick G tangage/lacet, LB/RB roulis, RT/LT gaz, stick D RCS,"u8);
+        ImGui.SetCursorPosX(left);
+        ImGui.TextDisabled("A étage, B SAS, X RCS, Y train, croix accéléré / pro / rétro."u8);
 
         if (Big("Retour"))
             _page = Page.Main;
