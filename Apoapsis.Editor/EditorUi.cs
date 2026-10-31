@@ -17,6 +17,16 @@ public static class EditorUi
 
     public static VabEditor Vab(Apoapsis.Game.Game game) => _vab ??= new VabEditor(game);
 
+    /// <summary>Après un retour à l'atelier : le plan lancé revient dans l'éditeur.</summary>
+    public static void ReloadVab(Apoapsis.Game.Game game)
+    {
+        if (game.Craft is not { } craft)
+            return;
+        var vab = Vab(game);
+        vab.Craft.Load(craft);
+        vab.Frame();
+    }
+
     public static void ToggleDebug() => _showDebug = !_showDebug;
 
     public static void ToggleDsky() => DskyUi.Open = !DskyUi.Open;

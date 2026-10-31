@@ -43,11 +43,41 @@ public static class FlightUi
         return t.TotalDays >= 1.0 ? $"{(int)t.TotalDays} j {t:hh\\:mm}" : t.TotalHours >= 1.0 ? $"{t:h\\:mm\\:ss}" : $"{t:m\\:ss}";
     }
 
+    /// <summary>Après un crash : revenir au lancement, à l'atelier, ou à la sauvegarde rapide.</summary>
+    private static void CrashPanel(Apoapsis.Game.Game game)
+    {
+        if (!game.Vessel.Crashed || game.Session is not null || game.IsEva)
+            return;
+        var display = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowPos(new float2(display.X * 0.5f, display.Y * 0.32f), ImGuiCond.Always, new float2(0.5f, 0.5f));
+        if (ImGui.Begin("##crash"u8, ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            ImGui.TextColored(new float4(1f, 0.4f, 0.3f, 1f), $"{game.Vessel.Name} s'est écrasé ({game.Vessel.ImpactSpeed:0} m/s)");
+            if (game.LaunchState is not null)
+            {
+                if (ImGui.Button("Revenir au lancement"u8))
+                    game.RevertToLaunch();
+                ImGui.SameLine();
+                if (ImGui.Button("Revenir à l'atelier"u8) && game.RevertToEditor())
+                    EditorUi.ReloadVab(game);
+            }
+            if (File.Exists(Apoapsis.Game.Game.QuickSavePath))
+            {
+                if (game.LaunchState is not null)
+                    ImGui.SameLine();
+                if (ImGui.Button("Sauvegarde rapide (F9)"u8))
+                    game.Load(Apoapsis.Game.Game.QuickSavePath);
+            }
+        }
+        ImGui.End();
+    }
+
     public static void Build(Apoapsis.Game.Game game, FlightCamera camera)
     {
         var v = game.Vessel;
         var display = ImGui.GetIO().DisplaySize;
         DrawHeatGauges();
+        CrashPanel(game);
 
         // En cockpit, la planche montre tout : un bandeau compact suffit (comme le jeu Godot).
         if (camera.Cockpit && game.Cockpit is not null)

@@ -83,4 +83,59 @@ public class SaveTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void Quick_Saves_Keep_The_Previous_Ones()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"apoapsis-rapide-{Guid.NewGuid():N}");
+        try
+        {
+            var game = new Apoapsis.Game.Game();
+            var times = new List<double>();
+            for (var k = 0; k < 4; k++)
+            {
+                game.System.Ut += 100.0;
+                times.Add(game.System.Ut);
+                game.QuickSave(dir);
+            }
+            // Les trois plus récentes : rapide (4e), rapide-1 (3e), rapide-2 (2e).
+            Assert.Equal(3, Directory.GetFiles(dir, "rapide*.json").Length);
+            foreach (var (file, ut) in new[] { ("rapide.json", times[3]), ("rapide-1.json", times[2]), ("rapide-2.json", times[1]) })
+            {
+                var loaded = new Apoapsis.Game.Game();
+                Assert.True(loaded.Load(Path.Combine(dir, file)));
+                Assert.Equal(ut, loaded.System.Ut, 6);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Revert_Returns_To_The_Launch_Moment()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+        Assert.True(game.Launch("aurore"));
+        var ut = game.System.Ut;
+        var start = game.Vessel.Position;
+        var parts = game.Vessel.Parts.Count;
+
+        // Décollage puis écrasement simulé : on remet l'état du lancement.
+        game.Vessel.Throttle = 1.0;
+        for (var t = 0.0; t < 5.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.True(game.RevertToLaunch());
+        Assert.Equal(ut, game.System.Ut, 6);
+        Assert.Equal(parts, game.Vessel.Parts.Count);
+        Assert.True((game.Vessel.Position - start).Length() < 1e-3);
+        Assert.Equal(0.0, game.Vessel.Throttle);
+
+        // Atelier : même état, vue atelier, plan gardé.
+        Assert.True(game.RevertToEditor());
+        Assert.Equal(ViewMode.Vab, game.View);
+        Assert.NotNull(game.Craft);
+    }
 }

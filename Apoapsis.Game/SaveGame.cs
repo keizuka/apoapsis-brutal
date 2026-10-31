@@ -26,6 +26,74 @@ public sealed partial class Game
 
     public static string QuickSavePath => Path.Combine(SaveDir, "rapide.json");
 
+    /// <summary>Sauvegardes rapides gardées : rapide.json, puis rapide-1.json, rapide-2.json (les plus anciennes).</summary>
+    public const int QuickSaveDepth = 3;
+
+    /// <summary>Sauvegarde rapide (F5) : les précédentes glissent d'un cran au lieu d'être écrasées.</summary>
+    public void QuickSave() => QuickSave(SaveDir);
+
+    /// <summary>Sauvegarde rapide dans <paramref name="dir"/> (rapide.json, rapide-1.json…).</summary>
+    public void QuickSave(string dir)
+    {
+        try
+        {
+            for (var i = QuickSaveDepth - 1; i >= 1; i--)
+            {
+                var from = Path.Combine(dir, i == 1 ? "rapide.json" : $"rapide-{i - 1}.json");
+                if (File.Exists(from))
+                    File.Move(from, Path.Combine(dir, $"rapide-{i}.json"), overwrite: true);
+            }
+        }
+        catch (IOException ex)
+        {
+            Log($"Rotation des sauvegardes rapides impossible : {ex.Message}");
+        }
+        Save(Path.Combine(dir, "rapide.json"));
+    }
+
+    /// <summary>Emplacement d'une sauvegarde nommée (caractères sûrs seulement).</summary>
+    public static string SlotPath(string name)
+    {
+        var safe = string.Concat(name.Trim().Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or ' ' ? c : '_'));
+        return Path.Combine(SaveDir, (safe.Length == 0 ? "partie" : safe) + ".json");
+    }
+
+    /// <summary>Sauvegardes du joueur (sans celles du multijoueur), les plus récentes d'abord.</summary>
+    public static List<(string Name, string Path, DateTime Written)> Slots()
+    {
+        if (!Directory.Exists(SaveDir))
+            return [];
+        return [.. Directory.GetFiles(SaveDir, "*.json")
+            .Where(f => Path.GetFileName(f) is var n && !n.StartsWith("invite-") && n != "serveur.json")
+            .Select(f => (Path.GetFileNameWithoutExtension(f), f, File.GetLastWriteTime(f)))
+            .OrderByDescending(s => s.Item3)];
+    }
+
+    /// <summary>État gardé juste après le dernier lancement (retour au lancement ou à l'atelier).</summary>
+    public JsonObject? LaunchState { get; private set; }
+
+    /// <summary>Retour au moment du lancement (pas en multijoueur : le monde est partagé).</summary>
+    public bool RevertToLaunch()
+    {
+        if (LaunchState is null || Session is not null || !LoadState((JsonObject)LaunchState.DeepClone()))
+            return false;
+        Log("Retour au lancement");
+        return true;
+    }
+
+    /// <summary>Retour à l'atelier avant le lancement : état du lancement, plan remboursé en carrière.</summary>
+    public bool RevertToEditor()
+    {
+        if (LaunchState is null || Session is not null || Craft is not { } craft || !LoadState((JsonObject)LaunchState.DeepClone()))
+            return false;
+        if (Career)
+            Missions.Funds += CostOf(craft);
+        Craft = craft;
+        View = ViewMode.Vab;
+        Log("Retour à l'atelier");
+        return true;
+    }
+
     public JsonObject SaveState()
     {
         var bodies = new JsonObject();
@@ -82,8 +150,26 @@ public sealed partial class Game
     {
         try
         {
-            if (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject o
-                || o["vessel"] is not JsonObject activeJson
+            if (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject o)
+                return false;
+            if (!LoadState(o))
+                return false;
+            Log($"Partie chargée ({Path.GetFileNameWithoutExtension(path)})");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Log($"Chargement impossible : {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Remet la partie dans un état sauvegardé (fichier, ou état gardé au lancement).</summary>
+    public bool LoadState(JsonObject o)
+    {
+        try
+        {
+            if (o["vessel"] is not JsonObject activeJson
                 || VesselSnapshot.FromJson(activeJson, Catalog, System) is not { } active)
                 return false;
 
@@ -150,10 +236,9 @@ public sealed partial class Game
                 Maneuvers.Nodes.Add(new ManeuverNode { Ut = (double?)n["ut"] ?? 0.0, Dv = VesselSnapshot.ReadVec(n["dv"]) });
             Transfers.Clear();
             View = ViewMode.Flight;
-            Log($"Partie chargée ({Path.GetFileName(path)})");
             return true;
         }
-        catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or FormatException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
             Log($"Chargement impossible : {ex.Message}");
             return false;

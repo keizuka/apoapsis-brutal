@@ -14,12 +14,15 @@ namespace Apoapsis.Editor;
 /// </summary>
 public static class MenuUi
 {
-    private enum Page { Main, QuickFlight, Options, Multiplayer, Tutorials }
+    private enum Page { Main, QuickFlight, Options, Multiplayer, Tutorials, Saves }
 
     private static Page _page = Page.Main;
 
     /// <summary>Ouvre la page Options (mise au point : APOAPSIS_VUE=options).</summary>
     public static void ShowOptions() => _page = Page.Options;
+
+    /// <summary>Ouvre la page Sauvegardes (mise au point : APOAPSIS_VUE=sauvegardes).</summary>
+    public static void ShowSaves() => _page = Page.Saves;
     private static string _craftId = "aurore";
 
     /// <summary>Un vol est en cours (lancé ou chargé) : « Reprendre » est proposé.</summary>
@@ -80,6 +83,9 @@ public static class MenuUi
                 }
                 if (Big("Retour"))
                     _page = Page.Main;
+                break;
+            case Page.Saves:
+                SavesPage(game, left);
                 break;
             case Page.Multiplayer:
                 MultiplayerUi.MenuPage(game, left);
@@ -191,6 +197,8 @@ public static class MenuUi
             game.View = ViewMode.Vab;
         }
 
+        if (Big("Sauvegardes"))
+            _page = Page.Saves;
         if (Big("Tutoriels"))
             _page = Page.Tutorials;
 
@@ -202,6 +210,73 @@ public static class MenuUi
             _page = Page.Options;
         if (Big("Quitter"))
             renderer.RequestClose();
+    }
+
+    private static readonly ImInputString SaveName = new(48);
+    private static string? _deleteArmed;
+
+    /// <summary>Sauvegardes nommées (enregistrer le vol en cours, charger, supprimer) et retours en arrière.</summary>
+    private static void SavesPage(Apoapsis.Game.Game game, float left)
+    {
+        ImGui.SetCursorPosX(left);
+        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "SAUVEGARDES"u8);
+
+        if (FlightStarted && game.Session is null)
+        {
+            ImGui.SetCursorPosX(left);
+            ImGui.SetNextItemWidth(230f);
+            if (ImGui.InputTextWithHint("##nom"u8, "Nom de la sauvegarde"u8, SaveName.Buffer, ImGuiInputTextFlags.None))
+                SaveName.EvaluateLength();
+            ImGui.SameLine();
+            var name = System.Text.Encoding.UTF8.GetString(SaveName.ValueSpan).Trim();
+            if (ImGui.Button("Enregistrer"u8, new float2(92f, 0f)))
+                game.Save(Apoapsis.Game.Game.SlotPath(name.Length > 0 ? name : $"{game.Vessel.Name} {DateTime.Now:yyyy-MM-dd HH-mm}"));
+
+            // Retours en arrière : état gardé au lancement.
+            if (game.LaunchState is not null)
+            {
+                ImGui.SetCursorPosX(left);
+                if (ImGui.Button("Revenir au lancement"u8, new float2(160f, 0f)) && game.RevertToLaunch())
+                    game.View = ViewMode.Flight;
+                ImGui.SameLine();
+                if (ImGui.Button("Revenir à l'atelier"u8, new float2(160f, 0f)) && game.RevertToEditor())
+                    EditorUi.ReloadVab(game);
+            }
+        }
+
+        ImGui.SetCursorPosX(left);
+        if (ImGui.BeginChild("##sauvegardes"u8, new float2(420f, Math.Max(ImGui.GetIO().DisplaySize.Y - ImGui.GetCursorPosY() - 150f, 140f)), ImGuiChildFlags.Borders))
+        {
+            var slots = Apoapsis.Game.Game.Slots();
+            if (slots.Count == 0)
+                ImGui.TextDisabled("Aucune sauvegarde (F5 en vol : sauvegarde rapide)."u8);
+            foreach (var (name, path, written) in slots)
+            {
+                ImGui.Text(name);
+                ImGui.SameLine(170f);
+                ImGui.TextDisabled($"{written:dd/MM HH:mm}");
+                ImGui.SameLine(275f);
+                if (game.Session is not { IsHost: false } && ImGui.SmallButton($"Charger##{path}") && game.Load(path))
+                {
+                    FlightStarted = true;
+                    game.View = ViewMode.Flight;
+                }
+                ImGui.SameLine();
+                if (ImGui.SmallButton(_deleteArmed == path ? $"Sûr ?##{path}" : $"Suppr.##{path}"))
+                {
+                    if (_deleteArmed == path)
+                    {
+                        File.Delete(path);
+                        _deleteArmed = null;
+                    }
+                    else
+                        _deleteArmed = path;
+                }
+            }
+        }
+        ImGui.EndChild();
+        if (Big("Retour"))
+            _page = Page.Main;
     }
 
     private static void QuickFlightPage(Apoapsis.Game.Game game, float left)

@@ -54,13 +54,15 @@ public static class Program
         // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
         string[] debugStart = ["APOAPSIS_SITE", "APOAPSIS_VAISSEAU", "APOAPSIS_DEPART", "APOAPSIS_COCKPIT", "APOAPSIS_VUE",
             "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE", "APOAPSIS_TUTORIEL"];
-        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "menu" or "options"
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "menu" or "options" or "sauvegardes"
             || debugStart.All(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v))))
             game.View = ViewMode.Menu;
         else
             MenuUi.FlightStarted = true;
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "options")
             MenuUi.ShowOptions();
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "sauvegardes")
+            MenuUi.ShowSaves();
 
         var editorView = Environment.GetEnvironmentVariable("APOAPSIS_VUE");
         if (editorView is "atelier" or "hangar")
@@ -488,7 +490,7 @@ public static class Program
             if (game.Session is { IsHost: false } guest)
                 game.SaveGuest(Apoapsis.Game.Game.GuestSavePath(guest.HostAddress));
             else
-                game.Save(Apoapsis.Game.Game.QuickSavePath);
+                game.QuickSave();
         }
         if (Edge(window, Glfw.Constants.GLFW_KEY_F9) && File.Exists(Apoapsis.Game.Game.QuickSavePath))
         {

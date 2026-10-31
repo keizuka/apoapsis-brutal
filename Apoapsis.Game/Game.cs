@@ -637,6 +637,7 @@ public sealed partial class Game
         Debris.Clear();
         System.WarpIndex = 0;
         Paused = false;
+        LaunchState = SaveState();
         return true;
     }
 
