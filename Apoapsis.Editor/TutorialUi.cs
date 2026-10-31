@@ -75,11 +75,12 @@ public static partial class TutorialUi
         {
             '.' => Glfw.Constants.GLFW_KEY_PERIOD,
             ',' => Glfw.Constants.GLFW_KEY_COMMA,
+            >= '0' and <= '9' => Glfw.Constants.GLFW_KEY_0 + (c - '0'),
             _ => Glfw.Constants.GLFW_KEY_A + (char.ToUpperInvariant(c) - 'A'),
         };
         return Controls.NameForDefault(key);
     });
 
-    [GeneratedRegex(@"\{([A-Za-z.,])\}")]
+    [GeneratedRegex(@"\{([A-Za-z0-9.,])\}")]
     private static partial Regex KeyPattern();
 }

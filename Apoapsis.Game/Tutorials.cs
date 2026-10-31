@@ -4,8 +4,9 @@ namespace Apoapsis.Game;
 
 /// <summary>
 /// Étape d'un tutoriel : une consigne et la condition qui la valide. Dans le texte, les
-/// lettres et signes entre accolades ({W}, {Z}, {.}…) sont des touches à leur place QWERTY :
-/// l'interface les remplace par celles du clavier du joueur (Z, Q, A… sur AZERTY).
+/// lettres, chiffres et signes entre accolades ({W}, {3}, {.}…) sont des touches à leur
+/// place QWERTY : l'interface les remplace par celles que le joueur a choisies (Z, Q, A…
+/// sur AZERTY avec les touches par défaut).
 /// </summary>
 public sealed record TutorialStep(string Text, Func<Game, bool> Done);
 
@@ -14,7 +15,7 @@ public sealed record Tutorial(string Id, string Title, string Summary, Func<Game
 
 /// <summary>
 /// Tutoriels guidés pour débuter : première orbite, rendez-vous et amarrage,
-/// alunissage. Chacun prépare son vol, puis vérifie ses étapes une à une (deux fois
+/// transfert vers la Lune, alunissage, rentrée atmosphérique. Chacun prépare son vol, puis vérifie ses étapes une à une (deux fois
 /// par seconde) ; un vaisseau écrasé fait échouer le tutoriel.
 /// </summary>
 public sealed class Tutorials
@@ -77,6 +78,26 @@ public sealed class Tutorials
     private static double Peri(Vessel v) => v.OsculatingOrbit.Periapsis() - v.RefBody.Radius;
     private static double Apo(Vessel v) => v.OsculatingOrbit.E < 1.0 ? v.OsculatingOrbit.Apoapsis() - v.RefBody.Radius : double.PositiveInfinity;
 
+    /// <summary>Rentrée : capsule en orbite à 150 km, freinée de 38 m/s (périapse vers 25 km), parachutes rangés.</summary>
+    private static bool Reentry(Game game)
+    {
+        if (!Fly(game, "mistral_retour", null, "earth", 150_000.0))
+            return false;
+        var v = game.Vessel;
+        v.Velocity -= (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Normalized() * 38.0;
+        foreach (var chute in v.Parts.Select(p => p.Module<ParachuteModule>()).OfType<ParachuteModule>())
+            chute.State = ParachuteState.Stowed;
+        v.CurrentStage = v.MaxStage + 1;
+        return true;
+    }
+
+    private static IEnumerable<ParachuteModule> Chutes(Vessel v) => v.Parts.Select(p => p.Module<ParachuteModule>()).OfType<ParachuteModule>();
+
+    /// <summary>Rencontre de la Lune après le nœud de manœuvre courant.</summary>
+    private static bool NodeReachesMoon(Game game) =>
+        game.Maneuvers.Current is { } node
+        && Navigation.NextEncounter(game.System, game.Vessel.RefBody, ManeuverPlanner.OrbitAfter(game.Vessel.OsculatingOrbit, node), node.Ut) is { Body.Id: "moon" };
+
     private static (double Distance, double Speed) ToTarget(Game game) =>
         game.LiveTarget is { } t && t.RefBody == game.Vessel.RefBody
             ? ((t.Position - game.Vessel.Position).Length(), (t.Velocity - game.Vessel.Velocity).Length())
@@ -114,6 +135,21 @@ public sealed class Tutorials
             ],
             "Amarré ! Tu peux transférer des ressources (MFD) ou te désamarrer depuis le menu de la pièce (clic droit)."),
 
+        new("lune", "Vers la Lune",
+            "Depuis l'orbite terrestre, préparer et faire l'injection translunaire avec un noeud de manoeuvre.",
+            g => Fly(g, "aurore", null),
+            [
+                new("Aurore est en orbite basse autour de la Terre. Ouvre la carte ({M}) et clique sur ton orbite (ligne verte) : un noeud de manoeuvre apparaît.",
+                    g => g.Maneuvers.Current is not null),
+                new("Ouvre les écrans (F2), page MAN : donne au noeud environ 3 100 m/s prograde (PRO +, pas de 10 m/s), puis déplace-le le long de l'orbite (T - / T +) jusqu'à voir la rencontre avec la Lune (trajectoire jaune pâle, ligne « Après le noeud » du panneau Carte).",
+                    NodeReachesMoon),
+                new("Page MAN : WARP NOEUD pour arriver juste avant, puis EXÉCUTER (le pilote oriente et pousse), ou à la main : SAS sur le noeud (page PIL) et pleine poussée ({Z}), coupée ({X}) quand le reste tombe à zéro.",
+                    g => g.Vessel.RefBody.Id == "earth" && Navigation.NextEncounter(g.System, g.Vessel, g.System.Ut) is { Body.Id: "moon" } && g.Vessel.Throttle < 0.05),
+                new("En route ! Le trajet dure environ trois jours : accélère le temps ({.}, {,} pour ralentir) jusqu'à entrer dans la sphère d'influence de la Lune.",
+                    g => g.Vessel.RefBody.Id == "moon"),
+            ],
+            "Te voilà chez la Lune ! Pour t'y mettre en orbite, pose un noeud au périapse et freine en rétrograde."),
+
         new("alunissage", "Alunissage",
             "Depuis l'orbite lunaire à 15 km, poser le module lunaire en douceur.",
             g => Fly(g, "apollo_lm", null, "moon", 15_000.0),
@@ -126,5 +162,22 @@ public sealed class Tutorials
                     g => g.Vessel.Landed && !g.Vessel.Crashed),
             ],
             "Posé sur la Lune ! Coupe les gaz ({X}). En sortie extravéhiculaire ({H}), {P} plante un drapeau."),
+
+        new("rentree", "Rentrée et parachutes",
+            "Ramener la capsule Mistral sur Terre : bouclier face à l'air, parachutes, posé en douceur.",
+            Reentry,
+            [
+                new("La capsule redescend : ouvre la carte ({M}), la croix rouge marque l'impact prévu. Puis SAS rétrograde ({3}) : le bouclier, sous la capsule, fait face à l'air.",
+                    g => g.Vessel is { SasOn: true, SasMode: SasMode.Retrograde }),
+                new("Arme les parachutes (Espace) : ils s'ouvriront seuls quand l'air sera assez dense et la vitesse assez basse.",
+                    g => Chutes(g.Vessel).Any(c => c.State != ParachuteState.Stowed)),
+                new("Rentrée : le plasma coupe la radio et le bouclier chauffe (jauges sur la capsule). Laisse faire, en gardant le SAS rétrograde.",
+                    g => g.Vessel.Altitude(g.System.Ut) < 25_000.0),
+                new("La capsule ralentit dans l'air épais : le parachute pilote, puis la voile principale près du sol.",
+                    g => Chutes(g.Vessel).Any(c => c.State == ParachuteState.Deployed)),
+                new("Dernière ligne droite : moins de 10 m/s au contact.",
+                    g => g.Vessel.Landed && !g.Vessel.Crashed),
+            ],
+            "Posée ! L'équipage est rentré. Les parachutes se larguent seuls une fois au sol."),
     ];
 }

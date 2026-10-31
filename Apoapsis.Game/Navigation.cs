@@ -60,13 +60,15 @@ public static class Navigation
     }
 
     /// <summary>Première entrée dans la SOI d'un satellite du corps de référence, sur l'horizon de prédiction.</summary>
-    public static Encounter? NextEncounter(SolarSystem system, Vessel v, double ut)
+    public static Encounter? NextEncounter(SolarSystem system, Vessel v, double ut) =>
+        NextEncounter(system, v.RefBody, v.OsculatingOrbit, ut);
+
+    /// <summary>Première entrée dans la SOI d'un satellite de <paramref name="body"/> en suivant <paramref name="orbit"/> à partir de <paramref name="ut"/>.</summary>
+    public static Encounter? NextEncounter(SolarSystem system, CelestialBody body, Orbit orbit, double ut)
     {
-        var body = v.RefBody;
         if (body.Children.Count == 0)
             return null;
 
-        var orbit = v.OsculatingOrbit;
         var horizon = Horizon(orbit);
         const int samples = 600;
         foreach (var child in body.Children)

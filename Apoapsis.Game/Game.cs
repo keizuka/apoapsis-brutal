@@ -1088,11 +1088,20 @@ public sealed partial class Game
         }
 
         // Nœud de manœuvre : orbite prévue après l'impulsion (cyan) et marque du nœud.
+        NodeEncounter = null;
         if (Maneuvers.Current is { } node)
         {
             var after = ManeuverPlanner.OrbitAfter(Vessel.OsculatingOrbit, node);
             AddLineLoop(after.SamplePoints(256, Vessel.RefBody.Soi), refAbs - camPos, LineVertex.Rgb(70, 200, 255), scene);
             AddCross(refAbs + Vessel.OsculatingOrbit.PositionAt(node.Ut) - camPos, markSize, LineVertex.Rgb(70, 200, 255), scene);
+            // Après le nœud : rencontre d'un satellite (trajectoire d'arrivée en jaune pâle).
+            NodeEncounter = Navigation.NextEncounter(System, Vessel.RefBody, after, node.Ut);
+            if (NodeEncounter is { } nodeEncounter)
+            {
+                var childAt = refAbs + System.PositionBetween(nodeEncounter.Body, Vessel.RefBody, nodeEncounter.Ut);
+                AddLineLoop(nodeEncounter.Arrival.SamplePoints(256, nodeEncounter.Body.Soi), childAt - camPos, LineVertex.Rgb(255, 240, 150), scene);
+                AddCross(refAbs + after.PositionAt(nodeEncounter.Ut) - camPos, markSize, LineVertex.Rgb(255, 240, 150), scene);
+            }
             // Après le nœud, si l'on passe dans l'air ou touche le sol : chemin prévu, impact, orbite de sortie.
             if (NodePrediction.Current is { } nodePath && nodePath.Body == Vessel.RefBody)
             {
@@ -1137,6 +1146,9 @@ public sealed partial class Game
 
     /// <summary>Plus proche approche de la cible (vue carte), null sans cible.</summary>
     public Approach? TargetApproach { get; private set; }
+
+    /// <summary>Rencontre d'un satellite après le nœud de manœuvre (vue carte), null si aucune.</summary>
+    public Encounter? NodeEncounter { get; private set; }
 
     /// <summary>Prochaine entrée dans la SOI d'un satellite (vue carte), null si aucune.</summary>
     public Encounter? NextEncounter { get; private set; }

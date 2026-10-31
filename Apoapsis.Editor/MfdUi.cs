@@ -567,7 +567,6 @@ public static class MfdUi
             if (p.Button($"+##{label}", 80f + bw, row, bw, 32f, node is not null))
                 planner.Adjust(axis * _manStep);
         }
-
         var rx = 92f + 2f * bw;
         var rw = Width - rx - 10f;
         if (p.Button("×10 / ×1 / ×0,1", rx, y, rw, 32f))
@@ -576,6 +575,11 @@ public static class MfdUi
             planner.SelectNext();
         if (p.Button("SUPPR", rx + rw / 2f + 4f, y + 40f, rw / 2f - 4f, 32f, node is not null))
             planner.Remove();
+        // Heure du nœud : le long de l'orbite, par pas de 6 s par m/s de pas (60 s, 6 s, 0,6 s).
+        if (p.Button("T -", rx, y + 120f, rw / 2f - 4f, 32f, node is not null) && node is not null)
+            node.Ut = Math.Max(node.Ut - _manStep * 6.0, game.System.Ut + 1.0);
+        if (p.Button("T +", rx + rw / 2f + 4f, y + 120f, rw / 2f - 4f, 32f, node is not null) && node is not null)
+            node.Ut += _manStep * 6.0;
         if (p.Button(planner.Executing ? "EN COURS..." : "EXÉCUTER", rx, y + 80f, rw, 32f, node is not null && !planner.Executing))
             planner.Execute(v);
 

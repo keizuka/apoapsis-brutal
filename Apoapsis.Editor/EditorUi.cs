@@ -194,6 +194,10 @@ public static class EditorUi
             {
                 ImGui.Separator();
                 ImGui.TextColored(new float4(0.3f, 0.8f, 1f, 1f), $"Noeud dans {Duration(node.Ut - ut)} : {node.Total:0.0} m/s (MFD MAN pour régler)");
+                if (game.NodeEncounter is { } after)
+                    ImGui.TextColored(new float4(1f, 0.95f, 0.6f, 1f), after.PeriapsisAltitude < 0.0
+                        ? $"Après le noeud : {after.Body.Name} dans {Duration(after.Ut - ut)}, impact"
+                        : $"Après le noeud : {after.Body.Name} dans {Duration(after.Ut - ut)}, péri {Dist(after.PeriapsisAltitude)}");
                 PredictionLines(game, game.NodePrediction.Current, "Après le noeud");
             }
             PredictionLines(game, game.Prediction.Current, "Trajectoire");
