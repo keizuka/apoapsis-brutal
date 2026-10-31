@@ -103,4 +103,65 @@ public class TutorialTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.True(v.Landed && !v.Crashed);
         Assert.True(game.Tutorial.Finished);
     }
+
+    [Fact]
+    public void Rover_Tutorial_Drives_Turns_And_Stops()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Tutorial.Begin(game, Find("rover")));
+        var v = game.Vessel;
+        Assert.Equal("moon", v.RefBody.Id);
+        v.RcsOn = false;
+
+        void Run(double seconds, double drive, double steer, bool brakes)
+        {
+            for (var t = 0.0; t < seconds; t += 1.0 / 50.0)
+            {
+                v.DriveInput = drive;
+                v.UserControl = new DVec3(0.0, 0.0, steer);
+                v.Brakes = brakes;
+                game.Update(1.0 / 50.0);
+                game.Tutorial.Update(game, 1.0 / 50.0);
+            }
+        }
+        Run(3.0, 0.0, 0.0, false); // posé sur ses roues
+        Assert.True(game.CanControl, "le LRV doit être relié à la Terre (face visible)");
+        Run(8.0, 1.0, 0.0, false);
+        Assert.True(game.Tutorial.Step >= 1, "le rover n'avance pas");
+        for (var k = 0; k < 40 && game.Tutorial.Step == 1; k++)
+            Run(1.0, 0.6, 0.6, false);
+        Assert.True(game.Tutorial.Step >= 2, "le rover ne tourne pas");
+        for (var k = 0; k < 120 && game.Tutorial.Step == 2; k++)
+            Run(1.0, 1.0, 0.0, false);
+        Assert.True(game.Tutorial.Step >= 3, "le rover ne s'éloigne pas");
+        for (var k = 0; k < 30 && !game.Tutorial.Finished; k++)
+            Run(1.0, 0.0, 0.0, true);
+        output.WriteLine($"étape {game.Tutorial.Step}, renversé ? {v.Crashed}, roues au sol {v.GroundedWheels}");
+        Assert.False(v.Crashed);
+        Assert.True(game.Tutorial.Finished);
+    }
+
+    [Fact]
+    public void Perseverance_Drives_On_Mars()
+    {
+        var game = new Apoapsis.Game.Game { LaunchBody = null };
+        game.LaunchBody = game.System.GetBody("mars");
+        game.LaunchHeight = 0.0;
+        Assert.True(game.Launch("perseverance"));
+        var v = game.Vessel;
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var start = BodyFrame.At(v.RefBody, game.System.Ut).ToBody(v.Position);
+        for (var t = 0.0; t < 15.0; t += 1.0 / 50.0)
+        {
+            v.RcsOn = false;
+            v.DriveInput = 1.0;
+            game.Update(1.0 / 50.0);
+        }
+        var moved = (BodyFrame.At(v.RefBody, game.System.Ut).ToBody(v.Position) - start).Length();
+        output.WriteLine($"Perseverance : {moved:0.0} m en 15 s, roues au sol {v.GroundedWheels}, commande {game.CanControl}");
+        Assert.True(game.CanControl, "Perseverance doit joindre la Terre depuis Mars");
+        Assert.False(v.Crashed);
+        Assert.True(moved > 5.0);
+    }
 }

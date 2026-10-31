@@ -15,7 +15,7 @@ public sealed record Tutorial(string Id, string Title, string Summary, Func<Game
 
 /// <summary>
 /// Tutoriels guidés pour débuter : première orbite, rendez-vous et amarrage,
-/// transfert vers la Lune, alunissage, rentrée atmosphérique. Chacun prépare son vol, puis vérifie ses étapes une à une (deux fois
+/// transfert vers la Lune, alunissage, conduite d'un rover, rentrée atmosphérique. Chacun prépare son vol, puis vérifie ses étapes une à une (deux fois
 /// par seconde) ; un vaisseau écrasé fait échouer le tutoriel.
 /// </summary>
 public sealed class Tutorials
@@ -91,6 +91,68 @@ public sealed class Tutorials
         return true;
     }
 
+    // Rover : point et cap de départ, dans le repère du corps (le sol tourne).
+    private static DVec3 _roverStart, _roverHeading;
+
+    /// <summary>
+    /// Rover posé sur la face visible de la Lune : sans équipage, il n'obéit que relié à
+    /// la Terre. On le pose une première fois, puis on le décale le long de l'orbite de
+    /// départ (plan incliné de <see cref="Game.LaunchInclination"/>) vers la Terre. Si
+    /// cette face est dans la nuit (Lune presque nouvelle), on avance le calendrier
+    /// jusqu'à ce que le Soleil y soit levé.
+    /// </summary>
+    private static bool Rover(Game game)
+    {
+        var system = game.System;
+        var moon = system.GetBody("moon")!;
+        var normal = new DVec3(0.0, Math.Cos(Game.LaunchInclination), Math.Sin(Game.LaunchInclination));
+        DVec3 NearSide(double ut)
+        {
+            var toEarth = system.PositionBetween(system.GetBody("earth")!, moon, ut);
+            return (toEarth - normal * toEarth.Dot(normal)).Normalized();
+        }
+        for (var day = 0; day < 30; day++)
+        {
+            var ut = system.Ut + day * 86400.0;
+            if (system.PositionBetween(system.GetBody("sun")!, moon, ut).Normalized().Dot(NearSide(ut)) > 0.5)
+            {
+                system.Ut = ut;
+                break;
+            }
+        }
+
+        if (!Fly(game, "lrv", null, "moon", 0.0))
+            return false;
+        var p0 = game.Vessel.Position.Normalized();
+        var e = NearSide(system.Ut);
+        var phase = game.LaunchPhase;
+        game.LaunchPhase = phase + Math.Atan2(normal.Dot(p0.Cross(e)), p0.Dot(e));
+        var ok = Fly(game, "lrv", null, "moon", 0.0);
+        game.LaunchPhase = phase;
+        if (!ok)
+            return false;
+        var v = game.Vessel;
+        var frame = BodyFrame.At(v.RefBody, game.System.Ut);
+        (_roverStart, _roverHeading) = (frame.ToBody(v.Position), frame.ToBody(Heading(v)));
+        return true;
+    }
+
+    /// <summary>Avant du rover projeté sur l'horizontale (repère inertiel).</summary>
+    private static DVec3 Heading(Vessel v)
+    {
+        var up = v.Position.Normalized();
+        var nose = v.Nose;
+        return (nose - up * nose.Dot(up)).Normalized();
+    }
+
+    private static double RoverDistance(Game g) =>
+        (BodyFrame.At(g.Vessel.RefBody, g.System.Ut).ToBody(g.Vessel.Position) - _roverStart).Length();
+
+    private static double RoverTurn(Game g) =>
+        Math.Acos(Math.Clamp(BodyFrame.At(g.Vessel.RefBody, g.System.Ut).ToBody(Heading(g.Vessel)).Dot(_roverHeading), -1.0, 1.0)) * 180.0 / Math.PI;
+
+    private static double GroundSpeed(Vessel v) => (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length();
+
     private static IEnumerable<ParachuteModule> Chutes(Vessel v) => v.Parts.Select(p => p.Module<ParachuteModule>()).OfType<ParachuteModule>();
 
     /// <summary>Rencontre de la Lune après le nœud de manœuvre courant.</summary>
@@ -162,6 +224,21 @@ public sealed class Tutorials
                     g => g.Vessel.Landed && !g.Vessel.Crashed),
             ],
             "Posé sur la Lune ! Coupe les gaz ({X}). En sortie extravéhiculaire ({H}), {P} plante un drapeau."),
+
+        new("rover", "Rouler sur la Lune",
+            "Conduire le rover lunaire d'Apollo : avancer, tourner, s'arrêter.",
+            Rover,
+            [
+                new("Le LRV est posé sur la Lune. RCS coupé ({R} s'il est allumé), la flèche haut fait avancer et la flèche bas reculer.",
+                    g => GroundSpeed(g.Vessel) > 2.0),
+                new("Tourne avec {A} et {D} : les roues avant et arrière braquent. Doucement, la gravité lunaire est faible et un virage serré renverse le LRV. Fais un demi-tour.",
+                    g => RoverTurn(g) > 150.0),
+                new("Éloigne-toi de 200 m de ton point de départ.",
+                    g => RoverDistance(g) > 200.0),
+                new("Arrête-toi : freins ({F} maintenu, ou B) jusqu'à l'arrêt complet.",
+                    g => GroundSpeed(g.Vessel) < 0.3),
+            ],
+            "Bien conduit ! Le LRV se déploie aussi depuis le module lunaire posé (apollo_lm_lrv, touche {J}) ; sur Mars, essaie Perseverance en Vol rapide."),
 
         new("rentree", "Rentrée et parachutes",
             "Ramener la capsule Mistral sur Terre : bouclier face à l'air, parachutes, posé en douceur.",

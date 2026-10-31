@@ -46,7 +46,7 @@
 		},
 		{
 			"type": "antenna",
-			"power": 2000000000.0,
+			"power": 800000000000.0,
 			"relay": false
 		},
 		{
