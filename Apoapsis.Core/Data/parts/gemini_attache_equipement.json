@@ -1,0 +1,21 @@
+{
+	"id": "gemini_attache_equipement",
+	"name": "Attache de la section équipements Gemini",
+	"category": "Gemini",
+	"description": "Libère la section des équipements avant la rentrée.",
+	"mass": 5,
+	"height": 0.02,
+	"radius": 0.8,
+	"color": [
+		0.85,
+		0.85,
+		0.84
+	],
+	"hidden": true,
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 1500
+		}
+	]
+}

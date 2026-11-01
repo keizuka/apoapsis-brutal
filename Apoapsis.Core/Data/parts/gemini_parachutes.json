@@ -1,0 +1,33 @@
+{
+	"id": "gemini_parachutes",
+	"name": "Section des parachutes Gemini",
+	"category": "Gemini",
+	"description": "Parachute stabilisateur et parachute principal de 26 m (530 m²). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 100,
+	"height": 0.086,
+	"radius": 0.472,
+	"radius_top": 0.138,
+	"color": [
+		0.12,
+		0.12,
+		0.13
+	],
+	"max_temp": 1600,
+	"crash_tolerance": 10,
+	"model": {
+		"file": "bluedog/gemini/gemini_parachutes.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "parachute",
+			"area": 530,
+			"drogue_area": 5
+		}
+	]
+}

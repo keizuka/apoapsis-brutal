@@ -75,12 +75,13 @@ else
 fi
 
 # Intérieurs de capsules générés (tools/capsules).
-if [[ ! -s "$out/capsules/mercury_poste.glb" ]]; then
-    echo "[modèles] capsules : génération des intérieurs (Mercury)"
+if [[ ! -s "$out/capsules/mercury_poste.glb" || ! -s "$out/capsules/gemini_panneaux.glb" ]]; then
+    echo "[modèles] capsules : génération des intérieurs (Mercury, panneaux de Gemini)"
     python3 "$root/tools/capsules/mercury_poste.py" "$out/capsules" | grep -v 'cockpit :'
+    python3 "$root/tools/capsules/gemini_panneaux.py" "$out/capsules"
 else
     echo "[modèles] déjà là : intérieurs des capsules"
 fi
-# Pièces Bluedog (Mercury, Redstone…) : tools/setup_bluedog.sh <archive Bluedog>, à part.
+# Pièces Bluedog (Mercury, Redstone, Atlas, Gemini, Titan) : tools/setup_bluedog.sh <archive Bluedog>, à part.
 
 echo "[modèles] prêt (data/models)."

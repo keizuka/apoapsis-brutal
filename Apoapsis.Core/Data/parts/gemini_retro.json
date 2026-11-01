@@ -1,0 +1,40 @@
+{
+	"id": "gemini_retro",
+	"name": "Section rétro Gemini",
+	"category": "Gemini",
+	"description": "Quatre rétrofusées à poudre de 11 kN (5,5 s) dans l'adaptateur blanc. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 220,
+	"height": 0.808,
+	"radius": 1.252,
+	"radius_top": 1.198,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "bluedog/gemini/gemini_retro.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 80
+		},
+		{
+			"type": "engine",
+			"solid": true,
+			"thrust_vac": 44,
+			"isp_vac": 240,
+			"isp_sl": 225,
+			"gimbal": 0
+		}
+	]
+}

@@ -1,0 +1,82 @@
+{
+	"famille": "Titan",
+	"scale": 1.512,
+	"models": [
+		{
+			"name": "titan_decoupleur_gemini",
+			"mu": "Bluedog_DB/Parts/Titan/bluedog_Titan2_S2_GeminiDecoupler.mu",
+			"variants": {
+				"meshSwitchBody": "Titan 2"
+			}
+		},
+		{
+			"name": "titan_s2",
+			"mu": "Bluedog_DB/Parts/Titan/bluedog_Titan2_S2_Tank.mu",
+			"variants": {
+				"realnameMeshSwitchTank": "Titan2",
+				"interstageRing": "titan2Ring"
+			},
+			"cfg": "Bluedog_DB/Parts/Titan/bluedog_Titan_S2_Tank.cfg",
+			"extra": [
+				{
+					"mu": "Bluedog_DB/Parts/Titan/bluedog_Titan2_S2_TankRings.mu",
+					"offset": [
+						0,
+						0,
+						-1.7095
+					]
+				}
+			]
+		},
+		{
+			"name": "titan_lr91",
+			"mu": "Bluedog_DB/Parts/Titan/bluedog_LR91_5.mu",
+			"variants": {
+				"engineSwitch": "AJ5",
+				"meshSwitchShroud": "1875"
+			},
+			"cfg": "Bluedog_DB/Parts/Titan/bluedog_LR91.cfg",
+			"translate_z": 0.0576708,
+			"exclude": [
+				"SkinnedMeshes.bindPose",
+				"innerGlow",
+				"PartialShroud",
+				"PartialShroud13"
+			]
+		},
+		{
+			"name": "titan_interetage",
+			"mu": "Bluedog_DB/Parts/Titan/bluedog_Titan2_S2_EngineInterstage.mu",
+			"variants": {
+				"meshSwitchFairing": "Titan 2"
+			}
+		},
+		{
+			"name": "titan_s1_haut",
+			"mu": "Bluedog_DB/Parts/Titan/bluedog_Titan2_S1_Upper_Tank.mu",
+			"variants": {
+				"realnameMeshSwitchTank": "Titan2"
+			},
+			"cfg": "Bluedog_DB/Parts/Titan/bluedog_Titan_S1_UpperTank.cfg"
+		},
+		{
+			"name": "titan_s1_bas",
+			"mu": "Bluedog_DB/Parts/Titan/bluedog_Titan2_S1_Lower_Tank.mu",
+			"variants": {
+				"realnameMeshSwitchTank": "Titan2"
+			},
+			"cfg": "Bluedog_DB/Parts/Titan/bluedog_Titan_S1_LowerTank.cfg"
+		},
+		{
+			"name": "titan_lr87",
+			"mu": "Bluedog_DB/Parts/Titan/bluedog_LR87.mu",
+			"variants": {
+				"engineSwitch": "LR87-AJ5",
+				"meshSwitchShroud": "Titan 2"
+			},
+			"exclude": [
+				"innerGlow"
+			]
+		}
+	]
+}

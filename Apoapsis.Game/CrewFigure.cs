@@ -100,7 +100,7 @@ public static class CrewFigure
         var n = Math.Max(c.Seats, 1);
         switch (c.Style)
         {
-            case "navette" or "lm":
+            case "navette" or "lm" or "biplace":
                 eyes.Add(c.Eye);
                 if (n > 1)
                     eyes.Add(new DVec3(-c.Eye.X, c.Eye.Y, c.Eye.Z));
@@ -122,8 +122,8 @@ public static class CrewFigure
     public static int PilotSeat(CockpitModule c)
     {
         var n = Math.Max(c.Seats, 1);
-        // Navette, LEM, avion : le pilote est à gauche ; capsule : au milieu.
-        return c.Style is "navette" or "lm" or "avion" ? 0 : (n - 1) / 2;
+        // Navette, LEM, avion, capsule biplace (Gemini) : le pilote est à gauche ; capsule : au milieu.
+        return c.Style is "navette" or "lm" or "avion" or "biplace" ? 0 : (n - 1) / 2;
     }
 
     /// <summary>Position des hanches et rotation de la figure pour un œil donné (repère de la pièce).</summary>

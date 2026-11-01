@@ -1,0 +1,33 @@
+{
+	"id": "gemini_bouclier",
+	"name": "Bouclier thermique Gemini",
+	"category": "Gemini",
+	"description": "Bouclier ablatif silicone-élastomère en nid d'abeilles. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 250,
+	"height": 0.223,
+	"radius": 1.134,
+	"radius_top": 1.134,
+	"color": [
+		0.35,
+		0.3,
+		0.25
+	],
+	"max_temp": 3000,
+	"crash_tolerance": 14,
+	"model": {
+		"file": "bluedog/gemini/gemini_bouclier.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "heatshield",
+			"ablator": 200,
+			"ablate_temp": 700
+		}
+	]
+}

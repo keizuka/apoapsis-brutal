@@ -1,0 +1,66 @@
+{
+	"id": "gemini_capsule",
+	"name": "Capsule Gemini",
+	"category": "Gemini",
+	"description": "Module de rentrée biplace : deux sièges éjectables, deux hublots dans les écoutilles, rentrée portante (centre de masse décalé). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 1500,
+	"height": 1.725,
+	"radius": 1.134,
+	"radius_top": 0.51,
+	"color": [
+		0.12,
+		0.12,
+		0.13
+	],
+	"drag": 0.3,
+	"drag_base": 1.3,
+	"blunt_offset": 2.6,
+	"max_temp": 1600,
+	"crash_tolerance": 12,
+	"crew_capacity": 2,
+	"model": {
+		"file": "bluedog/gemini/gemini_capsule.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 0.6
+		},
+		{
+			"type": "cockpit",
+			"seats": 2,
+			"deck": "bluedog/gemini/gemini_poste;capsules/gemini_panneaux",
+			"eye": [
+				0.4339,
+				-0.6298,
+				-0.257
+			],
+			"look": [
+				0.0,
+				0.99756,
+				-0.06983
+			],
+			"up": [
+				0.0,
+				0.0,
+				-1.0
+			],
+			"style": "biplace"
+		},
+		{
+			"type": "battery",
+			"capacity": 4000
+		},
+		{
+			"type": "antenna",
+			"power": 5000000.0,
+			"relay": false
+		}
+	]
+}

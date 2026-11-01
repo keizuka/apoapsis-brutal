@@ -1,0 +1,21 @@
+{
+	"id": "gemini_attache_retro",
+	"name": "Attache du module rétro Gemini",
+	"category": "Gemini",
+	"description": "Libère la section des rétrofusées après le freinage.",
+	"mass": 5,
+	"height": 0.02,
+	"radius": 0.5,
+	"color": [
+		0.85,
+		0.85,
+		0.84
+	],
+	"hidden": true,
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 800
+		}
+	]
+}

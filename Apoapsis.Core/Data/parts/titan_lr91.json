@@ -1,0 +1,35 @@
+{
+	"id": "titan_lr91",
+	"name": "Moteur LR91-AJ-5",
+	"category": "Titan",
+	"description": "Aerojet LR91 du deuxième étage : 445 kN dans le vide, Isp 316 s ; allumé avant la séparation (« fire in the hole »). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 600,
+	"height": 2.543,
+	"radius": 1.417,
+	"radius_top": 0.592,
+	"color": [
+		0.45,
+		0.38,
+		0.3
+	],
+	"max_temp": 2500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "bluedog/titan/titan_lr91.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 445,
+			"isp_vac": 316,
+			"isp_sl": 250,
+			"gimbal": 5
+		}
+	]
+}

@@ -1,0 +1,32 @@
+{
+	"id": "titan_s1_haut",
+	"name": "Réservoir d'oxydant Titan II (1er étage)",
+	"category": "Titan",
+	"description": "Peroxyde d'azote du premier étage. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 900,
+	"height": 7.779,
+	"radius": 1.458,
+	"radius_top": 1.458,
+	"color": [
+		0.45,
+		0.38,
+		0.3
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "bluedog/titan/titan_s1_haut.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 60000
+		}
+	]
+}

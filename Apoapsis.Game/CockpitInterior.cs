@@ -276,12 +276,17 @@ public sealed class CockpitInterior
     }
 
     /// <summary>
-    /// Poste modélisé (tools/navette/poste.py) : maillage texturé <c>nom.glb</c> dans le
-    /// repère de la pièce, et <c>nom.json</c> pour l'œil, la toile des écrans et la manette.
-    /// Faux si les fichiers manquent (on garde alors le poste construit ici).
+    /// Poste modélisé (tools/navette/poste.py, tools/capsules, intérieurs Bluedog) :
+    /// maillage texturé <c>nom.glb</c> dans le repère de la pièce, et <c>nom.json</c> pour
+    /// l'œil, la toile des écrans et la manette. Faux si les fichiers manquent (on garde
+    /// alors le poste construit ici).
     /// </summary>
-    private bool BuildModeledDeck(string name)
+    private bool BuildModeledDeck(string deck)
     {
+        // « a;b » : plusieurs modèles réunis (l'intérieur Bluedog et nos panneaux), les
+        // repères sont ceux du premier.
+        var names = deck.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var name = names[0];
         if (Models.ModelLibrary.File(name + ".glb") is not { } model || Models.ModelLibrary.PathOf(name + ".json") is not { } anchorsPath)
             return false;
         System.Text.Json.Nodes.JsonNode? anchors;
@@ -310,7 +315,15 @@ public sealed class CockpitInterior
         _consoleCenter = V("throttle_center");
         _consoleAxes = (V("throttle_x"), V("throttle_y"), V("throttle_z"));
 
-        var mesh = model.Mesh;
+        AddDeckMesh(model.Mesh);
+        foreach (var extra in names.Skip(1))
+            if (Models.ModelLibrary.File(extra + ".glb") is { } more)
+                AddDeckMesh(more.Mesh);
+        return true;
+    }
+
+    private void AddDeckMesh(PartModel mesh)
+    {
         var first = _vertices.Count;
         PadLayers();
         for (var i = 0; i < mesh.Positions.Count; i++)
@@ -331,7 +344,6 @@ public sealed class CockpitInterior
             else
                 _indices.AddRange([first + a, first + b, first + c]);
         }
-        return true;
     }
 
     private void PadLayers()

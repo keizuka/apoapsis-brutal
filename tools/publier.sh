@@ -172,8 +172,9 @@ Composants redistribués avec Apoapsis (portage BRUTAL)
   (https://github.com/nasa/NASA-3D-Resources), décompressés avec gltf-transform.
 - Orbiteur de la navette, ses moteurs et son poste de pilotage, intérieurs des
   capsules : générés par tools/navette et tools/capsules (aucune donnée externe).
-- Capsule Mercury et lanceur Redstone : Bluedog Design Bureau (CobaltWolf et
-  contributeurs), CC BY-NC-SA 4.0, https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Capsules Mercury et Gemini (et intérieur de Gemini), lanceurs Redstone, Atlas et
+  Titan II : Bluedog Design Bureau (CobaltWolf et contributeurs), CC BY-NC-SA 4.0,
+  https://creativecommons.org/licenses/by-nc-sa/4.0/
   — modèles convertis et mis à l'échelle (voir models/ATTRIBUTION.md).
 - .NET, BRUTAL, GLFW, shaderc : licences respectives (MIT / Apache / zlib).
 EOF

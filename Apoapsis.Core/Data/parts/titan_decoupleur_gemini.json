@@ -1,0 +1,32 @@
+{
+	"id": "titan_decoupleur_gemini",
+	"name": "Séparation Gemini / Titan II",
+	"category": "Titan",
+	"description": "Anneau de séparation entre l'adaptateur de Gemini et le deuxième étage. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 150,
+	"height": 0.357,
+	"radius": 1.471,
+	"radius_top": 1.418,
+	"color": [
+		0.45,
+		0.38,
+		0.3
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "bluedog/titan/titan_decoupleur_gemini.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 3000
+		}
+	]
+}

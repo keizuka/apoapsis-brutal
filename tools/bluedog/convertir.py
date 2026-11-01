@@ -196,6 +196,19 @@ def patch_mu_importer():
 
     imm.create_object = create_object
 
+    # create_bindPose : sa branche d'erreur cite un attribut absent et plante l'import
+    # (LR87 du Titan) ; on la recompile sans ce message.
+    import inspect
+    import textwrap
+    arm = importlib.import_module(next(m for m in sys.modules if m.endswith("import_mu.armature")))
+    if not getattr(arm, "_apoapsis_patched", False):
+        code = textwrap.dedent(inspect.getsource(arm.create_bindPose))
+        code = code.replace('print(f"ERROR: {e}, for armature: {muobj.armature}")', "pass")
+        exec(compile(code, arm.__file__, "exec"), arm.__dict__)
+        arm._apoapsis_patched = True
+        mesh_mod = importlib.import_module(next(m for m in sys.modules if m.endswith("import_mu.mesh")))
+        mesh_mod.create_bindPose = arm.create_bindPose  # importée par nom dans mesh.py
+
 
 summary = {}
 for item in recipe["models"]:
@@ -224,6 +237,12 @@ for item in recipe["models"]:
     # Copies figées dans le repère monde (armatures ôtées : pose de repos).
     cache = {}
     frozen = []
+    glass_names = set(item.get("glass", []))
+    glass_mat = None
+    if glass_names:
+        glass_mat = bpy.data.materials.new("bdb_verre")
+        glass_mat["finish"] = "glass"
+        glass_mat.diffuse_color = (0.6, 0.7, 0.75, 1.0)
     for obj in keep:
         mesh = obj.data.copy()
         mesh.transform(obj.matrix_world)
@@ -231,8 +250,9 @@ for item in recipe["models"]:
         for layer in mesh.uv_layers:
             for loop in layer.data:
                 loop.uv.y = 1.0 - loop.uv.y
+        is_glass = glass_mat is not None and any(n in glass_names for n in chain(obj))
         for i, slot in enumerate(mesh.materials):
-            mesh.materials[i] = simple_material(slot, cache)
+            mesh.materials[i] = glass_mat if is_glass else simple_material(slot, cache)
         new = bpy.data.objects.new(clean(obj.name), mesh)
         bpy.context.scene.collection.objects.link(new)
         frozen.append(new)
@@ -268,6 +288,13 @@ for item in recipe["models"]:
         bpy.ops.object.join()
     obj = bpy.context.view_layer.objects.active
 
+    # Intérieur (IVA) : l'espace intérieur de KSP a le nez de la capsule vers −Z ; une
+    # rotation de −90° autour de X le ramène dans le repère de la pièce.
+    if item.get("rotate_x"):
+        obj.data.transform(Matrix.Rotation(math.radians(item["rotate_x"]), 4, "X"))
+    # Position du MODEL dans le .cfg (unités KSP, vers le haut).
+    if item.get("translate_z"):
+        obj.data.transform(Matrix.Translation((0, 0, item["translate_z"])))
     # Échelle, centrage (l'axe de la pièce est Z dans Blender, +Y une fois exporté).
     scale = item.get("scale", recipe.get("scale", 1.0))
     obj.data.transform(Matrix.Scale(scale, 4))
@@ -280,11 +307,18 @@ for item in recipe["models"]:
         nodes = (b9_nodes.get("bottom", nodes[0]), b9_nodes.get("top", nodes[1]))
     if "nodes" in item:
         nodes = tuple(item["nodes"])
+    if item.get("center", True) is False:
+        nodes = None  # garder l'origine de la pièce (intérieurs)
     if nodes is not None and nodes[1] is None:
         nodes = (nodes[0], zmax / scale)  # pas de nœud haut : le sommet du maillage
     if nodes is not None:
         zc = (nodes[0] + nodes[1]) / 2 * scale
         height = (nodes[1] - nodes[0]) * scale
+    elif item.get("center", True) is False:
+        # Même origine que le modèle de la pièce, centré entre ses nœuds (origin_z, en
+        # unités KSP).
+        zc = item.get("origin_z", 0.0) * scale
+        height = zmax - zmin
     else:
         zc = (zmin + zmax) / 2
         height = zmax - zmin
@@ -296,7 +330,8 @@ for item in recipe["models"]:
 
     path = os.path.join(out_dir, item["name"] + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=False, export_yup=True,
-                              export_apply=True, export_image_format="AUTO", export_materials="EXPORT")
+                              export_apply=True, export_image_format="AUTO", export_materials="EXPORT",
+                              export_extras=True)
     summary[item["name"]] = {
         "height": round(height, 3),
         "radius": round(radius, 3),
@@ -307,6 +342,12 @@ for item in recipe["models"]:
         "z_max": round(zmax - zc, 3),
     }
     print(f"[bluedog] {item['name']} : {len(obj.data.vertices)} sommets, hauteur {height:.3f} m, rayon {radius:.3f} m")
+
+    # Repères d'un poste intérieur (œil, toile, manette), écrits à côté du modèle pour
+    # CockpitInterior : <nom>.json.
+    if "anchors" in item:
+        with open(os.path.join(out_dir, item["name"] + ".json"), "w") as f:
+            json.dump(item["anchors"], f, indent="\t")
 
 with open(os.path.join(out_dir, "resume.json"), "w") as f:
     json.dump(summary, f, indent=1)

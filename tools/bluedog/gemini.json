@@ -1,0 +1,154 @@
+{
+	"famille": "Gemini",
+	"scale": 1.512,
+	"models": [
+		{
+			"name": "gemini_capsule",
+			"mu": "Bluedog_DB/Parts/Gemini/bluedog_Gemini_Capsule.mu"
+		},
+		{
+			"name": "gemini_rcs",
+			"mu": "Bluedog_DB/Parts/Gemini/bluedog_Gemini_ReentryRCS.mu"
+		},
+		{
+			"name": "gemini_parachutes",
+			"mu": "Bluedog_DB/Parts/Gemini/bluedog_Gemini_MainParachute.mu"
+		},
+		{
+			"name": "gemini_nez",
+			"mu": "Bluedog_DB/Parts/Gemini/bluedog_Gemini_NoseFairing.mu",
+			"nodes": [
+				-0.037335,
+				null
+			]
+		},
+		{
+			"name": "gemini_bouclier",
+			"mu": "Bluedog_DB/Parts/Gemini/bluedog_Gemini_Heatshield_1p5m.mu",
+			"nodes": [
+				-0.0725,
+				0.075149
+			]
+		},
+		{
+			"name": "gemini_retro",
+			"mu": "Bluedog_DB/Parts/Gemini/bluedog_Gemini_RetroModule.mu",
+			"variants": {
+				"textureSwitchStyle": "Late"
+			}
+		},
+		{
+			"name": "gemini_equipement",
+			"mu": "Bluedog_DB/Parts/Gemini/bluedog_Gemini_EquipmentModule.mu",
+			"variants": {
+				"textureSwitchStyle": "Late"
+			}
+		},
+		{
+			"name": "gemini_poste",
+			"mu": "Bluedog_DB/Spaces/Gemini_Int/Gemini_A_Int.mu",
+			"cfg": "Bluedog_DB/Spaces/Gemini_Int/Gemini_Crew_A_Interior.cfg",
+			"rotate_x": -90,
+			"center": false,
+			"origin_z": 0.04652,
+			"glass": [
+				"Gemini_Crew_A_Interior_Windows_Gemini_Crew_A_Interior_Windows_auv"
+			],
+			"extra": [
+				{
+					"mu": "Bluedog_DB/Spaces/Gemini_Int/Gemini_Crew_A_Border.mu"
+				},
+				{
+					"mu": "Bluedog_DB/Props/FlightSeat/Seat.mu",
+					"offset": [
+						0.287,
+						0.421,
+						-0.384
+					]
+				},
+				{
+					"mu": "Bluedog_DB/Props/FlightSeat/Seat.mu",
+					"offset": [
+						-0.287,
+						0.421,
+						-0.384
+					]
+				},
+				{
+					"mu": "Bluedog_DB/Props/FlightSeat/Controls.mu",
+					"offset": [
+						0.287,
+						0.421,
+						-0.384
+					]
+				},
+				{
+					"mu": "Bluedog_DB/Props/FlightSeat/Controls.mu",
+					"offset": [
+						-0.287,
+						0.421,
+						-0.384
+					]
+				}
+			],
+			"anchors": {
+				"eye": [
+					0.4339,
+					-0.6298,
+					-0.257
+				],
+				"look": [
+					0.0,
+					0.99756,
+					-0.06983
+				],
+				"up": [
+					0.0,
+					0.0,
+					-1.0
+				],
+				"panel_center": [
+					0.4339,
+					0.0204,
+					-0.2873
+				],
+				"panel_x": [
+					-1,
+					0,
+					0
+				],
+				"panel_y": [
+					0.0,
+					0.0,
+					-1.0
+				],
+				"panel_z": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"panel_scale": 0.33,
+				"throttle_center": [
+					0.7038,
+					-0.0719,
+					0.0045
+				],
+				"throttle_x": [
+					0,
+					0,
+					1
+				],
+				"throttle_y": [
+					0,
+					1,
+					0
+				],
+				"throttle_z": [
+					-1,
+					0,
+					0
+				]
+			}
+		}
+	]
+}
