@@ -65,4 +65,13 @@ else
     echo "[modèles] déjà là : modules de l'ISS"
 fi
 
+# Navette : orbiteur, moteurs et poste de pilotage générés (tools/navette, numpy + Pillow).
+if [[ ! -s "$out/navette/orbiteur.glb" || ! -s "$out/navette/poste.glb" ]]; then
+    echo "[modèles] navette : génération (orbiteur, SSME, OMS, poste de pilotage)"
+    python3 "$root/tools/navette/orbiteur.py" "$out/navette" | grep -v '^navette_'
+    python3 "$root/tools/navette/poste.py" "$out/navette" | grep -v 'cockpit de navette_nez'
+else
+    echo "[modèles] déjà là : navette générée"
+fi
+
 echo "[modèles] prêt (data/models)."

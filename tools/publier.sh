@@ -170,6 +170,8 @@ Composants redistribués avec Apoapsis (portage BRUTAL)
 - Modèles 3D (navette, réservoir externe, propulseurs, VAB, table de lancement mobile,
   transporteur, Saturn V, module lunaire) : NASA 3D Resources, sans droits d'auteur
   (https://github.com/nasa/NASA-3D-Resources), décompressés avec gltf-transform.
+- Orbiteur de la navette, ses moteurs et son poste de pilotage : générés par
+  tools/navette (aucune donnée externe).
 - .NET, BRUTAL, GLFW, shaderc : licences respectives (MIT / Apache / zlib).
 EOF
 
