@@ -1,0 +1,36 @@
+{
+	"id": "atlas_lr89",
+	"name": "Moteur d'appoint LR89-NA-5",
+	"category": "Atlas",
+	"description": "Rocketdyne LR89 : 734 kN au sol, Isp 248 s (282 s dans le vide) ; arrêt programmé à 130 s (BECO), puis la jupe est larguée.",
+	"mass": 680,
+	"height": 2.524,
+	"radius": 0.709,
+	"radius_top": 0.709,
+	"color": [
+		0.78,
+		0.79,
+		0.8
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 10,
+	"model": {
+		"file": "bluedog/atlas/atlas_lr89.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 835,
+			"isp_vac": 282,
+			"isp_sl": 248,
+			"gimbal": 5,
+			"burn_time": 130
+		}
+	]
+}

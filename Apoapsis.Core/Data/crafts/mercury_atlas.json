@@ -1,0 +1,280 @@
+{
+	"id": "mercury_atlas",
+	"name": "Mercury-Atlas (Friendship 7)",
+	"version": 1,
+	"description": "Premier vol orbital américain (John Glenn, 20 février 1962) : Atlas D (LV-3B) à un étage et demi, capsule Mercury. Modèles Bluedog Design Bureau.",
+	"parts": [
+		{
+			"part": "mercury_capsule",
+			"pos": [
+				0,
+				0.0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "mercury_bouclier",
+			"pos": [
+				0,
+				-0.8243,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "mercury_attache_retro",
+			"pos": [
+				0,
+				-0.9145,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": 0,
+			"sym": -1
+		},
+		{
+			"part": "mercury_retro",
+			"pos": [
+				0,
+				-1.1134,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": 1,
+			"sym": -1
+		},
+		{
+			"part": "mercury_decoupleur",
+			"pos": [
+				0,
+				-0.8055,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 3,
+			"stage": 2,
+			"sym": -1
+		},
+		{
+			"part": "mercury_adaptateur",
+			"pos": [
+				0,
+				-1.478,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 4,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "mercury_compartiment",
+			"pos": [
+				0,
+				1.0769,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "mercury_nez",
+			"pos": [
+				0,
+				1.7354,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 6,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "mercury_tour",
+			"pos": [
+				0,
+				4.8079,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 7,
+			"stage": 3,
+			"sym": -1
+		},
+		{
+			"part": "atlas_conique",
+			"pos": [
+				0,
+				-3.805,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 5,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "atlas_reservoir",
+			"pos": [
+				0,
+				-11.0755,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 9,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "atlas_arriere",
+			"pos": [
+				0,
+				-17.4355,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 10,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "atlas_jupe",
+			"pos": [
+				0,
+				-18.4372,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 11,
+			"stage": 4,
+			"sym": -1
+		},
+		{
+			"part": "atlas_lr89",
+			"pos": [
+				1.435,
+				-19.4722,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 12,
+			"stage": 5,
+			"sym": 0
+		},
+		{
+			"part": "atlas_lr89",
+			"pos": [
+				-1.435,
+				-19.4722,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 12,
+			"stage": 5,
+			"sym": 0
+		},
+		{
+			"part": "atlas_lr105",
+			"pos": [
+				0,
+				-19.4736,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 11,
+			"stage": 5,
+			"sym": -1
+		}
+	]
+}

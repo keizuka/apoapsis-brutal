@@ -37,9 +37,15 @@ def clean(name):
 
 
 def chain(obj):
+    """Noms de l'objet, de ses parents et des os d'armature auxquels il est rattaché."""
     names = []
     while obj is not None:
         names.append(clean(obj.name))
+        if obj.parent is not None and obj.parent_type == "BONE" and obj.parent_bone:
+            bone = obj.parent.data.bones.get(obj.parent_bone)
+            while bone is not None:
+                names.append(clean(bone.name))
+                bone = bone.parent
         obj = obj.parent
     return names
 
@@ -93,9 +99,8 @@ def simple_material(source, cache):
     return mat
 
 
-def cfg_nodes(mu_path):
-    """(bas, haut) : Y des nœuds node_stack_bottom / node_stack_top du .cfg voisin."""
-    cfg = os.path.splitext(mu_path)[0] + ".cfg"
+def cfg_nodes(cfg):
+    """(bas, haut) : Y des nœuds node_stack_bottom / node_stack_top du .cfg."""
     if not os.path.exists(cfg):
         return None
     found = {}
@@ -108,15 +113,102 @@ def cfg_nodes(mu_path):
     return None
 
 
+def parse_cfg(path):
+    """Fichier de configuration KSP → arbre de (nom, {clé: [valeurs]}, [enfants])."""
+    root = ("ROOT", {}, [])
+    stack = [root]
+    pending = None
+    for raw in open(path, encoding="utf-8", errors="replace"):
+        line = raw.split("//", 1)[0].strip()
+        if not line:
+            continue
+        while line:
+            if line.startswith("{"):
+                node = (pending or "", {}, [])
+                stack[-1][2].append(node)
+                stack.append(node)
+                pending = None
+                line = line[1:].strip()
+            elif line.startswith("}"):
+                if len(stack) > 1:
+                    stack.pop()
+                line = line[1:].strip()
+            elif "=" in line.split("{")[0].split("}")[0]:
+                body = re.split(r"[{}]", line, maxsplit=1)[0]
+                k, v = body.split("=", 1)
+                stack[-1][1].setdefault(k.strip(), []).append(v.strip())
+                line = line[len(body):].strip()
+            else:
+                body = re.split(r"[{}]", line, maxsplit=1)[0]
+                pending = body.strip()
+                line = line[len(body):].strip()
+    return root
+
+
+def b9_variants(cfg_path, chosen):
+    """Transformations à écarter (sous-types non retenus des ModuleB9PartSwitch) et
+    nœuds déplacés par les sous-types retenus. chosen : {moduleID: nom du sous-type} ;
+    un sélecteur absent garde son premier sous-type (celui de KSP par défaut)."""
+    if not os.path.exists(cfg_path):
+        return set(), {}
+    excluded, kept, nodes = set(), set(), {}
+
+    def walk(node):
+        name, keys, children = node
+        if name == "MODULE" and keys.get("name", [""])[0] == "ModuleB9PartSwitch":
+            mid = keys.get("moduleID", [""])[0]
+            subs = [c for c in children if c[0] == "SUBTYPE"]
+            want = chosen.get(mid)
+            pick = next((c for c in subs if c[1].get("name", [""])[0] == want), subs[0] if subs else None)
+            for c in subs:
+                transforms = set(c[1].get("transform", []))
+                if c is pick:
+                    kept.update(transforms)
+                    for n in c[2]:
+                        if n[0] == "NODE" and "position" in n[1]:
+                            y = float(n[1]["position"][0].split(",")[1])
+                            nodes[n[1].get("name", [""])[0]] = y
+                else:
+                    excluded.update(transforms)
+        for c in children:
+            walk(c)
+    walk(parse_cfg(cfg_path))
+    return excluded - kept, nodes
+
+
+def patch_mu_importer():
+    """L'importeur .mu abandonne un os d'armature sans composant avec tous ses enfants
+    (ex. le cardan des moteurs de l'Atlas et ses tuyères) : on visite quand même ses
+    enfants."""
+    import importlib
+    imm = importlib.import_module(next(m for m in sys.modules if m.endswith("import_mu.import_mu")))
+    original = imm.create_object
+
+    def create_object(mu, muobj, parent):
+        if (hasattr(muobj, "bone") and not getattr(muobj, "force_import", False)
+                and muobj not in mu.imported_objects
+                and not any(type(c) in imm.type_handlers for c in muobj.components)):
+            mu.imported_objects.add(muobj)
+            for child in muobj.children:
+                create_object(mu, child, parent)
+            return None
+        return original(mu, muobj, parent)
+
+    imm.create_object = create_object
+
+
 summary = {}
 for item in recipe["models"]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     addon_utils.enable("io_object_mu", default_set=True)
+    patch_mu_importer()
     src = os.path.join(gamedata, item["mu"])
     bpy.ops.import_object.ksp_mu(filepath=src)
     bpy.context.view_layer.update()
 
-    exclude = set(item.get("exclude", []))
+    cfg_path = os.path.join(gamedata, item["cfg"]) if "cfg" in item else os.path.splitext(src)[0] + ".cfg"
+    b9_excluded, b9_nodes = b9_variants(cfg_path, item.get("variants", {}))
+    exclude = set(item.get("exclude", [])) | b9_excluded
     keep = []
     for obj in list(bpy.context.scene.objects):
         if obj.type != "MESH":
@@ -183,7 +275,9 @@ for item in recipe["models"]:
     zmin, zmax = min(zs), max(zs)
     # Nœuds d'attache du .cfg (KSP : Y vers le haut) : la pièce est centrée entre eux
     # et sa hauteur est leur écart, pour que l'empilement du jeu retombe juste.
-    nodes = cfg_nodes(src)
+    nodes = cfg_nodes(cfg_path)
+    if nodes is not None and ("top" in b9_nodes or "bottom" in b9_nodes):
+        nodes = (b9_nodes.get("bottom", nodes[0]), b9_nodes.get("top", nodes[1]))
     if "nodes" in item:
         nodes = tuple(item["nodes"])
     if nodes is not None and nodes[1] is None:

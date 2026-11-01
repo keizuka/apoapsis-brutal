@@ -21,7 +21,11 @@ public static class VesselSnapshot
                 {
                     case TankModule t: modules["tank"] = t.Amount; break;
                     case RcsModule r: modules["rcs"] = r.Amount; break;
-                    case EngineModule e: modules["engine"] = e.Active; break;
+                    case EngineModule e:
+                        modules["engine"] = e.Active;
+                        if (e.BurnTime > 0.0)
+                            modules["burned"] = e.Burned;
+                        break;
                     case DecouplerModule d: modules["decoupler"] = d.Fired; break;
                     case ParachuteModule c: modules["parachute"] = new JsonObject { ["state"] = (int)c.State, ["opening"] = c.Opening }; break;
                     case HeatshieldModule h: modules["heatshield"] = h.Ablator; break;
@@ -170,6 +174,8 @@ public static class VesselSnapshot
                         break;
                     case EngineModule en:
                         en.Active = (bool?)modules?["engine"] ?? en.Active;
+                        en.Burned = (double?)modules?["burned"] ?? en.Burned;
+                        en.Cutoff = en.BurnTime > 0.0 && en.Burned >= en.BurnTime;
                         break;
                     case DecouplerModule d:
                         d.Fired = (bool?)modules?["decoupler"] ?? d.Fired;

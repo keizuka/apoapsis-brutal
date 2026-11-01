@@ -38,7 +38,8 @@
 		},
 		{
 			"type": "decoupler",
-			"impulse": 3000
+			"impulse": 3000,
+			"jettison": true
 		}
 	]
 }

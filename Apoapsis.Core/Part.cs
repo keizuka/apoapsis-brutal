@@ -240,6 +240,14 @@ public sealed class EngineModule : PartModule
     public bool Active;
     public bool Flameout;
 
+    /// <summary>Durée de combustion programmée (s, 0 : jusqu'à épuisement) — ex. arrêt des
+    /// moteurs d'appoint de l'Atlas (BECO) ; <see cref="Burned"/> : temps déjà brûlé.</summary>
+    public double BurnTime;
+    public double Burned;
+
+    /// <summary>Arrêté au bout de sa durée programmée (ne se rallume plus).</summary>
+    public bool Cutoff;
+
     /// <summary>Poussée instantanée (N), pour l'interface.</summary>
     public double CurrentThrust;
 
@@ -250,6 +258,8 @@ public sealed class EngineModule : PartModule
 
     public override string Status()
     {
+        if (Cutoff)
+            return "arrêt programmé";
         if (Flameout && Active)
             return "panne sèche";
         return Active ? $"{CurrentThrust / 1000.0:0} kN" : "éteint";
@@ -440,6 +450,9 @@ public sealed class DecouplerModule : PartModule
     public double BaseImpulse = 2000.0;
     public bool Crossfeed;
     public bool Fired;
+
+    /// <summary>Poids mort à larguer en montée hors de l'atmosphère dense (tour de sauvetage).</summary>
+    public bool Jettison;
 
     public override string Status() => Fired ? "séparé" : "";
 

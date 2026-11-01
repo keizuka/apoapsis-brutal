@@ -110,7 +110,7 @@ public sealed class Autopilot
         // Étagement automatique (indépendant du mode) : étage vide largué.
         _stageCooldown -= dt;
         if (AutoStage && v.CurrentStage > 0 && _stageCooldown <= 0.0 && v.Throttle > 0.0
-            && v.ActiveEngines.Any() && v.AvailableThrust() <= 0.0)
+            && ((v.ActiveEngines.Any() && v.AvailableThrust() <= 0.0) || SpentBoosters(v)))
         {
             game.Stage();
             _stageCooldown = 1.0;
@@ -147,6 +147,23 @@ public sealed class Autopilot
         }
     }
 
+    /// <summary>
+    /// L'étage suivant ne fait que larguer des moteurs éteints après leur durée programmée
+    /// (jupe des propulseurs de l'Atlas après le BECO), ou un poids mort marqué « jettison »
+    /// (tour de sauvetage) une fois sorti de l'atmosphère dense : on le déclenche sans
+    /// attendre que le moteur en marche s'épuise.
+    /// </summary>
+    private static bool SpentBoosters(Vessel v)
+    {
+        var next = v.Parts.Where(p => p.Stage == v.CurrentStage - 1).ToList();
+        if (next.Count == 0 || next.Any(p => p.Module<DecouplerModule>() is not { Fired: false }))
+            return false;
+        if (next.All(p => p.Module<DecouplerModule>()!.Jettison))
+            return !v.RefBody.HasAtmosphere || v.AltitudeM > v.RefBody.AtmoHeight * 0.5;
+        var engines = next.SelectMany(Part.Subtree).Select(p => p.Module<EngineModule>()).OfType<EngineModule>().ToList();
+        return engines.Count > 0 && engines.All(e => e.Cutoff);
+    }
+
     private void Point(Vessel v, DVec3 direction)
     {
         v.ManeuverTarget = direction.Normalized();
@@ -167,7 +184,7 @@ public sealed class Autopilot
 
         // Étage épuisé : on largue (une fois par seconde au plus).
         _stageCooldown -= dt;
-        if (v.Throttle > 0.0 && v.AvailableThrust() <= 0.0 && v.CurrentStage > 0 && _stageCooldown <= 0.0)
+        if (v.Throttle > 0.0 && (v.AvailableThrust() <= 0.0 || SpentBoosters(v)) && v.CurrentStage > 0 && _stageCooldown <= 0.0)
         {
             game.Stage();
             _stageCooldown = 1.0;

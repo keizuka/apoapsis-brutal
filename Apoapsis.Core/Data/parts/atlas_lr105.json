@@ -1,0 +1,35 @@
+{
+	"id": "atlas_lr105",
+	"name": "Moteur de soutien LR105-NA-5",
+	"category": "Atlas",
+	"description": "Rocketdyne LR105 : allumé au sol avec les moteurs d'appoint, brûle jusqu'à l'orbite (363 kN dans le vide, Isp 309 s). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 460,
+	"height": 2.521,
+	"radius": 0.682,
+	"radius_top": 0.376,
+	"color": [
+		0.78,
+		0.79,
+		0.8
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 10,
+	"model": {
+		"file": "bluedog/atlas/atlas_lr105.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 363,
+			"isp_vac": 309,
+			"isp_sl": 215,
+			"gimbal": 3
+		}
+	]
+}

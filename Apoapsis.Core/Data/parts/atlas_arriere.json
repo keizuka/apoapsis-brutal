@@ -1,0 +1,32 @@
+{
+	"id": "atlas_arriere",
+	"name": "Réservoir arrière Atlas",
+	"category": "Atlas",
+	"description": "Bas du réservoir et bâti du moteur de soutien. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 200,
+	"height": 1.557,
+	"radius": 1.52,
+	"radius_top": 1.458,
+	"color": [
+		0.78,
+		0.79,
+		0.8
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "bluedog/atlas/atlas_arriere.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 3000
+		}
+	]
+}

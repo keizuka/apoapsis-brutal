@@ -39,6 +39,39 @@ public class AutopilotTests(ITestOutputHelper output)
     }
 }
 
+public class MercuryAtlasTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void Mercury_Atlas_Puts_Friendship_7_In_Orbit()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("canaveral") };
+        Assert.True(game.Launch("mercury_atlas"));
+        var v = game.Vessel;
+        output.WriteLine($"masse au départ {v.Mass / 1000:0.0} t");
+        Assert.InRange(v.Mass, 110_000.0, 125_000.0);
+        game.Autopilot.StartAscent(160e3);
+        var t = 0.0;
+        var phase = "";
+        var stages = v.CurrentStage;
+        while (game.Autopilot.Mode != AutopilotMode.Off && t < 1200.0 && !v.Crashed)
+        {
+            game.Update(1.0 / 25.0);
+            t += 1.0 / 25.0;
+            if (game.Autopilot.Phase != phase || v.CurrentStage != stages)
+            {
+                (phase, stages) = (game.Autopilot.Phase, v.CurrentStage);
+                output.WriteLine($"{t:0} s : {phase}, étage {stages}, {v.AltitudeM / 1000:0.0} km, {v.Mass / 1000:0.0} t, apo {(v.OsculatingOrbit.Apoapsis() - v.RefBody.Radius) / 1000:0} km");
+            }
+        }
+        var orbit = v.OsculatingOrbit;
+        var peri = orbit.Periapsis() - v.RefBody.Radius;
+        output.WriteLine($"fin à {t:0} s : {(orbit.Apoapsis() - v.RefBody.Radius) / 1000:0} × {peri / 1000:0} km, {v.Mass / 1000:0.00} t");
+        Assert.False(v.Crashed);
+        Assert.True(peri > 120e3, $"périapse {peri / 1000:0} km");
+        Assert.Contains(v.Parts, p => p.Id == "mercury_capsule");
+    }
+}
+
 public class AutopilotGuidanceTests(ITestOutputHelper output)
 {
     [Fact]

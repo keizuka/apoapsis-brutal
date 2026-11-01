@@ -1,0 +1,14 @@
+{
+	"famille": "Atlas",
+	"scale": 1.512,
+	"models": [
+		{"name": "atlas_conique", "mu": "Bluedog_DB/Parts/Atlas/bluedog_atlas_conicalTanks.mu", "variants": {"meshSwitchSize": "1.25m Mercury"}},
+		{"name": "atlas_reservoir", "mu": "Bluedog_DB/Parts/Atlas/bluedog_atlas_coreTank.mu", "variants": {"meshSwitch": "Atlas D", "meshSwitchCovers": "Bare"}},
+		{"name": "atlas_arriere", "mu": "Bluedog_DB/Parts/Atlas/bluedog_atlas_aftTank.mu", "variants": {"meshSwitch": "Atlas", "meshSwitchPipe": "Standard Pipe"}},
+		{"name": "atlas_jupe", "mu": "Bluedog_DB/Parts/Atlas/bluedog_atlas_boosterSkirt_combo.mu", "cfg": "Bluedog_DB/Parts/Atlas/bluedog_atlas_boosterSkirt.cfg",
+		 "variants": {"realnameMeshSwitch": "AtlasD"}, "nodes": [-1.354, 1.0]},
+		{"name": "atlas_lr89", "mu": "Bluedog_DB/Parts/Atlas/bluedog_atlas_LR89engine.mu", "cfg": "Bluedog_DB/Parts/Atlas/bluedog_Atlas_LR89engine.cfg",
+		 "variants": {"engineSwitch": "LR89-NA5", "textureSwitchMount": "Compact"}},
+		{"name": "atlas_lr105", "mu": "Bluedog_DB/Parts/Atlas/bluedog_atlas_LR105engine.mu", "variants": {"engineSwitch": "LR105-NA5"}}
+	]
+}

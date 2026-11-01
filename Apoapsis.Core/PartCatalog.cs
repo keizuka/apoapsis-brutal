@@ -209,6 +209,7 @@ public sealed class PartCatalog
                     MinThrottle = Num(m, "min_throttle", 0.0),
                     Solid = Bool(m, "solid", false),
                     AirBreathing = Bool(m, "air_breathing", false),
+                    BurnTime = Num(m, "burn_time", 0.0),
                 };
                 e.IspSl = Num(m, "isp_sl", e.IspVac * 0.85);
                 if (e.AirBreathing)
@@ -250,6 +251,7 @@ public sealed class PartCatalog
                     Impulse = Num(m, "impulse", 2000.0),
                     BaseImpulse = Num(m, "impulse", 2000.0),
                     Crossfeed = Bool(m, "crossfeed", false),
+                    Jettison = Bool(m, "jettison", false),
                 };
             }
             case "aero_surface":

@@ -1,0 +1,32 @@
+{
+	"id": "atlas_reservoir",
+	"name": "Réservoir ballon Atlas D",
+	"category": "Atlas",
+	"description": "Réservoir en acier inoxydable de 0,4 mm tenu par sa propre pression : kérosène RP-1 et oxygène liquide. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 1300,
+	"height": 11.163,
+	"radius": 1.801,
+	"radius_top": 1.503,
+	"color": [
+		0.78,
+		0.79,
+		0.8
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "bluedog/atlas/atlas_reservoir.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 100000
+		}
+	]
+}

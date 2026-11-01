@@ -532,6 +532,12 @@ public sealed partial class Vessel
             e.CurrentThrust = 0.0;
             if (!e.Active)
                 continue;
+            if (e.BurnTime > 0.0 && e.Burned >= e.BurnTime)
+            {
+                e.Active = false; // arrêt programmé
+                e.Cutoff = true;
+                continue;
+            }
 
             var th = e.Solid ? 1.0 : Math.Max(throttle, e.MinThrottle);
             if (th <= 0.0)
@@ -547,6 +553,7 @@ public sealed partial class Vessel
 
             e.CurrentThrust = t * (got / Math.Max(mdot * h, 1e-12));
             thrust += e.CurrentThrust;
+            e.Burned += h;
 
             // Cardan : la poussée inclinée sous le centre de masse crée un couple. La tuyère
             // s'oriente pour donner le couple demandé sur chaque axe (tangage X, lacet Z) ;
