@@ -63,6 +63,9 @@ public sealed class CockpitInterior
     public (DVec3 X, DVec3 Y, DVec3 Z) PanelAxes { get; private set; }
 
     private DVec3 _consoleCenter;
+
+    /// <summary>Poste modélisé : poignée sombre (le rouge vif reste aux postes construits).</summary>
+    private bool _modeledThrottle;
     private (DVec3 X, DVec3 Y, DVec3 Z) _consoleAxes;
 
     // ------------------------------------------------------------------ construction
@@ -314,6 +317,8 @@ public sealed class CockpitInterior
         PanelFace();
         _consoleCenter = V("throttle_center");
         _consoleAxes = (V("throttle_x"), V("throttle_y"), V("throttle_z"));
+        ThrottleTravel = (double?)anchors?["throttle_travel"] ?? ThrottleTravel;
+        _modeledThrottle = true;
 
         AddDeckMesh(model.Mesh);
         foreach (var extra in names.Skip(1))
@@ -826,9 +831,20 @@ public sealed class CockpitInterior
             _layers.RemoveRange(_staticVertexCount, _layers.Count - _staticVertexCount);
         var (cx, cy, cz) = _consoleAxes;
         var travel = (vessel.Throttle - 0.5) * ThrottleTravel;
-        Box(_consoleCenter + cy * travel + cz * 0.05, _consoleAxes, new DVec3(0.07, 0.035, 0.09),
-            ThrottleHot ? Rgb(1.0, 0.45, 0.3) : Rgb(0.75, 0.2, 0.15));
-        Box(_consoleCenter + cz * 0.022, _consoleAxes, new DVec3(0.02, 0.26, 0.004), Rgb(0.05, 0.05, 0.05));
+        if (_modeledThrottle)
+        {
+            // Levier sombre sur sa fente, pommeau orange au survol.
+            Box(_consoleCenter + cy * travel + cz * 0.02, _consoleAxes, new DVec3(0.012, 0.012, 0.04), Rgb(0.55, 0.56, 0.58));
+            Box(_consoleCenter + cy * travel + cz * 0.045, _consoleAxes, new DVec3(0.035, 0.025, 0.025),
+                ThrottleHot ? Rgb(1.0, 0.55, 0.2) : Rgb(0.14, 0.14, 0.15));
+            Box(_consoleCenter + cz * 0.002, _consoleAxes, new DVec3(0.012, ThrottleTravel + 0.02, 0.004), Rgb(0.03, 0.03, 0.03));
+        }
+        else
+        {
+            Box(_consoleCenter + cy * travel + cz * 0.05, _consoleAxes, new DVec3(0.07, 0.035, 0.09),
+                ThrottleHot ? Rgb(1.0, 0.45, 0.3) : Rgb(0.75, 0.2, 0.15));
+            Box(_consoleCenter + cz * 0.022, _consoleAxes, new DVec3(0.02, 0.26, 0.004), Rgb(0.05, 0.05, 0.05));
+        }
 
         // Vitres en dernier : le renderer les dessine à part, avec mélange.
         var glassStart = _indices.Count;
@@ -878,8 +894,8 @@ public sealed class CockpitInterior
         scene.CanvasOrigin = CanvasOrigin;
     }
 
-    /// <summary>Course de la poignée des gaz (m) de 0 à 100 %.</summary>
-    public const double ThrottleTravel = 0.24;
+    /// <summary>Course de la poignée des gaz (m) de 0 à 100 % (réglable par poste modélisé).</summary>
+    public double ThrottleTravel { get; private set; } = 0.24;
 
     /// <summary>
     /// Position des gaz (0..1, non bornée) sous un rayon, dans le plan de la poignée,
