@@ -31,6 +31,12 @@ public sealed class CockpitInterior
     private int _staticIndexCount;
     private readonly List<(DVec3 A, DVec3 B, DVec3 C, DVec3 D)> _glass = [];
 
+    /// <summary>Couche de texture des modèles par sommet (−1 : couleur seule) ; peut être plus courte que <see cref="_vertices"/>.</summary>
+    private readonly List<float> _layers = [];
+
+    /// <summary>Vitres triangulaires du poste modélisé (dessinées avec les autres vitres).</summary>
+    private readonly List<(DVec3 A, DVec3 B, DVec3 C)> _glassTriangles = [];
+
     /// <summary>Le curseur survole la poignée de la manette (surbrillance).</summary>
     public bool ThrottleHot { get; set; }
 
@@ -145,6 +151,8 @@ public sealed class CockpitInterior
     /// </summary>
     private void BuildShuttleDeck()
     {
+        if (BuildModeledDeck("navette/poste"))
+            return;
         var c = Config;
         Eye = c.Eye;
         var d = c.Look.Normalized();
@@ -258,6 +266,71 @@ public sealed class CockpitInterior
         var lamp = MeshVertex.Rgba(1f, 0.92f, 0.78f, 0f);
         BoxAt(-0.9, 0.7, ceiling - 0.03, 0.3, 0.08, 0.02, lamp);
         BoxAt(0.9, 0.7, ceiling - 0.03, 0.3, 0.08, 0.02, lamp);
+    }
+
+    /// <summary>
+    /// Poste modélisé (tools/navette/poste.py) : maillage texturé <c>nom.glb</c> dans le
+    /// repère de la pièce, et <c>nom.json</c> pour l'œil, la toile des écrans et la manette.
+    /// Faux si les fichiers manquent (on garde alors le poste construit ici).
+    /// </summary>
+    private bool BuildModeledDeck(string name)
+    {
+        if (Models.ModelLibrary.File(name + ".glb") is not { } model || Models.ModelLibrary.PathOf(name + ".json") is not { } anchorsPath)
+            return false;
+        System.Text.Json.Nodes.JsonNode? anchors;
+        try
+        {
+            anchors = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(anchorsPath));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[apoapsis] repères du poste illisibles ({anchorsPath}) : {ex.Message}");
+            return false;
+        }
+        DVec3 V(string key) => anchors?[key] is System.Text.Json.Nodes.JsonArray a && a.Count >= 3
+            ? new DVec3((double)a[0]!, (double)a[1]!, (double)a[2]!) : DVec3.Zero;
+
+        Eye = V("eye");
+        var d = V("look").Normalized();
+        var z0 = -d;
+        var x0 = V("up").Cross(z0).Normalized();
+        Look = (x0, z0.Cross(x0), z0);
+
+        PanelCenter = V("panel_center");
+        PanelAxes = (V("panel_x"), V("panel_y"), V("panel_z"));
+        PanelScale = (double?)anchors?["panel_scale"] ?? 1.0;
+        PanelFace();
+        _consoleCenter = V("throttle_center");
+        _consoleAxes = (V("throttle_x"), V("throttle_y"), V("throttle_z"));
+
+        var mesh = model.Mesh;
+        var first = _vertices.Count;
+        PadLayers();
+        for (var i = 0; i < mesh.Positions.Count; i++)
+        {
+            var (u, v, layer) = mesh.Tex[i];
+            if (layer < 0f)
+                (u, v) = (-1f, -1f); // sans texture : couleur seule (des UV ≥ 0 désigneraient la toile)
+            _vertices.Add((mesh.Positions[i], mesh.Normals[i], u, v, mesh.Colors[i]));
+            _layers.Add(layer);
+        }
+        // Vitres (fini « verre », alpha < 0,6) : à part, dessinées en dernier avec mélange.
+        static bool Glass(uint rgba) => (rgba >> 24) < 153;
+        for (var i = 0; i + 2 < mesh.Indices.Count; i += 3)
+        {
+            int a = mesh.Indices[i], b = mesh.Indices[i + 1], c = mesh.Indices[i + 2];
+            if (Glass(mesh.Colors[a]) && Glass(mesh.Colors[b]) && Glass(mesh.Colors[c]))
+                _glassTriangles.Add((mesh.Positions[a], mesh.Positions[b], mesh.Positions[c]));
+            else
+                _indices.AddRange([first + a, first + b, first + c]);
+        }
+        return true;
+    }
+
+    private void PadLayers()
+    {
+        while (_layers.Count < _vertices.Count)
+            _layers.Add(-1f);
     }
 
     // ------------------------------------------------------------- avion
@@ -730,6 +803,8 @@ public sealed class CockpitInterior
         // Partie dynamique : la poignée de la manette suit la poussée.
         _vertices.RemoveRange(_staticVertexCount, _vertices.Count - _staticVertexCount);
         _indices.RemoveRange(_staticIndexCount, _indices.Count - _staticIndexCount);
+        if (_layers.Count > _staticVertexCount)
+            _layers.RemoveRange(_staticVertexCount, _layers.Count - _staticVertexCount);
         var (cx, cy, cz) = _consoleAxes;
         var travel = (vessel.Throttle - 0.5) * ThrottleTravel;
         Box(_consoleCenter + cy * travel + cz * 0.05, _consoleAxes, new DVec3(0.07, 0.035, 0.09),
@@ -740,6 +815,17 @@ public sealed class CockpitInterior
         var glassStart = _indices.Count;
         foreach (var (a, b, c2, d) in _glass)
             Quad(a, b, c2, d, MeshVertex.Rgba(1f, 1f, 1f), flag: -2f);
+        foreach (var (a, b, c2) in _glassTriangles)
+        {
+            var normal = (b - a).Cross(c2 - a);
+            normal = normal.LengthSquared() > 1e-18 ? normal.Normalized() : DVec3.UnitY;
+            var start = _vertices.Count;
+            var white = MeshVertex.Rgba(1f, 1f, 1f);
+            _vertices.Add((a, normal, -2f, -2f, white));
+            _vertices.Add((b, normal, -2f, -2f, white));
+            _vertices.Add((c2, normal, -2f, -2f, white));
+            _indices.AddRange([start, start + 1, start + 2]);
+        }
 
         var (origin, q) = PartToWorld(vessel, vesselAbs);
         var rel = origin - camPos;
@@ -755,6 +841,7 @@ public sealed class CockpitInterior
                 Nx = (float)nw.X, Ny = (float)nw.Y, Nz = (float)nw.Z,
                 U = u, V = v,
                 Color = color,
+                Layer = i < _layers.Count ? _layers[i] : -1f,
             };
         }
         scene.CockpitVertexCount = n;

@@ -22,7 +22,8 @@ public sealed class ImportedModel
 /// Lecteur glTF 2.0 binaire (.glb) : hiérarchie de nœuds (matrice ou TRS), primitives
 /// triangulaires (positions, normales, coordonnées de texture, indices 8/16/32 bits),
 /// matériaux (couleur de base et texture de couleur, images JPEG/PNG embarquées ; la
-/// variante WebP d'EXT_texture_webp est ignorée au profit de la source de repli).
+/// variante WebP d'EXT_texture_webp est ignorée au profit de la source de repli ; fini
+/// du jeu lu dans extras.finish, mat par défaut).
 /// </summary>
 public static class Gltf
 {
@@ -108,6 +109,7 @@ public static class Gltf
                     // Matériau : couleur de base et texture.
                     var color = (r: 1.0, g: 1.0, b: 1.0); // valeur par défaut de glTF
                     var layer = -1;
+                    var finish = Finish.Matte;
                     if ((int?)prim["material"] is { } matIndex && json["materials"]?[matIndex] is JsonObject material)
                     {
                         var pbr = material["pbrMetallicRoughness"] as JsonObject;
@@ -115,8 +117,17 @@ public static class Gltf
                             color = ((double)f[0]!, (double)f[1]!, (double)f[2]!);
                         if ((int?)pbr?["baseColorTexture"]?["index"] is { } texIndex && uvs is not null)
                             layer = TextureLayer(texIndex);
+                        // Fini propre au jeu (extras.finish), posé par nos générateurs de modèles.
+                        finish = (string?)material["extras"]?["finish"] switch
+                        {
+                            "paint" => Finish.Paint,
+                            "metal" => Finish.Metal,
+                            "glass" => Finish.Glass,
+                            "emissive" => Finish.Emissive,
+                            _ => Finish.Matte,
+                        };
                     }
-                    var rgba = PartModel.Color(color.r, color.g, color.b, Finish.Matte);
+                    var rgba = PartModel.Color(color.r, color.g, color.b, finish);
 
                     var normalMatrix = world.Normal();
                     var first = model.Positions.Count;

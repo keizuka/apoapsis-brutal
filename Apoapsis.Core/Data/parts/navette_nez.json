@@ -33,9 +33,9 @@
 			"type": "cockpit",
 			"seats": 2,
 			"look": [
-				0,
-				1,
-				-0.08
+				0.0,
+				1.0,
+				-0.14
 			],
 			"up": [
 				0,
@@ -43,9 +43,9 @@
 				1
 			],
 			"eye": [
-				-0.55,
-				1.45,
-				1.78
+				-0.62,
+				2.3,
+				2.02
 			],
 			"windows": [
 				[
@@ -76,17 +76,6 @@
 		}
 	],
 	"model": {
-		"file": "orbiter.glb;orbiter_door_port.glb;orbiter_door_starboard.glb",
-		"scale": 0.0254,
-		"axes": [
-			"Y",
-			"-X",
-			"Z"
-		],
-		"offset": [
-			0.0,
-			-11.24,
-			0.0
-		]
+		"file": "navette/orbiteur.glb"
 	}
 }

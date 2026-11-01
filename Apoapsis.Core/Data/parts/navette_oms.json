@@ -22,5 +22,7 @@
 			"gimbal": 6
 		}
 	],
-	"hidden": true
+	"model": {
+		"file": "navette/oms.glb"
+	}
 }

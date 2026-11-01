@@ -6,6 +6,7 @@ layout(location = 0) in vec3 v_normal;
 layout(location = 1) in vec2 v_uv;
 layout(location = 2) in vec4 v_color;
 layout(location = 3) in vec3 v_pos;
+layout(location = 4) flat in float v_layer;
 layout(location = 0) out vec4 o_color;
 
 struct BodyGpu
@@ -23,6 +24,7 @@ layout(set = 0, binding = 0, std430) readonly buffer Bodies
 } u_scene;
 
 layout(set = 1, binding = 2) uniform sampler2D u_canvas;
+layout(set = 1, binding = 3) uniform sampler2DArray u_models;
 
 void main()
 {
@@ -44,14 +46,18 @@ void main()
         o_color = vec4(tint, alpha);
         return;
     }
-    if (v_uv.x >= 0.0)
+    // Poste modélisé : texture des modèles (panneaux, parois) modulant la couleur.
+    vec3 base = v_color.rgb;
+    if (v_layer >= 0.0)
+        base *= texture(u_models, vec3(v_uv, v_layer)).rgb;
+    else if (v_uv.x >= 0.0)
     {
         o_color = vec4(texture(u_canvas, v_uv).rgb, 1.0);
         return;
     }
     if (v_color.a < 0.5)
     {
-        o_color = vec4(v_color.rgb, 1.0); // voyants, vitres de lampes
+        o_color = vec4(base, 1.0); // voyants, écrans, vitres de lampes
         return;
     }
 
@@ -70,6 +76,6 @@ void main()
     vec3 toSun = length(sunPos) > 1e-6 ? normalize(sunPos) : vec3(0.0, 1.0, 0.0);
     float sun = max(dot(n, toSun), 0.0) * 0.25;
 
-    vec3 lit = v_color.rgb * (0.22 + lamp + sun);
+    vec3 lit = base * (0.22 + lamp + sun);
     o_color = vec4(lit, 1.0);
 }

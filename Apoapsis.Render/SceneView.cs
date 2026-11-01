@@ -74,7 +74,10 @@ public struct CockpitVertex
     public float U, V;
     public uint Color; // offset 32
 
-    public const int Stride = 36;
+    /// <summary>Couche du tableau de textures des modèles (≥ 0), sinon −1 : couleur seule ou toile.</summary>
+    public float Layer; // offset 36
+
+    public const int Stride = 40;
 }
 
 /// <summary>
@@ -229,8 +232,8 @@ public sealed class SceneView
     public int MeshIndexCount;
 
     // — Cockpit (IVA) : intérieur dessiné en dernier, plan proche à 2 cm —
-    public const int MaxCockpitVertices = 65536;
-    public const int MaxCockpitIndices = 196608;
+    public const int MaxCockpitVertices = 262144;
+    public const int MaxCockpitIndices = 786432;
 
     /// <summary>Toile de la planche de bord (pixels) : 1 600 px/m sur 1,12 × 0,74 m.</summary>
     public const int CanvasWidth = 1792;

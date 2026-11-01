@@ -23,18 +23,7 @@
 		}
 	],
 	"model": {
-		"file": "orbiter_engines.glb",
-		"scale": 0.0254,
-		"axes": [
-			"Y",
-			"-X",
-			"Z"
-		],
-		"offset": [
-			-0.04,
-			12.28,
-			-0.02
-		]
+		"file": "navette/ssme.glb"
 	},
 	"nozzles": [
 		[
