@@ -1,0 +1,32 @@
+{
+	"id": "redstone_reservoir",
+	"name": "Réservoir allongé Redstone",
+	"category": "Redstone",
+	"description": "Alcool éthylique et oxygène liquide (≈ 25 t), version allongée de 1,8 m du Jupiter-C et de Mercury-Redstone. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 1600,
+	"height": 12.016,
+	"radius": 0.945,
+	"radius_top": 0.945,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "bluedog/redstone/redstone_reservoir.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 25000
+		}
+	]
+}

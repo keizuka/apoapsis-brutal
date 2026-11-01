@@ -1,0 +1,14 @@
+{
+	"famille": "Mercury",
+	"scale": 1.512,
+	"models": [
+		{"name": "mercury_capsule", "mu": "Bluedog_DB/Parts/Mercury/bluedog_Mercury_Capsule.mu", "exclude": ["Portholes", "Mixed", "Orange"]},
+		{"name": "mercury_bouclier", "mu": "Bluedog_DB/Parts/Mercury/bluedog_Mercury_Heatshield.mu", "exclude": ["SkinnedMeshes.bindPose"]},
+		{"name": "mercury_retro", "mu": "Bluedog_DB/Parts/Mercury/bluedog_Mercury_Retropack.mu", "exclude": ["Enhanced"]},
+		{"name": "mercury_compartiment", "mu": "Bluedog_DB/Parts/Mercury/bluedog_Mercury_ParachuteRCS.mu", "exclude": ["Interior", "Goo1"]},
+		{"name": "mercury_nez", "mu": "Bluedog_DB/Parts/Mercury/bluedog_Mercury_AntennaNose.mu", "exclude": []},
+		{"name": "mercury_tour", "mu": "Bluedog_DB/Parts/Mercury/bluedog_Mercury_LES.mu", "exclude": []},
+		{"name": "mercury_decoupleur", "mu": "Bluedog_DB/Parts/Mercury/bluedog_Mercury_Decoupler.mu", "exclude": []},
+		{"name": "mercury_adaptateur", "mu": "Bluedog_DB/Parts/Mercury/bluedog_Mercury_Interstage.mu", "exclude": []}
+	]
+}

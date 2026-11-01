@@ -74,4 +74,13 @@ else
     echo "[modèles] déjà là : navette générée"
 fi
 
+# Intérieurs de capsules générés (tools/capsules).
+if [[ ! -s "$out/capsules/mercury_poste.glb" ]]; then
+    echo "[modèles] capsules : génération des intérieurs (Mercury)"
+    python3 "$root/tools/capsules/mercury_poste.py" "$out/capsules" | grep -v 'cockpit :'
+else
+    echo "[modèles] déjà là : intérieurs des capsules"
+fi
+# Pièces Bluedog (Mercury, Redstone…) : tools/setup_bluedog.sh <archive Bluedog>, à part.
+
 echo "[modèles] prêt (data/models)."

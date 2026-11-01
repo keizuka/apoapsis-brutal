@@ -1,0 +1,21 @@
+{
+	"id": "mercury_attache_retro",
+	"name": "Sangles du pack rétro",
+	"category": "Mercury",
+	"description": "Libère le pack de rétrofusées après le freinage.",
+	"mass": 3,
+	"height": 0.02,
+	"radius": 0.3,
+	"hidden": true,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 400
+		}
+	]
+}

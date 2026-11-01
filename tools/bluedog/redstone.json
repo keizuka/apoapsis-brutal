@@ -1,0 +1,11 @@
+{
+	"famille": "Redstone",
+	"scale": 1.512,
+	"models": [
+		{"name": "redstone_instruments", "mu": "Bluedog_DB/Parts/Redstone/bluedog_Redstone_Guidance.mu", "exclude": []},
+		{"name": "redstone_reservoir", "mu": "Bluedog_DB/Parts/Redstone/bluedog_Redstone_FuelTank.mu", "exclude": ["Redstone"]},
+		{"name": "redstone_queue", "mu": "Bluedog_DB/Parts/Redstone/bluedog_Redstone_A7_TailUnit.mu", "exclude": ["innerGlow"],
+		 "extra": [{"mu": "Bluedog_DB/Parts/Redstone/bluedog_Redstone_Fin_Basic.mu", "exclude": ["Mesh_2", "Mesh_3", "Mesh_4", "Mesh_5"],
+		            "offset": [0, 0.625, -1.10], "rotations": [0, 90, 180, 270]}]}
+	]
+}

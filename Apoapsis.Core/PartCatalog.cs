@@ -293,6 +293,7 @@ public sealed class PartCatalog
                     Seats = (int)Num(m, "seats", 3),
                     TopWindow = Num(m, "top_window", 0.22),
                     Style = Str(m, "style", ""),
+                    Deck = Str(m, "deck", ""),
                 };
                 if (Vec(m, "eye") is { } eye)
                 {

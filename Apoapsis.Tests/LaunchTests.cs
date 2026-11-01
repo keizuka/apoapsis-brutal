@@ -108,6 +108,34 @@ public class LaunchTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Mercury_Redstone_Flies_A_Suborbital_Hop_And_Separates_The_Capsule()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("canaveral") };
+        Assert.True(game.Launch("mercury_redstone"));
+        var v = game.Vessel;
+        Assert.InRange(v.Mass, 28_000.0, 32_000.0);
+        v.SetSas(SasMode.Stability);
+        v.Throttle = 1.0;
+        game.Stage(); // moteur A-7
+        for (var t = 0.0; t < 150.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        output.WriteLine($"Mercury-Redstone après 150 s : {v.AltitudeM / 1000:0.0} km, {v.AirSpeed:0} m/s, apogée {(v.Apoapsis() - v.RefBody.Radius) / 1000:0} km");
+        Assert.False(v.Crashed);
+        Assert.True(v.AltitudeM > 40_000.0, $"seulement {v.AltitudeM:0} m");
+
+        // Tour de sauvetage larguée, puis capsule séparée du lanceur.
+        var parts = v.Parts.Count;
+        game.Stage();
+        Assert.DoesNotContain(v.Parts, p => p.Id == "mercury_tour");
+        game.Stage();
+        Assert.True(v.Parts.Count < parts - 3);
+        Assert.Contains(v.Parts, p => p.Id == "mercury_capsule");
+        Assert.DoesNotContain(v.Parts, p => p.Id == "redstone_queue");
+        Assert.InRange(v.Mass, 1_200.0, 1_500.0);
+        Assert.True(v.Apoapsis() - v.RefBody.Radius > 120_000.0, "l'apogée devrait dépasser 120 km (187 km pour Freedom 7)");
+    }
+
+    [Fact]
     public void Saturn_V_Climbs_And_Drops_Its_First_Stage()
     {
         var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };

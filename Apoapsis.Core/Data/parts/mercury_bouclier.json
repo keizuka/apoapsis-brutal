@@ -1,0 +1,33 @@
+{
+	"id": "mercury_bouclier",
+	"name": "Bouclier thermique Mercury",
+	"category": "Mercury",
+	"description": "Bouclier ablatif en fibre de verre et résine (rentrée, 1 650 °C en surface). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 160,
+	"height": 0.18,
+	"radius": 0.951,
+	"radius_top": 0.91,
+	"color": [
+		0.35,
+		0.3,
+		0.25
+	],
+	"max_temp": 3000,
+	"crash_tolerance": 14,
+	"model": {
+		"file": "bluedog/mercury/mercury_bouclier.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "heatshield",
+			"ablator": 140,
+			"ablate_temp": 700
+		}
+	]
+}

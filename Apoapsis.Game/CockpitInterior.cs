@@ -69,6 +69,13 @@ public sealed class CockpitInterior
 
     private void Build()
     {
+        if (Config.Deck.Length > 0 && BuildModeledDeck(Config.Deck))
+        {
+            AddCrewmates();
+            _staticVertexCount = _vertices.Count;
+            _staticIndexCount = _indices.Count;
+            return;
+        }
         if (Config.Style is "navette" or "lm" or "avion")
         {
             if (Config.Style == "navette")

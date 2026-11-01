@@ -575,6 +575,9 @@ public sealed class CockpitModule : PartModule
     /// <summary>Habitacle particulier (« navette » : poste de pilotage de l'orbiteur), sinon générique.</summary>
     public string Style = "";
 
+    /// <summary>Poste modélisé (data/models/&lt;deck&gt;.glb et .json), prioritaire sur le style ; vide : aucun.</summary>
+    public string Deck = "";
+
     public override PartModule Clone() => (CockpitModule)MemberwiseClone();
 }
 

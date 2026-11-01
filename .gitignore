@@ -46,3 +46,6 @@ build/
 
 # Outils Node (gltf-transform)
 tools/node/node_modules/
+
+# Python
+__pycache__/

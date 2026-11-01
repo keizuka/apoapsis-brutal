@@ -1,0 +1,36 @@
+{
+	"id": "redstone_instruments",
+	"name": "Case à instruments Redstone",
+	"category": "Redstone",
+	"description": "Guidage inertiel ST-80 et télémesure du lanceur Redstone. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"mass": 600,
+	"height": 3.024,
+	"radius": 1.062,
+	"radius_top": 0.945,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "bluedog/redstone/redstone_instruments.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 2.0
+		},
+		{
+			"type": "battery",
+			"capacity": 2000
+		}
+	]
+}
