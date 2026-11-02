@@ -170,8 +170,11 @@ Composants redistribués avec Apoapsis (portage BRUTAL)
 - Modèles 3D (navette, réservoir externe, propulseurs, VAB, table de lancement mobile,
   transporteur, Saturn V, module lunaire) : NASA 3D Resources, sans droits d'auteur
   (https://github.com/nasa/NASA-3D-Resources), décompressés avec gltf-transform.
-- Orbiteur de la navette, ses moteurs et son poste de pilotage, intérieurs des
-  capsules : générés par tools/navette et tools/capsules (aucune donnée externe).
+- Orbiteur de la navette : Space Shuttle Discovery (OV-103), numérisation 3D du
+  Smithsonian National Air and Space Museum, domaine public (CC0),
+  https://3d.si.edu/object/3d/orbiter-space-shuttle-ov-103-discovery:d8c636ce-4ebc-11ea-b77f-2e728ce88125
+- Poste de pilotage de la navette, intérieurs des capsules : générés par tools/navette
+  et tools/capsules (aucune donnée externe).
 - Capsules Mercury et Gemini (et intérieur de Gemini), lanceurs Redstone, Atlas et
   Titan II : Bluedog Design Bureau (CobaltWolf et contributeurs), CC BY-NC-SA 4.0,
   https://creativecommons.org/licenses/by-nc-sa/4.0/

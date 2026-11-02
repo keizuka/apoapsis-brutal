@@ -74,6 +74,16 @@ else
     echo "[modèles] déjà là : navette générée"
 fi
 
+# Orbiteur Discovery numérisé par le Smithsonian (CC0) : archive à télécharger à la main
+# (le site refuse les téléchargements automatiques), voir tools/navette/discovery.py.
+discovery_zip="${DISCOVERY_ZIP:-$HOME/Downloads/orbiter-space-shuttle-ov-103-discovery.zip}"
+if [[ ! -s "$out/navette/discovery.glb" && -f "$discovery_zip" ]]; then
+    echo "[modèles] navette : conversion de Discovery (Smithsonian)"
+    python3 "$root/tools/navette/discovery.py" "$discovery_zip" "$out/navette"
+elif [[ ! -s "$out/navette/discovery.glb" ]]; then
+    echo "[modèles] Discovery absent : télécharger l'archive du Smithsonian (tools/navette/discovery.py)"
+fi
+
 # Intérieurs de capsules générés (tools/capsules).
 if [[ ! -s "$out/capsules/mercury_poste.glb" || ! -s "$out/capsules/gemini_panneaux.glb" ]]; then
     echo "[modèles] capsules : génération des intérieurs (Mercury, panneaux de Gemini)"

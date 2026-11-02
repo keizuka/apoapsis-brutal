@@ -22,7 +22,13 @@
 			"gimbal": 6
 		}
 	],
-	"model": {
-		"file": "navette/oms.glb"
-	}
+	"hidden": true,
+	"nozzles": [
+		[
+			0,
+			-0.75,
+			0,
+			0.45
+		]
+	]
 }

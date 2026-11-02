@@ -2,7 +2,7 @@
 	"id": "navette_nez",
 	"name": "Cockpit de l'orbiteur",
 	"category": "Navette",
-	"description": "Nez et poste de pilotage de l'orbiteur (7 places), tuiles thermiques dessous, couvertures blanches dessus.",
+	"description": "Orbiteur Discovery (OV-103) numérisé par le Smithsonian (domaine public) : nez, poste de pilotage (7 places), soute, ailes, dérive, moteurs.",
 	"mass": 12000,
 	"height": 7.0,
 	"radius": 2.6,
@@ -76,6 +76,6 @@
 		}
 	],
 	"model": {
-		"file": "navette/orbiteur.glb"
+		"file": "navette/discovery.glb"
 	}
 }
