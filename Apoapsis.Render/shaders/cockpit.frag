@@ -29,7 +29,9 @@ layout(set = 1, binding = 3) uniform sampler2DArray u_models;
 void main()
 {
     vec3 view0 = normalize(-v_pos);
-    if (v_uv.x < -1.5)
+    // Vitre : sommet sans texture marqué par u = −2 (une paroi texturée peut avoir des
+    // u négatifs : le test ne vaut que hors texture).
+    if (v_layer < 0.0 && v_uv.x < -1.5)
     {
         // Vitre de hublot : teinte légère, reflet de Fresnel et de la lampe de cabine,
         // traces discrètes ; le monde extérieur reste visible au travers.

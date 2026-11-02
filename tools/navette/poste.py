@@ -588,10 +588,18 @@ def main():
         art = art_generic(ident, 40 + s, length, float(np.linalg.norm(inner - outer)), kinds=("sw", "sw", "kn", "tb", "cb"))
         c, n = panel(kit, art, tl, u_ax, v_ax, view)
         boxat(m, kit.panel_side, s * 1.42, 2.65, (FLOOR + 1.30) / 2, 0.76, 1.30, 1.30 - FLOOR)
-        art1 = art_generic("L1" if s < 0 else "R1", 50 + s, 1.0, 0.36, kinds=("sw", "kn", "tb"), cell=(0.2, 0.17))
-        u1 = V(0, 1, 0) if s < 0 else V(0, -1, 0)
-        tl1 = V(s * 1.80, 2.25 if s < 0 else 3.25, 1.88)
-        panel(kit, art1, tl1, u1, V(0, 0, -1), view)
+        # L1/R1 contre la paroi, qui s'incurve vers le nez et s'écarte vers le bas :
+        # coins relevés sur la coque intérieure (Y 2,25 → 2,95 ; Z 1,88 → 1,52), 1 cm devant.
+        back_top, front_top = V(s * 2.10, 2.25, 1.88), V(s * 1.86, 2.95, 1.88)
+        back_bot = V(s * 2.27, 2.25, 1.52)
+        u1 = unit(front_top - back_top) if s < 0 else unit(back_top - front_top)
+        v1 = unit(back_bot - back_top)
+        art1 = art_generic("L1" if s < 0 else "R1", 50 + s, float(np.linalg.norm(front_top - back_top)),
+                           float(np.linalg.norm(back_bot - back_top)), kinds=("sw", "kn", "tb"), cell=(0.2, 0.17))
+        panel(kit, art1, back_top if s < 0 else front_top, u1, v1, view)
+        # Tablette entre la console et la paroi (sous L1/R1).
+        quad(m, kit.panel_side, (s * 1.80, 2.0, 1.50), (s * 2.27, 2.0, 1.50), (s * 2.27, 3.30, 1.50), (s * 1.80, 3.30, 1.50),
+             normal=V(0, 0, 1))
         if s < 0:
             # Manette de poussée / aérofrein (SBTC) sur la console gauche, vers l'avant.
             tcenter = c + n * 0.0 + u_ax * 0.18 + v_ax * 0.12
@@ -602,8 +610,10 @@ def main():
             box(m, kit.dark, tcenter + tz * 0.01, (tx, ty, tz), (0.10, 0.34, 0.02))
 
     # Plafond : O avant (incliné) et O arrière (à plat), lus tête renversée.
-    for ident, aft_edge, fwd_edge, half in (("O8", V(0, 2.30, 2.84), V(0, 2.95, 2.70), 1.0),
-                                            ("O14", V(0, 1.80, 2.88), V(0, 2.30, 2.845), 1.12)):
+    # Sous le toit intérieur, 3 cm de marge aux bords (le toit s'abaisse vers les côtés
+    # et vers l'avant : 2,57 m à x = ±1 au-dessus du pare-brise).
+    for ident, aft_edge, fwd_edge, half in (("O8", V(0, 2.30, 2.79), V(0, 2.90, 2.58), 0.85),
+                                            ("O14", V(0, 1.80, 2.81), V(0, 2.30, 2.79), 0.90)):
         length = float(np.linalg.norm(fwd_edge - aft_edge))
         art = art_generic(ident, hash(ident) % 97, 2 * half, length, kinds=("sw", "sw", "kn", "tb", "cb"), cell=(0.22, 0.15))
         panel(kit, art, aft_edge + V(-half, 0, 0), V(1, 0, 0), unit(fwd_edge - aft_edge), eye)
