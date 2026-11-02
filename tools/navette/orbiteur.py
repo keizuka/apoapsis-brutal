@@ -131,6 +131,16 @@ class Section:
 FWD_S, MID_S, AFT_S = Section(FORWARD), Section(MID), Section(AFT)
 
 
+def outward(pos, nrm, tris, axis_point):
+    """Normales et sens des triangles tournés vers l'extérieur (le jeu élimine les faces
+    dont la normale s'éloigne de la caméra) ; axis_point(pos) donne le point de l'axe
+    de la surface en face de chaque sommet."""
+    radial = pos - axis_point(pos)
+    if np.sum(nrm * radial, axis=1).mean() < 0:
+        return -nrm, tris[:, ::-1].copy()
+    return nrm, tris
+
+
 def loft(section, ys, around=160):
     u = np.linspace(0, 1, around + 1)
     P = section.points(ys, u)
@@ -141,6 +151,10 @@ def loft(section, ys, around=160):
     seam = nrm[:, 0] + nrm[:, -1]
     seam /= np.maximum(np.linalg.norm(seam, axis=1, keepdims=True), 1e-9)
     nrm[:, 0] = nrm[:, -1] = seam
+    _, _, _, _, zc = section.dense(ys)
+    axis = np.repeat(np.stack([np.zeros(rows), ys, zc], 1), cols, axis=0)
+    flat, tris = outward(pos, nrm.reshape(-1, 3), tris, lambda q: axis)
+    nrm = flat.reshape(rows, cols, 3)
     # Pointe du nez : normale vers l'avant.
     if section is FWD_S:
         nrm[0] = (0.0, 1.0, 0.0)
@@ -394,6 +408,7 @@ def build_pod(mesh, mat, cap_mat, mirror):
     tris = grid_triangles(len(ys), na + 1, flip=True)
     pos = P.reshape(-1, 3).copy()
     nrm = smooth_normals(pos, tris)
+    nrm, tris = outward(pos, nrm, tris, lambda q: np.stack([np.full(len(q), POD_X), q[:, 1], np.full(len(q), POD_Z)], 1))
     nrm[: na + 1] = (0, 1, 0)
     uv = np.stack([np.tile(a / (2 * math.pi), len(ys)), np.repeat((POD_FRONT + 0.1 - ys) / 6.3, na + 1)], axis=1)
     if mirror:
@@ -433,6 +448,7 @@ def build_body_flap(mesh, mat):
     tris = grid_triangles(len(ys), na + 1, flip=False)
     pos = P.reshape(-1, 3)
     nrm = smooth_normals(pos, tris)
+    nrm, tris = outward(pos, nrm, tris, lambda q: np.stack([np.zeros(len(q)), q[:, 1], np.full(len(q), -3.12)], 1))
     uv = np.stack([pos[:, 0] / 4.0, pos[:, 1] / 4.0 + pos[:, 2] / 4.0], axis=1)
     mesh.add(mat, pos, nrm, uv, tris)
     # Bout arrière.
