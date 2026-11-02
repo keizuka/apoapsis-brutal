@@ -184,6 +184,8 @@ public static class VesselMesh
         DeferredGlass.Clear();
     }
 
+    private static bool _overflowWarned;
+
     public static void AddModel(SceneView scene, PartModel model, DVec3 center, DQuat q, double glow = 0.0, DQuat? partFrame = null)
     {
         if (model.Glass is { } glassModel && scene.MeshBlendStart < 0)
@@ -191,7 +193,14 @@ public static class VesselMesh
         var count = model.Positions.Count;
         if (scene.MeshVertexCount + count > SceneView.MaxMeshVertices
             || scene.MeshIndexCount + model.Indices.Count > SceneView.MaxMeshIndices)
+        {
+            if (!_overflowWarned)
+            {
+                _overflowWarned = true;
+                Console.WriteLine($"[apoapsis] scène pleine : modèle de {count} sommets non dessiné ({scene.MeshVertexCount} / {SceneView.MaxMeshVertices})");
+            }
             return;
+        }
 
         // Rotation en matrice float une fois par pièce, puis une boucle serrée sur les
         // sommets figés du modèle (les maths double par sommet coûtaient ~10 ms par frame).

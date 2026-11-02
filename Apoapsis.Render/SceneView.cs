@@ -223,8 +223,8 @@ public sealed class SceneView
     public int LineVertexCount;
 
     /// <summary>Capacité du maillage simple (vaisseau, débris), reconstruit chaque frame.</summary>
-    public const int MaxMeshVertices = 262144;
-    public const int MaxMeshIndices = 786432;
+    public const int MaxMeshVertices = 786432;
+    public const int MaxMeshIndices = 2359296;
 
     public MeshVertex[] MeshVertices = [];
     public int MeshVertexCount;
