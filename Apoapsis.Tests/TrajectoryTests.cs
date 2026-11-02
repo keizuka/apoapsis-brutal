@@ -87,6 +87,9 @@ public class TrajectoryTests(ITestOutputHelper output)
         var ground = game.GroundFor(moon)!;
         var r = new DVec3(moon.Radius + 4_000.0, 0.0, 0.0);
         var v = new DVec3(0.0, 0.0, -Math.Sqrt(moon.Mu / r.Length()));
+        // Premier appel : compilation à la volée et relief chargés ; on mesure le suivant
+        // (le premier dépassait parfois le seuil quand toute la suite tourne en parallèle).
+        TrajectoryPredictor.Predict(moon, ground, r, v, 0.0, 10_000.0, 5.0);
         var watch = global::System.Diagnostics.Stopwatch.StartNew();
         var path = TrajectoryPredictor.Predict(moon, ground, r, v, 0.0, 10_000.0, 5.0);
         watch.Stop();
