@@ -339,8 +339,8 @@ public sealed class CockpitInterior
             _vertices.Add((mesh.Positions[i], mesh.Normals[i], u, v, mesh.Colors[i]));
             _layers.Add(layer);
         }
-        // Vitres (fini « verre », alpha < 0,6) : à part, dessinées en dernier avec mélange.
-        static bool Glass(uint rgba) => (rgba >> 24) < 153;
+        // Vitres (fini « verre », alpha 0,55) : à part, dessinées en dernier avec mélange.
+        static bool Glass(uint rgba) => (rgba >> 24) is >= 128 and < 153; // fini verre (0,55), pas émissif (0)
         for (var i = 0; i + 2 < mesh.Indices.Count; i += 3)
         {
             int a = mesh.Indices[i], b = mesh.Indices[i + 1], c = mesh.Indices[i + 2];

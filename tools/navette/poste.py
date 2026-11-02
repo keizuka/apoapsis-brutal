@@ -24,6 +24,18 @@ import orbiteur as orb  # noqa: E402
 import panneaux as pn  # noqa: E402
 
 FLOOR = 0.80
+
+# Thème des panneaux de la navette (d'après les photos du poste) : gris anthracite,
+# inscriptions et traits orangés rétroéclairés.
+THEME = dict(bg=(66, 68, 72), line=(255, 168, 92), text=(255, 196, 132))
+
+
+def new_art(*args, **kw):
+    for k, v in THEME.items():
+        kw.setdefault(k, v)
+    return pn.Art(*args, **kw)
+
+
 INSET = 0.12
 EYE = np.array([-0.62, 2.30, 2.02])
 LOOK = np.array([0.0, 1.0, -0.14])
@@ -205,6 +217,10 @@ class Kit:
         self.glass = Material("poste_verre", color=(0.7, 0.8, 0.85), finish="glass", roughness=0.05)
         self.lamp = Material("poste_lampe", color=(1.0, 0.93, 0.8), finish="emissive", emissive=(1, 0.93, 0.8))
         self.crt = Material("poste_ecran", image=pn.screen_image(4), finish="emissive", emissive=(0.3, 1, 0.5))
+        self.screen_mats = {"crt": [self.crt],
+                            "pfd": [Material(f"poste_pfd{k}", image=pn.meds_image("pfd", k), finish="emissive") for k in range(2)],
+                            "sys": [Material(f"poste_sys{k}", image=pn.meds_image("sys", k), finish="emissive") for k in range(4)]}
+        self.backlit = False  # panneaux émissifs : la navette seulement
         self.panels = 0
 
 
@@ -219,7 +235,9 @@ def panel(kit, art, top_left, u_axis, v_axis, eye, depth=0.025):
     if np.dot(n, np.asarray(eye) - center) < 0:
         print(f"[poste] attention : le panneau {art.ident} tourne le dos à l'œil")
     kit.panels += 1
-    mat = Material(f"poste_{art.ident.lower()}", image=art.image(), roughness=0.7)
+    # Panneaux rétroéclairés (émissifs) : les inscriptions se lisent dans le noir.
+    mat = Material(f"poste_{art.ident.lower()}", image=art.image(), color=(0.82, 0.82, 0.82),
+                   finish="emissive" if getattr(kit, "backlit", False) else None, roughness=0.7)
     a, b = o, o + u_axis * art.w
     c, d = b + v_axis * art.h, o + v_axis * art.h
     quad(kit.mesh, mat, a, b, c, d, uv=((0, 0), (1, 0), (1, 1), (0, 1)), normal=n)
@@ -245,40 +263,39 @@ def panel(kit, art, top_left, u_axis, v_axis, eye, depth=0.025):
             box(kit.mesh, kit.panel_side, p + n * 0.003, (u_axis, -v_axis, n), (r * 2.1, r * 1.6, 0.006))
         elif kind == "key":
             box(kit.mesh, kit.key, p + n * 0.004, (u_axis, -v_axis, n), (r * 1.6, r * 1.6, 0.008))
-    for x, y, w, h in art.screens:
+    for k, (x, y, w, h, *kind) in enumerate(art.screens):
+        mats = getattr(kit, "screen_mats", {}).get(kind[0] if kind else "crt", [kit.crt])
         s0 = o + u_axis * x + v_axis * y + n * 0.002
-        quad(kit.mesh, kit.crt, s0, s0 + u_axis * w, s0 + u_axis * w + v_axis * h, s0 + v_axis * h, normal=n)
+        quad(kit.mesh, mats[(k + art.rng.randrange(7)) % len(mats)], s0, s0 + u_axis * w, s0 + u_axis * w + v_axis * h,
+             s0 + v_axis * h, normal=n)
     return center, n
 
 
 # ------------------------------------------------------------------ dessins
 
 def art_f6(ident, seed, mirror=False):
-    a = pn.Art(0.87, 0.79, ident, seed)
-    side = (lambda x: 0.87 - x) if mirror else (lambda x: x)
-    a.group(0.02, 0.02, 0.83, 0.40, "FLIGHT INSTRUMENTS")
-    a.tape(side(0.06) - 0.017, 0.07, 0.034, 0.30, "ALPHA")
-    a.tape(side(0.12) - 0.017, 0.07, 0.034, 0.30, "MACH")
-    a.adi(side(0.30), 0.21, 0.085)
-    a.tape(side(0.48) - 0.017, 0.07, 0.034, 0.30, "H")
-    a.tape(side(0.54) - 0.017, 0.07, 0.034, 0.30, "HDOT")
-    a.lights(side(0.62) - (0.0 if not mirror else 0.2), 0.06, 10, 6)
-    a.group(0.02, 0.45, 0.42, 0.30, "HSI")
-    a.hsi(side(0.23), 0.61, 0.09) if not mirror else a.hsi(side(0.23), 0.61, 0.09)
-    a.group(0.46, 0.45, 0.39, 0.12, "FLT CNTLR")
-    for k in range(5):
-        a.toggle(0.50 + k * 0.07, 0.52, label=a.word()[:5], states=a.rng.choice(pn.STATES))
-    a.group(0.46, 0.60, 0.39, 0.15, "DISPLAY")
-    for k in range(4):
-        a.push(0.51 + k * 0.08, 0.65, txt=a.word()[:4])
-        a.knob(0.51 + k * 0.08, 0.715, r=0.011)
-    a.digits(side(0.66) - 0.06 if not mirror else 0.13, 0.33, 0.12, 0.03, "12:00")
+    """F6 (commandant) / F8 (pilote) : deux écrans MEDS (PFD et systèmes), sélecteurs
+    d'affichage, aiguilles de secours, interrupteurs du poste."""
+    a = new_art(0.87, 0.79, ident, seed)
+    xs = (0.06, 0.45) if not mirror else (0.12, 0.51)
+    for k, x in enumerate(xs):
+        a.screen(x, 0.05, 0.30, 0.28, kind="pfd" if k == (0 if not mirror else 1) else "sys")
+    a.group(0.02, 0.40, 0.83, 0.13, "DISPLAY / FLT CNTLR")
+    for k in range(9):
+        a.toggle(0.07 + k * 0.088, 0.47, states=a.rng.choice(pn.STATES))
+    a.group(0.02, 0.56, 0.40, 0.20, "ANNUN")
+    a.lights(0.05, 0.59, 8, 4, w=0.042, h=0.034)
+    a.group(0.45, 0.56, 0.40, 0.20, "STBY INSTR")
+    for k in range(3):
+        cx = 0.52 + k * 0.13
+        a.d.ellipse(a.R(cx - 0.045, 0.6, 0.09, 0.09), fill=(16, 16, 18), outline=a.LINE)
+        a.text(cx, 0.73, ("AMI", "AVVI", "RDR ALT")[k], size=0.0065)
     a.frame()
     return a
 
 
 def art_f7(ident, seed, canvas_w, canvas_h):
-    a = pn.Art(0.86, 0.79, ident, seed)
+    a = new_art(0.86, 0.79, ident, seed)
     # Cadre de la toile (écrans interactifs) en haut ; le bas porte alarmes et minuterie.
     a.d.rectangle(a.R(0.01, 0.03, 0.84, canvas_h + 0.012), fill=(40, 44, 50))
     a.group(0.02, canvas_h + 0.06, 0.82, 0.17, "CAUTION / WARNING")
@@ -290,7 +307,7 @@ def art_f7(ident, seed, canvas_w, canvas_h):
 
 
 def art_glareshield(ident, seed):
-    a = pn.Art(2.70, 0.075, ident, seed, longest=2048)
+    a = new_art(2.70, 0.075, ident, seed, longest=2048)
     for x in (0.25, 2.45):
         a.push(x, 0.035, w=0.05, h=0.03, txt="MASTER", color=(215, 40, 30))
     for k in range(18):
@@ -303,7 +320,7 @@ def art_glareshield(ident, seed):
 
 
 def art_center(ident, seed, w, h, keyboards):
-    a = pn.Art(w, h, ident, seed)
+    a = new_art(w, h, ident, seed)
     if keyboards:
         for x0 in (0.03, w - 0.03 - 4 * 0.026):
             a.group(x0 - 0.008, 0.02, 4 * 0.026 + 0.012, 8 * 0.026 + 0.03, "KEYBOARD")
@@ -321,14 +338,14 @@ def art_center(ident, seed, w, h, keyboards):
 
 
 def art_generic(ident, seed, w, h, kinds=("sw", "sw", "sw", "kn", "tb"), cell=(0.2, 0.13)):
-    a = pn.Art(w, h, ident, seed)
+    a = new_art(w, h, ident, seed)
     a.auto(0.01, 0.01, w - 0.02, h - 0.04, kinds=kinds, cell=cell)
     a.frame()
     return a
 
 
 def art_aft(ident, seed, w, h):
-    a = pn.Art(w, h, ident, seed)
+    a = new_art(w, h, ident, seed)
     a.auto(0.01, 0.01, w * 0.6, h - 0.04, kinds=("sw", "kn", "tb", "sw"), cell=(0.2, 0.15))
     a.screen(w * 0.66, 0.05, 0.28, 0.21)
     a.screen(w * 0.66, 0.34, 0.28, 0.21)
@@ -435,7 +452,7 @@ def window_well(kit, quad, mirror, samples=10):
         L = float(orb.FWD_S.dense([y])[3][0])
         dy, dm = y - yc, (u - uc) * L
         lm = math.hypot(dy, dm) or 1.0
-        for grow, lst in ((0.07, frame_out), (-0.03, frame_in)):
+        for grow, lst in ((0.035, frame_out), (-0.015, frame_in)):
             yy = y + dy / lm * grow
             u2 = min(max(u + dm / lm * grow / L, 2e-3), 0.498)
             pp, nn = surface_point(yy, 1 - u2 if mirror else u2)
@@ -500,6 +517,7 @@ def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "data", "models", "navette")
     os.makedirs(out_dir, exist_ok=True)
     kit = Kit()
+    kit.backlit = True
     m = kit.mesh
     quads = orb.window_quads()
     eye = EYE
@@ -609,14 +627,44 @@ def main():
             throttle = (tcenter, tx, ty, tz)
             box(m, kit.dark, tcenter + tz * 0.01, (tx, ty, tz), (0.10, 0.34, 0.02))
 
-    # Plafond : O avant (incliné) et O arrière (à plat), lus tête renversée.
-    # Sous le toit intérieur, 3 cm de marge aux bords (le toit s'abaisse vers les côtés
-    # et vers l'avant : 2,57 m à x = ±1 au-dessus du pare-brise).
-    for ident, aft_edge, fwd_edge, half in (("O8", V(0, 2.30, 2.79), V(0, 2.90, 2.58), 0.85),
-                                            ("O14", V(0, 1.80, 2.81), V(0, 2.30, 2.79), 0.90)):
-        length = float(np.linalg.norm(fwd_edge - aft_edge))
-        art = art_generic(ident, hash(ident) % 97, 2 * half, length, kinds=("sw", "sw", "kn", "tb", "cb"), cell=(0.22, 0.15))
-        panel(kit, art, aft_edge + V(-half, 0, 0), V(1, 0, 0), unit(fwd_edge - aft_edge), eye)
+    # Plafond (d'après la photo du poste) : rangée arrière O14/O15/O16, rangée médiane
+    # O6/O7/O8 inclinée vers l'avant, panneaux d'angle suivant la pente du toit, et le
+    # bandeau O1-O3 suspendu au-dessus des vitres avant ; 3 cm sous le toit intérieur.
+    def overhead(ident, a_in, a_out, f_in, f_out, seed, kinds=("sw", "sw", "kn", "tb", "cb"), cell=(0.20, 0.14)):
+        """Panneau quadrilatère (coins arrière/avant, côtés intérieur/extérieur)."""
+        u_ax = unit(a_out - a_in)
+        width = float(np.linalg.norm(a_out - a_in))
+        v_ax = unit(f_in - a_in)
+        v_ax = unit(v_ax - u_ax * np.dot(v_ax, u_ax))
+        length = float(np.linalg.norm(f_in - a_in))
+        art = art_generic(ident, seed, width, length, kinds=kinds, cell=cell)
+        if np.dot(unit(np.cross(v_ax, u_ax)), eye - a_in) < 0:
+            u_ax = -u_ax
+            panel(kit, art, a_out, u_ax, v_ax, eye)
+        else:
+            panel(kit, art, a_in, u_ax, v_ax, eye)
+
+    # Rangée arrière.
+    overhead("O15", V(-0.32, 1.84, 2.84), V(0.32, 1.84, 2.84), V(-0.32, 2.30, 2.81), V(0.32, 2.30, 2.81), 15)
+    for s, ident in ((-1, "O14"), (1, "O16")):
+        overhead(ident, V(s * 0.34, 1.84, 2.83), V(s * 0.90, 1.84, 2.75), V(s * 0.34, 2.30, 2.80), V(s * 0.90, 2.30, 2.70), 14 + s)
+    # Rangée médiane, inclinée vers l'avant.
+    overhead("O7", V(-0.34, 2.34, 2.78), V(0.34, 2.34, 2.78), V(-0.34, 2.86, 2.60), V(0.34, 2.86, 2.60), 7)
+    for s, ident in ((-1, "O6"), (1, "O8")):
+        overhead(ident, V(s * 0.36, 2.34, 2.77), V(s * 0.92, 2.34, 2.66), V(s * 0.36, 2.86, 2.59), V(s * 0.92, 2.86, 2.47), 7 + s)
+    # Bandeau O1-O3 suspendu (instruments et minuteries), tourné vers l'arrière.
+    o1 = new_art(1.24, 0.20, "O1-O3", 3)
+    for k in range(3):
+        x0 = 0.02 + k * 0.41
+        a_ = o1
+        a_.group(x0, 0.02, 0.38, 0.15, ("TACAN", "ATTITUDE REF", "RADAR ALT")[k])
+        for j in range(4):
+            a_.meter(x0 + 0.03 + j * 0.06, 0.035, 0.035, 0.09)
+        a_.knob(x0 + 0.31, 0.09, r=0.014)
+    o1.frame()
+    o1_top, o1_bot = V(-0.62, 2.97, 2.49), V(-0.62, 2.91, 2.29)
+    panel(kit, o1, o1_top, V(1, 0, 0), unit(o1_bot - o1_top), eye)
+    boxat(m, kit.dark, 0.0, 2.95, 2.58, 1.10, 0.06, 0.18)  # support vers le toit
     for s in (-1, 1):
         quad(m, kit.lamp, (s * 0.25 - 0.12, 1.70, 2.90), (s * 0.25 + 0.12, 1.70, 2.90),
              (s * 0.25 + 0.12, 1.74, 2.90), (s * 0.25 - 0.12, 1.74, 2.90), normal=V(0, 0, -1))

@@ -34,8 +34,9 @@ STATES = [("ON", "OFF"), ("OPEN", "CLOSE"), ("ARM", "SAFE"), ("AUTO", "MAN"), ("
 
 
 class Art:
-    def __init__(self, width, height, ident, seed=0, longest=1024, bg=BG):
+    def __init__(self, width, height, ident, seed=0, longest=1024, bg=BG, line=LINE, text=TEXT):
         self.w, self.h = width, height
+        self.LINE, self.TEXT = line, text
         if width >= height:
             self.W, self.H = longest, max(16, round(longest * height / width))
         else:
@@ -64,7 +65,8 @@ class Art:
     def R(self, x, y, w, h):
         return [x * self.s, y * self.s, (x + w) * self.s, (y + h) * self.s]
 
-    def text(self, x, y, txt, size=0.0085, fill=TEXT, anchor="mm", path=FONT):
+    def text(self, x, y, txt, size=0.0085, fill=None, anchor="mm", path=FONT):
+        fill = self.TEXT if fill is None else fill
         self.d.text(self.P(x, y), txt, font=self.font(size, path), fill=fill, anchor=anchor)
 
     def _grain(self):
@@ -101,14 +103,14 @@ class Art:
             f = self.font(0.0075)
             tw = self.d.textlength(title, font=f) / self.s + 0.008
             mid = x + w / 2
-            self.d.line([self.P(x, y), self.P(mid - tw / 2, y)], fill=LINE, width=lw)
-            self.d.line([self.P(mid + tw / 2, y), self.P(x + w, y)], fill=LINE, width=lw)
+            self.d.line([self.P(x, y), self.P(mid - tw / 2, y)], fill=self.LINE, width=lw)
+            self.d.line([self.P(mid + tw / 2, y), self.P(x + w, y)], fill=self.LINE, width=lw)
             self.text(mid, y, title, size=0.0075)
         else:
-            self.d.line([self.P(x, y), self.P(x + w, y)], fill=LINE, width=lw)
-        self.d.line([self.P(x, y), self.P(x, y + h)], fill=LINE, width=lw)
-        self.d.line([self.P(x + w, y), self.P(x + w, y + h)], fill=LINE, width=lw)
-        self.d.line([self.P(x, y + h), self.P(x + w, y + h)], fill=LINE, width=lw)
+            self.d.line([self.P(x, y), self.P(x + w, y)], fill=self.LINE, width=lw)
+        self.d.line([self.P(x, y), self.P(x, y + h)], fill=self.LINE, width=lw)
+        self.d.line([self.P(x + w, y), self.P(x + w, y + h)], fill=self.LINE, width=lw)
+        self.d.line([self.P(x, y + h), self.P(x + w, y + h)], fill=self.LINE, width=lw)
 
     # --------------------------------------------------------------- éléments
     def toggle(self, x, y, label=None, states=None, guarded=False):
@@ -131,7 +133,7 @@ class Art:
             a = math.radians(-135 + 270 * k / max(ticks - 1, 1))
             p0 = (x + math.sin(a) * r * 1.25, y - math.cos(a) * r * 1.25)
             p1 = (x + math.sin(a) * r * 1.55, y - math.cos(a) * r * 1.55)
-            self.d.line([self.P(*p0), self.P(*p1)], fill=TEXT, width=max(1, int(0.0012 * self.s)))
+            self.d.line([self.P(*p0), self.P(*p1)], fill=self.TEXT, width=max(1, int(0.0012 * self.s)))
         self.d.ellipse(self.R(x - r * 1.1, y - r * 1.1, 2.2 * r, 2.2 * r), fill=(60, 64, 70))
         self.d.ellipse(self.R(x - r, y - r, 2 * r, 2 * r), fill=(34, 36, 40))
         if label:
@@ -169,7 +171,7 @@ class Art:
         n = 10
         for k in range(n + 1):
             yy = y + h * 0.08 + (h * 0.84) * k / n
-            self.d.line([self.P(x + w * 0.15, yy), self.P(x + w * (0.45 if k % 5 else 0.6), yy)], fill=TEXT, width=1)
+            self.d.line([self.P(x + w * 0.15, yy), self.P(x + w * (0.45 if k % 5 else 0.6), yy)], fill=self.TEXT, width=1)
         level = y + h * (0.2 + 0.6 * self.rng.random())
         self.d.polygon([self.P(x + w * 0.65, level), self.P(x + w * 0.9, level - h * 0.03), self.P(x + w * 0.9, level + h * 0.03)], fill=(255, 140, 40))
         if label:
@@ -185,11 +187,15 @@ class Art:
                 self.text(kx + pitch * 0.41, ky + pitch * 0.41, legends[(r * cols + c) % len(legends)], size=pitch * 0.32, fill=(25, 25, 25))
                 self.elements.append(("key", kx + pitch * 0.41, ky + pitch * 0.41, pitch * 0.41))
 
-    def screen(self, x, y, w, h, lines=8):
-        """Écran CRT vert (tracé dans la texture et noté comme émissif)."""
-        self.d.rectangle(self.R(x - 0.008, y - 0.008, w + 0.016, h + 0.016), fill=(48, 52, 58))
-        self.d.rectangle(self.R(x, y, w, h), fill=(18, 40, 26))
-        self.screens.append((x, y, w, h))
+    def screen(self, x, y, w, h, lines=8, kind="crt"):
+        """Écran (tracé dans la texture et noté comme émissif) : « crt » vert, « pfd » ou
+        « sys » (écrans MEDS bleus de la navette)."""
+        self.d.rectangle(self.R(x - 0.012, y - 0.012, w + 0.024, h + 0.024), fill=(46, 48, 52))
+        for k in range(4):  # boutons de lunette sous l'écran
+            bx = x + (k + 0.5) * w / 4
+            self.d.rectangle(self.R(bx - 0.006, y + h + 0.003, 0.012, 0.006), fill=(150, 150, 150))
+        self.d.rectangle(self.R(x, y, w, h), fill=(18, 40, 26) if kind == "crt" else (12, 22, 70))
+        self.screens.append((x, y, w, h, kind))
 
     def adi(self, cx, cy, r):
         """Indicateur d'attitude : boule mi-blanche mi-noire, graduations, maquette."""
@@ -207,7 +213,7 @@ class Art:
             a = math.radians(k * 10)
             l = 0.12 if k % 3 == 0 else 0.06
             self.d.line([self.P(cx + math.cos(a) * r * 1.02, cy + math.sin(a) * r * 1.02),
-                         self.P(cx + math.cos(a) * r * (1.02 + l), cy + math.sin(a) * r * (1.02 + l))], fill=TEXT, width=1)
+                         self.P(cx + math.cos(a) * r * (1.02 + l), cy + math.sin(a) * r * (1.02 + l))], fill=self.TEXT, width=1)
         self.text(cx, cy - r * 1.15, "ADI", size=0.006)
 
     def hsi(self, cx, cy, r):
@@ -218,10 +224,10 @@ class Art:
             a = math.radians(k * 5)
             l = 0.14 if k % 6 == 0 else 0.07
             self.d.line([self.P(cx + math.sin(a) * r * (0.96 - l), cy - math.cos(a) * r * (0.96 - l)),
-                         self.P(cx + math.sin(a) * r * 0.96, cy - math.cos(a) * r * 0.96)], fill=TEXT, width=1)
+                         self.P(cx + math.sin(a) * r * 0.96, cy - math.cos(a) * r * 0.96)], fill=self.TEXT, width=1)
             if k % 6 == 0:
                 lab = {0: "N", 18: "E", 36: "S", 54: "W"}.get(k, str(k // 2))
-                self.d.text(self.P(cx + math.sin(a) * r * 0.68, cy - math.cos(a) * r * 0.68), lab, font=f, fill=TEXT, anchor="mm")
+                self.d.text(self.P(cx + math.sin(a) * r * 0.68, cy - math.cos(a) * r * 0.68), lab, font=f, fill=self.TEXT, anchor="mm")
         self.d.polygon([self.P(cx, cy - r * 0.5), self.P(cx - r * 0.08, cy + r * 0.3), self.P(cx + r * 0.08, cy + r * 0.3)], fill=(255, 200, 40))
         self.text(cx, cy - r * 1.12, "HSI", size=0.006)
 
@@ -326,4 +332,46 @@ def screen_image(seed=0, title="GNC SYS SUMM 1"):
         d.text((40, y), txt, font=f, fill=green)
     for y in range(0, 1024, 4):
         d.line([(0, y), (1024, y)], fill=(4, 18, 9))
+    return img
+
+
+def meds_image(kind="pfd", seed=0):
+    """Écran MEDS (couleurs de la navette) : « pfd » (boule d'attitude, rubans, cap) ou
+    « sys » (synoptique, barres, lignes de données)."""
+    rng = random.Random(seed)
+    img = Image.new("RGB", (512, 512), (10, 18, 62))
+    d = ImageDraw.Draw(img)
+    f = ImageFont.truetype(MONO, 20)
+    cyan, white, mag, green, yel = (90, 220, 255), (235, 235, 240), (255, 110, 220), (90, 255, 140), (255, 230, 80)
+    if kind == "pfd":
+        cx, cy, r = 256, 230, 130
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(240, 240, 245))
+        d.chord([cx - r, cy - r, cx + r, cy + r], 0, 180, fill=(60, 60, 70))
+        for k in range(-4, 5):
+            y = cy - k * 26
+            half = 50 if k % 2 == 0 else 26
+            d.line([(cx - half, y), (cx + half, y)], fill=(20, 20, 20) if k > 0 else white, width=2)
+        d.polygon([(cx - 70, cy), (cx - 20, cy), (cx, cy + 14), (cx + 20, cy), (cx + 70, cy), (cx + 20, cy + 6), (cx, cy + 22), (cx - 20, cy + 6)], fill=yel)
+        for x0 in (30, 430):
+            d.rectangle([x0, 70, x0 + 52, 390], outline=white, width=2)
+            for k in range(9):
+                d.text((x0 + 6, 80 + k * 34), f"{rng.randint(0, 99):02d}", font=f, fill=white)
+            d.rectangle([x0 - 4, 215, x0 + 56, 245], outline=mag, width=3)
+        d.arc([cx - 150, 400, cx + 150, 700], 200, 340, fill=white, width=2)
+        for k in range(7):
+            d.text((cx - 140 + k * 45, 420), f"{(k * 5) % 36:02d}", font=f, fill=white)
+        d.text((20, 20), "ADI    ATT REF", font=f, fill=cyan)
+    else:
+        d.text((16, 12), f"{rng.choice(WORDS)} SYS SUMM {rng.randint(1, 3)}", font=f, fill=cyan)
+        for k in range(6):
+            x = 30 + k * 78
+            h = rng.randint(60, 220)
+            d.rectangle([x, 380 - h, x + 40, 380], outline=green, width=2)
+            d.rectangle([x + 4, 380 - h * rng.uniform(0.3, 0.95), x + 36, 376], fill=green)
+            d.text((x, 390), rng.choice(WORDS)[:4], font=f, fill=white)
+        for k in range(6):
+            d.text((20, 60 + k * 26), f"{rng.choice(WORDS)[:6]:6s} {rng.randint(0, 999):4d} {rng.choice(WORDS)[:5]:5s} {rng.randint(0, 99):3d}",
+                   font=f, fill=white if k % 2 else cyan)
+        d.line([(20, 440), (490, 440)], fill=mag, width=2)
+        d.text((20, 455), f"MET 000/{rng.randint(0, 23):02d}:{rng.randint(0, 59):02d}:{rng.randint(0, 59):02d}", font=f, fill=yel)
     return img
