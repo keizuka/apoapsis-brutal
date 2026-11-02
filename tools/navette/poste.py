@@ -25,15 +25,18 @@ import panneaux as pn  # noqa: E402
 
 FLOOR = 0.80
 
-# Thème des panneaux de la navette (d'après les photos du poste) : gris anthracite,
-# inscriptions et traits orangés rétroéclairés.
-THEME = dict(bg=(66, 68, 72), line=(255, 168, 92), text=(255, 196, 132))
+# Thème des panneaux de la navette (d'après les photos et les rendus de référence) :
+# gris-bleu, sérigraphie blanche, traits de schéma, interrupteurs en embase carrée,
+# jauges à ruban, velcro bleu.
+THEME = dict(bg=(112, 124, 136), line=(236, 238, 240), text=(246, 247, 249))
 
 
 def new_art(*args, **kw):
     for k, v in THEME.items():
         kw.setdefault(k, v)
-    return pn.Art(*args, **kw)
+    a = pn.Art(*args, **kw)
+    a.square_switches = a.schematic = a.velcro = True
+    return a
 
 
 INSET = 0.12
@@ -337,7 +340,7 @@ def art_center(ident, seed, w, h, keyboards):
     return a
 
 
-def art_generic(ident, seed, w, h, kinds=("sw", "sw", "sw", "kn", "tb"), cell=(0.2, 0.13)):
+def art_generic(ident, seed, w, h, kinds=("sw", "sw", "sw", "kn", "tb", "vm"), cell=(0.2, 0.13)):
     a = new_art(w, h, ident, seed)
     a.auto(0.01, 0.01, w - 0.02, h - 0.04, kinds=kinds, cell=cell)
     a.frame()
@@ -603,7 +606,7 @@ def main():
         v_ax = unit(inner - outer)
         u_ax = V(0, 1, 0) if s < 0 else V(0, -1, 0)
         tl = outer + (V(0, 2.0, 0) if s < 0 else V(0, 3.30, 0))
-        art = art_generic(ident, 40 + s, length, float(np.linalg.norm(inner - outer)), kinds=("sw", "sw", "kn", "tb", "cb"))
+        art = art_generic(ident, 40 + s, length, float(np.linalg.norm(inner - outer)), kinds=("sw", "sw", "kn", "tb", "cb", "vm"))
         c, n = panel(kit, art, tl, u_ax, v_ax, view)
         boxat(m, kit.panel_side, s * 1.42, 2.65, (FLOOR + 1.30) / 2, 0.76, 1.30, 1.30 - FLOOR)
         # L1/R1 contre la paroi, qui s'incurve vers le nez et s'écarte vers le bas :
@@ -613,7 +616,7 @@ def main():
         u1 = unit(front_top - back_top) if s < 0 else unit(back_top - front_top)
         v1 = unit(back_bot - back_top)
         art1 = art_generic("L1" if s < 0 else "R1", 50 + s, float(np.linalg.norm(front_top - back_top)),
-                           float(np.linalg.norm(back_bot - back_top)), kinds=("sw", "kn", "tb"), cell=(0.2, 0.17))
+                           float(np.linalg.norm(back_bot - back_top)), kinds=("sw", "vm", "tb"), cell=(0.2, 0.17))
         panel(kit, art1, back_top if s < 0 else front_top, u1, v1, view)
         # Tablette entre la console et la paroi (sous L1/R1).
         quad(m, kit.panel_side, (s * 1.80, 2.0, 1.50), (s * 2.27, 2.0, 1.50), (s * 2.27, 3.30, 1.50), (s * 1.80, 3.30, 1.50),
@@ -630,7 +633,7 @@ def main():
     # Plafond (d'après la photo du poste) : rangée arrière O14/O15/O16, rangée médiane
     # O6/O7/O8 inclinée vers l'avant, panneaux d'angle suivant la pente du toit, et le
     # bandeau O1-O3 suspendu au-dessus des vitres avant ; 3 cm sous le toit intérieur.
-    def overhead(ident, a_in, a_out, f_in, f_out, seed, kinds=("sw", "sw", "kn", "tb", "cb"), cell=(0.20, 0.14)):
+    def overhead(ident, a_in, a_out, f_in, f_out, seed, kinds=("sw", "sw", "kn", "tb", "cb", "vm"), cell=(0.20, 0.14)):
         """Panneau quadrilatère (coins arrière/avant, côtés intérieur/extérieur)."""
         u_ax = unit(a_out - a_in)
         width = float(np.linalg.norm(a_out - a_in))

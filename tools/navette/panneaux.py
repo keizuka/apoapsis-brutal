@@ -37,6 +37,9 @@ class Art:
     def __init__(self, width, height, ident, seed=0, longest=1024, bg=BG, line=LINE, text=TEXT):
         self.w, self.h = width, height
         self.LINE, self.TEXT = line, text
+        self.square_switches = False
+        self.schematic = False
+        self.velcro = False
         if width >= height:
             self.W, self.H = longest, max(16, round(longest * height / width))
         else:
@@ -83,7 +86,12 @@ class Art:
         self.d.line([self.P(x - r * 0.7, y), self.P(x + r * 0.7, y)], fill=(60, 64, 70), width=1)
 
     def frame(self):
-        """Bord du panneau, vis, repère du panneau."""
+        """Bord du panneau, vis, repère du panneau (et carrés de velcro bleus)."""
+        if self.velcro:
+            for _ in range(self.rng.randint(1, 3)):
+                vx = self.rng.uniform(0.01, max(self.w - 0.04, 0.02))
+                vy = self.rng.choice((0.008, self.h - 0.034))
+                self.d.rectangle(self.R(vx, vy, 0.026, 0.026), fill=(60, 120, 200))
         m = 0.006
         self.d.rectangle(self.R(0, 0, self.w, self.h), outline=(64, 72, 82), width=max(2, int(0.004 * self.s)))
         for x in (m * 1.6, self.w - m * 1.6):
@@ -118,9 +126,15 @@ class Art:
         if guarded:
             self.d.rectangle(self.R(x - 0.011, y - 0.016, 0.022, 0.032), fill=(150, 40, 38) if self.rng.random() < 0.3 else (96, 104, 114),
                              outline=(50, 54, 60))
-        self.d.ellipse(self.R(x - r, y - r, 2 * r, 2 * r), fill=(40, 42, 46))
-        r2 = r * 0.62
-        self.d.ellipse(self.R(x - r2, y - r2, 2 * r2, 2 * r2), fill=(196, 200, 206), outline=(90, 94, 100))
+        if self.square_switches:
+            # Embase carrée sombre à vis, levier « bat-handle » (navette).
+            self.d.rounded_rectangle(self.R(x - 0.009, y - 0.011, 0.018, 0.022), radius=0.002 * self.s,
+                                     fill=(34, 36, 40), outline=(16, 16, 18))
+            self.d.rectangle(self.R(x - 0.0035, y - 0.006, 0.007, 0.012), fill=(78, 80, 86))
+        else:
+            self.d.ellipse(self.R(x - r, y - r, 2 * r, 2 * r), fill=(40, 42, 46))
+            r2 = r * 0.62
+            self.d.ellipse(self.R(x - r2, y - r2, 2 * r2, 2 * r2), fill=(196, 200, 206), outline=(90, 94, 100))
         if label:
             self.text(x, y - 0.019, label, size=0.0062)
         if states:
@@ -244,6 +258,29 @@ class Art:
         self.d.rectangle(self.R(x - 0.004, y + h / 2 - 0.006, w + 0.008, 0.012), outline=(255, 160, 30), width=2)
         self.text(x + w / 2, y + h + 0.011, label, size=0.0058)
 
+    def vmeters(self, x, y, w, h, title=None):
+        """Jauges verticales à ruban (cadrans encastrés, ruban blanc gradué, barres vertes)."""
+        self.group(x, y, w, h, title or self.word())
+        n = max(1, int((w - 0.01) / 0.045))
+        mw = (w - 0.012) / n
+        for k in range(n):
+            mx = x + 0.006 + k * mw
+            top, bot = y + 0.016, y + h - 0.02
+            self.d.rounded_rectangle(self.R(mx + 0.002, top, mw - 0.004, bot - top), radius=0.002 * self.s, fill=(26, 28, 32))
+            for j in range(2):
+                tx = mx + 0.006 + j * (mw - 0.012) / 2
+                tw = (mw - 0.016) / 2
+                self.d.rectangle(self.R(tx, top + 0.006, tw, bot - top - 0.012), fill=(232, 232, 228))
+                n_ticks = 10
+                for t in range(n_ticks + 1):
+                    ty = top + 0.006 + (bot - top - 0.012) * t / n_ticks
+                    self.d.line([self.P(tx, ty), self.P(tx + tw * (0.5 if t % 5 else 0.8), ty)], fill=(30, 30, 30), width=1)
+                level = top + 0.006 + (bot - top - 0.012) * self.rng.uniform(0.2, 0.8)
+                self.d.rectangle(self.R(tx + tw * 0.6, level - 0.004, tw * 0.4, 0.008), fill=(70, 200, 90))
+                self.d.polygon([self.P(tx + tw, level), self.P(tx + tw + 0.004, level - 0.003), self.P(tx + tw + 0.004, level + 0.003)],
+                               fill=(220, 40, 30))
+            self.text(mx + mw / 2, bot + 0.008, self.word()[:5], size=0.0042)
+
     def lights(self, x, y, cols, rows, w=0.02, h=0.011):
         """Matrice d'alarmes (cases colorées éteintes, une ou deux allumées)."""
         for r in range(rows):
@@ -266,6 +303,14 @@ class Art:
         for r in range(rows):
             yy = y + 0.032 + r * (h - 0.02) / rows
             talk = self.rng.random() < 0.35
+            if self.schematic and cols > 1 and self.rng.random() < 0.6:
+                # Trait de schéma (circuit) reliant la rangée, descendu vers le bord du groupe.
+                lw = max(1, int(0.0012 * self.s))
+                ly = yy + (0.006 if talk else 0.0) + 0.016
+                self.d.line([self.P(x0, ly), self.P(x0 + (cols - 1) * pitch_x, ly)], fill=self.LINE, width=lw)
+                for c in range(cols):
+                    self.d.line([self.P(x0 + c * pitch_x, ly), self.P(x0 + c * pitch_x, ly - 0.005)], fill=self.LINE, width=lw)
+                self.d.line([self.P(x0, ly), self.P(x0, min(ly + 0.012, y + h - 0.002))], fill=self.LINE, width=lw)
             for c in range(cols):
                 xx = x0 + c * pitch_x
                 if talk:
@@ -304,6 +349,8 @@ class Art:
                     self.fill_switches(gx, gy, gw - 0.012, gh - 0.018)
                 elif kind == "kn":
                     self.fill_knobs(gx, gy, gw - 0.012, gh - 0.018)
+                elif kind == "vm":
+                    self.vmeters(gx, gy, gw - 0.012, gh - 0.018)
                 elif kind == "cb":
                     self.fill_breakers(gx, gy, gw - 0.012, gh - 0.018, self.word())
                 elif kind == "tb":
@@ -344,23 +391,52 @@ def meds_image(kind="pfd", seed=0):
     f = ImageFont.truetype(MONO, 20)
     cyan, white, mag, green, yel = (90, 220, 255), (235, 235, 240), (255, 110, 220), (90, 255, 140), (255, 230, 80)
     if kind == "pfd":
-        cx, cy, r = 256, 230, 130
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(240, 240, 245))
-        d.chord([cx - r, cy - r, cx + r, cy + r], 0, 180, fill=(60, 60, 70))
+        # PFD de la navette : rubans M/Vi et alpha à gauche, H et Hdot à droite (cadres
+        # magenta), boule d'attitude au centre, HSI en bas, menu en pied.
+        f2 = ImageFont.truetype(MONO, 15)
+        d.text((14, 8), "DAP: Auto", font=f2, fill=white)
+        d.text((14, 24), "Throt: Auto", font=f2, fill=white)
+        d.text((400, 8), "MM: 103", font=f2, fill=white)
+        d.text((400, 24), "ATT: LVLH", font=f2, fill=white)
+        for x0, labels in ((14, ("M/Vi", "a")), (400, ("H", "H"))):
+            for j, lab in enumerate(labels):
+                tx = x0 + j * 50
+                d.rectangle([tx, 60, tx + 42, 300], outline=white, width=2, fill=(40, 70, 170))
+                for t in range(8):
+                    d.text((tx + 4, 66 + t * 29), f"{rng.randint(0, 9)}.{rng.randint(0, 9)}", font=f2, fill=(160, 190, 255))
+                d.rectangle([tx - 3, 168, tx + 45, 192], outline=mag, width=3, fill=(10, 18, 62))
+                d.text((tx + 2, 172), f"{rng.randint(1, 9)}.{rng.randint(0, 99):02d}", font=f2, fill=white)
+                d.text((tx + 8, 42), lab, font=f2, fill=white)
+        cx, cy, r = 256, 170, 105
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(235, 235, 240), outline=white, width=3)
+        d.chord([cx - r, cy - r, cx + r, cy + r], 0, 180, fill=(70, 72, 84))
         for k in range(-4, 5):
-            y = cy - k * 26
-            half = 50 if k % 2 == 0 else 26
-            d.line([(cx - half, y), (cx + half, y)], fill=(20, 20, 20) if k > 0 else white, width=2)
-        d.polygon([(cx - 70, cy), (cx - 20, cy), (cx, cy + 14), (cx + 20, cy), (cx + 70, cy), (cx + 20, cy + 6), (cx, cy + 22), (cx - 20, cy + 6)], fill=yel)
-        for x0 in (30, 430):
-            d.rectangle([x0, 70, x0 + 52, 390], outline=white, width=2)
-            for k in range(9):
-                d.text((x0 + 6, 80 + k * 34), f"{rng.randint(0, 99):02d}", font=f, fill=white)
-            d.rectangle([x0 - 4, 215, x0 + 56, 245], outline=mag, width=3)
-        d.arc([cx - 150, 400, cx + 150, 700], 200, 340, fill=white, width=2)
-        for k in range(7):
-            d.text((cx - 140 + k * 45, 420), f"{(k * 5) % 36:02d}", font=f, fill=white)
-        d.text((20, 20), "ADI    ATT REF", font=f, fill=cyan)
+            y = cy - k * 20
+            half = 40 if k % 2 == 0 else 20
+            d.line([(cx - half, y), (cx + half, y)], fill=(30, 30, 30) if k > 0 else (250, 250, 250), width=2)
+        for k in range(36):
+            a2 = math.radians(k * 10)
+            l = 14 if k % 3 == 0 else 7
+            d.line([(cx + math.cos(a2) * (r + 3), cy + math.sin(a2) * (r + 3)),
+                    (cx + math.cos(a2) * (r + 3 + l), cy + math.sin(a2) * (r + 3 + l))], fill=white, width=2)
+        d.line([(cx - 60, cy), (cx - 15, cy)], fill=yel, width=4)
+        d.line([(cx + 15, cy), (cx + 60, cy)], fill=yel, width=4)
+        d.line([(cx, cy - r - 4), (cx, cy - r + 12)], fill=green, width=4)
+        # HSI
+        hx, hy, hr = 256, 410, 80
+        d.ellipse([hx - hr, hy - hr, hx + hr, hy + hr], outline=white, width=2)
+        for k in range(36):
+            a2 = math.radians(k * 10 - 90)
+            l = 12 if k % 3 == 0 else 6
+            d.line([(hx + math.cos(a2) * hr, hy + math.sin(a2) * hr), (hx + math.cos(a2) * (hr - l), hy + math.sin(a2) * (hr - l))], fill=white, width=2)
+        d.polygon([(hx, hy - 50), (hx - 9, hy + 20), (hx + 9, hy + 20)], fill=yel)
+        d.polygon([(hx, hy - hr + 4), (hx - 8, hy - hr - 10), (hx + 8, hy - hr - 10)], fill=mag)
+        d.text((14, 330), "75  KEAS", font=f2, fill=white)
+        d.text((400, 330), f"X-Trk {rng.randint(0, 99)}.0", font=f2, fill=white)
+        d.line([(0, 488), (512, 488)], fill=white, width=1)
+        for k, lab in enumerate(("UP", "A/E PFD", "ORBIT", "DATA BUS", "MEDS RST", "MSG ACK")):
+            d.rectangle([4 + k * 85, 492, 84 + k * 85, 510], outline=white, width=1)
+            d.text((10 + k * 85, 494), lab, font=ImageFont.truetype(MONO, 12), fill=white)
     else:
         d.text((16, 12), f"{rng.choice(WORDS)} SYS SUMM {rng.randint(1, 3)}", font=f, fill=cyan)
         for k in range(6):
