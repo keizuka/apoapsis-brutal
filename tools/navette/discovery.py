@@ -36,7 +36,7 @@ NOSE_Y = 8.19
 BAY_TOP_Z = 2.57
 BAY_TOP_SCAN = 0.818  # dessus des portes, une fois redressé
 TILES = 4
-MARGIN = 0.02
+MARGIN = 0.035
 
 # Trains retirés : boîtes (repère du jeu) sous le ventre.
 GEAR_BOXES = [  # sous la peau relevée autour de chaque puits (le fuselage n'y descend pas)
@@ -108,11 +108,23 @@ def main():
     for lo, hi in GEAR_BOXES:
         inside = np.all((centroid >= lo) & (centroid <= hi), axis=1)
         keep &= ~inside
-    doors = [(x0 - 0.03, x1 + 0.03, y0 - 0.03, y1 + 0.03, np.array(plane)) for x0, x1, y0, y1, plane in WELLS]
-    for x0, x1, y0, y1, plane in doors:
+    doors = []
+    for x0, x1, y0, y1, plane in WELLS:
+        plane = np.array(plane)
         lid = plane[0] + plane[1] * centroid[:, 0] + plane[2] * centroid[:, 1]
-        keep &= ~((centroid[:, 0] > x0) & (centroid[:, 0] < x1) & (centroid[:, 1] > y0) & (centroid[:, 1] < y1)
-                  & (centroid[:, 2] < lid + 0.02))
+        gone = ((centroid[:, 0] > x0) & (centroid[:, 0] < x1) & (centroid[:, 1] > y0) & (centroid[:, 1] < y1)
+                & (centroid[:, 2] < lid + 0.02))
+        keep &= ~gone
+        # La trappe couvre toute l'emprise des triangles retirés autour du puits (jambes
+        # et trappes du musée comprises) : sinon on voit au travers du ventre.
+        near = ((centroid[:, 0] > x0 - 1.2) & (centroid[:, 0] < x1 + 1.2) & (centroid[:, 1] > y0 - 1.2)
+                & (centroid[:, 1] < y1 + 1.2))
+        verts = G[idx[(gone | ~keep) & near].ravel()]
+        verts = verts[verts[:, 2] > lid.min() - 0.6] if len(verts) else verts
+        if len(verts):
+            x0, x1 = min(x0, verts[:, 0].min()), max(x1, verts[:, 0].max())
+            y0, y1 = min(y0, verts[:, 1].min()), max(y1, verts[:, 1].max())
+        doors.append((x0 - 0.03, x1 + 0.03, y0 - 0.03, y1 + 0.03, plane))
     print(f"[discovery] trains : {np.count_nonzero(~keep)} triangles retirés sur {len(idx)}")
     idx = idx[keep]
 
@@ -149,7 +161,7 @@ def main():
     for x0, x1, y0, y1, plane in doors:
         n = 9
         X, Y = np.meshgrid(np.linspace(x0, x1, n), np.linspace(y0, y1, n))
-        grid = np.stack([X.ravel(), Y.ravel(), plane[0] + plane[1] * X.ravel() + plane[2] * Y.ravel() - 0.005], 1)
+        grid = np.stack([X.ravel(), Y.ravel(), plane[0] + plane[1] * X.ravel() + plane[2] * Y.ravel() + 0.015], 1)
         tris = grid_triangles(n, n, flip=True)
         f = np.cross(grid[tris[0, 1]] - grid[tris[0, 0]], grid[tris[0, 2]] - grid[tris[0, 0]])
         if f[2] > 0:

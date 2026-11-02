@@ -50,7 +50,7 @@ public static class VesselMesh
             if (split is { } sp && cuts!.IndexOf(part) is var ci and >= 0)
             {
                 var piece = sp.Pieces[ci];
-                var deflection = part.Module<AeroSurfaceModule>()?.Deflection ?? 0.0;
+                var deflection = (part.Module<AeroSurfaceModule>()?.Deflection ?? 0.0) + DebugDeflection;
                 var qp = vessel.Attitude * part.Rotation * DQuat.FromAxisAngle(piece.Axis, deflection);
                 var hinge = origin + vessel.Attitude.Rotate(part.Position + part.Rotation.Rotate(piece.Hinge) - com);
                 AddModel(scene, piece.Model, hinge, qp, Glow(part), part.Rotation);
@@ -84,7 +84,12 @@ public static class VesselMesh
                 // resterait superposé. Une fois complètement rentré on garde seulement le
                 // petit logement de la pièce.
                 var visual = wheel is { Extension: <= 0.02 } ? model : imported ?? model;
-                AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? visual, center, q, Glow(part), part.Rotation);
+                // Train importé : il coulisse dans son puits pendant la sortie et la rentrée
+                // (la jambe sort selon +X de la pièce).
+                var drawAt = center;
+                if (wheel is { Extension: < 1.0 } && imported is not null && visual == imported)
+                    drawAt -= q.Rotate(DVec3.UnitX) * ((1.0 - wheel.Extension) * wheel.Reach);
+                AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? visual, drawAt, q, Glow(part), part.Rotation);
                 if (control is not null && model.ControlSurface is not null)
                     AddProceduralControl(scene, model, center, q, control.Deflection, Glow(part), part.Rotation);
             }
@@ -185,6 +190,11 @@ public static class VesselMesh
     }
 
     private static bool _overflowWarned;
+
+    /// <summary>APOAPSIS_BRAQUAGE=degrés : gouvernes découpées braquées (captures de mise au point).</summary>
+    private static readonly double DebugDeflection =
+        double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_BRAQUAGE"), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var deg) ? deg * Math.PI / 180.0 : 0.0;
 
     public static void AddModel(SceneView scene, PartModel model, DVec3 center, DQuat q, double glow = 0.0, DQuat? partFrame = null)
     {
