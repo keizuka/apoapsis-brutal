@@ -72,6 +72,9 @@ public sealed class Part
     /// <summary>Pièce non dessinée : couverte par le modèle d'une autre (orbiteur entier sur son nez).</summary>
     public bool Hidden;
 
+    /// <summary>Train rentré invisible (logé dans la coque d'une autre pièce : orbiteur).</summary>
+    public bool HideRetracted;
+
     /// <summary>Places d'équipage (0 : sonde automatique, pilotable seulement avec une liaison).</summary>
     public int CrewCapacity;
 

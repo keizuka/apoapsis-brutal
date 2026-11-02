@@ -159,12 +159,16 @@ public sealed class CraftEditor
         Revision++;
     }
 
+    /// <summary>Train sorti au lancement (repris du plan chargé).</summary>
+    public bool GearDown { get; set; } = true;
+
     public void Load(Craft craft)
     {
         Clear();
         Name = craft.Name;
         Description = craft.Description;
         Mode = craft.Editor;
+        GearDown = craft.GearDown;
         var made = new List<EditorPart?>();
         foreach (var cp in craft.Parts)
         {
@@ -203,7 +207,7 @@ public sealed class CraftEditor
     /// <summary>Plan au format 2 : parcours en profondeur depuis la racine (le parent précède l'enfant).</summary>
     public Craft ToCraft()
     {
-        var craft = new Craft { Name = Name, Description = Description, Editor = Mode, Id = Craft.Slug(Name) };
+        var craft = new Craft { Name = Name, Description = Description, Editor = Mode, Id = Craft.Slug(Name), GearDown = GearDown };
         if (Root is null)
             return craft;
         var order = Root.Subtree().ToList();

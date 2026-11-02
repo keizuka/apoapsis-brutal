@@ -31,6 +31,10 @@ public sealed class Craft
     public string Name = "Vaisseau";
     public string Description = "";
     public string Editor = "";
+
+    /// <summary>Train d'atterrissage sorti au lancement (« gear » : false pour la navette, train rentré).</summary>
+    public bool GearDown = true;
+
     public List<CraftPart> Parts = [];
 
     public static Craft? Parse(string json, string? fallbackId = null)
@@ -47,6 +51,7 @@ public sealed class Craft
                 Name = PartCatalog.Str(r, "name", "Vaisseau"),
                 Description = PartCatalog.Str(r, "description", ""),
                 Editor = PartCatalog.Str(r, "editor", ""),
+                GearDown = PartCatalog.Bool(r, "gear", true),
             };
             if (!r.TryGetProperty("parts", out var parts) || parts.ValueKind != JsonValueKind.Array)
                 return null;
@@ -109,6 +114,8 @@ public sealed class Craft
         sb.Append($"  \"description\": {JsonSerializer.Serialize(Description)},\n");
         if (Editor.Length > 0)
             sb.Append($"  \"editor\": {JsonSerializer.Serialize(Editor)},\n");
+        if (!GearDown)
+            sb.Append("  \"gear\": false,\n");
         sb.Append("  \"version\": 2,\n");
         sb.Append("  \"parts\": [\n");
         for (var i = 0; i < Parts.Count; i++)

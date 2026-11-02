@@ -78,7 +78,7 @@ public static class VesselMesh
 
             // Modèle glTF de la pièce s'il existe ; une pièce cachée (couverte par le modèle
             // d'une autre) n'est pas dessinée mais garde ses flammes.
-            if (!part.Hidden && part != HideHullOf)
+            if (!part.Hidden && part != HideHullOf && !(part.HideRetracted && wheel is { Extension: <= 0.02 }))
             {
                 // Un train importé forme déjà la jambe et ses roues : le modèle procédural
                 // resterait superposé. Une fois complètement rentré on garde seulement le

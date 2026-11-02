@@ -166,6 +166,7 @@ public sealed partial class Vessel
             Name = craft.Name,
             CurrentStage = -1,
             IsDebris = craft.Editor == "debris",
+            GearDown = craft.GearDown,
         };
 
         foreach (var entry in craft.Parts)
@@ -195,6 +196,8 @@ public sealed partial class Vessel
                 rcs.Amount = Math.Clamp(mono, 0.0, rcs.Capacity);
             if (part.Module<EngineModule>() is { } engine && entry.Active)
                 engine.Active = true;
+            if (!craft.GearDown && part.Module<WheelModule>() is { } wheel)
+                wheel.Extension = 0.0; // train rentré dès le lancement
             foreach (var (key, value) in entry.Settings)
                 Tweaks.Set(part, key, value);
 

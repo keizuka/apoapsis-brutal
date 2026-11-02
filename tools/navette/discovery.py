@@ -39,10 +39,18 @@ TILES = 4
 MARGIN = 0.02
 
 # Trains retirés : boîtes (repère du jeu) sous le ventre.
-GEAR_BOXES = [
-    ((-0.9, 3.4, -9.0), (0.9, 6.2, -3.88)),     # avant
-    ((2.0, -17.6, -9.0), (5.2, -11.6, -3.96)),  # principal tribord
-    ((-5.2, -17.6, -9.0), (-2.0, -11.6, -3.96)),  # principal bâbord
+GEAR_BOXES = [  # sous la peau relevée autour de chaque puits (le fuselage n'y descend pas)
+    ((-1.0, 3.3, -9.0), (1.0, 7.0, -3.0)),      # avant
+    ((1.8, -17.6, -9.0), (5.4, -11.2, -3.47)),  # principal tribord
+    ((-5.4, -17.6, -9.0), (-1.8, -11.2, -3.47)),  # principal bâbord
+]
+# Puits des trains (contour relevé ; hauteur approchée du ventre autour) : ce qui pend
+# sous la peau (trappes ouvertes, jambes) est retiré, une trappe fermée est posée sur le
+# plan du ventre ajusté autour du puits ; le haut des jambes reste caché dedans.
+WELLS = [  # x0, x1, y0, y1, plan du ventre z = a + b·x + c·y (faces tournées vers le bas autour)
+    (-0.80, 0.85, 3.95, 6.55, (-2.96 - 0.184 * 3.4, 0.0, 0.184)),          # avant
+    (2.25, 4.75, -16.35, -12.00, (-3.29 - 0.097 * 3.5 + 0.033 * 14.2, 0.097, 0.033)),   # principal tribord
+    (-4.75, -2.25, -16.35, -12.00, (-3.29 - 0.097 * 3.5 + 0.033 * 14.2, -0.097, 0.033)),  # principal bâbord
 ]
 
 
@@ -100,6 +108,11 @@ def main():
     for lo, hi in GEAR_BOXES:
         inside = np.all((centroid >= lo) & (centroid <= hi), axis=1)
         keep &= ~inside
+    doors = [(x0 - 0.03, x1 + 0.03, y0 - 0.03, y1 + 0.03, np.array(plane)) for x0, x1, y0, y1, plane in WELLS]
+    for x0, x1, y0, y1, plane in doors:
+        lid = plane[0] + plane[1] * centroid[:, 0] + plane[2] * centroid[:, 1]
+        keep &= ~((centroid[:, 0] > x0) & (centroid[:, 0] < x1) & (centroid[:, 1] > y0) & (centroid[:, 1] < y1)
+                  & (centroid[:, 2] < lid + 0.02))
     print(f"[discovery] trains : {np.count_nonzero(~keep)} triangles retirés sur {len(idx)}")
     idx = idx[keep]
 
@@ -126,6 +139,24 @@ def main():
             t_uv[:, 1] = (t_uv[:, 1] * H - box[1]) / (box[3] - box[1])
             mat = Material(f"discovery_{i}{k}", image=tile, roughness=0.8)
             mesh.add(mat, G[used], N[used], t_uv, inverse.reshape(-1, 3))
+    # Trappes des trains, fermées (les trains du jeu, rentrés, ne sont pas dessinés).
+    import textures as tx
+    from glb import grid_triangles
+    u = (np.arange(256) + 0.5) / 256 * 2.0
+    A2, B2 = np.meshgrid(u, u)
+    tiles = Material("discovery_trappes", image=tx.to_image(tx.hrsi(A2, B2, 2.0 / 256, seed=91) * 1.6).resize((1024, 1024)),
+                     roughness=0.85)
+    for x0, x1, y0, y1, plane in doors:
+        n = 9
+        X, Y = np.meshgrid(np.linspace(x0, x1, n), np.linspace(y0, y1, n))
+        grid = np.stack([X.ravel(), Y.ravel(), plane[0] + plane[1] * X.ravel() + plane[2] * Y.ravel() - 0.005], 1)
+        tris = grid_triangles(n, n, flip=True)
+        f = np.cross(grid[tris[0, 1]] - grid[tris[0, 0]], grid[tris[0, 2]] - grid[tris[0, 0]])
+        if f[2] > 0:
+            tris = tris[:, ::-1]
+        nn = np.array([plane[1], plane[2], -1.0])
+        nn /= np.linalg.norm(nn)
+        mesh.add(tiles, grid, np.tile(nn, (len(grid), 1)), np.stack([(grid[:, 0] - x0) / 2, (grid[:, 1] - y0) / 2], 1), tris)
     path = os.path.join(out_dir, "discovery.glb")
     mesh.write(path, "discovery")
     print(f"[discovery] {path} : {len(G)} sommets, {len(idx)} triangles")

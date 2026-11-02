@@ -121,6 +121,7 @@ public sealed class PartCatalog
                 part.ModelCut = (Str(cut, "host", ""), V(box, 0), V(box, 3), V(hinge, 0), V(hinge, 3));
             }
             part.Hidden = Bool(r, "hidden", false);
+            part.HideRetracted = Bool(r, "hide_retracted", false);
             part.Cost = Num(r, "cost", 0.0);
             if (r.TryGetProperty("nozzles", out var nozzles) && nozzles.ValueKind == JsonValueKind.Array)
                 foreach (var n in nozzles.EnumerateArray())
