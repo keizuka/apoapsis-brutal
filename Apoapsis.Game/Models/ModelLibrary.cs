@@ -86,8 +86,13 @@ public static class ModelLibrary
         return placed;
     }
 
-    /// <summary>Copie mise à l'échelle, tournée et décalée.</summary>
+    /// <summary>Copie mise à l'échelle (uniforme), tournée et décalée.</summary>
     public static PartModel Place(PartModel source, double scale, DQuat axes, DVec3 offset, PartModel? into = null,
+        (double Min, double Max)? clip = null) =>
+        Place(source, new DVec3(scale, scale, scale), axes, offset, into, clip);
+
+    /// <summary>Copie mise à l'échelle axe par axe, tournée et décalée.</summary>
+    public static PartModel Place(PartModel source, DVec3 scale, DQuat axes, DVec3 offset, PartModel? into = null,
         (double Min, double Max)? clip = null)
     {
         var m = into ?? new PartModel();
@@ -95,7 +100,13 @@ public static class ModelLibrary
         for (var i = 0; i < source.Positions.Count; i++)
         {
             var (u, v, layer) = source.Tex[i];
-            m.AddVertex(axes.Rotate(source.Positions[i] * scale) + offset, axes.Rotate(source.Normals[i]), source.Colors[i], u, v, layer,
+            var p = source.Positions[i];
+            p = new DVec3(p.X * scale.X, p.Y * scale.Y, p.Z * scale.Z);
+            // Échelle non uniforme : les normales suivent la transposée inverse (diagonale).
+            var n = source.Normals[i];
+            n = new DVec3(n.X / scale.X, n.Y / scale.Y, n.Z / scale.Z);
+            n = n.LengthSquared() > 1e-12 ? n.Normalized() : DVec3.UnitY;
+            m.AddVertex(axes.Rotate(p) + offset, axes.Rotate(n), source.Colors[i], u, v, layer,
                 source.Materials[i]);
         }
         for (var i = 0; i + 2 < source.Indices.Count; i += 3)

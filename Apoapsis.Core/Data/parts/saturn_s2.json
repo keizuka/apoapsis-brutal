@@ -2,9 +2,9 @@
 	"id": "saturn_s2",
 	"name": "Saturn V : deuxième étage S-II",
 	"category": "Saturn V",
-	"description": "Deuxième étage : 5 moteurs J-2 (hydrogène et oxygène liquides), 444 t d'ergols. Modèle NASA.",
+	"description": "Deuxième étage : 5 moteurs J-2 (hydrogène et oxygène liquides), 444 t d'ergols. Modèle 3D de devPilot (Sketchfab, CC BY 4.0).",
 	"mass": 40600,
-	"height": 24.108,
+	"height": 24.989,
 	"radius": 5.05,
 	"radius_top": 5.05,
 	"color": [
@@ -13,21 +13,21 @@
 		0.9
 	],
 	"model": {
-		"file": "saturn_v.glb",
-		"scale": 8.61,
+		"file": "apollo_new/saturn_v.glb",
+		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
 		],
 		"clip": [
-			4.95,
-			7.75
+			43.911,
+			68.9
 		],
 		"offset": [
-			0.077,
-			-54.673,
-			-6.406
+			0.0,
+			-56.4055,
+			0.0
 		]
 	},
 	"modules": [
@@ -45,33 +45,33 @@
 	],
 	"nozzles": [
 		[
-			0,
-			-11.753999999999998,
-			0,
+			0.0,
+			-12.4155,
+			0.0,
 			1.0
 		],
 		[
-			2.1,
-			-11.753999999999998,
-			2.1,
+			2.84,
+			-12.4155,
+			0.0,
 			1.0
 		],
 		[
-			2.1,
-			-11.753999999999998,
-			-2.1,
+			0.0,
+			-12.4155,
+			-2.8279,
 			1.0
 		],
 		[
-			-2.1,
-			-11.753999999999998,
-			2.1,
+			-2.8158,
+			-12.4155,
+			0.0,
 			1.0
 		],
 		[
-			-2.1,
-			-11.753999999999998,
-			-2.1,
+			0.0,
+			-12.4155,
+			2.8279,
 			1.0
 		]
 	]

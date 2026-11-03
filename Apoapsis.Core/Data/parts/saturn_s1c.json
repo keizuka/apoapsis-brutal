@@ -2,7 +2,7 @@
 	"id": "saturn_s1c",
 	"name": "Saturn V : premier étage S-IC",
 	"category": "Saturn V",
-	"description": "Premier étage de la Saturn V : 5 moteurs F-1, 2 160 t de kérosène et d'oxygène liquide, 34 000 kN au décollage. Modèle NASA.",
+	"description": "Premier étage de la Saturn V : 5 moteurs F-1, 2 160 t de kérosène et d'oxygène liquide, 34 000 kN au décollage. Modèle 3D de devPilot (Sketchfab, CC BY 4.0).",
 	"mass": 131000,
 	"height": 43.911,
 	"radius": 5.05,
@@ -14,21 +14,21 @@
 	],
 	"drag_base": 0.7,
 	"model": {
-		"file": "saturn_v.glb",
-		"scale": 8.61,
+		"file": "apollo_new/saturn_v.glb",
+		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
 		],
 		"clip": [
-			-0.15,
-			4.95
+			0.0,
+			43.911
 		],
 		"offset": [
-			0.077,
-			-20.664,
-			-6.406
+			0.0,
+			-21.9555,
+			0.0
 		]
 	},
 	"modules": [
@@ -46,33 +46,33 @@
 	],
 	"nozzles": [
 		[
-			0,
-			-21.6555,
-			0,
+			0.0,
+			-21.9555,
+			0.0,
 			1.85
 		],
 		[
-			2.9,
-			-21.6555,
-			2.9,
+			5.0,
+			-21.9555,
+			0.0,
 			1.85
 		],
 		[
-			2.9,
-			-21.6555,
-			-2.9,
+			-5.0,
+			-21.9555,
+			0.0,
 			1.85
 		],
 		[
-			-2.9,
-			-21.6555,
-			2.9,
+			0.0,
+			-21.9555,
+			5.0,
 			1.85
 		],
 		[
-			-2.9,
-			-21.6555,
-			-2.9,
+			0.0,
+			-21.9555,
+			-5.0,
 			1.85
 		]
 	]

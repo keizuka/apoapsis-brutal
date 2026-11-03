@@ -51,7 +51,8 @@ public sealed class Part
     public double Cost;
 
     public string ModelFile = "";
-    public double ModelScale = 1.0;
+    /// <summary>Échelle du modèle, par axe : un nombre dans le JSON vaut pour les trois.</summary>
+    public DVec3 ModelScale = DVec3.One;
     public DQuat ModelAxes = DQuat.Identity;
     public DVec3 ModelOffset;
 

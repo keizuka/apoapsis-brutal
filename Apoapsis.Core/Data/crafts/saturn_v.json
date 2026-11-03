@@ -2,7 +2,7 @@
 	"id": "saturn_v",
 	"name": "Saturn V",
 	"version": 2,
-	"description": "Le lanceur d'Apollo, d'après le modèle 3D de la NASA : S-IC, S-II, S-IVB, module de service et module de commande avec sa tour de sauvetage (2 900 t, 111 m).",
+	"description": "Le lanceur d'Apollo, d'après le modèle 3D de devPilot (Sketchfab) : S-IC, S-II, S-IVB, module de service et module de commande avec sa tour de sauvetage (2 900 t, 108 m).",
 	"parts": [
 		{
 			"part": "apollo_cm",
@@ -93,7 +93,7 @@
 			"part": "saturn_s4b",
 			"pos": [
 				0,
-				-21.1945,
+				-18.4635,
 				0
 			],
 			"rot": [
@@ -110,7 +110,7 @@
 			"part": "saturn_separation",
 			"pos": [
 				0,
-				-34.9955,
+				-29.5334,
 				0
 			],
 			"rot": [
@@ -127,7 +127,7 @@
 			"part": "saturn_s2",
 			"pos": [
 				0,
-				-47.0745,
+				-42.0529,
 				0
 			],
 			"rot": [
@@ -144,7 +144,7 @@
 			"part": "saturn_separation",
 			"pos": [
 				0,
-				-59.1535,
+				-54.5724,
 				0
 			],
 			"rot": [
@@ -161,7 +161,7 @@
 			"part": "saturn_s1c",
 			"pos": [
 				0,
-				-81.134,
+				-76.5529,
 				0
 			],
 			"rot": [

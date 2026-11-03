@@ -105,7 +105,16 @@ public sealed class PartCatalog
             if (r.TryGetProperty("model", out var model) && model.ValueKind == JsonValueKind.Object)
             {
                 part.ModelFile = Str(model, "file", "");
-                part.ModelScale = Num(model, "scale", 1.0);
+                if (model.TryGetProperty("scale", out var scale))
+                {
+                    part.ModelScale = scale.ValueKind switch
+                    {
+                        JsonValueKind.Array when scale.GetArrayLength() >= 3 =>
+                            new DVec3(scale[0].GetDouble(), scale[1].GetDouble(), scale[2].GetDouble()),
+                        JsonValueKind.Number => new DVec3(scale.GetDouble(), scale.GetDouble(), scale.GetDouble()),
+                        _ => DVec3.One,
+                    };
+                }
                 if (model.TryGetProperty("axes", out var axes) && axes.ValueKind == JsonValueKind.Array && axes.GetArrayLength() == 3)
                     part.ModelAxes = ModelAxes([.. axes.EnumerateArray().Select(a => a.GetString() ?? "")]);
                 if (model.TryGetProperty("clip", out var clip) && clip.ValueKind == JsonValueKind.Array && clip.GetArrayLength() == 2)

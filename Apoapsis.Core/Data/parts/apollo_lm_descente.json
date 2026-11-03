@@ -2,7 +2,7 @@
 	"id": "apollo_lm_descente",
 	"name": "LM Apollo - étage de descente",
 	"category": "Apollo LM",
-	"description": "Étage octogonal doré : moteur DPS de 45 kN réglable de 10 à 100 %, 8,2 t d'ergols, pieds d'alunissage. Reste sur la Lune. Modèle NASA.",
+	"description": "Étage octogonal doré : moteur DPS de 45 kN réglable de 10 à 100 %, 8,2 t d'ergols, pieds d'alunissage. Reste sur la Lune. Modèle 3D de NINATOR (Sketchfab, CC BY 4.0).",
 	"mass": 2030,
 	"height": 2.0,
 	"radius": 2.1,
@@ -14,21 +14,25 @@
 	],
 	"crash_tolerance": 10,
 	"model": {
-		"file": "apollo_lm.glb",
-		"scale": 1.4,
+		"file": "apollo_new/apollo_lm.glb",
+		"scale": [
+			0.848,
+			0.62,
+			0.848
+		],
 		"axes": [
 			"X",
 			"Y",
 			"Z"
 		],
 		"clip": [
-			-10.0,
-			2.6
+			-2.2739,
+			0.95
 		],
 		"offset": [
-			0,
-			-2.62,
-			0
+			0.0,
+			0.41,
+			0.0
 		]
 	},
 	"modules": [

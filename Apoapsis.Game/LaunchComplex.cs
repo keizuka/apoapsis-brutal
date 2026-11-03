@@ -341,7 +341,7 @@ public sealed class LaunchComplex
             if (rel.Length() > 60e3)
                 continue;
             if (piece.Model is null && Models.ModelLibrary.File(piece.File) is { } source)
-                piece.Model = Models.ModelLibrary.Place(source.Mesh, piece.Scale,
+                piece.Model = Models.ModelLibrary.Place(source.Mesh, new DVec3(piece.Scale, piece.Scale, piece.Scale),
                     DQuat.FromAxisAngle(DVec3.UnitY, piece.YawDeg * Math.PI / 180.0), piece.Lift);
             if (piece.Model is { } model)
                 VesselMesh.AddModel(scene, model, rel, q);

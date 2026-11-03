@@ -47,8 +47,6 @@ fetch "Mobile Launcher/Mobile Launcher (assembled).glb" mobile_launcher.glb
 fetch "Crawler/Crawler.glb" crawler.glb
 
 # Autres vaisseaux.
-fetch "Saturn V/Saturn V.glb" saturn_v.glb
-fetch "Apollo Lunar Module/Apollo Lunar Module.glb" apollo_lm.glb
 fetch "Hubble Space Telescope (A)/Hubble Space Telescope (A).glb" hubble.glb
 fetch "Mars 2020 Perseverance Rover/Mars 2020 Perseverance Rover.glb" perseverance.glb
 
@@ -84,11 +82,48 @@ elif [[ ! -s "$out/navette/discovery.glb" ]]; then
     echo "[modèles] Discovery absent : télécharger l'archive du Smithsonian (tools/navette/discovery.py)"
 fi
 
+# Apollon : coques KSP Bluedog Design Bureau (module de commande, module de service,
+# tour de sauvetage) et modèles Sketchfab (Saturn V de devPilot, module lunaire de
+# NINATOR), tous sous CC BY 4.0. Téléchargements manuels depuis Sketchfab, à placer
+# dans ~/Downloads (ou APOLLO_NOUVEAUX). tools/apollo/preparer.py remet les trois
+# pièces détachées de la Saturn V dans l'axe et teinte le LM.
+apollo_new="$out/apollo_new"
+mkdir -p "$apollo_new"
+apollo_src="${APOLLO_NOUVEAUX:-$HOME/Downloads}"
+apollo_sources=(
+    apollo__saturn_v_launch_vehicle.glb
+    ksp_bluedog_design_bureau_apollo_command_module.glb
+    ksp_bluedog_design_bureau_apollo_service_module.glb
+    ksp_bluedog_design_bureau_apollo_l.e.s.glb
+    apollo_11_lunar_module_-_1969.glb
+)
+if [[ ! -s "$apollo_new/saturn_v.glb" || ! -s "$apollo_new/apollo_lm.glb" \
+      || ! -s "$apollo_new/ksp_bluedog_design_bureau_apollo_command_module.glb" ]]; then
+    manquants=()
+    for fichier in "${apollo_sources[@]}"; do
+        [[ -f "$apollo_src/$fichier" ]] || manquants+=("$fichier")
+    done
+    if [[ ${#manquants[@]} -eq 0 ]]; then
+        echo "[modèles] Apollo : préparation des coques KSP/Sketchfab"
+        cp "$apollo_src/ksp_bluedog_design_bureau_apollo_command_module.glb" \
+           "$apollo_src/ksp_bluedog_design_bureau_apollo_service_module.glb" \
+           "$apollo_src/ksp_bluedog_design_bureau_apollo_l.e.s.glb" "$apollo_new/"
+        python3 "$root/tools/apollo/preparer.py" saturn \
+            "$apollo_src/apollo__saturn_v_launch_vehicle.glb" "$apollo_new/saturn_v.glb"
+        python3 "$root/tools/apollo/preparer.py" lm \
+            "$apollo_src/apollo_11_lunar_module_-_1969.glb" "$apollo_new/apollo_lm.glb"
+    else
+        echo "[modèles] Apollo absent : télécharger depuis Sketchfab (voir data/models/ATTRIBUTION.md) :"
+        printf '   - %s\n' "${manquants[@]}"
+    fi
+fi
+
 # Module de commande Apollo numérisé par le Smithsonian (CC0) : archive à télécharger à
 # la main (le site refuse les téléchargements automatiques), voir tools/apollo/convertir.py.
+# Seul l'intérieur (poste.glb) sert désormais : la coque extérieure vient de KSP Bluedog.
 # Blender 5.x doit être dans le PATH (ou BLENDER=/chemin/blender).
 apollo_zip="${APOLLO_ZIP:-$HOME/Downloads/cm_combined-full-resolution.zip}"
-if [[ ! -s "$out/apollo/cm_exterieur.glb" || ! -s "$out/apollo/poste.glb" ]]; then
+if [[ ! -s "$out/apollo/poste.glb" ]]; then
     if [[ -f "$apollo_zip" ]]; then
         echo "[modèles] Apollo : conversion de la numérisation Smithsonian (Blender)"
         python3 "$root/tools/apollo/convertir.py" --zip "$apollo_zip" --sortie "$out/apollo"

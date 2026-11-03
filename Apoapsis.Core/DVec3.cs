@@ -38,6 +38,7 @@ public readonly record struct DVec3(double X, double Y, double Z)
     public override string ToString() => $"({X:0.###}, {Y:0.###}, {Z:0.###})";
 
     public static readonly DVec3 Zero = new(0, 0, 0);
+    public static readonly DVec3 One = new(1, 1, 1);
     public static readonly DVec3 UnitX = new(1, 0, 0);
     public static readonly DVec3 UnitY = new(0, 1, 0);
     public static readonly DVec3 UnitZ = new(0, 0, 1);

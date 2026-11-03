@@ -2,7 +2,7 @@
 	"id": "apollo_sm",
 	"name": "Module de service Apollo",
 	"category": "Saturn V",
-	"description": "Module de service : moteur SPS de 91 kN, 18 t d'ergols, blocs RCS. Modèle NASA.",
+	"description": "Module de service : moteur SPS de 91 kN, 18 t d'ergols, blocs RCS. Modèle KSP Bluedog Design Bureau (Sketchfab, CC BY 4.0).",
 	"mass": 6100,
 	"height": 4.305,
 	"radius": 1.95,
@@ -13,21 +13,21 @@
 		0.9
 	],
 	"model": {
-		"file": "saturn_v.glb",
-		"scale": 8.61,
+		"file": "apollo_new/ksp_bluedog_design_bureau_apollo_service_module.glb",
+		"scale": [
+			1.9067,
+			1.4638,
+			1.9067
+		],
 		"axes": [
 			"X",
 			"Y",
 			"Z"
 		],
-		"clip": [
-			10.95,
-			11.45
-		],
 		"offset": [
-			0.077,
-			-96.432,
-			-6.406
+			0.0,
+			-0.119,
+			0.0
 		]
 	},
 	"modules": [
@@ -60,10 +60,10 @@
 	],
 	"nozzles": [
 		[
-			0,
-			-2.5524999999999998,
-			0,
-			1.2
+			0.0,
+			-3.919,
+			0.0,
+			1.27
 		]
 	]
 }

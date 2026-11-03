@@ -168,14 +168,19 @@ Composants redistribués avec Apoapsis (portage BRUTAL)
   public ; Mars, Mercure, Vénus, Soleil et planètes géantes : Solar System Scope
   (https://www.solarsystemscope.com/textures/), CC BY 4.0, d'après NASA/USGS.
 - Modèles 3D (navette, réservoir externe, propulseurs, VAB, table de lancement mobile,
-  transporteur, Saturn V, module lunaire) : NASA 3D Resources, sans droits d'auteur
+  transporteur) : NASA 3D Resources, sans droits d'auteur
   (https://github.com/nasa/NASA-3D-Resources), décompressés avec gltf-transform.
 - Orbiteur de la navette : Space Shuttle Discovery (OV-103), numérisation 3D du
   Smithsonian National Air and Space Museum, domaine public (CC0),
   https://3d.si.edu/object/3d/orbiter-space-shuttle-ov-103-discovery:d8c636ce-4ebc-11ea-b77f-2e728ce88125
-- Module de commande Apollo (Columbia, Apollo 11) : numérisation 3D du Smithsonian
-  National Air and Space Museum, domaine public (CC0),
+- Poste intérieur du module de commande Apollo (Columbia, Apollo 11) : numérisation
+  3D du Smithsonian National Air and Space Museum, domaine public (CC0),
   https://3d.si.edu/object/3d/command-module-apollo-11:d8c63e8a-4ebc-11ea-b77f-2e728ce88125
+- Saturn V : devPilot (Sketchfab), CC BY 4.0 ; module lunaire Apollo : NINATOR
+  (Sketchfab), CC BY 4.0 ; coques du module de commande, du module de service et de
+  la tour de sauvetage Apollo : Homless_Models (Sketchfab, d'après KSP Bluedog
+  Design Bureau), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  — modèles convertis, mis à l'échelle et découpés (voir models/ATTRIBUTION.md).
 - Poste de pilotage de la navette, intérieurs des capsules : générés par tools/navette
   et tools/capsules (aucune donnée externe).
 - Capsules Mercury et Gemini (et intérieur de Gemini), lanceurs Redstone, Atlas et

@@ -403,24 +403,29 @@ triangles. Le résultat `landing_gear_heavy.glb` équipe le **Train lourd TL-4**
 orientation, son échelle et son point de fixation sont adaptés à la physique des roues
 du jeu.
 
-Une **Saturn V** jouable vient du modèle NASA découpé par tranches de hauteur
-(`"clip"`) : S-IC, S-II, S-IVB (avec la case à équipements et l'adaptateur), module
-de service, module de commande (bouclier, parachutes) et tour de sauvetage, avec
-leurs masses, ergols, poussées et Isp réels et une flamme par moteur (`"nozzles"`).
-Le **LM Apollo** (`apollo_lm`) est coupé de même en étage de descente (DPS réglable
-de 10 à 100 %, 8,2 t d'ergols, pieds) et étage de remontée (APS 15,6 kN, 2 places)
-qui repart seul. **Hubble** (`hubble`) vient aussi des modèles NASA.
+Une **Saturn V** jouable vient du modèle Sketchfab de devPilot (CC BY 4.0),
+découpé par tranches de hauteur (`"clip"`) : S-IC, S-II, S-IVB (avec la case à
+équipements), module de service, module de commande (bouclier, parachutes) et tour
+de sauvetage, avec leurs masses, ergols, poussées et Isp réels et une flamme par
+moteur (`"nozzles"`). L'archive Sketchfab présente l'Interstage, le S-II_Top et
+l'Instrument_Unit détachés à 20 m sur le côté : `tools/apollo/preparer.py` les
+remet dans l'axe du lanceur avant l'intégration. Le **LM Apollo** (`apollo_lm`)
+vient du modèle Sketchfab de NINATOR, coupé de même en étage de descente (DPS
+réglable de 10 à 100 %, 8,2 t d'ergols, pieds) et étage de remontée (APS 15,6 kN,
+2 places) qui repart seul. **Hubble** (`hubble`) vient des modèles NASA.
 
-Le **module de commande Apollo** (`apollo_cm`) vient de la numérisation 3D
-Smithsonian du module Columbia (Apollo 11, domaine public) : extérieur complet et
-intérieur modélisé. `tools/apollo/convertir.py` importe les deux scènes Blender,
-les décime, découpe les textures en atlas 1024² (16 tuiles pour l'extérieur,
-24 pour l'intérieur) et écrit `apollo/cm_exterieur.glb` et `apollo/poste.glb`
-(avec `poste.json` : œil, planche, manette). L'intérieur sert de poste IVA à trois
-places ; l'extérieur reçoit une sonde d'amarrage simple pour atteindre le haut de
-la pièce. Blender 5.x est requis pour la conversion ; l'archive
-`cm_combined-full-resolution.zip` est à télécharger à la main depuis 3d.si.edu
-(voir `data/models/ATTRIBUTION.md`).
+Le **module de commande Apollo** (`apollo_cm`) reprend la coque KSP Bluedog Design
+Bureau (CC BY 4.0) : bouclier, parachutes et sonde d'amarrage. Son poste intérieur
+reste la numérisation 3D Smithsonian du module Columbia (Apollo 11, domaine
+public), convertie par `tools/apollo/convertir.py` en `apollo/poste.glb` (avec
+`poste.json` : œil, planche, manette) ; l'intérieur sert de poste IVA à trois
+places. Le module de service et la tour de sauvetage viennent aussi de KSP
+Bluedog. Les échelles de ces coques KSP ne sont pas homogènes : `"scale"` accepte
+désormais un nombre (uniforme) ou un triplet `[x, y, z]`, ce qui permet de faire
+correspondre le diamètre du modèle au rayon de la pièce sans déformer sa hauteur
+(voir les valeurs dans `Apoapsis.Core/Data/parts/apollo_*.json` et
+`data/models/ATTRIBUTION.md`).
+
 
 **ISS modulaire** : `tools/node/iss_modules.mjs` (gltf-transform, lancé par
 `setup_models.sh`) découpe le modèle NASA « ISS IGOAL » (96 Mo) en dix modules dans le

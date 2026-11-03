@@ -2,32 +2,32 @@
 	"id": "saturn_s4b",
 	"name": "Saturn V : troisième étage S-IVB",
 	"category": "Saturn V",
-	"description": "Troisième étage avec la case à équipements (IU) et l'adaptateur du module lunaire : 1 moteur J-2 rallumable, 109 t d'ergols. Modèle NASA.",
+	"description": "Troisième étage, case à équipements (IU) comprise : 1 moteur J-2 rallumable, 109 t d'ergols. Modèle 3D de devPilot (Sketchfab, CC BY 4.0).",
 	"mass": 32200,
-	"height": 27.552,
+	"height": 22.0899,
 	"radius": 5.05,
-	"radius_top": 1.95,
+	"radius_top": 3.5,
 	"color": [
 		0.92,
 		0.92,
 		0.9
 	],
 	"model": {
-		"file": "saturn_v.glb",
-		"scale": 8.61,
+		"file": "apollo_new/saturn_v.glb",
+		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
 		],
 		"clip": [
-			7.75,
-			10.95
+			68.9,
+			90.9899
 		],
 		"offset": [
-			0.077,
-			-80.503,
-			-6.406
+			0.0,
+			-79.94495,
+			0.0
 		]
 	},
 	"modules": [
@@ -45,9 +45,9 @@
 	],
 	"nozzles": [
 		[
-			0,
-			-13.475999999999996,
-			0,
+			0.0013,
+			-9.0765,
+			-0.0078,
 			1.0
 		]
 	]
