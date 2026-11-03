@@ -411,6 +411,17 @@ Le **LM Apollo** (`apollo_lm`) est coupé de même en étage de descente (DPS r�
 de 10 à 100 %, 8,2 t d'ergols, pieds) et étage de remontée (APS 15,6 kN, 2 places)
 qui repart seul. **Hubble** (`hubble`) vient aussi des modèles NASA.
 
+Le **module de commande Apollo** (`apollo_cm`) vient de la numérisation 3D
+Smithsonian du module Columbia (Apollo 11, domaine public) : extérieur complet et
+intérieur modélisé. `tools/apollo/convertir.py` importe les deux scènes Blender,
+les décime, découpe les textures en atlas 1024² (16 tuiles pour l'extérieur,
+24 pour l'intérieur) et écrit `apollo/cm_exterieur.glb` et `apollo/poste.glb`
+(avec `poste.json` : œil, planche, manette). L'intérieur sert de poste IVA à trois
+places ; l'extérieur reçoit une sonde d'amarrage simple pour atteindre le haut de
+la pièce. Blender 5.x est requis pour la conversion ; l'archive
+`cm_combined-full-resolution.zip` est à télécharger à la main depuis 3d.si.edu
+(voir `data/models/ATTRIBUTION.md`).
+
 **ISS modulaire** : `tools/node/iss_modules.mjs` (gltf-transform, lancé par
 `setup_models.sh`) découpe le modèle NASA « ISS IGOAL » (96 Mo) en dix modules dans le
 repère commun de la station — Zarya, Unity, Zvezda, Destiny, Harmony, Columbus, Kibo,

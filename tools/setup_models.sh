@@ -84,6 +84,19 @@ elif [[ ! -s "$out/navette/discovery.glb" ]]; then
     echo "[modèles] Discovery absent : télécharger l'archive du Smithsonian (tools/navette/discovery.py)"
 fi
 
+# Module de commande Apollo numérisé par le Smithsonian (CC0) : archive à télécharger à
+# la main (le site refuse les téléchargements automatiques), voir tools/apollo/convertir.py.
+# Blender 5.x doit être dans le PATH (ou BLENDER=/chemin/blender).
+apollo_zip="${APOLLO_ZIP:-$HOME/Downloads/cm_combined-full-resolution.zip}"
+if [[ ! -s "$out/apollo/cm_exterieur.glb" || ! -s "$out/apollo/poste.glb" ]]; then
+    if [[ -f "$apollo_zip" ]]; then
+        echo "[modèles] Apollo : conversion de la numérisation Smithsonian (Blender)"
+        python3 "$root/tools/apollo/convertir.py" --zip "$apollo_zip" --sortie "$out/apollo"
+    else
+        echo "[modèles] Apollo absent : télécharger l'archive du Smithsonian (tools/apollo/convertir.py)"
+    fi
+fi
+
 # Intérieurs de capsules générés (tools/capsules).
 if [[ ! -s "$out/capsules/mercury_poste.glb" || ! -s "$out/capsules/gemini_panneaux.glb" ]]; then
     echo "[modèles] capsules : génération des intérieurs (Mercury, panneaux de Gemini)"

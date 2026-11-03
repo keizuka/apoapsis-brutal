@@ -2,7 +2,7 @@
 	"id": "apollo_cm",
 	"name": "Module de commande Apollo",
 	"category": "Saturn V",
-	"description": "Module de commande (3 places) : bouclier ablatif, parachutes principaux de 1 500 m². Modèle NASA.",
+	"description": "Module de commande (3 places) : bouclier ablatif, parachutes principaux de 1 500 m². Numérisation Smithsonian (CC0).",
 	"mass": 5560,
 	"height": 3.014,
 	"radius": 1.95,
@@ -19,21 +19,12 @@
 	"crash_tolerance": 14,
 	"crew_capacity": 3,
 	"model": {
-		"file": "saturn_v.glb",
-		"scale": 8.61,
+		"file": "apollo/cm_exterieur.glb",
+		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
-		],
-		"clip": [
-			11.45,
-			11.8
-		],
-		"offset": [
-			0.077,
-			-100.091,
-			-6.406
 		]
 	},
 	"modules": [
@@ -43,7 +34,23 @@
 		},
 		{
 			"type": "cockpit",
-			"seats": 3
+			"seats": 3,
+			"deck": "apollo/poste",
+			"eye": [
+				-0.0025,
+				-0.383,
+				-0.8135
+			],
+			"look": [
+				0.0,
+				0.948534,
+				0.316673
+			],
+			"up": [
+				0.0,
+				0.0,
+				-1.0
+			]
 		},
 		{
 			"type": "heatshield",
