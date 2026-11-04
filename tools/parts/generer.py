@@ -19,8 +19,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import archetypes as A  # noqa: E402
+import textures_apollo as TX  # noqa: E402
+from glb import Material  # noqa: E402
 from kit import (BLACK, DARK, GOLD, GREY, MLI, SILVER, STEEL, TITANE, WHITE,
                  Kit, matte, metal, paint)  # noqa: E402
+
+# Pièces dont la coque reçoit une planche peinte (dépliage cylindrique de kit.py).
+ATLAS = {"apollo_cm": TX.capsule_atlas, "apollo_sm": TX.service_atlas}
 
 ROOT = Path(__file__).resolve().parents[2]
 PARTS = ROOT / "Apoapsis.Core" / "Data" / "parts"
@@ -280,7 +285,17 @@ def main():
     for path, p in parts:
         kind, opt = classify(p)
         k = Kit()
-        BUILDERS[kind](k, p, style_of(p), **opt) if kind == "capsule" else BUILDERS[kind](k, p, style_of(p))
+        st = style_of(p)
+        BUILDERS[kind](k, p, st, **opt) if kind == "capsule" else BUILDERS[kind](k, p, st)
+        if p["id"] in ATLAS:
+            ymin, ymax = k.bounds()
+            image = ATLAS[p["id"]](ymin, ymax, float(p.get("radius", 1.0)),
+                                   float(p.get("height", 2.0)))
+            for entry in k.batches.values():
+                b = entry[0]
+                if b.name == st["body"].name:
+                    entry[0] = Material(b.name, (1.0, 1.0, 1.0), image=image, metallic=b.metallic,
+                                        roughness=b.roughness, finish=b.finish)
         tris = k.write(OUT / f"{p['id']}.glb", name=p["id"])
         rewrite_json(path, p, kind)
         total += tris

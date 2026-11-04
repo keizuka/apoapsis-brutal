@@ -185,7 +185,7 @@ void main()
     uint mat = v_material & 0xFFu;
     bool bellyFace = (v_material & 0x100u) != 0u;
 
-    if (mat == M_PANELS || (mat == M_PLAIN && paint))
+    if ((mat == M_PANELS || (mat == M_PLAIN && paint)) && v_tex.z < 0.0)
     {
         // Peinture de coque : panneaux de 0,6 m sur 24 secteurs, joints creusés et
         // encrassés, rivets le long des cerclages, peau d'orange, patine et coulures.

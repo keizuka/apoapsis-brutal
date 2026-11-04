@@ -74,7 +74,9 @@ class Kit:
         base = len(entry[1])
         entry[1].extend(positions)
         entry[2].extend(normals)
-        entry[3].extend((0.0, 0.0) for _ in positions)
+        # Dépliage cylindrique (u = azimut, v = hauteur brute, normalisée à l'écriture) :
+        # une peau de coque se peint ainsi comme une planche à plat.
+        entry[3].extend((0.5 - math.atan2(q[2], q[0]) / TAU, q[1]) for q in positions)
         entry[4].extend((base + a, base + b, base + c) for a, b, c in triangles)
 
     def tri(self, mat, a, b, c, na, nb, nc):
@@ -255,14 +257,33 @@ class Kit:
         self.box_basis(center, u, (0.0, 1.0, 0.0), w, (radial, height, tangential), mat)
 
     # ------------------------------------------------------------------ écriture
+    def bounds(self):
+        '''Boîte englobante verticale des sommets (m), pour caler le dépliage.'''
+        ys = [q[1] for b in self.batches.values() for q in b[1]]
+        return (min(ys), max(ys)) if ys else (0.0, 1.0)
+
     def write(self, path, name="piece"):
         from glb import Mesh
         mesh = Mesh()
+        ymin, ymax = self.bounds()
+        span = (ymax - ymin) or 1.0
         for mat, pos, nrm, uv, idx in self.batches.values():
             if not idx:
                 continue
+            u = np.array([q[0] for q in uv], np.float64)
+            v = (ymax - np.array([q[1] for q in uv], np.float64)) / span
+            # Couture du tour : on déroule chaque triangle autour de son premier sommet,
+            # sinon la face qui chevauche u = 0 traverse toute la planche.
+            for a, b, c in idx:
+                ua = u[a]
+                for j in (b, c):
+                    d = u[j] - ua
+                    if d > 0.5:
+                        u[j] -= 1.0
+                    elif d < -0.5:
+                        u[j] += 1.0
             mesh.add(mat, np.asarray(pos, np.float32), np.asarray(nrm, np.float32),
-                     np.asarray(uv, np.float32), np.asarray(idx, np.int64))
+                     np.stack([u, v], axis=1).astype(np.float32), np.asarray(idx, np.int64))
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         mesh.write(str(path), name=name)
         return sum(len(v[4]) for v in self.batches.values())
