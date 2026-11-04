@@ -5,7 +5,7 @@
 	"description": "Module lunaire d'Apollo d'après le modèle NASA : étage de descente (moteur réglable, pieds) et étage de remontée qui repart seul.",
 	"parts": [
 		{
-			"part": "docking_port",
+			"part": "apollo_drogue",
 			"pos": [
 				0,
 				-0.2,

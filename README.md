@@ -714,7 +714,8 @@ La police par défaut d'ImGui ne couvre que le Latin-1 : les libellés évitent
 
 Un port (`docking_port`) a sa face au sommet de la pièce (+Y). Le module de commande
 Apollo en porte un au nez (tunnel d'amarrage) et le LM au sommet de son étage de
-remontée : les deux faces se présentent l'une contre l'autre.
+remontée, dans une drogue à entonnoir (`apollo_drogue`) : les deux faces se
+présentent l'une contre l'autre.
 Entre le vaisseau
 actif et un autre vaisseau proche, deux ports libres à moins de 1,5 m et 25°
 s'attirent (force et couple d'alignement sur le vaisseau actif ; l'autre reste

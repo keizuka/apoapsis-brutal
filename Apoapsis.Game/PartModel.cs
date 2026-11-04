@@ -246,6 +246,8 @@ public sealed class PartModel
             m.LiquidEngine(p, body);
         else if (p.Module<HeatshieldModule>() is not null)
             m.Heatshield(p);
+        else if (p.Pattern == "drogue")
+            m.DockingDrogue(p, body);
         else if (p.Module<DockingPortModule>() is not null)
             m.DockingPort(p, body);
         else if (p.Module<FairingModule>() is not null)
@@ -836,6 +838,35 @@ public sealed class PartModel
             var tilt = (DVec3.UnitY - dir * 0.35).Normalized();
             Box(dir * (p.RadiusTop * 0.8) + DVec3.UnitY * (h - p.Height * 0.05), (DVec3.UnitY.Cross(dir), tilt, tilt.Cross(DVec3.UnitY.Cross(dir))),
                 new DVec3(p.RadiusTop * 0.55, p.Height * 0.45, 0.03), Color(0.7, 0.7, 0.72, Finish.Metal));
+        }
+    }
+
+    /// <summary>
+    /// Drogue d'amarrage Apollo (module lunaire) : entonnoir creusé dans le tunnel,
+    /// lèvre métallique et trois verrous de capture pour la sonde du module de commande.
+    /// La face d'accostage reste au sommet de la pièce (+Y).
+    /// </summary>
+    private void DockingDrogue(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var metal = Color(0.62, 0.63, 0.66, Finish.Metal);
+        var dark = Color(0.12, 0.12, 0.14, Finish.Matte);
+        // Jupe du tunnel, ouverte au sommet, lèvre chanfreinée.
+        Lathe([(p.Radius, -h), (p.Radius, h - p.Height * 0.30), (p.RadiusTop, h)], body, caps: false, segs: 40);
+        // Anneau plat de la lèvre, du bord vers l'entonnoir.
+        Disc(h + 0.002, p.RadiusTop * 0.66, p.RadiusTop * 0.99, up: true, metal, segs: 40);
+        // Entonnoir : paroi inclinée, gorge et fond.
+        Lathe([(p.RadiusTop * 0.66, h), (p.RadiusTop * 0.30, h - p.Height * 0.42)], dark, segs: 40, inward: true);
+        Disc(h - p.Height * 0.42, 0.001, p.RadiusTop * 0.31, up: true, dark, segs: 40);
+        // Trois verrous de capture sur la lèvre.
+        for (var i = 0; i < 3; i++)
+        {
+            var a = 2.0 * Math.PI * i / 3.0 + 0.4;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            var tangent = DVec3.UnitY.Cross(dir);
+            Box(dir * (p.RadiusTop * 0.82) + DVec3.UnitY * (h - p.Height * 0.05),
+                (tangent, DVec3.UnitY, dir),
+                new DVec3(p.RadiusTop * 0.30, p.Height * 0.10, p.RadiusTop * 0.16), metal);
         }
     }
 

@@ -5,7 +5,7 @@
 	"description": "Module lunaire des missions J (Apollo 15 à 17) : le rover replié sur l'étage de descente, à déployer une fois posé (J).",
 	"parts": [
 		{
-			"part": "docking_port",
+			"part": "apollo_drogue",
 			"pos": [
 				0,
 				-0.2,
