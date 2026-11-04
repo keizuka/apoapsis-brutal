@@ -105,6 +105,27 @@ vec2 unwrap(vec3 p)
     return vec2(atan(p.z, p.x) * max(r, 0.05), p.y);
 }
 
+const float TAU = 6.2831853;
+
+// Relief : incline la normale selon le gradient d'un champ de hauteur donné dans le
+// repère de la pièce (mètres). Sans tangentes ni UV : on reconstruit la pente à
+// partir des dérivées d'écran de la position et de la hauteur (Mikkelsen).
+vec3 relief(vec3 n, vec3 p, float h, float force)
+{
+    vec3 dpdx = dFdx(p);
+    vec3 dpdy = dFdy(p);
+    float det = dot(dpdx, cross(dpdy, n));
+    if (abs(det) < 1e-9)
+        return n;
+    vec3 grad = (cross(dpdy, n) * dFdx(h) + cross(n, dpdx) * dFdy(h)) / det;
+    // Incidence rasante : le déterminant s'effondre et la pente part à l'infini (traînées
+    // en étoile sur les disques vus de profil). On borne la pente.
+    float gl = length(grad);
+    if (gl > 2.5)
+        grad *= 2.5 / gl;
+    return normalize(n - force * grad);
+}
+
 void main()
 {
     if ((v_material & 0xFFu) == M_SMOKE)
@@ -166,23 +187,46 @@ void main()
 
     if (mat == M_PANELS || (mat == M_PLAIN && paint))
     {
-        // Panneaux : jointures tous les mètres et tous les 45°, rivets le long des
-        // jointures horizontales, teinte par panneau, coulures de crasse verticales.
-        float ring = abs(fract(p.y + 0.5) - 0.5);
-        float azimuth = atan(p.z, p.x) / (PI / 4.0);
-        float seam = abs(fract(azimuth + 0.5) - 0.5) * length(p.xz) * 0.785;
-        float line = 1.0 - smoothstep(0.004, 0.02, min(ring, seam));
-        vec2 cell = floor(vec2(uv.x / 0.12, p.y * 4.0));
+        // Peinture de coque : panneaux de 0,6 m sur 24 secteurs, joints creusés et
+        // encrassés, rivets le long des cerclages, peau d'orange, patine et coulures.
+        // Les largeurs viennent des dérivées d'écran : sans ça, un trait de 4 mm
+        // tombe sous le pixel et se casse en pointillés (moiré) dès qu'on recule.
+        float r = max(length(p.xz), 0.05);
+        float ringD = abs(fract(p.y / 0.8 + 0.5) - 0.5) * 0.8;
+        // Panneaux de 0,8 m de large quel que soit le rayon (une tour fine n'a pas
+        // 18 secteurs comme un réservoir de 3 m).
+        float az = atan(p.z, p.x) * r / 0.8;
+        float seamD = abs(fract(az + 0.5) - 0.5) * 0.8;
+        float d = min(ringD, seamD);
+        float w = max(fwidth(d), 1e-5);
+        float fade = 1.0 - smoothstep(0.02, 0.05, w);   // joint plus fin qu'un pixel : on l'efface
+        float line = (1.0 - smoothstep(w * 1.3, w * 4.5, d)) * fade;   // trait doux, pas un trait de crayon
+        float hollow = (1.0 - smoothstep(0.0, 0.07, d)) * fade;        // creux large : ombre portée du joint
+        // Rivets tous les 12 cm, seulement sur un cerclage sur deux.
         float rivet = 0.0;
-        if (ring < 0.05)
+        if (ringD < 0.05 && hash(vec3(floor(p.y / 0.8), 7.0, 3.0)) > 0.45)
         {
-            vec2 rv = vec2(fract(uv.x / 0.12) - 0.5, (ring - 0.03) / 0.12);
-            rivet = 1.0 - smoothstep(0.08, 0.16, length(rv));
+            vec2 rv = vec2(fract(uv.x / 0.12) - 0.5, (ringD - 0.03) / 0.05);
+            float rw = max(fwidth(rv.y), 1e-4);
+            // Sous ~4 mm par pixel, un rivet ne fait plus qu'un scintillement : on l'efface.
+            rivet = (1.0 - smoothstep(0.14 - rw, 0.30 + rw, length(rv))) * fade
+                  * (1.0 - smoothstep(0.002, 0.006, w));
         }
-        float tint = fract(sin(dot(floor(vec2(p.y, azimuth)), vec2(12.9898, 78.233))) * 43758.5453);
+        float tint = hash(vec3(floor(p.y / 0.8), floor(az), 2.0));
         float streak = fbm(vec3(uv.x * 3.0, p.y * 0.25, 0.0));
-        baseColor *= (0.93 + 0.08 * tint) * (1.0 - 0.35 * line) * (0.9 + 0.12 * streak);
-        baseColor = mix(baseColor, baseColor * 0.75, rivet * 0.6);
+        float grime = fbm(vec3(uv.x * 0.7, p.y * 0.35, 5.0));
+        float peel = fbm(p * 42.0);
+        // Blanc qui jaunit, crasse dans les creux, coulures verticales.
+        baseColor *= 0.95 + 0.05 * tint;
+        baseColor = mix(baseColor, baseColor * vec3(1.03, 0.995, 0.93), 0.35 * smoothstep(0.45, 0.8, grime));
+        baseColor *= 1.0 - 0.10 * line - 0.04 * hollow * (0.7 + 0.3 * tint);
+        baseColor *= 0.94 + 0.12 * smoothstep(0.35, 0.85, streak);
+        baseColor *= 0.985 + 0.035 * peel;
+        baseColor = mix(baseColor, baseColor * 0.85, rivet * 0.35);
+        // Relief : joints en creux, têtes de rivets en bosse, peau d'orange. Dosé bas :
+        // un joint de tôle fait un ou deux millimètres, pas un tuyau soudé dessus.
+        float h = -line * 0.0008 + rivet * 0.0006 + (peel - 0.5) * 0.00022;
+        n = relief(n, p, h, 1.0);
     }
     else if (mat == M_FOAM)
     {
@@ -212,20 +256,33 @@ void main()
     }
     else if (mat == M_BRUSHED)
     {
+        // Métal brossé : stries fines dans le sens de la circonférence, grain qui
+        // accroche la lumière, et micro-relief pour que le reflet du Soleil s'étale.
         float brushed = noise(vec3(uv.x * 60.0, p.y * 0.8, 0.0));
+        float fine = noise(vec3(uv.x * 220.0, p.y * 3.0, 1.0));
+        float grime = fbm(vec3(uv.x * 1.2, p.y * 0.6, 9.0));
         baseColor *= 0.85 + 0.25 * brushed;
+        baseColor *= 1.0 - 0.10 * smoothstep(0.4, 0.8, grime);
+        baseColor *= 0.97 + 0.06 * fine;
         shine = 1.3;
+        n = relief(n, p, (brushed - 0.5) * 0.00022 + (fine - 0.5) * 0.00006, 1.0);
     }
     else if (mat == M_ABLATOR)
     {
-        // Ablateur en nid d'abeilles, noirci et craquelé.
-        vec2 h = vec2(p.x, p.z) / 0.06;
-        vec2 hex = abs(fract(h + vec2(0.5 * floor(h.y), 0.0)) - 0.5);
-        float wall = smoothstep(0.38, 0.47, max(hex.x, hex.y));
+        // Ablateur en nid d'abeilles, noirci et craquelé : cellules en creux, cloisons
+        // en relief, suie qui s'accumule au fond.
+        vec2 g = vec2(p.x, p.z) / 0.06;
+        vec2 hex = abs(fract(g + vec2(0.5 * floor(g.y), 0.0)) - 0.5);
+        float e = max(hex.x, hex.y);
+        float ew = max(fwidth(e), 1e-4);
+        float wall = smoothstep(0.38 - ew, 0.47 + ew, e);
         float char_ = fbm(p * 5.0);
+        float soot = fbm(p * 0.8 + 2.0);
         baseColor = mix(baseColor, vec3(0.06, 0.05, 0.045), 0.55 * char_);
         baseColor *= 1.0 - 0.25 * wall;
+        baseColor *= 0.88 + 0.24 * soot;
         shine = 0.05;
+        n = relief(n, p, (wall - 0.5) * 0.0022 + (char_ - 0.5) * 0.0005, 1.0);
     }
     else if (mat == M_SOLAR)
     {
