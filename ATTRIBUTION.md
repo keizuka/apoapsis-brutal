@@ -70,7 +70,9 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
 - Source : https://sketchfab.com/3d-models/apollo-11-lunar-module-1969-88cac6203b1c4860a269b674f6657105
 - Licence : Creative Commons Attribution 4.0 International (CC BY 4.0)
   https://creativecommons.org/licenses/by/4.0/
-- Fichier : `apollo_new/apollo_lm.glb`, préparé par tools/apollo/preparer.py : le matériau
-  unique, sans couleur de base, reçoit un gris lunaire.
+- Fichier : `apollo_new/apollo_lm.glb`, préparé par tools/apollo/preparer.py, puis
+  tools/apollo/texturer_lm.py : Blender déplie le maillage (smart UV project) et le
+  script cuit une planche 1024² (feuille d'or de l'étage de descente, panneaux clairs,
+  pieds et porche métalliques, marquage « UNITED STATES ») dans le repère du jeu.
 - Ajustements : deux tranches (`clip`), étage de descente ≈ [0,848 ; 0,620 ; 0,848],
   étage de remontée ≈ [0,840 ; 0,941 ; 0,840], offset Y par étage.

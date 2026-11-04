@@ -111,6 +111,18 @@ if [[ ! -s "$apollo_new/saturn_v.glb" || ! -s "$apollo_new/apollo_lm.glb" ]]; th
     fi
 fi
 
+# Textures du module lunaire : dépliage Blender puis cuisson d'une planche peinte
+# (feuille d'or de l'étage de descente, panneaux clairs, marquage). Sans Blender,
+# le LM garde son gris d'origine.
+if [[ -s "$apollo_new/apollo_lm.glb" ]]     && ! python3 "$root/tools/apollo/texturer_lm.py" --check "$apollo_new/apollo_lm.glb"; then
+    if [[ -n "${BLENDER:-}" || -n "$(command -v blender || true)" ]]; then
+        echo "[modèles] LM Apollo : peinture des textures"
+        python3 "$root/tools/apollo/texturer_lm.py" "$apollo_new/apollo_lm.glb"             || echo "[modèles] LM Apollo : textures non générées"
+    else
+        echo "[modèles] LM Apollo : Blender absent, textures laissées de côté"
+    fi
+fi
+
 # Module de commande Apollo numérisé par le Smithsonian (CC0) : archive à télécharger à
 # la main (le site refuse les téléchargements automatiques), voir tools/apollo/convertir.py.
 # Seul l'intérieur (poste.glb) sert désormais : la coque extérieure est générée par

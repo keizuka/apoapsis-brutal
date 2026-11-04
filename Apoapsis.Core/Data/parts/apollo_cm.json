@@ -34,6 +34,12 @@
 	},
 	"modules": [
 		{
+			"type": "docking_port",
+			"capture_range": 0.35,
+			"capture_angle": 15,
+			"capture_speed": 1.0
+		},
+		{
 			"type": "command",
 			"torque": 40
 		},
