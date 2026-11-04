@@ -75,6 +75,9 @@ public sealed class CockpitInterior
     /// <summary>Poste Apollo : la planche est construite en 3D, sans toile ImGui.</summary>
     private bool _apolloConsole;
 
+    /// <summary>La planche 3D a-t-elle été construite (APOAPSIS_SANS_PLANCHE=1 la saute).</summary>
+    private bool _consoleBuilt;
+
     /// <summary>La planche a-t-elle une toile ImGui (écrans MFD) à dessiner ?</summary>
     public bool HasCanvas => !_apolloConsole;
 
@@ -343,7 +346,10 @@ public sealed class CockpitInterior
         if (name == "apollo/poste")
         {
             _apolloConsole = true;
-            BuildApolloConsole();
+            // Par defaut, la planche du scan (vraie MDC numérisée) suffit : la planche
+            // procédurale la recouvrait d'un pastiche. APOAPSIS_PLANCHE=1 la remet.
+            if (Environment.GetEnvironmentVariable("APOAPSIS_PLANCHE") == "1")
+                BuildApolloConsole();
         }
         else if (Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")
             PanelFace();
@@ -481,6 +487,7 @@ public sealed class CockpitInterior
     /// </summary>
     private void BuildApolloConsole()
     {
+        _consoleBuilt = true;
         var (px, py, pz) = PanelAxes;
         // La planche couvre tout le champ de la vue intérieure (1,44 × 0,86 m à 0,54 m
         // de l'œil), 2 cm devant le scan. Les sections latérales se replient de 25°
@@ -1723,7 +1730,7 @@ public sealed class CockpitInterior
         }
 
         // Instruments vivants : DSKY, voyants, boules FDAI et minuterie.
-        if (_apolloConsole)
+        if (_consoleBuilt)
         {
             DrawDskyDigits();
             DrawDskyLamps();
@@ -1845,7 +1852,7 @@ public sealed class CockpitInterior
     /// <summary>Interrupteur 3D visé par un rayon (−1 hors planche).</summary>
     public int SwitchAt(Vessel vessel, DVec3 vesselAbs, DVec3 rayOrigin, DVec3 rayDirection)
     {
-        if (!_apolloConsole)
+        if (!_consoleBuilt)
             return -1;
         var (origin, q) = PartToWorld(vessel, vesselAbs);
         for (var i = 0; i < _switches.Count; i++)
