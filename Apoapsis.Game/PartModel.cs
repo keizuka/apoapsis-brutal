@@ -849,24 +849,27 @@ public sealed class PartModel
     private void DockingDrogue(Part p, uint body)
     {
         var h = p.Height * 0.5;
-        var metal = Color(0.62, 0.63, 0.66, Finish.Metal);
+        var gorge = h - 0.18;
+        var metal = Color(0.66, 0.67, 0.70, Finish.Metal);
         var dark = Color(0.12, 0.12, 0.14, Finish.Matte);
-        // Jupe du tunnel, ouverte au sommet, lèvre chanfreinée.
-        Lathe([(p.Radius, -h), (p.Radius, h - p.Height * 0.30), (p.RadiusTop, h)], body, caps: false, segs: 40);
+        // Tunnel peint comme la coque : jupe évasée au toit, fût, chanfrein.
+        Lathe([(p.Radius * 1.20, -h), (p.Radius * 1.08, -h + 0.11), (p.Radius, -h + 0.22),
+               (p.Radius, h - 0.08), (p.RadiusTop, h)], body, caps: false, segs: 48);
+        Band(-h + 0.10, 0.05, p.Radius * 1.06, metal, segs: 48);
         // Anneau plat de la lèvre, du bord vers l'entonnoir.
         Disc(h + 0.002, p.RadiusTop * 0.66, p.RadiusTop * 0.99, up: true, metal, segs: 40);
-        // Entonnoir : paroi inclinée, gorge et fond.
-        Lathe([(p.RadiusTop * 0.66, h), (p.RadiusTop * 0.30, h - p.Height * 0.42)], dark, segs: 40, inward: true);
-        Disc(h - p.Height * 0.42, 0.001, p.RadiusTop * 0.31, up: true, dark, segs: 40);
+        // Entonnoir : paroi inclinée vers la gorge, puis fond.
+        Lathe([(p.RadiusTop * 0.66, h), (p.RadiusTop * 0.30, gorge)], dark, segs: 40, inward: true);
+        Disc(gorge, 0.001, p.RadiusTop * 0.31, up: true, dark, segs: 40);
         // Trois verrous de capture sur la lèvre.
         for (var i = 0; i < 3; i++)
         {
             var a = 2.0 * Math.PI * i / 3.0 + 0.4;
             var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
             var tangent = DVec3.UnitY.Cross(dir);
-            Box(dir * (p.RadiusTop * 0.82) + DVec3.UnitY * (h - p.Height * 0.05),
+            Box(dir * (p.RadiusTop * 0.82) + DVec3.UnitY * (h - 0.05),
                 (tangent, DVec3.UnitY, dir),
-                new DVec3(p.RadiusTop * 0.30, p.Height * 0.10, p.RadiusTop * 0.16), metal);
+                new DVec3(p.RadiusTop * 0.30, 0.10, p.RadiusTop * 0.16), metal);
         }
     }
 

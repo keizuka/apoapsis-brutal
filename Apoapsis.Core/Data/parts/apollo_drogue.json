@@ -2,18 +2,18 @@
 	"id": "apollo_drogue",
 	"name": "Drogue d'amarrage Apollo",
 	"category": "Saturn V",
-	"description": "Drogue du module lunaire : entonnoir de capture au sommet du tunnel, lèvre métallique et trois verrous pour la sonde du module de commande.",
-	"mass": 120,
-	"height": 0.4,
-	"radius": 0.74,
-	"radius_top": 0.6,
+	"description": "Tunnel d'amarrage du module lunaire : tube depuis le toit de l'étage de remontée, entonnoir de capture, lèvre métallique et trois verrous pour la sonde du module de commande.",
+	"mass": 180,
+	"height": 0.79,
+	"radius": 0.5,
+	"radius_top": 0.46,
 	"color": [
-		0.62,
-		0.63,
-		0.66
+		0.78,
+		0.78,
+		0.76
 	],
-	"metallic": 0.55,
-	"roughness": 0.45,
+	"metallic": 0.1,
+	"roughness": 0.6,
 	"pattern": "drogue",
 	"modules": [
 		{
