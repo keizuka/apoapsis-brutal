@@ -1,3 +1,4 @@
+using Apoapsis.Agc;
 using Apoapsis.Core;
 using Apoapsis.Render;
 
@@ -12,6 +13,9 @@ namespace Apoapsis.Game;
 /// Repère de la pièce : Y = axe, avant = −Z. Le maillage est construit une fois
 /// en mètres dans ce repère, puis ramené chaque frame relatif à la caméra.
 /// </summary>
+/// <summary>Action d'un interrupteur 3D de la planche Apollo.</summary>
+public enum CockpitSwitchAction { None, Sas, Rcs, Gear, Brakes, Autopilot, Stage, Abort }
+
 public sealed class CockpitInterior
 {
     private const int Segments = 72; // 5° par segment
@@ -67,6 +71,26 @@ public sealed class CockpitInterior
     /// <summary>Poste modélisé : poignée sombre (le rouge vif reste aux postes construits).</summary>
     private bool _modeledThrottle;
     private (DVec3 X, DVec3 Y, DVec3 Z) _consoleAxes;
+
+    /// <summary>Poste Apollo : la planche est construite en 3D, sans toile ImGui.</summary>
+    private bool _apolloConsole;
+
+    /// <summary>La planche a-t-elle une toile ImGui (écrans MFD) à dessiner ?</summary>
+    public bool HasCanvas => !_apolloConsole;
+
+    /// <summary>Afficheur de l'AGC à recopier sur le DSKY 3D (null : afficheurs éteints).</summary>
+    public Dsky? DskyState { get; set; }
+
+    /// <summary>Interrupteurs 3D de la planche Apollo (positions, action, libellé).</summary>
+    private sealed record CockpitSwitch(double U, double V, CockpitSwitchAction Action, string Label);
+    private readonly List<CockpitSwitch> _switches = [];
+    private readonly Dictionary<int, bool> _switchLocal = [];
+
+    /// <summary>Index de l'interrupteur survolé (surbrillance), −1 sinon.</summary>
+    public int SwitchHot { get; set; } = -1;
+
+    /// <summary>Pilote automatique engagé (dessin du levier AP).</summary>
+    public bool AutopilotOn { get; set; }
 
     // ------------------------------------------------------------------ construction
 
@@ -314,7 +338,15 @@ public sealed class CockpitInterior
         PanelCenter = V("panel_center");
         PanelAxes = (V("panel_x"), V("panel_y"), V("panel_z"));
         PanelScale = (double?)anchors?["panel_scale"] ?? 1.0;
-        PanelFace();
+        // Le poste Apollo a sa planche en vraie 3D (outils ci-dessous), sans toile.
+        // APOAPSIS_SANS_PLANCHE=1 : garder le panneau du modèle (captures de référence).
+        if (name == "apollo/poste")
+        {
+            _apolloConsole = true;
+            BuildApolloConsole();
+        }
+        else if (Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")
+            PanelFace();
         _consoleCenter = V("throttle_center");
         _consoleAxes = (V("throttle_x"), V("throttle_y"), V("throttle_z"));
         ThrottleTravel = (double?)anchors?["throttle_travel"] ?? ThrottleTravel;
@@ -355,6 +387,850 @@ public sealed class CockpitInterior
     {
         while (_layers.Count < _vertices.Count)
             _layers.Add(-1f);
+    }
+
+    // ------------------------------------------------------------- Apollo (module de commande)
+
+    /// <summary>Police 5 × 7 pour les étiquettes peintes sur la planche (pixels dessinés en volume).</summary>
+    private static readonly Dictionary<char, string[]> Font5x7 = new()
+    {
+        [' '] = [".....", ".....", ".....", ".....", ".....", ".....", "....."],
+        ['A'] = [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+        ['B'] = ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
+        ['C'] = [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."],
+        ['D'] = ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
+        ['E'] = ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
+        ['F'] = ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+        ['G'] = [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".###."],
+        ['H'] = ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+        ['I'] = [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."],
+        ['J'] = ["....#", "....#", "....#", "....#", "#...#", "#...#", ".###."],
+        ['K'] = ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
+        ['L'] = ["#....", "#....", "#....", "#....", "#....", "#....", "#####"],
+        ['M'] = ["#...#", "##.##", "#.#.#", "#...#", "#...#", "#...#", "#...#"],
+        ['N'] = ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"],
+        ['O'] = [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        ['P'] = ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
+        ['Q'] = [".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"],
+        ['R'] = ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+        ['S'] = [".###.", "#...#", "#....", ".###.", "....#", "#...#", ".###."],
+        ['T'] = ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+        ['U'] = ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        ['V'] = ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
+        ['W'] = ["#...#", "#...#", "#...#", "#...#", "#.#.#", "##.##", "#...#"],
+        ['X'] = ["#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"],
+        ['Y'] = ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+        ['Z'] = ["#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"],
+        ['0'] = [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."],
+        ['1'] = ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+        ['2'] = [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
+        ['3'] = ["#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."],
+        ['4'] = ["...#.", "..##.", "#.#..", "#.#..", "#####", "..#..", "..#.."],
+        ['5'] = ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+        ['6'] = [".###.", "#...#", "#....", "####.", "#...#", "#...#", ".###."],
+        ['7'] = ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
+        ['8'] = [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
+        ['9'] = [".###.", "#...#", "#...#", ".####", "....#", "#...#", ".###."],
+        ['-'] = [".....", ".....", ".....", "#####", ".....", ".....", "....."],
+        ['.'] = [".....", ".....", ".....", ".....", ".....", ".##..", ".##.."],
+        ['/'] = ["....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."],
+    };
+
+    private const double DskyScale = 0.88;
+    private DVec3 _dskyCenter;
+    private DVec3 _dskyDisplay;
+    private (DVec3 X, DVec3 Y, DVec3 Z) _dskyAxes;
+    private DVec3 _dskyUnit;
+    private DVec3 _timerCenter;
+    private DVec3 _emsMapCenter;
+    private readonly List<(double U, double V)> _emsTrail = [];
+    private readonly List<(double U, double V, double R)> _fdais = [];
+    private enum GaugeKind { Fuel, Rcs, G, Q, Tank0, Tank1, Tank2, Tank3, Active }
+    private readonly List<(double U, double V, double R, GaugeKind Kind)> _dials = [];
+    private readonly List<(double U, double V, double W, double H, GaugeKind Kind)> _bars = [];
+    private double _dskyKeyPitchX = 0.0212;
+    private double _dskyKeyPitchY = 0.0152;
+
+    /// <summary>Repère courbe de la planche (trois sections) : point et axes locaux.</summary>
+    private Func<double, double, double, DVec3>? _panelSectionPoint;
+    private Func<double, (DVec3 X, DVec3 Y, DVec3 Z)>? _panelSectionAxes;
+
+    /// <summary>Touches du DSKY, disposition réelle du module de commande (3 × 7).</summary>
+    private static readonly DskyKey?[,] DskyLayout =
+    {
+        { DskyKey.Verb, DskyKey.Plus, DskyKey.D7, DskyKey.D8, DskyKey.D9, DskyKey.Clear, DskyKey.Enter },
+        { DskyKey.Noun, DskyKey.Minus, DskyKey.D4, DskyKey.D5, DskyKey.D6, DskyKey.Pro, DskyKey.Reset },
+        { null, DskyKey.D0, DskyKey.D1, DskyKey.D2, DskyKey.D3, DskyKey.KeyRel, null },
+    };
+
+    /// <summary>Libellés peints sur les touches du DSKY (disposition réelle).</summary>
+    private static readonly string?[,] DskyKeyLabels =
+    {
+        { "VERB", "+", "7", "8", "9", "CLR", "ENT" },
+        { "NOUN", "-", "4", "5", "6", "PRO", "RST" },
+        { "", "0", "1", "2", "3", "KEY REL", "" },
+    };
+
+    /// <summary>
+    /// Planche du module de commande Apollo, en vraie 3D : le Main Display Console
+    /// se casse en trois sections inclinées vers l'équipage (comme le vrai), d'après
+    /// l'Apollo Operations Handbook (Block II) et le scan Smithsonian déjà présent
+    /// dans le poste — deux boules FDAI, DSKY sous celle de gauche, rangées
+    /// d'interrupteurs à capots rouges, disjoncteurs, barres-graphiques, sélecteurs
+    /// rotatifs et minuterie de mission. Remplace la toile ImGui.
+    /// </summary>
+    private void BuildApolloConsole()
+    {
+        var (px, py, pz) = PanelAxes;
+        // La planche couvre tout le champ de la vue intérieure (1,44 × 0,86 m à 0,54 m
+        // de l'œil), 2 cm devant le scan. Les sections latérales se replient de 25°
+        // vers l'équipage autour des plis à ±0,32 m.
+        const double Front = 0.020;
+        const double W = 1.44, H = 0.86;
+        const double Fold = 0.32;
+        var (sinA, cosA) = Math.SinCos(25.0 * Math.PI / 180.0);
+        var hingeL = PanelCenter - px * Fold;
+        var hingeR = PanelCenter + px * Fold;
+        var leftX = -px * cosA + pz * sinA; // vers l'extérieur gauche
+        var leftZ = px * sinA + pz * cosA;  // normale de la section gauche
+        var rightX = px * cosA + pz * sinA; // vers l'extérieur droit
+        var rightZ = -px * sinA + pz * cosA;
+
+        DVec3 P(double u, double v, double w) =>
+            u < -Fold ? hingeL + py * v + leftX * (-u - Fold) + leftZ * w
+            : u > Fold ? hingeR + py * v + rightX * (u - Fold) + rightZ * w
+            : PanelCenter + px * u + py * v + pz * w;
+        (DVec3 X, DVec3 Y, DVec3 Z) A(double u) =>
+            u < -Fold ? (leftX, py, leftZ) : u > Fold ? (rightX, py, rightZ) : (px, py, pz);
+        _panelSectionPoint = P;
+        _panelSectionAxes = A;
+
+        var metal = Rgb(0.44, 0.45, 0.43);
+        var metalDark = Rgb(0.26, 0.27, 0.27);
+        var ink = Rgb(0.06, 0.06, 0.07);
+        var red = Rgb(0.62, 0.10, 0.07);
+        var label = Rgb(0.80, 0.81, 0.77);
+        var lit = MeshVertex.Rgba(0.25f, 1.0f, 0.4f, 0f);
+
+        void Plate(double u, double v, double w, double su, double sv, double sw, uint c) =>
+            Box(P(u, v, w), A(u), new DVec3(su, sv, sw), c);
+        void Knob(double u, double v, double r)
+        {
+            var axes = A(u);
+            Disc3(P(u, v, Front + 0.012), axes.Z, r, Rgb(0.26, 0.27, 0.27));
+            Disc3(P(u, v, Front + 0.016), axes.Z, r * 0.75, Rgb(0.13, 0.13, 0.14));
+            Box(P(u, v + r * 0.35, Front + 0.020), axes, new DVec3(0.004, r * 0.85, 0.002), Rgb(0.85, 0.85, 0.80));
+        }
+        void Dial(double u, double v, double r, GaugeKind kind)
+        {
+            var axes = A(u);
+            Disc3(P(u, v, Front + 0.012), axes.Z, r, Rgb(0.26, 0.27, 0.27));
+            Disc3(P(u, v, Front + 0.015), axes.Z, r * 0.78, Rgb(0.80, 0.79, 0.72));
+            _dials.Add((u, v, r, kind));
+        }
+        void Bars(double u0, double v, int count, double pitch, double width, double height, params GaugeKind[] kinds)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var u = u0 + i * pitch;
+                Plate(u, v, Front + 0.010, width, height, 0.006, Rgb(0.06, 0.06, 0.07));
+                Plate(u, v, Front + 0.014, width * 0.7, height * 0.88, 0.002, Rgb(0.10, 0.11, 0.10));
+                Plate(u - width * 0.24, v, Front + 0.016, 0.002, height * 0.80, 0.001, Rgb(0.85, 0.85, 0.80));
+                _bars.Add((u, v, width, height, kinds.Length > i ? kinds[i] : GaugeKind.Fuel));
+            }
+        }
+
+        void SwitchRow(double u0, double v, double step, params (CockpitSwitchAction Action, string Label)[] items)
+        {
+            for (var i = 0; i < items.Length; i++)
+            {
+                var u = u0 + i * step;
+                Plate(u, v, Front + 0.011, 0.022, 0.022, 0.008, Rgb(0.20, 0.21, 0.22));
+                if (items[i].Action is CockpitSwitchAction.Abort or CockpitSwitchAction.Stage)
+                    Plate(u, v + 0.014, Front + 0.014, 0.026, 0.006, 0.004, Rgb(0.62, 0.10, 0.07));
+                _switches.Add(new CockpitSwitch(u, v, items[i].Action, items[i].Label));
+                PanelText(u, v - 0.019, 0.0042, items[i].Label, label);
+            }
+        }
+
+        // Fond, cadre biseauté, bandeau supérieur et plis (trois sections).
+        Plate(0.0, 0.0, Front, W, H, 0.014, metal);
+        foreach (var (uc, uw) in new[] { (0.0, Fold * 2.0 + 0.02), (-Fold - 0.20, 0.42), (Fold + 0.20, 0.42) })
+        {
+            Plate(uc, H * 0.5 - 0.007, Front + 0.004, uw, 0.014, 0.012, metalDark);
+            Plate(uc, -H * 0.5 + 0.007, Front + 0.004, uw, 0.014, 0.012, metalDark);
+            Plate(uc, 0.398, Front + 0.008, uw - 0.02, 0.036, 0.004, metalDark);
+            Plate(uc, 0.398, Front + 0.011, (uw - 0.02) * 0.42, 0.012, 0.002, Rgb(0.85, 0.85, 0.80));
+        }
+        Plate(-W * 0.5 + 0.007, 0.0, Front + 0.004, 0.014, H, 0.012, metalDark);
+        Plate(W * 0.5 - 0.007, 0.0, Front + 0.004, 0.014, H, 0.012, metalDark);
+        foreach (var u in new[] { -0.315, 0.16, 0.315 })
+            Plate(u, 0.0, Front + 0.008, 0.006, 0.80, 0.004, metalDark);
+        // Sous-panneaux : teintes légèrement différentes pour casser la surface.
+        Plate(-0.245, 0.10, Front + 0.005, 0.24, 0.52, 0.002, Rgb(0.40, 0.41, 0.39));
+        Plate(0.0, 0.10, Front + 0.005, 0.30, 0.44, 0.002, Rgb(0.41, 0.42, 0.40));
+        Plate(0.275, 0.10, Front + 0.005, 0.21, 0.52, 0.002, Rgb(0.40, 0.41, 0.39));
+        foreach (var (uc, uw) in new[] { (0.0, Fold * 2.0), (-Fold - 0.20, 0.40), (Fold + 0.20, 0.40) })
+            Plate(uc, -0.31, Front + 0.005, uw, 0.19, 0.002, Rgb(0.41, 0.42, 0.40));
+        Plate(-0.52, 0.08, Front + 0.005, 0.30, 0.60, 0.002, Rgb(0.40, 0.41, 0.39));
+        Plate(0.52, 0.08, Front + 0.005, 0.30, 0.60, 0.002, Rgb(0.40, 0.41, 0.39));
+
+        foreach (var u in new[] { -0.705, -0.55, -0.39, -0.30, 0.16, 0.39, 0.55, 0.705 })
+            foreach (var v in new[] { -0.415, -0.20, 0.05, 0.30, 0.415 })
+                Screw(u, v);
+
+        // Boules FDAI : celle de gauche au-dessus du DSKY, l'autre à droite.
+        // Seul le bezel est statique : la bille suit l'assiette à chaque frame.
+        FdaiBezel(-0.225, 0.200, 0.060);
+        FdaiBezel(0.225, 0.200, 0.050);
+        _fdais.Add((-0.225, 0.200, 0.060));
+        _fdais.Add((0.225, 0.200, 0.050));
+
+        // DSKY sous la boule de gauche : afficheur, voyants et clavier réels.
+        BuildDsky(Front);
+        PanelText(-0.205, -0.098, 0.0050, "DSKY", label);
+
+        // Panneau 1 (gauche) : rangées de veille, disjoncteurs, petits cadrans.
+        SwitchRow(-0.285, -0.135, 0.038, (CockpitSwitchAction.Sas, "SAS"), (CockpitSwitchAction.Rcs, "RCS"),
+            (CockpitSwitchAction.Gear, "GEAR"), (CockpitSwitchAction.Brakes, "BRAKE"));
+        SwitchRow(-0.285, -0.205, 0.038, (CockpitSwitchAction.Autopilot, "AP"), (CockpitSwitchAction.Stage, "STAGE"),
+            (CockpitSwitchAction.None, "LIGHT"), (CockpitSwitchAction.Abort, "ABORT"));
+        Breakers(-0.275, -0.265, Front, 3, 0.042);
+        Breakers(-0.275, -0.325, Front, 3, 0.042);
+        SwitchGrid(P(-0.372, -0.205, Front + 0.012), A(-0.372).X, py, A(-0.372).Z, 1, 1, 0.038);
+        Dial(-0.348, -0.090, 0.020, GaugeKind.G);
+        Breakers(-0.358, -0.265, Front, 1, 0.030);
+        Breakers(-0.358, -0.325, Front, 1, 0.030);
+
+        // Panneau 2 (centre) : minuterie, alarmes, barres SPS, sélecteurs, veille.
+        Plate(0.010, 0.335, Front + 0.010, 0.110, 0.032, 0.006, ink);
+        _timerCenter = P(0.010, 0.335, Front + 0.014);
+        Plate(-0.150, 0.335, Front + 0.012, 0.050, 0.026, 0.006, red);
+        Plate(-0.150, 0.335, Front + 0.016, 0.038, 0.014, 0.002, Rgb(0.85, 0.85, 0.80));
+        Plate(-0.235, 0.335, Front + 0.012, 0.046, 0.026, 0.006, metalDark);
+        PanelText(-0.150, 0.353, 0.0050, "ABORT", label);
+        PanelText(0.010, 0.353, 0.0050, "MISSION TIMER", label);
+        Bars(-0.110, 0.115, 2, 0.034, 0.027, 0.092, GaugeKind.Fuel, GaugeKind.Fuel);
+        Dial(0.010, 0.120, 0.019, GaugeKind.Active);
+        Dial(0.055, 0.120, 0.019, GaugeKind.Q);
+        Dial(0.100, 0.120, 0.019, GaugeKind.Fuel);
+        PanelText(-0.060, 0.175, 0.0065, "GUID", label);
+        Knob(0.030, 0.020, 0.024);
+        Knob(0.030, -0.050, 0.024);
+        // Placard des taux au-dessus de chaque boule (RATE / MIN / MAX).
+        foreach (var (fu, fv, fr) in new[] { (-0.225, 0.200, 0.060), (0.225, 0.200, 0.050) })
+        {
+            var pv = fv + fr + 0.040;
+            Plate(fu, pv, Front + 0.011, 0.088, 0.019, 0.005, Rgb(0.06, 0.06, 0.07));
+            PanelText(fu, pv + 0.0045, 0.0042, "RATE MIN MAX", label);
+            PanelText(fu, pv - 0.0030, 0.0042, "2/S 1/S 5/S", label);
+        }
+
+        // Écran EMS à carte défilante (en haut à gauche, comme sur le vrai panneau).
+        const double mapU = -0.245, mapV = 0.338;
+        Plate(mapU, mapV, Front + 0.010, 0.105, 0.050, 0.006, Rgb(0.72, 0.71, 0.62));
+        _emsMapCenter = P(mapU, mapV, Front + 0.014);
+        var grid = Rgb(0.20, 0.28, 0.20);
+        for (var i = 0; i <= 4; i++)
+            FlatQuad(P(mapU - 0.048 + i * 0.024, mapV + 0.011, 0.034),
+                A(mapU).X, A(mapU).Y, 0.0009, 0.024, grid);
+        for (var i = 0; i < 4; i++)
+            FlatQuad(P(mapU, mapV - 0.001 + i * 0.0080, 0.034),
+                A(mapU).X, A(mapU).Y, 0.098, 0.0009, grid);
+        PanelText(mapU, mapV + 0.021, 0.0032, "EMS", label);
+        SwitchGrid(P(-0.270, 0.255, Front + 0.012), A(-0.270).X, py, A(-0.270).Z, 5, 1, 0.045);
+        PanelText(-0.180, 0.275, 0.0065, "ATT", label);
+        SwitchGrid(P(0.020, 0.215, Front + 0.012), A(0.020).X, py, A(0.020).Z, 3, 1, 0.045);
+        SwitchRow(-0.270, -0.110, 0.045, (CockpitSwitchAction.None, "SPS"), (CockpitSwitchAction.None, "EMS"),
+            (CockpitSwitchAction.None, "GIMB"), (CockpitSwitchAction.None, "RATE"), (CockpitSwitchAction.None, "TLM"));
+        SwitchGrid(P(-0.270, -0.170, Front + 0.012), A(-0.270).X, py, A(-0.270).Z, 5, 1, 0.045);
+        SwitchGrid(P(-0.230, -0.245, Front + 0.012), A(-0.230).X, py, A(-0.230).Z, 5, 1, 0.040);
+        PanelText(-0.140, -0.226, 0.0065, "ELEC", label);
+        Breakers(-0.210, -0.310, Front, 4, 0.042);
+        Breakers(-0.210, -0.375, Front, 4, 0.042);
+
+        // Panneau 3 (droite) : barres-graphiques, veille, disjoncteurs.
+        Bars(0.205, -0.010, 4, 0.032, 0.026, 0.115, GaugeKind.Tank0, GaugeKind.Tank1, GaugeKind.Tank2, GaugeKind.Tank3);
+        SwitchRow(0.185, 0.085, 0.045, (CockpitSwitchAction.None, "FUEL"), (CockpitSwitchAction.None, "OXID"),
+            (CockpitSwitchAction.None, "BUS A"), (CockpitSwitchAction.None, "BUS B"));
+        SwitchGrid(P(0.185, -0.140, Front + 0.012), A(0.185).X, py, A(0.185).Z, 4, 1, 0.045);
+        PanelText(0.250, -0.120, 0.0065, "OXID", label);
+        SwitchGrid(P(0.185, -0.205, Front + 0.012), A(0.185).X, py, A(0.185).Z, 4, 1, 0.045);
+        Breakers(0.205, -0.290, Front, 4, 0.038);
+        Breakers(0.205, -0.350, Front, 4, 0.038);
+
+        // Extensions latérales (panneaux électriques et communications) : lignes de
+        // disjoncteurs, veille et petits cadrans, pour couvrir tout le champ.
+        foreach (var side in new[] { -1.0, 1.0 })
+        {
+            var u0 = side * 0.555;
+            for (var i = 0; i < 7; i++)
+                Breakers(u0 - side * 0.10, 0.355 - i * 0.095, Front, 2, 0.045);
+            SwitchGrid(P(u0 - side * 0.15, 0.26, Front + 0.012), A(u0 - side * 0.15).X, py, A(u0 - side * 0.15).Z, 3, 1, 0.050);
+            PanelText(u0, 0.285, 0.0065, "COMM", label);
+            SwitchGrid(P(u0 - side * 0.15, -0.06, Front + 0.012), A(u0 - side * 0.15).X, py, A(u0 - side * 0.15).Z, 3, 1, 0.050);
+            PanelText(u0, -0.035, 0.0065, "ELEC", label);
+            Dial(u0, -0.180, 0.028, GaugeKind.Fuel);
+            Dial(u0 - side * 0.07, -0.180, 0.020, GaugeKind.Rcs);
+            SwitchGrid(P(u0 - side * 0.15, -0.275, Front + 0.012), A(u0 - side * 0.15).X, py, A(u0 - side * 0.15).Z, 3, 1, 0.050);
+        }
+
+        // Rangée basse pleine largeur (EDSEQ / section basse de la planche).
+        SwitchGrid(P(-0.310, -0.405, Front + 0.012), A(-0.310).X, py, A(-0.310).Z, 12, 1, 0.056);
+        PanelText(-0.060, -0.386, 0.0065, "EDS", label);
+    }
+
+    private void Screw(double u, double v)
+    {
+        var p = _panelSectionPoint!;
+        var axes = _panelSectionAxes!(u);
+        Disc3(p(u, v, 0.030), axes.Z, 0.006, Rgb(0.55, 0.55, 0.53));
+        Box(p(u, v, 0.032), axes, new DVec3(0.008, 0.0015, 0.001), Rgb(0.25, 0.25, 0.26));
+    }
+
+    /// <summary>Bezel de la boule FDAI et avion fixe ; la bille est redessinée chaque frame.</summary>
+    private void FdaiBezel(double u, double v, double r)
+    {
+        var p = _panelSectionPoint!;
+        var axes = _panelSectionAxes!(u);
+        const double front = 0.020;
+        Disc3(p(u, v, front + 0.008), axes.Z, r + 0.008, Rgb(0.08, 0.08, 0.09));
+        Disc3(p(u, v, front + 0.011), axes.Z, r + 0.003, Rgb(0.14, 0.14, 0.15));
+        Disc3(p(u, v, front + 0.012), axes.Z, r, Rgb(0.16, 0.17, 0.18)); // fond : le sol
+        // Avion fixe (ailes + point) au centre, devant la bille.
+        Box(p(u, v, front + 0.020), axes, new DVec3(0.044, 0.002, 0.002), MeshVertex.Rgba(0.95f, 0.68f, 0.15f));
+        Box(p(u, v + 0.004, front + 0.020), axes, new DVec3(0.004, 0.010, 0.002), MeshVertex.Rgba(0.95f, 0.68f, 0.15f));
+        // Carte de cap circulaire autour de la bille (fond sombre) et index fixe au sommet.
+        Disc3(p(u, v, front + 0.005), axes.Z, r + 0.028, Rgb(0.05, 0.05, 0.06));
+        Disc3(p(u, v, front + 0.006), axes.Z, r + 0.009, Rgb(0.10, 0.10, 0.11));
+        Box(p(u, v + r + 0.024, front + 0.014), axes, new DVec3(0.006, 0.008, 0.002),
+            MeshVertex.Rgba(0.95f, 0.70f, 0.20f));
+        // Pistes des trois aiguilles de vitesse angulaire : tangage (gauche),
+        // lacet (droite), roulis (bas).
+        var track = Rgb(0.10, 0.10, 0.11);
+        Box(p(u - r - 0.013, v, front + 0.012), axes, new DVec3(0.006, 0.034, 0.004), track);
+        Box(p(u + r + 0.013, v, front + 0.012), axes, new DVec3(0.006, 0.034, 0.004), track);
+        Box(p(u, v - r - 0.013, front + 0.012), axes, new DVec3(0.034, 0.006, 0.004), track);
+    }
+
+    /// <summary>Demi-disque de la planche (moitié haute ou basse de la bille FDAI).</summary>
+    private void PanelHalfDisc(double u, double v, double w, double r, bool upper, uint color)
+    {
+        var axes = _panelSectionAxes!(u);
+        var center = _panelSectionPoint!(u, v, w);
+        var hub = _vertices.Count;
+        _vertices.Add((center, axes.Z, -1f, -1f, color));
+        var a0 = upper ? 0.0 : Math.PI;
+        var a1 = upper ? Math.PI : 2.0 * Math.PI;
+        const int n = 18;
+        for (var i = 0; i <= n; i++)
+        {
+            var (s, c) = Math.SinCos(a0 + (a1 - a0) * i / n);
+            _vertices.Add((center + axes.X * (c * r) + axes.Y * (s * r), axes.Z, -1f, -1f, color));
+        }
+        for (var i = 0; i < n; i++)
+            _indices.AddRange([hub, hub + 1 + i, hub + 2 + i]);
+    }
+
+    /// <summary>Rangée de disjoncteurs : fût noir, collerette rouge, bouton clair.</summary>
+    private void Breakers(double u0, double v, double front, int count, double step)
+    {
+        var p = _panelSectionPoint!;
+        for (var i = 0; i < count; i++)
+        {
+            var u = u0 + i * step;
+            var axes = _panelSectionAxes!(u);
+            Disc3(p(u, v, front + 0.012), axes.Z, 0.008, Rgb(0.07, 0.07, 0.08));
+            Disc3(p(u, v, front + 0.015), axes.Z, 0.005, Rgb(0.55, 0.16, 0.12));
+            Box(p(u, v, front + 0.017), axes, new DVec3(0.009, 0.009, 0.002), Rgb(0.10, 0.10, 0.11));
+        }
+    }
+
+    /// <summary>DSKY 3D : voyants, afficheurs (chiffres dessinés à part) et clavier réel 3 × 7.</summary>
+    private void BuildDsky(double front)
+    {
+        const double du = -0.205, dv = 0.012;
+        const double s = DskyScale;
+        var p = _panelSectionPoint!;
+        _dskyAxes = _panelSectionAxes!(du);
+        var axes = _dskyAxes;
+        DVec3 Q(double x, double y, double w) => p(du + x * s, dv + y * s, w);
+        void DBox(double x, double y, double w, double sx, double sy, double sz, uint c) =>
+            Box(Q(x, y, w), axes, new DVec3(sx * s, sy * s, sz), c);
+
+        // Boîtier, face, blocs voyants et afficheur.
+        DBox(0.0, 0.0, front + 0.006, 0.172, 0.212, 0.012, Rgb(0.15, 0.16, 0.17));
+        DBox(0.0, 0.0, front + 0.014, 0.162, 0.202, 0.004, Rgb(0.30, 0.31, 0.31));
+        DBox(-0.052, 0.055, front + 0.018, 0.062, 0.092, 0.002, Rgb(0.10, 0.10, 0.11));
+        DBox(0.030, 0.055, front + 0.018, 0.100, 0.092, 0.002, Rgb(0.035, 0.045, 0.040));
+        // Libellés PROG / VERB / NOUN / R1-R3.
+        var lbl = Rgb(0.78, 0.79, 0.74);
+        PanelText(du + 0.020 * s, dv + 0.090 * s, 0.0028, "PROG", lbl, 0.0435);
+        PanelText(du - 0.012 * s, dv + 0.066 * s, 0.0028, "VERB", lbl, 0.0435);
+        PanelText(du + 0.036 * s, dv + 0.066 * s, 0.0028, "NOUN", lbl, 0.0435);
+        PanelText(du - 0.012 * s, dv + 0.042 * s, 0.0026, "R1", lbl, 0.0435);
+        PanelText(du - 0.012 * s, dv + 0.018 * s, 0.0026, "R2", lbl, 0.0435);
+        PanelText(du - 0.012 * s, dv - 0.006 * s, 0.0026, "R3", lbl, 0.0435);
+
+        // Voyants et COMP ACTY : redessinés chaque frame depuis l'état du DSKY.
+        _dskyUnit = Q(0.0, 0.0, front + 0.020);
+
+        // Étiquettes des rangées d'afficheurs.
+        DBox(0.045, 0.098, front + 0.0195, 0.020, 0.004, 0.001, Rgb(0.42, 0.44, 0.42));
+        DBox(0.005, 0.072, front + 0.0195, 0.018, 0.003, 0.001, Rgb(0.42, 0.44, 0.42));
+        DBox(0.050, 0.072, front + 0.0195, 0.018, 0.003, 0.001, Rgb(0.42, 0.44, 0.42));
+
+        // Clavier : 7 colonnes × 3 rangées, touches noires à liseré clair.
+        _dskyCenter = Q(0.0, -0.052, front + 0.026);
+        _dskyDisplay = Q(0.0, 0.0, front + 0.020);
+        _dskyKeyPitchX = 0.0212 * s;
+        _dskyKeyPitchY = 0.0152 * s;
+        for (var row = 0; row < 3; row++)
+            for (var col = 0; col < 7; col++)
+            {
+                if (DskyLayout[row, col] is null)
+                    continue;
+                var x = (col - 3) * 0.0212;
+                var y = (1 - row) * 0.0152;
+                DBox(x, y, front + 0.024, 0.019, 0.013, 0.006, Rgb(0.16, 0.16, 0.17));
+                var keyText = DskyKeyLabels[row, col] ?? "";
+                if (keyText.Length > 0)
+                {
+                    var kh = keyText.Length > 4 ? 0.0021 : 0.0026;
+                    PanelText(du + x * s, dv + (y + 0.002) * s, kh, keyText,
+                        Rgb(0.85, 0.86, 0.82), 0.0495);
+                }
+            }
+    }
+
+    /// <summary>Leviers des interrupteurs : position selon l'état, surbrillance au survol.</summary>
+    private void DrawSwitches(Vessel v)
+    {
+        var p = _panelSectionPoint!;
+        for (var i = 0; i < _switches.Count; i++)
+        {
+            var sw = _switches[i];
+            var axes = _panelSectionAxes!(sw.U);
+            var on = sw.Action switch
+            {
+                CockpitSwitchAction.Sas => v.SasOn,
+                CockpitSwitchAction.Rcs => v.RcsOn,
+                CockpitSwitchAction.Gear => v.GearDown,
+                CockpitSwitchAction.Brakes => v.Brakes,
+                CockpitSwitchAction.Autopilot => AutopilotOn,
+                CockpitSwitchAction.None => _switchLocal.TryGetValue(i, out var local) && local,
+                _ => false,
+            };
+            var hot = SwitchHot == i;
+            var color = hot ? MeshVertex.Rgba(1.0f, 0.55f, 0.2f, 1f) : MeshVertex.Rgba(0.78f, 0.79f, 0.80f, 1f);
+            var (sn, cs) = Math.SinCos(on ? 0.50 : -0.50);
+            var dir = axes.Y * cs + axes.Z * sn;
+            var third = axes.X.Cross(dir);
+            third = third.LengthSquared() > 1e-12 ? third.Normalized() : axes.Y;
+            Box(p(sw.U, sw.V, 0.040) + dir * 0.005, (axes.X, dir, third), new DVec3(0.005, 0.013, 0.005), color);
+        }
+    }
+
+    /// <summary>Voyants du DSKY (UPLINK, TEMP, NO ATT…) et COMP ACTY, d'après l'AGC.</summary>
+    private void DrawDskyLamps()
+    {
+        var d = DskyState;
+        var (ax, ay, az) = _dskyAxes;
+        const double s = DskyScale;
+        var amber = MeshVertex.Rgba(0.95f, 0.82f, 0.22f, 0f);
+        var green = MeshVertex.Rgba(0.25f, 1.0f, 0.45f, 0f);
+        var off = Rgb(0.10, 0.12, 0.11);
+        (bool On, uint Col)[] lamps =
+        [
+            (d?.UplinkActy ?? false, green), (d?.Temp ?? false, amber),
+            (d?.NoAtt ?? false, amber), (d?.GimbalLock ?? false, amber),
+            (d?.Stby ?? false, amber), (d?.ProgAlarm ?? false, amber),
+            (d?.KeyRel ?? false, amber), (d?.Restart ?? false, amber),
+            (d?.OprErr ?? false, amber), (d?.Tracker ?? false, green),
+        ];
+        for (var i = 0; i < lamps.Length; i++)
+        {
+            var col = i % 2;
+            var row = i / 2;
+            var x = (-0.076 + col * 0.040 + 0.014) * s;
+            var y = (0.088 - row * 0.016) * s;
+            Box(_dskyUnit + ax * x + ay * y + az * 0.0012, _dskyAxes,
+                new DVec3(0.026 * s, 0.010 * s, 0.0012), lamps[i].On ? lamps[i].Col : off);
+        }
+        Box(_dskyUnit + ax * (-0.010 * s) + ay * (0.086 * s) + az * 0.0012, _dskyAxes,
+            new DVec3(0.009 * s, 0.009 * s, 0.0012), (d?.CompActy ?? false) ? green : off);
+    }
+
+    /// <summary>Cap, assiette et roulis (degrés), comme la boule de navigation.</summary>
+    private static (double Heading, double Pitch, double Roll) AttitudeAngles(Vessel v)
+    {
+        var up = v.Position.Normalized();
+        var east = DVec3.UnitY.Cross(up);
+        east = east.LengthSquared() > 1e-12 ? east.Normalized() : -DVec3.UnitZ;
+        var north = up.Cross(east);
+        var nose = v.Attitude.Rotate(DVec3.UnitY);
+        var top = v.Attitude.Rotate(DVec3.UnitZ);
+        var pitch = Math.Asin(Math.Clamp(nose.Dot(up), -1.0, 1.0));
+        var reference = Math.Abs(nose.Dot(up)) > 0.995 ? -top * Math.Sign(nose.Dot(up)) : nose;
+        var heading = Math.Atan2(reference.Dot(east), reference.Dot(north));
+        var pu = up - nose * up.Dot(nose);
+        var roll = pu.LengthSquared() > 1e-9
+            ? Math.Atan2(pu.Dot(v.Attitude.Rotate(DVec3.UnitX)), pu.Dot(top))
+            : 0.0;
+        const double deg = 180.0 / Math.PI;
+        return (heading * deg, pitch * deg, roll * deg);
+    }
+
+    /// <summary>Billes FDAI : ciel/sol, échelle de tangage et repère de roulis.</summary>
+    private void DrawFdai(Vessel v)
+    {
+        var (heading, pitch, roll) = AttitudeAngles(v);
+        var body = v.Attitude.RotateInverse(v.AngularVelocity);
+        var pitchRate = Math.Clamp(body.X / 0.20, -1.0, 1.0);
+        var rollRate = Math.Clamp(body.Y / 0.20, -1.0, 1.0);
+        var yawRate = Math.Clamp(body.Z / 0.20, -1.0, 1.0);
+        var (sinP, _) = Math.SinCos(pitch * Math.PI / 180.0);
+        var (sinR, cosR) = Math.SinCos(roll * Math.PI / 180.0);
+        var p = _panelSectionPoint!;
+        var skyCol = MeshVertex.Rgba(0.66f, 0.67f, 0.62f);
+        var horCol = MeshVertex.Rgba(0.92f, 0.93f, 0.90f);
+        var lineCol = MeshVertex.Rgba(0.42f, 0.44f, 0.42f);
+        var markCol = MeshVertex.Rgba(0.90f, 0.65f, 0.20f);
+        foreach (var (u, vv, r) in _fdais)
+        {
+            var (ax, ay, az) = _panelSectionAxes!(u);
+            var c = p(u, vv, 0.020 + 0.014);
+            var sky = ax * sinR + ay * cosR;
+            var tan = ax * cosR - ay * sinR;
+            var d = -r * sinP;
+            var alpha = Math.Acos(Math.Clamp(d / r, -1.0, 1.0));
+            var theta = Math.Atan2(sky.Dot(ay), sky.Dot(ax));
+            var m = c + sky * d;
+            // Segment circulaire du ciel (le reste de la bille reste sombre).
+            var first = _vertices.Count;
+            _vertices.Add((m, az, -1f, -1f, skyCol));
+            const int n = 24;
+            for (var i = 0; i <= n; i++)
+            {
+                var a = theta - alpha + 2.0 * alpha * i / n;
+                var (s, co) = Math.SinCos(a);
+                _vertices.Add((c + ax * (co * r) + ay * (s * r), az, -1f, -1f, skyCol));
+            }
+            for (var i = 0; i < n; i++)
+                _indices.AddRange([first, first + 1 + i, first + 2 + i]);
+
+            // Lignes de tangage tous les 10°, horizon plus clair.
+            for (var k = -4; k <= 4; k++)
+            {
+                var dd = -r * Math.Sin((pitch + k * 10.0) * Math.PI / 180.0);
+                if (Math.Abs(dd) >= r - 0.001)
+                    continue;
+                var half = Math.Sqrt(r * r - dd * dd);
+                if (k == 0)
+                {
+                    Box(c + sky * dd + az * 0.002, (tan, sky, az), new DVec3(half * 1.7, 0.0018, 0.001), horCol);
+                    continue;
+                }
+                // Échelle en pointillés, comme la bille réelle.
+                var span = half * 0.80;
+                const int dashes = 7;
+                for (var di = 0; di < dashes; di++)
+                {
+                    var t = -span + 2.0 * span * di / (dashes - 1);
+                    FlatQuad(c + sky * dd + tan * t + az * 0.002, tan, sky, 0.0035, 0.0011, lineCol);
+                }
+            }
+            // Repère de roulis sur le pourtour.
+            Box(c + sky * (r + 0.005) + az * 0.003, (tan, sky, az), new DVec3(0.010, 0.003, 0.002), markCol);
+
+            // Aiguilles de vitesse angulaire, autour du bezel.
+            Box(p(u - r - 0.013, vv + pitchRate * 0.011, 0.038), (ax, ay, az), new DVec3(0.005, 0.007, 0.002), markCol);
+            Box(p(u + r + 0.013, vv + yawRate * 0.011, 0.038), (ax, ay, az), new DVec3(0.005, 0.007, 0.002), markCol);
+            Box(p(u + rollRate * 0.011, vv - r - 0.013, 0.038), (ax, ay, az), new DVec3(0.007, 0.005, 0.002), markCol);
+
+            // Carte de cap circulaire : graduations tous les 5°, dizaines de degrés
+            // tous les 30°, qui tournent avec le cap sous l'index fixe du sommet.
+            var cardOn = MeshVertex.Rgba(0.85f, 0.86f, 0.80f, 0f);
+            var cardOff = MeshVertex.Rgba(0.10f, 0.10f, 0.11f, 0f);
+            var numberOn = MeshVertex.Rgba(0.80f, 0.81f, 0.76f, 0f);
+            for (var deg = 0; deg < 360; deg += 5)
+            {
+                var a = (deg - heading) * Math.PI / 180.0;
+                var (sa, ca) = Math.SinCos(a);
+                var dir = ay * ca + ax * sa;
+                var cardTan = ax * ca - ay * sa;
+                var major = deg % 30 == 0;
+                var len = major ? 0.0060 : 0.0030;
+                FlatQuad(c + dir * (r + 0.012 + len * 0.5) + az * 0.004, dir, cardTan, len, 0.0012,
+                    major ? cardOn : cardOff);
+                if (!major)
+                    continue;
+                var digits = $"{deg / 10:00}";
+                const double dw = 0.0042, dh = 0.0060, dg = 0.0014;
+                var pos = c + dir * (r + 0.023) + az * 0.004;
+                var start = pos - ax * ((2.0 * dw + dg) * 0.5) - ay * (dh * 0.5);
+                for (var i = 0; i < 2; i++)
+                    AddDigit(start + ax * (i * (dw + dg)), ax, ay, az, dw, dh, digits[i], numberOn, cardOff);
+            }
+        }
+    }
+
+    /// <summary>Aiguilles vivantes : ergols, RCS, accélération et pression dynamique.</summary>
+    private void DrawGauges(Vessel v)
+    {
+        // Un cadran par réservoir, du haut du vaisseau vers le bas (SM, S-IVB, S-II, S-IC).
+        var tankParts = v.Parts.Where(p => p.Module<TankModule>() is not null)
+            .OrderByDescending(p => p.Position.Y).ToList();
+        double TankFraction(int i) => i < tankParts.Count && tankParts[i].Module<TankModule>() is { Capacity: > 0 } t
+            ? t.Amount / t.Capacity : 0.0;
+        double SegmentFraction()
+        {
+            var segment = v.ActiveEngines.Select(e => e.Part.Segment).DefaultIfEmpty(-1).First();
+            if (segment < 0)
+                return TankFraction(0);
+            var amount = 0.0;
+            var capacity = 0.0;
+            foreach (var part in tankParts.Where(p => p.Segment == segment))
+                if (part.Module<TankModule>() is { } tk)
+                {
+                    amount += tk.Amount;
+                    capacity += tk.Capacity;
+                }
+            return capacity > 0.0 ? amount / capacity : 0.0;
+        }
+        var allTanks = v.Parts.SelectMany(p => p.Modules).OfType<TankModule>().ToList();
+        var fuel = allTanks.Sum(t => t.Capacity) > 0.0 ? allTanks.Sum(t => t.Amount) / allTanks.Sum(t => t.Capacity) : 0.0;
+        var rcsMods = v.Parts.SelectMany(p => p.Modules).OfType<RcsModule>().ToList();
+        var rcs = rcsMods.Sum(r => r.Capacity) > 0.0 ? rcsMods.Sum(r => r.Amount) / rcsMods.Sum(r => r.Capacity) : 0.0;
+        var g = v.ProperAcceleration.Length() / 9.80665;
+        var q = v.DynamicPressure / 1000.0;
+        double Value(GaugeKind kind) => kind switch
+        {
+            GaugeKind.Fuel => fuel,
+            GaugeKind.Rcs => rcs,
+            GaugeKind.G => g / 8.0,
+            GaugeKind.Q => q / 60.0,
+            GaugeKind.Tank0 => TankFraction(0),
+            GaugeKind.Tank1 => TankFraction(1),
+            GaugeKind.Tank2 => TankFraction(2),
+            GaugeKind.Tank3 => TankFraction(3),
+            _ => SegmentFraction(),
+        };
+        var p = _panelSectionPoint!;
+        var red = MeshVertex.Rgba(0.78f, 0.13f, 0.09f);
+        foreach (var (u, vv, w, h, kind) in _bars)
+        {
+            var (ax, ay, az) = _panelSectionAxes!(u);
+            var f = Math.Clamp(Value(kind), 0.0, 1.0);
+            var y = vv - h * 0.5 + h * (0.06 + 0.88 * f);
+            Box(p(u, y, 0.036), (ax, ay, az), new DVec3(w * 0.50, 0.003, 0.002), red);
+        }
+        foreach (var (u, vv, r, kind) in _dials)
+        {
+            var (ax, ay, az) = _panelSectionAxes!(u);
+            var f = Math.Clamp(Value(kind), 0.0, 1.0);
+            var angle = (-135.0 + 270.0 * f) * Math.PI / 180.0;
+            var (s, c) = Math.SinCos(angle);
+            var dir = ax * s + ay * c;
+            var perp = ax * c - ay * s;
+            Box(p(u, vv, 0.037) + dir * (r * 0.35), (dir, perp, az), new DVec3(r * 0.7, 0.0015, 0.001), red);
+        }
+    }
+
+    /// <summary>Écran EMS : carte défilante (vitesse × altitude) et relevés numériques.</summary>
+    private void DrawEms(Vessel v)
+    {
+        var (ax, ay, az) = _panelSectionAxes!(-0.245);
+        var on = MeshVertex.Rgba(0.25f, 1.0f, 0.40f, 0f);
+        var off = MeshVertex.Rgba(0.02f, 0.06f, 0.03f, 0f);
+        var speed = v.Velocity.Length();
+        var alt = v.AltitudeM / 1000.0;
+
+        // Trace : altitude en abscisse, vitesse en ordonnée.
+        var u = -0.245 + (Math.Clamp(alt / 400.0, 0.0, 1.0) - 0.5) * 0.088;
+        var vv = 0.338 + 0.011 + (Math.Clamp(speed / 8000.0, 0.0, 1.0) - 0.5) * 0.022;
+        if (_emsTrail.Count > 0 && (Math.Abs(_emsTrail[^1].U - u) > 0.03 || Math.Abs(_emsTrail[^1].V - vv) > 0.03))
+            _emsTrail.Clear();
+        _emsTrail.Add((u, vv));
+        if (_emsTrail.Count > 28)
+            _emsTrail.RemoveAt(0);
+        var p = _panelSectionPoint!;
+        var map = p(-0.245, 0.338, 0.036);
+        foreach (var (tu, tv) in _emsTrail)
+            FlatQuad(map + ax * (tu + 0.245) + ay * (tv - 0.338),
+                ax, ay, 0.0020, 0.0020, on);
+        FlatQuad(map + ax * (u + 0.245) + ay * (vv - 0.338), ax, ay, 0.0040, 0.0040, on);
+
+        // Relevés : vitesse (5 chiffres) puis altitude (5 chiffres).
+        var s1 = $"{(int)Math.Clamp(speed, 0.0, 99999.0):00000}";
+        var s2 = $"{(int)Math.Clamp(alt, 0.0, 99999.0):00000}";
+        const double w = 0.0060, h = 0.0062, gap = 0.0028;
+        for (var i = 0; i < 5; i++)
+        {
+            var x = -0.245 - 0.0225 + i * (w + gap);
+            AddDigit(p(x, 0.326, 0.036), ax, ay, az, w, h, s1[i], on, off);
+            AddDigit(p(x, 0.316, 0.036), ax, ay, az, w, h, s2[i], on, off);
+        }
+    }
+
+    /// <summary>Minuterie de mission : heures, minutes, secondes (temps universel).</summary>
+    private void DrawMissionTimer(Vessel v)
+    {
+        var (ax, ay, az) = _panelSectionAxes!(0.010);
+        var on = MeshVertex.Rgba(0.25f, 1.0f, 0.40f, 0f);
+        var off = MeshVertex.Rgba(0.02f, 0.06f, 0.03f, 0f);
+        var t = (long)Math.Max(v.Ut, 0.0);
+        var text = $"{t / 3600 % 100:00}{t / 60 % 60:00}{t % 60:00}";
+        const double w = 0.0085, h = 0.015, gap = 0.0052;
+        const double x0 = -0.041;
+        for (var i = 0; i < text.Length; i++)
+            AddDigit(_timerCenter + ax * (x0 + i * (w + gap)) + ay * (-h * 0.5) + az * 0.001,
+                ax, ay, az, w, h, text[i], on, off);
+    }
+
+    /// <summary>Étiquette peinte : chaque pixel de la police 5 × 7 est une petite boîte.</summary>
+    private void PanelText(double u, double v, double height, string text, uint color, double w = 0.029)
+    {
+        var p = _panelSectionPoint!;
+        var axes = _panelSectionAxes!(u);
+        var px = height / 7.0;
+        var advance = px * 6.0;
+        var width = text.Length * advance - px;
+        var x0 = u - width * 0.5;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!Font5x7.TryGetValue(char.ToUpperInvariant(text[i]), out var rows))
+                continue;
+            for (var row = 0; row < 7; row++)
+            {
+                var line = rows[row];
+                for (var col = 0; col < 5; col++)
+                    if (line[col] == '#')
+                        FlatQuad(p(x0 + i * advance + (col + 0.5) * px, v + (3 - row) * px, w),
+                            axes.X, axes.Y, px * 0.92, px * 0.92, color);
+            }
+        }
+    }
+
+    /// <summary>Quadrilatère plat (4 sommets au lieu de 24 pour une boîte) : pixels d'étiquettes et segments.</summary>
+    private void FlatQuad(DVec3 center, DVec3 ax, DVec3 ay, double sx, double sy, uint color)
+    {
+        var hx = ax * (sx * 0.5);
+        var hy = ay * (sy * 0.5);
+        var n = ax.Cross(ay);
+        n = n.LengthSquared() > 1e-18 ? n.Normalized() : ax;
+        var start = _vertices.Count;
+        _vertices.Add((center - hx - hy, n, -1f, -1f, color));
+        _vertices.Add((center + hx - hy, n, -1f, -1f, color));
+        _vertices.Add((center + hx + hy, n, -1f, -1f, color));
+        _vertices.Add((center - hx + hy, n, -1f, -1f, color));
+        _indices.AddRange([start, start + 1, start + 2, start, start + 2, start + 3]);
+    }
+
+    /// <summary>Un chiffre à sept segments dans un repère donné (origine = coin bas-gauche).</summary>
+    private void AddDigit(DVec3 origin, DVec3 ax, DVec3 ay, DVec3 az, double w, double h, char c, uint on, uint off)
+    {
+        var mask = c switch
+        {
+            '0' => 0b0111111, '1' => 0b0000110, '2' => 0b1011011, '3' => 0b1001111,
+            '4' => 0b1100110, '5' => 0b1101101, '6' => 0b1111101, '7' => 0b0000111,
+            '8' => 0b1111111, '9' => 0b1101111, _ => 0,
+        };
+        const double t = 0.0014;
+        void Bar(double x, double y, double sx, double sy, bool lit) =>
+            FlatQuad(origin + ax * (x + sx * 0.5) + ay * (y + sy * 0.5) + az * 0.001,
+                ax, ay, sx, sy, lit ? on : off);
+        Bar(t, h - t, w - 2 * t, t, (mask & 1) != 0);
+        Bar(w - t, h * 0.5, t, h * 0.5, (mask & 2) != 0);
+        Bar(w - t, 0.0, t, h * 0.5, (mask & 4) != 0);
+        Bar(t, 0.0, w - 2 * t, t, (mask & 8) != 0);
+        Bar(0.0, 0.0, t, h * 0.5, (mask & 16) != 0);
+        Bar(0.0, h * 0.5, t, h * 0.5, (mask & 32) != 0);
+        Bar(t, h * 0.5 - t * 0.5, w - 2 * t, t, (mask & 64) != 0);
+    }
+
+    /// <summary>Chiffres du DSKY, redessinés chaque frame sur l'afficheur 3D (7 segments).</summary>
+    private void DrawDskyDigits()
+    {
+        var (ax, ay, az) = _dskyAxes;
+        var on = MeshVertex.Rgba(0.35f, 1.0f, 0.5f, 0f);
+        var off = MeshVertex.Rgba(0.015f, 0.045f, 0.025f, 0f);
+        const double t = 0.0021; // épaisseur d'un segment
+        const double w = 0.011, h = 0.017;
+        const double s = DskyScale;
+        var display = _dskyDisplay;
+
+        void Bar(double x, double y, double sx, double sy, bool lit) =>
+            FlatQuad(display + ax * ((x + sx * 0.5) * s) + ay * ((y + sy * 0.5) * s) + az * 0.002,
+                ax, ay, sx * s, sy * s, lit ? on : off);
+
+        void Digit(double x, double y, char c)
+        {
+            var mask = c switch
+            {
+                '0' => 0b0111111, '1' => 0b0000110, '2' => 0b1011011, '3' => 0b1001111,
+                '4' => 0b1100110, '5' => 0b1101101, '6' => 0b1111101, '7' => 0b0000111,
+                '8' => 0b1111111, '9' => 0b1101111, _ => 0,
+            };
+            Bar(x + t, y + h - t, w - 2 * t, t, (mask & 1) != 0);          // a
+            Bar(x + w - t, y + h * 0.5, t, h * 0.5, (mask & 2) != 0);      // b
+            Bar(x + w - t, y, t, h * 0.5, (mask & 4) != 0);                // c
+            Bar(x + t, y, w - 2 * t, t, (mask & 8) != 0);                  // d
+            Bar(x, y, t, h * 0.5, (mask & 16) != 0);                       // e
+            Bar(x, y + h * 0.5, t, h * 0.5, (mask & 32) != 0);             // f
+            Bar(x + t, y + h * 0.5 - t * 0.5, w - 2 * t, t, (mask & 64) != 0); // g
+        }
+
+        void Sign(double x, double y, char c)
+        {
+            Bar(x, y + h * 0.5 - 0.0008, 0.006, 0.0016, c is '+' or '-');
+            if (c == '+')
+                Bar(x + 0.0022, y + h * 0.5 - 0.0034, 0.0016, 0.0068, true);
+        }
+
+        void Pair(double x, double y, string text)
+        {
+            for (var i = 0; i < text.Length; i++)
+                Digit(x + i * 0.0135, y, text[i]);
+        }
+
+        void Register(double x, double y, string text)
+        {
+            var cx = x;
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (i == 0 && (text[i] == '+' || text[i] == '-'))
+                {
+                    Sign(cx, y, text[i]);
+                    cx += 0.0080;
+                    continue;
+                }
+                Digit(cx, y, text[i]);
+                cx += 0.0135;
+            }
+        }
+
+        var d = DskyState;
+        if (d is null)
+        {
+            // AGC absent : segments éteints, l'afficheur reste lisible comme du matériel.
+            for (var i = 0; i < 2; i++)
+            {
+                Digit(0.040 + i * 0.0135, 0.082, ' ');
+                Digit(0.002 + i * 0.0135, 0.058, ' ');
+                Digit(0.047 + i * 0.0135, 0.058, ' ');
+            }
+            foreach (var y in new[] { 0.034, 0.010, -0.014 })
+                Register(0.000, y, "      ");
+            return;
+        }
+
+        Pair(0.040, 0.082, d.Prog);
+        Pair(0.002, 0.058, d.Verb);
+        Pair(0.047, 0.058, d.Noun);
+        Register(0.000, 0.034, d.Register(0));
+        Register(0.000, 0.010, d.Register(1));
+        Register(0.000, -0.014, d.Register(2));
     }
 
     // ------------------------------------------------------------- avion
@@ -846,6 +1722,18 @@ public sealed class CockpitInterior
             Box(_consoleCenter + cz * 0.022, _consoleAxes, new DVec3(0.02, 0.26, 0.004), Rgb(0.05, 0.05, 0.05));
         }
 
+        // Instruments vivants : DSKY, voyants, boules FDAI et minuterie.
+        if (_apolloConsole)
+        {
+            DrawDskyDigits();
+            DrawDskyLamps();
+            DrawFdai(vessel);
+            DrawGauges(vessel);
+            DrawEms(vessel);
+            DrawMissionTimer(vessel);
+            DrawSwitches(vessel);
+        }
+
         // Vitres en dernier : le renderer les dessine à part, avec mélange.
         var glassStart = _indices.Count;
         foreach (var (a, b, c2, d) in _glass)
@@ -952,5 +1840,83 @@ public sealed class CockpitInterior
         if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0)
             return null;
         return ((float)(u * SceneView.CanvasWidth), (float)(v * SceneView.CanvasHeight));
+    }
+
+    /// <summary>Interrupteur 3D visé par un rayon (−1 hors planche).</summary>
+    public int SwitchAt(Vessel vessel, DVec3 vesselAbs, DVec3 rayOrigin, DVec3 rayDirection)
+    {
+        if (!_apolloConsole)
+            return -1;
+        var (origin, q) = PartToWorld(vessel, vesselAbs);
+        for (var i = 0; i < _switches.Count; i++)
+        {
+            var sw = _switches[i];
+            var center = origin + q.Rotate(_panelSectionPoint!(sw.U, sw.V, 0.033));
+            var t = (center - rayOrigin).Dot(rayDirection);
+            if (t <= 0.0)
+                continue;
+            if ((rayOrigin + rayDirection * t - center).Length() < 0.020)
+                return i;
+        }
+        return -1;
+    }
+
+    /// <summary>Nombre d'interrupteurs de la planche.</summary>
+    public int SwitchCount => _switches.Count;
+
+    /// <summary>Centre monde d'un interrupteur (repère racine), pour les tests et le survol.</summary>
+    public DVec3 SwitchWorldCenter(Vessel vessel, DVec3 vesselAbs, int index)
+    {
+        var (origin, q) = PartToWorld(vessel, vesselAbs);
+        var sw = _switches[index];
+        return origin + q.Rotate(_panelSectionPoint!(sw.U, sw.V, 0.040));
+    }
+
+    /// <summary>Action d'un interrupteur (None = simple bascule visuelle).</summary>
+    public CockpitSwitchAction ActionAt(int index) =>
+        index >= 0 && index < _switches.Count ? _switches[index].Action : CockpitSwitchAction.None;
+
+    /// <summary>Bascule un interrupteur sans action de jeu (état local, purement visuel).</summary>
+    public void PressSwitch(int index)
+    {
+        if (index < 0 || index >= _switches.Count || _switches[index].Action != CockpitSwitchAction.None)
+            return;
+        _switchLocal[index] = !(_switchLocal.TryGetValue(index, out var on) && on);
+    }
+
+    /// <summary>Centre du clavier DSKY (repère de la pièce).</summary>
+    public DVec3 DskyKeypadCenter => _dskyCenter;
+
+    /// <summary>Touche du DSKY 3D visée par un rayon (null hors du clavier).</summary>
+    public DskyKey? DskyKeyAt(Vessel vessel, DVec3 vesselAbs, DVec3 rayOrigin, DVec3 rayDirection)
+    {
+        if (!_apolloConsole)
+            return null;
+        var (origin, q) = PartToWorld(vessel, vesselAbs);
+        var (ax, ay, az) = _dskyAxes;
+        var nx = q.Rotate(ax);
+        var ny = q.Rotate(ay);
+        var nz = q.Rotate(az);
+        var center = origin + q.Rotate(_dskyCenter);
+
+        var denom = rayDirection.Dot(nz);
+        if (Math.Abs(denom) < 1e-9)
+            return null;
+        var t = (center - rayOrigin).Dot(nz) / denom;
+        if (t <= 0.0 || t > 2.0)
+            return null;
+
+        var hit = rayOrigin + rayDirection * t - center;
+        var x = hit.Dot(nx);
+        var y = hit.Dot(ny);
+        var col = (int)Math.Round(x / _dskyKeyPitchX) + 3;
+        var row = 1 - (int)Math.Round(y / _dskyKeyPitchY);
+        if (row is < 0 or > 2 || col is < 0 or > 6)
+            return null;
+        var cx = (col - 3) * _dskyKeyPitchX;
+        var cy = (1 - row) * _dskyKeyPitchY;
+        if (Math.Abs(x - cx) > 0.0095 * DskyScale || Math.Abs(y - cy) > 0.0065 * DskyScale)
+            return null;
+        return DskyLayout[row, col];
     }
 }

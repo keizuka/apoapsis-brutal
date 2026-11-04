@@ -2,7 +2,7 @@
 	"id": "saturn_separation",
 	"name": "Séparation d'étage (Saturn V)",
 	"category": "Saturn V",
-	"description": "Plan de séparation entre deux étages de la Saturn V (rétrofusées et charges pyrotechniques).",
+	"description": "Plan de séparation entre deux étages de la Saturn V (rétrofusées et charges pyrotechniques). Impulsion réglée pour écarter un S-IC vide à environ 0,5 m/s.",
 	"mass": 200,
 	"height": 0.05,
 	"radius": 5.05,
@@ -10,7 +10,7 @@
 	"modules": [
 		{
 			"type": "decoupler",
-			"impulse": 40000
+			"impulse": 60000
 		}
 	]
 }

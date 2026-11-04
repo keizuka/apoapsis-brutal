@@ -232,7 +232,7 @@ public sealed class SceneView
     public int MeshIndexCount;
 
     // — Cockpit (IVA) : intérieur dessiné en dernier, plan proche à 2 cm —
-    public const int MaxCockpitVertices = 262144;
+    public const int MaxCockpitVertices = 393216;
     public const int MaxCockpitIndices = 786432;
 
     /// <summary>Toile de la planche de bord (pixels) : 1 600 px/m sur 1,12 × 0,74 m.</summary>

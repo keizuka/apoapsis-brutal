@@ -55,6 +55,63 @@ public class VesselTests
     }
 
     [Fact]
+    public void Decouple_Pushes_Halves_Apart_When_Com_Sits_In_Lower_Stage()
+    {
+        var catalog = PartCatalog.LoadEmbedded();
+        // Un gros premier étage met le centre de masse du vaisseau *sous* le découpleur.
+        // L'impulsion doit pourtant écarter le débris (vers le bas) de l'étage supérieur :
+        // avant, le sens se lisait depuis le découpleur et les deux moitiés se rentraient
+        // dedans (« les pièces se snappent »).
+        var craft = new Craft { Id = "test_separation" };
+        craft.Parts.Add(new CraftPart { PartId = "apollo_cm", Pos = new DVec3(0, 45.47, 0), Parent = -1 });
+        craft.Parts.Add(new CraftPart { PartId = "saturn_separation", Pos = new DVec3(0, 43.936, 0), Parent = 0 });
+        craft.Parts.Add(new CraftPart { PartId = "saturn_s1c", Pos = new DVec3(0, 21.9555, 0), Parent = 1 });
+
+        var v = Vessel.FromCraft(craft, catalog);
+        Assert.NotNull(v);
+        Assert.True(v.CenterOfMassLocal.Y < 43.936, "le centre de masse doit être sous le découpleur");
+
+        var dec = v.Parts.First(p => p.Id == "saturn_separation");
+        var debris = v.Decouple(dec, 40_000);
+        Assert.NotNull(debris);
+        Assert.Contains(debris.Parts, p => p.Id == "saturn_s1c");
+        Assert.DoesNotContain(v.Parts, p => p.Id == "saturn_s1c");
+
+        var relative = debris.Velocity - v.Velocity;
+        Assert.True(relative.Y < -1e-6, $"le débris doit partir vers le bas, vitesse relative Y = {relative.Y:0.000000}");
+    }
+
+    [Fact]
+    public void Saturn_Separation_Gives_About_Half_A_Meter_Per_Second()
+    {
+        var catalog = PartCatalog.LoadEmbedded();
+        // Pile au moment de la séparation du S-IC : premier étage vide, le reste plein.
+        // 60 kN·s doivent écarter le S-IC (131 t) de l'étage supérieur (661 t) d'environ
+        // 0,5 m/s, au lieu de le laisser collé.
+        var craft = new Craft { Id = "test_saturn_sep" };
+        craft.Parts.Add(new CraftPart { PartId = "apollo_cm", Pos = new DVec3(0, 97.0016, 0), Parent = -1 });
+        craft.Parts.Add(new CraftPart { PartId = "apollo_les", Pos = new DVec3(0, 103.2439, 0), Parent = 0 });
+        craft.Parts.Add(new CraftPart { PartId = "apollo_separation", Pos = new DVec3(0, 95.4699, 0), Parent = 0 });
+        craft.Parts.Add(new CraftPart { PartId = "apollo_sm", Pos = new DVec3(0, 93.2924, 0), Parent = 2 });
+        craft.Parts.Add(new CraftPart { PartId = "saturn_separation", Pos = new DVec3(0, 91.1149, 0), Parent = 3 });
+        craft.Parts.Add(new CraftPart { PartId = "saturn_s4b", Pos = new DVec3(0, 80.0449, 0), Parent = 4 });
+        craft.Parts.Add(new CraftPart { PartId = "saturn_separation", Pos = new DVec3(0, 68.9750, 0), Parent = 5 });
+        craft.Parts.Add(new CraftPart { PartId = "saturn_s2", Pos = new DVec3(0, 56.4555, 0), Parent = 6 });
+        craft.Parts.Add(new CraftPart { PartId = "saturn_separation", Pos = new DVec3(0, 43.9360, 0), Parent = 7 });
+        craft.Parts.Add(new CraftPart { PartId = "saturn_s1c", Pos = new DVec3(0, 21.9555, 0), Parent = 8, Fuel = 0.0 });
+
+        var v = Vessel.FromCraft(craft, catalog);
+        Assert.NotNull(v);
+        var dec = v.Parts[8];
+        var debris = v.Decouple(dec, dec.Module<DecouplerModule>()!.Impulse);
+        Assert.NotNull(debris);
+
+        var relative = debris.Velocity - v.Velocity;
+        Assert.True(relative.Y < 0.0, $"le S-IC doit partir vers le bas, Y = {relative.Y:0.000}");
+        Assert.InRange(relative.Length(), 0.4, 0.7);
+    }
+
+    [Fact]
     public void StageStats_Auto_Stages_And_DeltaV()
     {
         var v = Load("aurore");

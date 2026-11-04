@@ -985,7 +985,11 @@ public sealed partial class Game
 
             // Vue intérieure : l'habitacle par-dessus le monde (vu par les hublots).
             if (cockpitView && Cockpit is { } cockpit)
+            {
+                cockpit.DskyState = Apollo?.Computer.Dsky;
+                cockpit.AutopilotOn = Autopilot.Mode != AutopilotMode.Off;
                 cockpit.Fill(scene, Vessel, VesselPosition(), camPos);
+            }
         }
 
         // — Lignes d'orbite (vue carte seulement, comme KSP) : corps autour de leur parent, puis vaisseau —

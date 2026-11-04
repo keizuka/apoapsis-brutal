@@ -53,6 +53,60 @@ public class CockpitTests
     }
 
     [Fact]
+    public void Apollo_Deck_Has_A_Clickable_3d_Dsky()
+    {
+        var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        var part = v.Parts.First(p => p.Id == "apollo_cm");
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+        Assert.False(cockpit.HasCanvas); // planche en vraie 3D : pas de toile ImGui
+
+        var abs = DVec3.Zero;
+        cockpit.CameraBasis(v, abs, 0.0, 0.0, out var eye, out var forward, out _);
+        // Le regard de repos tombe au centre de la planche, pas sur le DSKY (à gauche).
+        Assert.Null(cockpit.DskyKeyAt(v, abs, eye, forward));
+
+        // Le centre du clavier DSKY rend bien la touche du milieu (5).
+        var origin = abs + v.Attitude.Rotate(part.Position - v.CenterOfMassLocal);
+        var q = v.Attitude * part.Rotation;
+        var target = origin + q.Rotate(cockpit.DskyKeypadCenter);
+        Assert.Equal(Apoapsis.Agc.DskyKey.D5, cockpit.DskyKeyAt(v, abs, eye, (target - eye).Normalized()));
+    }
+
+    [Fact]
+    public void Apollo_Switches_Are_Clickable()
+    {
+        var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        var part = v.Parts.First(p => p.Id == "apollo_cm");
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+        Assert.True(cockpit.SwitchCount >= 8);
+
+        var abs = DVec3.Zero;
+        cockpit.CameraBasis(v, abs, 0.0, 0.0, out var eye, out _, out _);
+        var center = cockpit.SwitchWorldCenter(v, abs, 0);
+        Assert.Equal(0, cockpit.SwitchAt(v, abs, eye, (center - eye).Normalized()));
+        Assert.Equal(CockpitSwitchAction.Sas, cockpit.ActionAt(0));
+    }
+
+    [Fact]
+    public void Apollo_Deck_Fits_In_The_Scene_Buffers()
+    {
+        var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        var part = v.Parts.First(p => p.Id == "apollo_cm");
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+        var scene = new SceneView
+        {
+            CockpitVertices = new CockpitVertex[SceneView.MaxCockpitVertices],
+            CockpitIndices = new uint[SceneView.MaxCockpitIndices],
+        };
+        cockpit.Fill(scene, v, DVec3.Zero, DVec3.Zero);
+        Assert.True(scene.CockpitVertexCount < SceneView.MaxCockpitVertices - 3000,
+            $"sommets = {scene.CockpitVertexCount} / {SceneView.MaxCockpitVertices}");
+    }
+
+    [Fact]
     public void Interior_Fits_In_The_Scene_Buffers()
     {
         var (v, cockpit) = Capsule();

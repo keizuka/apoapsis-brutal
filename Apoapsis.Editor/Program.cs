@@ -291,6 +291,8 @@ public static class Program
             if (inCockpit && game.Cockpit is { } grip)
             {
                 GrabThrottle(renderer, game, grip, camPos, forward, up, tanFov, aspect);
+                ClickSwitches(renderer, game, grip, camPos, forward, up, tanFov, aspect);
+                ClickDsky(renderer, game, grip, camPos, forward, up, tanFov, aspect);
                 FlightUi.Boresight = ScreenPoint(game.Vessel.Attitude.Rotate(DVec3.UnitY), forward, up, tanFov, aspect);
             }
 
@@ -311,8 +313,9 @@ public static class Program
                 EditorUi.Build(renderer, game, mapCamera, flightCamera);
 
             // Cockpit : la planche se dessine dans le contexte ImGui de la toile, avec
-            // pour souris le curseur projeté sur la planche 3D.
-            if (inCockpit && game.Cockpit is { } panel)
+            // pour souris le curseur projeté sur la planche 3D. Le poste Apollo a une
+            // planche en vraie 3D : pas de toile.
+            if (inCockpit && game.Cockpit is { HasCanvas: true } panel)
             {
                 renderer.BeginCanvasFrame(PanelCursor(renderer, game, panel, camPos, forward, up, tanFov, aspect),
                     Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS,
@@ -400,6 +403,75 @@ public static class Program
 
     private static bool _throttleWasDown;
     private static bool _throttleDrag;
+    private static bool _dskyWasDown;
+
+    private static bool _switchWasDown;
+
+    /// <summary>Interrupteurs 3D de la planche Apollo : survol et clic.</summary>
+    private static void ClickSwitches(Renderer renderer, Apoapsis.Game.Game game, CockpitInterior cockpit,
+        DVec3 camPos, DVec3 forward, DVec3 up, double tanFov, double aspect)
+    {
+        if (cockpit.HasCanvas)
+            return;
+        var ray = CursorRay(renderer, forward, up, tanFov, aspect);
+        cockpit.SwitchHot = ray is { } r ? cockpit.SwitchAt(game.Vessel, game.VesselPosition(), camPos, r) : -1;
+
+        var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
+        var pressed = leftDown && !_switchWasDown;
+        _switchWasDown = leftDown;
+        var index = cockpit.SwitchHot;
+        if (!pressed || index < 0)
+            return;
+
+        cockpit.PressSwitch(index);
+        switch (cockpit.ActionAt(index))
+        {
+            case CockpitSwitchAction.Sas:
+                game.Vessel.ToggleSas();
+                break;
+            case CockpitSwitchAction.Rcs:
+                game.Vessel.RcsOn = !game.Vessel.RcsOn;
+                break;
+            case CockpitSwitchAction.Gear:
+                game.Vessel.GearDown = !game.Vessel.GearDown;
+                break;
+            case CockpitSwitchAction.Brakes:
+                game.Vessel.Brakes = !game.Vessel.Brakes;
+                break;
+            case CockpitSwitchAction.Autopilot:
+                if (game.Autopilot.Mode == Apoapsis.Game.AutopilotMode.Off)
+                    game.Autopilot.StartAttitude(Apoapsis.Game.AttitudeMode.Prograde);
+                else
+                    game.Autopilot.Stop(game.Vessel);
+                break;
+            case CockpitSwitchAction.Stage:
+                game.Stage();
+                break;
+            case CockpitSwitchAction.Abort:
+                if (game.Vessel.Parts.FirstOrDefault(p => p.Id == "apollo_les") is { } les)
+                    game.FirePart(les);
+                break;
+        }
+    }
+
+    /// <summary>Les touches du DSKY 3D (poste Apollo) partent vers l'AGC émulé.</summary>
+    private static void ClickDsky(Renderer renderer, Apoapsis.Game.Game game, CockpitInterior cockpit,
+        DVec3 camPos, DVec3 forward, DVec3 up, double tanFov, double aspect)
+    {
+        var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
+        var pressed = leftDown && !_dskyWasDown;
+        _dskyWasDown = leftDown;
+        if (!pressed || _throttleDrag || game.Apollo is null || cockpit.HasCanvas)
+            return;
+        if (CursorRay(renderer, forward, up, tanFov, aspect) is not { } ray)
+            return;
+        if (cockpit.DskyKeyAt(game.Vessel, game.VesselPosition(), camPos, ray) is not { } key)
+            return;
+        if (key == Apoapsis.Agc.DskyKey.Pro)
+            game.Apollo.PressPro();
+        else
+            game.Apollo.Press(key);
+    }
 
     /// <summary>Clic sur la poignée puis glisser : la manette suit le curseur le long de sa course.</summary>
     private static void GrabThrottle(Renderer renderer, Apoapsis.Game.Game game, CockpitInterior cockpit,

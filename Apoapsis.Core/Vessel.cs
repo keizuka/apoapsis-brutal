@@ -451,9 +451,14 @@ public sealed partial class Vessel
 
         Rebuild();
 
-        // Impulsion de séparation le long de l'axe de la pile.
-        var separation = at.Position - comBefore;
-        var dir = separation.LengthSquared() > 1e-9 ? Attitude.Rotate(separation).Normalized() : -Attitude.Rotate(DVec3.UnitY);
+        // Impulsion de séparation : chaque moitié part à l'opposé de l'autre, le long
+        // de la ligne qui joint les deux centres de masse. Le sens ne doit pas se lire
+        // depuis la position du découpleur : avec un gros premier étage, le centre de
+        // masse du vaisseau est *sous* le découpleur, et l'ancien calcul poussait le
+        // débris vers le haut et l'étage supérieur vers le bas (les deux se rentraient
+        // dedans). Ici le débris va du côté de son propre centre de masse.
+        var ecart = debris.CenterOfMassLocal - CenterOfMassLocal;
+        var dir = ecart.LengthSquared() > 1e-9 ? Attitude.Rotate(ecart).Normalized() : -Attitude.Rotate(DVec3.UnitY);
         Velocity -= dir * (impulse / Math.Max(Mass, 1.0));
         debris.Velocity += dir * (impulse / Math.Max(debris.Mass, 1.0));
 
