@@ -2,7 +2,7 @@
 	"id": "mercury_compartiment",
 	"name": "Compartiment des parachutes Mercury",
 	"category": "Mercury",
-	"description": "Parachute principal de 19 m (290 m²), parachute de secours, balise et propulseurs de roulis. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Parachute principal de 19 m (290 m²), parachute de secours, balise et propulseurs de roulis.",
 	"mass": 110,
 	"height": 0.686,
 	"radius": 0.478,
@@ -15,12 +15,17 @@
 	"max_temp": 1600,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "bluedog/mercury/mercury_compartiment.glb",
+		"file": "proc/mercury_compartiment.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

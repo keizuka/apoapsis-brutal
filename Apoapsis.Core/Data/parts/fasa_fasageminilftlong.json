@@ -2,7 +2,7 @@
  "id": "fasa_fasageminilftlong",
  "name": "Gemini Titan Long Liquid Fuel Tank",
  "category": "Réservoirs",
- "description": "A double-length fuel tank for the Gemini-Titan rocket. Used as the main Gemini launcher fuel tank. (FASA)",
+ "description": "A double-length fuel tank for the Gemini-Titan rocket. Used as the main Gemini launcher fuel tank.",
  "mass": 2500.0,
  "height": 9.8,
  "radius": 1.45,
@@ -15,12 +15,17 @@
  "crash_tolerance": 18.0,
  "max_temp": 2400.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_LFTLong/LFT_Gemini_Long.glb",
+  "file": "proc/fasa_fasageminilftlong.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

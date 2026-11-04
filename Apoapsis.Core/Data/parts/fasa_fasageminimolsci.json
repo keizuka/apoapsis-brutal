@@ -2,7 +2,7 @@
  "id": "fasa_fasageminimolsci",
  "name": "Gemini MOL Manned Orbital Laboratory Science Module",
  "category": "Commande",
- "description": "Originally a military instillation for the Air Force, it has been converted to a science station for the betterment of Kerbal kind. Only takes one kerbal to do science (FASA)",
+ "description": "Originally a military instillation for the Air Force, it has been converted to a science station for the betterment of astronaut kind. Only takes one astronaut to do science",
  "mass": 6000.0,
  "height": 4.0,
  "radius": 1.365,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 2800.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_MOL/GeminiMOLSci.glb",
+  "file": "proc/fasa_fasageminimolsci.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

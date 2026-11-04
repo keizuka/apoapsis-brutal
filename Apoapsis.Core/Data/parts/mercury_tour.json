@@ -2,7 +2,7 @@
 	"id": "mercury_tour",
 	"name": "Tour de sauvetage Mercury",
 	"category": "Mercury",
-	"description": "Moteur d'éjection de 231 kN (1 s) au sommet d'un pylône ; larguée en vol normal. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Moteur d'éjection de 231 kN (1 s) au sommet d'un pylône ; larguée en vol normal.",
 	"mass": 360,
 	"height": 5.514,
 	"radius": 0.523,
@@ -15,12 +15,17 @@
 	"max_temp": 2600,
 	"crash_tolerance": 6,
 	"model": {
-		"file": "bluedog/mercury/mercury_tour.glb",
+		"file": "proc/mercury_tour.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

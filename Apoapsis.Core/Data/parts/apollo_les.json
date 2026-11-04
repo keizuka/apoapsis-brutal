@@ -2,7 +2,7 @@
 	"id": "apollo_les",
 	"name": "Tour de sauvetage Apollo",
 	"category": "Saturn V",
-	"description": "Tour de sauvetage et coiffe de protection du module de commande : larguée avec la séparation du module. Modèle KSP Bluedog Design Bureau (Sketchfab, CC BY 4.0).",
+	"description": "Tour de sauvetage et coiffe de protection du module de commande : larguée avec la séparation du module. Modèle généré par le projet (GPL v3).0).",
 	"mass": 4200,
 	"height": 9.471,
 	"radius": 0.6,
@@ -13,8 +13,8 @@
 		0.9
 	],
 	"model": {
-		"file": "apollo_new/ksp_bluedog_design_bureau_apollo_l.e.s.glb",
-		"scale": 1.2221,
+		"file": "proc/apollo_les.glb",
+		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
@@ -22,7 +22,7 @@
 		],
 		"offset": [
 			0.0,
-			-4.739,
+			0.0,
 			0.0
 		]
 	},

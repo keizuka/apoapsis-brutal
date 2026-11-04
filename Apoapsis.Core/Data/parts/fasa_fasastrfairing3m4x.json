@@ -2,7 +2,7 @@
  "id": "fasa_fasastrfairing3m4x",
  "name": "Apollo 3.75 4x Fairing Wall",
  "category": "Moteurs",
- "description": "Fairing wall cone to cover the Apollo LEM, 3.75 meter sized. Attach to the baseplate in 4x symmetry. (FASA)",
+ "description": "Fairing wall cone to cover the Apollo LEM, 3.75 meter sized. Attach to the baseplate in 4x symmetry.",
  "mass": 50.0,
  "height": 5.067,
  "radius": 1.33,
@@ -15,12 +15,17 @@
  "crash_tolerance": 25.0,
  "max_temp": 2800.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Fairings/Str_Fairing_3m_4x.glb",
+  "file": "proc/fasa_fasastrfairing3m4x.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

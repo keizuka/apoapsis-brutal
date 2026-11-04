@@ -2,7 +2,7 @@
  "id": "fasa_fasagerminisrb175_5seg",
  "name": "Gemini Titan 5 Segment Solid Rocket Booster",
  "category": "Moteurs",
- "description": "Titan IIIC 5 Segment solid rocket booster. (FASA)",
+ "description": "Titan IIIC 5 Segment solid rocket booster.",
  "mass": 5750.0,
  "height": 12.68,
  "radius": 1.356,
@@ -15,12 +15,17 @@
  "crash_tolerance": 45.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_SRB_175/SRB_175_5Seg.glb",
+  "file": "proc/fasa_fasagerminisrb175_5seg.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

@@ -2,7 +2,7 @@
 	"id": "gemini_nez",
 	"name": "Nez de Gemini",
 	"category": "Gemini",
-	"description": "Coiffe aérodynamique du nez (radar de rendez-vous dessous). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Coiffe aérodynamique du nez (radar de rendez-vous dessous).",
 	"mass": 20,
 	"height": 0.312,
 	"radius": 0.36,
@@ -15,12 +15,17 @@
 	"max_temp": 1600,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "bluedog/gemini/gemini_nez.glb",
+		"file": "proc/gemini_nez.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": []

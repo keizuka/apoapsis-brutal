@@ -2,7 +2,7 @@
  "id": "fasa_atlas_lft_cone2",
  "name": "Atlas Adapter Liquid Fuel Tank Tall",
  "category": "Réservoirs",
- "description": "The taller liquid fuel tank adapter for the Atlas rocket. (FASA)",
+ "description": "The taller liquid fuel tank adapter for the Atlas rocket.",
  "mass": 750.0,
  "height": 3.502,
  "radius": 1.25,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1600.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Atlas_LFT_Cone/Atlas_LFTCone2.glb",
+  "file": "proc/fasa_atlas_lft_cone2.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

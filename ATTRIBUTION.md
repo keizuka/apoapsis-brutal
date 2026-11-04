@@ -1,0 +1,76 @@
+# Attributions des modèles externes
+
+> Passage sous GPL v3 (2026-11-04) : les modèles sous CC BY-NC-SA 4.0
+> (Bluedog Design Bureau) et ceux sans licence vérifiable (FASA) ont été retirés
+> de `data/models` et mis en quarantaine. Voir le manifeste de quarantaine.
+> Les pièces concernées utilisent des modèles générés par le projet, sous GPL v3
+> (voir « Modèles générés » ci-dessous).
+
+## F-1 Rocketdyne Engine
+
+- Auteur : Rowen Halpern
+- Source : https://sketchfab.com/3d-models/f1-rocketdyne-engine-9d84d45055094a06bf75a232b36713ba
+- Licence : Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+- Fichier : `f1_rocketdyne_engine.glb`
+
+Le fichier est une source non optimisée de 2,6 millions de triangles. Il doit être
+simplifié avant d'être chargé comme pièce jouable.
+
+## Modèles générés (GPL v3)
+
+Les 182 pièces Apollo, Mercury, Gemini, Atlas, Titan et FASA dont le modèle KSP a
+été retiré utilisent des maillages générés par `tools/parts/generer.py` :
+`data/models/proc/<id>.glb`. Ils sont produits par le code du projet (numpy +
+`tools/navette/glb.py`), sans ressource externe, et sont distribués sous GNU GPL
+v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y applique.
+
+## Landing Gear
+
+- Auteur : Victor Garrido
+- Source : https://sketchfab.com/3d-models/landing-gear-c46a2d86dc6e41c98db7b004337247a6
+- Licence : Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+- Fichier : `landing_gear.glb`
+
+## Space Shuttle Discovery (OV-103)
+
+- Auteur : Smithsonian National Air and Space Museum (numérisation 3D, soutien de
+  Meredith Siegfried Madden et Dr. Peter Madden)
+- Source : https://3d.si.edu/object/3d/orbiter-space-shuttle-ov-103-discovery:d8c636ce-4ebc-11ea-b77f-2e728ce88125
+- Licence : domaine public (CC0)
+- Fichier : `navette/discovery.glb`, converti par tools/navette/discovery.py (redressé,
+  trains d'atterrissage retirés, texture découpée en tuiles)
+
+## Apollo 11 Command Module (Columbia)
+
+- Auteur : Smithsonian National Air and Space Museum, Smithsonian Digitization
+  Program Office (numérisation 3D avec Autodesk ; préparation Blender par Max Anderson)
+- Source : https://3d.si.edu/object/3d/command-module-apollo-11:d8c63e8a-4ebc-11ea-b77f-2e728ce88125
+- Licence : domaine public (CC0)
+- Fichier : `apollo/poste.glb`, converti par tools/apollo/convertir.py (Blender : import,
+  décimation et extraction ; textures découpées en atlas 1024²). La coque extérieure
+  `apollo/cm_exterieur.glb` n'est plus diffusée : la coque extérieure est générée
+  par tools/parts/generer.py, et seul le poste intérieur est conservé.
+
+## Apollo Saturn V Launch Vehicle (devPilot / Sketchfab)
+
+- Auteur : devPilot (https://sketchfab.com/devPilot0615)
+- Source : https://sketchfab.com/3d-models/apollo-saturn-v-launch-vehicle-7c61146069134981a84dc7ed951609a0
+- Licence : Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+- Fichier : `apollo_new/saturn_v.glb`, préparé par tools/apollo/preparer.py : l'Interstage,
+  le S-II_Top et l'Instrument_Unit, présentés détachés à 20 m sur le côté dans l'archive
+  Sketchfab, sont remis dans l'axe du lanceur.
+- Ajustements : échelle uniforme 1,0 ; découpe par étage (`clip`) et offset par étage.
+
+## Apollo Lunar Module (NINATOR / Sketchfab)
+
+- Auteur : NINATOR
+- Source : https://sketchfab.com/3d-models/apollo-11-lunar-module-1969-88cac6203b1c4860a269b674f6657105
+- Licence : Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+- Fichier : `apollo_new/apollo_lm.glb`, préparé par tools/apollo/preparer.py : le matériau
+  unique, sans couleur de base, reçoit un gris lunaire.
+- Ajustements : deux tranches (`clip`), étage de descente ≈ [0,848 ; 0,620 ; 0,848],
+  étage de remontée ≈ [0,840 ; 0,941 ; 0,840], offset Y par étage.

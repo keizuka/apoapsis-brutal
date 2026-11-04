@@ -2,7 +2,7 @@
  "id": "fasa_fasageminilftbiggadapt",
  "name": "Gemini Big G Adaptor Tank",
  "category": "Réservoirs",
- "description": "A 3.75m to 2.5m liquid fuel tank that doubles as an adaptor for Big G and the Gemini-Titan rocket. (FASA)",
+ "description": "A 3.75m to 2.5m liquid fuel tank that doubles as an adaptor for Big G and the Gemini-Titan rocket.",
  "mass": 500.0,
  "height": 2.0,
  "radius": 1.874,
@@ -15,12 +15,17 @@
  "crash_tolerance": 36.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_LR91_Pack/LFT_Big_G_Adapt.glb",
+  "file": "proc/fasa_fasageminilftbiggadapt.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

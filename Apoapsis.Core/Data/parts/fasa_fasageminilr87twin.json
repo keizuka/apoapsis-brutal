@@ -2,7 +2,7 @@
  "id": "fasa_fasageminilr87twin",
  "name": "Gemini Titan LR-87 Twin Rocket Engines",
  "category": "Moteurs",
- "description": "The main engines for the Gemini-Titan rockets (FASA)",
+ "description": "The main engines for the Gemini-Titan rockets",
  "mass": 4250.0,
  "height": 2.1,
  "radius": 1.243,
@@ -15,12 +15,17 @@
  "crash_tolerance": 45.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_LR91_Pack/LFE_LR87Twin.glb",
+  "file": "proc/fasa_fasageminilr87twin.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

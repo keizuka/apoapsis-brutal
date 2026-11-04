@@ -2,7 +2,7 @@
  "id": "fasa_fasaexplorerlftmed",
  "name": "Mercury Explorer 1 Medium Liquid Fuel Tank",
  "category": "Réservoirs",
- "description": "A Medium rocket fuel tank for getting the Explorer probe into orbit. Really only good at putting probes up. (FASA)",
+ "description": "A Medium rocket fuel tank for getting the Explorer probe into orbit. Really only good at putting probes up.",
  "mass": 150.0,
  "height": 3.0,
  "radius": 0.625,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 2200.0,
  "model": {
-  "file": "fasa/Probes/Explorer/Explorer_LFT_Med.glb",
+  "file": "proc/fasa_fasaexplorerlftmed.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

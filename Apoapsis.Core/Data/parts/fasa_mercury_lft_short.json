@@ -2,7 +2,7 @@
  "id": "fasa_mercury_lft_short",
  "name": "Mercury Short Liquid Fuel Tank",
  "category": "Réservoirs",
- "description": "A small fuel tank for the Mercury rocket. If you do get into orbit, this may help you stay there. (FASA)",
+ "description": "A small fuel tank for the Mercury rocket. If you do get into orbit, this may help you stay there.",
  "mass": 50.0,
  "height": 0.499,
  "radius": 0.624,
@@ -15,12 +15,17 @@
  "crash_tolerance": 10.0,
  "max_temp": 2200.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_LFT_Short/Merc_LFT_Short.glb",
+  "file": "proc/fasa_mercury_lft_short.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

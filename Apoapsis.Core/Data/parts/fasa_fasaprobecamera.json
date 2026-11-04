@@ -2,7 +2,7 @@
  "id": "fasa_fasaprobecamera",
  "name": "Probe Camera",
  "category": "Science",
- "description": "This camera lets you to make remote crew reports from probes. Also includes a HD camera for scouting landing sights. (FASA)",
+ "description": "This camera lets you to make remote crew reports from probes. Also includes a HD camera for scouting landing sights.",
  "mass": 5.0,
  "height": 0.312,
  "radius": 0.055,
@@ -15,12 +15,17 @@
  "crash_tolerance": 6.0,
  "max_temp": 1200.0,
  "model": {
-  "file": "fasa/Probes/FASA_Probe_Parts/Probe_Camera.glb",
+  "file": "proc/fasa_fasaprobecamera.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

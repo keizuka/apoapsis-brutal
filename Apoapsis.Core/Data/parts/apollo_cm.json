@@ -2,7 +2,7 @@
 	"id": "apollo_cm",
 	"name": "Module de commande Apollo",
 	"category": "Saturn V",
-	"description": "Module de commande (3 places) : bouclier ablatif, parachutes principaux de 1 500 m². Coque KSP Bluedog Design Bureau (CC BY 4.0), poste intérieur numérisé par le Smithsonian (CC0).",
+	"description": "Module de commande (3 places) : bouclier ablatif, parachutes principaux de 1 500 m². Coque générée par le projet, poste intérieur numérisé par le Smithsonian (CC0).",
 	"mass": 5560,
 	"height": 3.014,
 	"radius": 1.95,
@@ -19,8 +19,8 @@
 	"crash_tolerance": 14,
 	"crew_capacity": 3,
 	"model": {
-		"file": "apollo_new/ksp_bluedog_design_bureau_apollo_command_module.glb",
-		"scale": 1.1087,
+		"file": "proc/apollo_cm.glb",
+		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
@@ -28,7 +28,7 @@
 		],
 		"offset": [
 			0.0,
-			-0.0748,
+			0.0,
 			0.0
 		]
 	},

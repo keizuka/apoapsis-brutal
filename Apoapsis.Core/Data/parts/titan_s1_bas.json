@@ -2,7 +2,7 @@
 	"id": "titan_s1_bas",
 	"name": "Réservoir de combustible Titan II (1er étage)",
 	"category": "Titan",
-	"description": "Aérozine 50 du premier étage. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Aérozine 50 du premier étage.",
 	"mass": 700,
 	"height": 6.102,
 	"radius": 1.608,
@@ -15,12 +15,17 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "bluedog/titan/titan_s1_bas.glb",
+		"file": "proc/titan_s1_bas.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

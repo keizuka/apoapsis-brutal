@@ -2,7 +2,7 @@
  "id": "fasa_fasadeltamb3lfe",
  "name": "Delta MB3 \"Thor\" Engine",
  "category": "Moteurs",
- "description": "A large engine for the Delta Launch Vehicle. Its light, cheap and powerful but with a low ISP. (FASA)",
+ "description": "A large engine for the Delta Launch Vehicle. Its light, cheap and powerful but with a low ISP.",
  "mass": 2500.0,
  "height": 2.0,
  "radius": 1.246,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Agena/Delta_MB3_LFE.glb",
+  "file": "proc/fasa_fasadeltamb3lfe.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

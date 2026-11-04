@@ -2,7 +2,7 @@
 	"id": "mercury_retro",
 	"name": "Pack de rétrofusées Mercury",
 	"category": "Mercury",
-	"description": "Trois rétrofusées à poudre de 4,45 kN (10 s, ≈ 150 m/s) sanglées sur le bouclier, et trois fusées de séparation. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Trois rétrofusées à poudre de 4,45 kN (10 s, ≈ 150 m/s) sanglées sur le bouclier, et trois fusées de séparation.",
 	"mass": 146,
 	"height": 0.398,
 	"radius": 1.001,
@@ -15,12 +15,17 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "bluedog/mercury/mercury_retro.glb",
+		"file": "proc/mercury_retro.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

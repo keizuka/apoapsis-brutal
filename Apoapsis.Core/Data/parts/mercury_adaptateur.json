@@ -2,7 +2,7 @@
 	"id": "mercury_adaptateur",
 	"name": "Adaptateur Mercury",
 	"category": "Mercury",
-	"description": "Jupe entre la capsule et le lanceur (Redstone ou Atlas). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Jupe entre la capsule et le lanceur (Redstone ou Atlas).",
 	"mass": 90,
 	"height": 1.276,
 	"radius": 1.011,
@@ -15,12 +15,17 @@
 	"max_temp": 1500,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "bluedog/mercury/mercury_adaptateur.glb",
+		"file": "proc/mercury_adaptateur.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": []

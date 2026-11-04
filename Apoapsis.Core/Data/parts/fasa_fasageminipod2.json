@@ -2,7 +2,7 @@
  "id": "fasa_fasageminipod2",
  "name": "Gemini Command Pod",
  "category": "Commande",
- "description": "A space craft of non-Kerbin origin. It was found in the desert and re-purposed for the Kerbin Space Program. With its advanced alien tech and spacious cockpit, Kerbin scientist knew it would thrust their work ahead by at least 6 weeks. Includes interior lights, intigrated 11 hour battery and mono-propellant powered fuel cell. (FASA)",
+ "description": "A space craft of unknown origin. It was found in the desert and re-purposed for the Earth Space Program. With its advanced alien tech and spacious cockpit, Earth scientist knew it would thrust their work ahead by at least 6 weeks. Includes interior lights, intigrated 11 hour battery and mono-propellant powered fuel cell.",
  "mass": 2000.0,
  "height": 1.5,
  "radius": 0.904,
@@ -15,12 +15,17 @@
  "crash_tolerance": 14.0,
  "max_temp": 2800.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_Pod2/Gemini_Pod2.glb",
+  "file": "proc/fasa_fasageminipod2.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

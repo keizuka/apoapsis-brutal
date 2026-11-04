@@ -82,32 +82,25 @@ elif [[ ! -s "$out/navette/discovery.glb" ]]; then
     echo "[modèles] Discovery absent : télécharger l'archive du Smithsonian (tools/navette/discovery.py)"
 fi
 
-# Apollon : coques KSP Bluedog Design Bureau (module de commande, module de service,
-# tour de sauvetage) et modèles Sketchfab (Saturn V de devPilot, module lunaire de
-# NINATOR), tous sous CC BY 4.0. Téléchargements manuels depuis Sketchfab, à placer
-# dans ~/Downloads (ou APOLLO_NOUVEAUX). tools/apollo/preparer.py remet les trois
-# pièces détachées de la Saturn V dans l'axe et teinte le LM.
+# Apollon : modèles Sketchfab (Saturn V de devPilot, module lunaire de NINATOR),
+# sous CC BY 4.0. Téléchargements manuels depuis Sketchfab, à placer dans
+# ~/Downloads (ou APOLLO_NOUVEAUX). tools/apollo/preparer.py remet les trois pièces
+# détachées de la Saturn V dans l'axe et teinte le LM. Les coques Apollo (CM, SM,
+# tour de sauvetage) ne viennent plus de KSP : elles sont générées ci-dessous.
 apollo_new="$out/apollo_new"
 mkdir -p "$apollo_new"
 apollo_src="${APOLLO_NOUVEAUX:-$HOME/Downloads}"
 apollo_sources=(
     apollo__saturn_v_launch_vehicle.glb
-    ksp_bluedog_design_bureau_apollo_command_module.glb
-    ksp_bluedog_design_bureau_apollo_service_module.glb
-    ksp_bluedog_design_bureau_apollo_l.e.s.glb
     apollo_11_lunar_module_-_1969.glb
 )
-if [[ ! -s "$apollo_new/saturn_v.glb" || ! -s "$apollo_new/apollo_lm.glb" \
-      || ! -s "$apollo_new/ksp_bluedog_design_bureau_apollo_command_module.glb" ]]; then
+if [[ ! -s "$apollo_new/saturn_v.glb" || ! -s "$apollo_new/apollo_lm.glb" ]]; then
     manquants=()
     for fichier in "${apollo_sources[@]}"; do
         [[ -f "$apollo_src/$fichier" ]] || manquants+=("$fichier")
     done
     if [[ ${#manquants[@]} -eq 0 ]]; then
-        echo "[modèles] Apollo : préparation des coques KSP/Sketchfab"
-        cp "$apollo_src/ksp_bluedog_design_bureau_apollo_command_module.glb" \
-           "$apollo_src/ksp_bluedog_design_bureau_apollo_service_module.glb" \
-           "$apollo_src/ksp_bluedog_design_bureau_apollo_l.e.s.glb" "$apollo_new/"
+        echo "[modèles] Apollo : préparation des modèles Sketchfab"
         python3 "$root/tools/apollo/preparer.py" saturn \
             "$apollo_src/apollo__saturn_v_launch_vehicle.glb" "$apollo_new/saturn_v.glb"
         python3 "$root/tools/apollo/preparer.py" lm \
@@ -120,7 +113,8 @@ fi
 
 # Module de commande Apollo numérisé par le Smithsonian (CC0) : archive à télécharger à
 # la main (le site refuse les téléchargements automatiques), voir tools/apollo/convertir.py.
-# Seul l'intérieur (poste.glb) sert désormais : la coque extérieure vient de KSP Bluedog.
+# Seul l'intérieur (poste.glb) sert désormais : la coque extérieure est générée par
+# tools/parts/generer.py.
 # Blender 5.x doit être dans le PATH (ou BLENDER=/chemin/blender).
 apollo_zip="${APOLLO_ZIP:-$HOME/Downloads/cm_combined-full-resolution.zip}"
 if [[ ! -s "$out/apollo/poste.glb" ]]; then
@@ -140,6 +134,13 @@ if [[ ! -s "$out/capsules/mercury_poste.glb" || ! -s "$out/capsules/gemini_panne
 else
     echo "[modèles] déjà là : intérieurs des capsules"
 fi
-# Pièces Bluedog (Mercury, Redstone, Atlas, Gemini, Titan) : tools/setup_bluedog.sh <archive Bluedog>, à part.
+# Pièces dont le modèle KSP a été retiré (Apollo, Mercury, Gemini, Atlas, Titan, FASA) :
+# modèles procéduraux générés aux cotes des JSON, sans ressource externe.
+if [[ ! -s "$out/proc/apollo_cm.glb" ]]; then
+    echo "[modèles] pièces : génération des modèles procéduraux (tools/parts)"
+    python3 "$root/tools/parts/generer.py" | tail -1
+else
+    echo "[modèles] déjà là : modèles procéduraux des pièces"
+fi
 
 echo "[modèles] prêt (data/models)."

@@ -2,7 +2,7 @@
  "id": "fasa_gemini_lander_eng",
  "name": "Gemini Lander Engine",
  "category": "Moteurs",
- "description": "A tiny engine for a tiny lander. (FASA)",
+ "description": "A tiny engine for a tiny lander.",
  "mass": 50.0,
  "height": 0.166,
  "radius": 0.074,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_Lander_Eng/model.glb",
+  "file": "proc/fasa_gemini_lander_eng.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

@@ -2,7 +2,7 @@
  "id": "fasa_fasaexplorernosecone",
  "name": "Explorer Fairing Nosecone 1.25m",
  "category": "Découpleurs",
- "description": "Nosecone for the Explorer 1 probe, has a decoupler on the top. This is part #6 for the Explorer Probe. (FASA)",
+ "description": "Nosecone for the Explorer 1 probe, has a decoupler on the top. This is part #6 for the Explorer Probe.",
  "mass": 50.0,
  "height": 1.25,
  "radius": 0.624,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 3600.0,
  "model": {
-  "file": "fasa/Probes/Explorer/Explorer_Nosecone.glb",
+  "file": "proc/fasa_fasaexplorernosecone.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

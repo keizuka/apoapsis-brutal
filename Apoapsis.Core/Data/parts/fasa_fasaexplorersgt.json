@@ -2,7 +2,7 @@
  "id": "fasa_fasaexplorersgt",
  "name": "Explorer Sargent Rocket Motor",
  "category": "Moteurs",
- "description": "Attaches under the Explorer probe. This solid rocket engine has the ability to be shut down.  This is part #2 for the Explorer Probe. (FASA)",
+ "description": "Attaches under the Explorer probe. This solid rocket engine has the ability to be shut down. This is part #2 for the Explorer Probe.",
  "mass": 85.0,
  "height": 0.856,
  "radius": 0.156,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1000.0,
  "model": {
-  "file": "fasa/Probes/Explorer/Explorer_Sgt.glb",
+  "file": "proc/fasa_fasaexplorersgt.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

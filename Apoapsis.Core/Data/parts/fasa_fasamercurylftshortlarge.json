@@ -2,7 +2,7 @@
  "id": "fasa_fasamercurylftshortlarge",
  "name": "Gemini Short 2.5m Liquid Fuel Tank",
  "category": "Réservoirs",
- "description": "A short fuel tank for the medium sized rocket. (FASA)",
+ "description": "A short fuel tank for the medium sized rocket.",
  "mass": 750.0,
  "height": 0.998,
  "radius": 1.249,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 2200.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_LFT/Merc_LFT_Short.glb",
-  "scale": 2.0,
+  "file": "proc/fasa_fasamercurylftshortlarge.glb",
+  "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

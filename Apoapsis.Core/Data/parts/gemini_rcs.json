@@ -2,7 +2,7 @@
 	"id": "gemini_rcs",
 	"name": "Section RCS de rentrée Gemini",
 	"category": "Gemini",
-	"description": "Deux anneaux de 8 propulseurs hypergoliques pour piloter la rentrée. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Deux anneaux de 8 propulseurs hypergoliques pour piloter la rentrée.",
 	"mass": 150,
 	"height": 0.43,
 	"radius": 0.472,
@@ -15,12 +15,17 @@
 	"max_temp": 1600,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "bluedog/gemini/gemini_rcs.glb",
+		"file": "proc/gemini_rcs.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

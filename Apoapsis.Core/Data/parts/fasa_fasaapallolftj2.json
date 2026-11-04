@@ -2,7 +2,7 @@
  "id": "fasa_fasaapallolftj2",
  "name": "Apollo 3.75m J2 Liquid Fuel Tank",
  "category": "Réservoirs",
- "description": "A medium liquid fuel tank for the second stage of Saturn 1B or third stage of Saturn V. (FASA)",
+ "description": "A medium liquid fuel tank for the second stage of Saturn 1B or third stage of Saturn V.",
  "mass": 1250.0,
  "height": 5.5,
  "radius": 1.912,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Str/LFT_J2.glb",
+  "file": "proc/fasa_fasaapallolftj2.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

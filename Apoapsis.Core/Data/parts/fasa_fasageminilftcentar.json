@@ -2,7 +2,7 @@
  "id": "fasa_fasageminilftcentar",
  "name": "Gemini Centaur Engine Plate",
  "category": "Réservoirs",
- "description": "A versatile engine mounting plate. It can create many different small engine configurations.  Attaching a decoupler to the bottom node creates a fairing for the attached engine clusters. Attach this to 2.5m fuel tanks to make your own Centaur stage. Comes with a bit of fuel, engines not included! (FASA)",
+ "description": "A versatile engine mounting plate. It can create many different small engine configurations. Attaching a decoupler to the bottom node creates a fairing for the attached engine clusters. Attach this to 2.5m fuel tanks to make your own Centaur stage. Comes with a bit of fuel, engines not included!",
  "mass": 50.0,
  "height": 2.4,
  "radius": 1.246,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 1800.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_Centaur/LFT_Gemini_Centaur.glb",
+  "file": "proc/fasa_fasageminilftcentar.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

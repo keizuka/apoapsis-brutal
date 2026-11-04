@@ -2,7 +2,7 @@
  "id": "fasa_fasageminiutilitysasrcs",
  "name": "Gemini Retro Pack RCS (Realistic)",
  "category": "Moteurs",
- "description": "Solid retro rockets, decoupler, and RCS for the realistic Gemini pod. Place this under the Gemini Pod. The RCS thrusters are translation only. Staging will activate the retro-rockets by default. Decoupler available in right click menu or action groups. (FASA)",
+ "description": "Solid retro rockets, decoupler, and RCS for the realistic Gemini pod. Place this under the Gemini Pod. The RCS thrusters are translation only. Staging will activate the retro-rockets by default. Decoupler available in right click menu or action groups.",
  "mass": 330.0,
  "height": 0.54,
  "radius": 1.036,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_SAS_RCS/Gemini_Utility_SasRcs.glb",
+  "file": "proc/fasa_fasageminiutilitysasrcs.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

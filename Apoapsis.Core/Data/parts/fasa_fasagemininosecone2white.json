@@ -2,7 +2,7 @@
  "id": "fasa_fasagemininosecone2white",
  "name": "Gemini Docking Nosecone White",
  "category": "Découpleurs",
- "description": "This \"Rescue\" nosecone contains a decoupler, and docking port for specialized rescue missions.  This goes on top of the parachute. Remember to eject it before you deploy the parachute. (FASA)",
+ "description": "This \"Rescue\" nosecone contains a decoupler, and docking port for specialized rescue missions. This goes on top of the parachute. Remember to eject it before you deploy the parachute.",
  "mass": 100.0,
  "height": 0.8,
  "radius": 0.39,
@@ -15,12 +15,17 @@
  "crash_tolerance": 50.0,
  "max_temp": 3000.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_NoseCone2/GeminiNosecone_White.glb",
+  "file": "proc/fasa_fasagemininosecone2white.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

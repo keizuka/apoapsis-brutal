@@ -2,7 +2,7 @@
  "id": "fasa_atlas_lft_cone",
  "name": "Atlas Adapter Liquid Fuel Tank Short",
  "category": "Réservoirs",
- "description": "A short liquid fuel tank adapter for 1m to 2.5m parts. (FASA)",
+ "description": "A short liquid fuel tank adapter for 1m to 2.5m parts.",
  "mass": 500.0,
  "height": 2.002,
  "radius": 1.25,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1600.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Atlas_LFT_Cone/Atlas_LFTCone.glb",
+  "file": "proc/fasa_atlas_lft_cone.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

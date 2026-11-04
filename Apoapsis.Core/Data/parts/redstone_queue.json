@@ -2,7 +2,7 @@
 	"id": "redstone_queue",
 	"name": "Unité de queue Redstone (A-7)",
 	"category": "Redstone",
-	"description": "Moteur Rocketdyne A-7 : 366 kN au sol, Isp 215 s (235 s dans le vide), 143 s de combustion ; volets de jet et ailerons. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Moteur Rocketdyne A-7 : 366 kN au sol, Isp 215 s (235 s dans le vide), 143 s de combustion ; volets de jet et ailerons.",
 	"mass": 1300,
 	"height": 3.066,
 	"radius": 1.613,
@@ -15,12 +15,17 @@
 	"max_temp": 1500,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "bluedog/redstone/redstone_queue.glb",
+		"file": "proc/redstone_queue.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

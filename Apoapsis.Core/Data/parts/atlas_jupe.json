@@ -2,7 +2,7 @@
 	"id": "atlas_jupe",
 	"name": "Section des propulseurs Atlas D",
 	"category": "Atlas",
-	"description": "Jupe des deux moteurs d'appoint, larguée vers 130 s (BECO) ; les LR89 puisent dans le réservoir de l'Atlas. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Jupe des deux moteurs d'appoint, larguée vers 130 s (BECO) ; les LR89 puisent dans le réservoir de l'Atlas.",
 	"mass": 1700,
 	"height": 3.559,
 	"radius": 2.356,
@@ -15,12 +15,17 @@
 	"max_temp": 1500,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "bluedog/atlas/atlas_jupe.glb",
+		"file": "proc/atlas_jupe.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

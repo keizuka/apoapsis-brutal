@@ -2,7 +2,7 @@
  "id": "fasa_fasaexplorerlftsmall",
  "name": "Mercury Explorer 1 \"Little Joe\" Liquid Fuel Tank",
  "category": "Réservoirs",
- "description": "A small rocket fuel tank for probes or orbital manurers. Really only good at putting probes up or testing capsules. (FASA)",
+ "description": "A small rocket fuel tank for probes or orbital manurers. Really only good at putting probes up or testing capsules.",
  "mass": 250.0,
  "height": 1.52,
  "radius": 0.625,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1800.0,
  "model": {
-  "file": "fasa/Probes/Explorer/Explorer_LFT_Small.glb",
+  "file": "proc/fasa_fasaexplorerlftsmall.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

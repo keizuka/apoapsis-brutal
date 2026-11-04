@@ -2,7 +2,7 @@
  "id": "fasa_fasaapollolfeh1",
  "name": "Apollo H-1 Engine",
  "category": "Moteurs",
- "description": "First stage engine for the Saturn 1B rocket. (FASA)",
+ "description": "First stage engine for the Saturn 1B rocket.",
  "mass": 2500.0,
  "height": 1.628,
  "radius": 0.479,
@@ -15,12 +15,17 @@
  "crash_tolerance": 18.0,
  "max_temp": 2200.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Eng/LFE_H1.glb",
+  "file": "proc/fasa_fasaapollolfeh1.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

@@ -2,7 +2,7 @@
  "id": "fasa_fasamercuryredstonefin",
  "name": "Mercury Redstone Control Surface",
  "category": "Aérodynamique",
- "description": "Helps Mercury Redstone fly!  Goes on the rocket fins on the bottom, or where ever there is room. (FASA)",
+ "description": "Helps Mercury Redstone fly! Goes on the rocket fins on the bottom, or where ever there is room.",
  "mass": 10.0,
  "height": 0.363,
  "radius": 0.466,
@@ -15,12 +15,17 @@
  "crash_tolerance": 6.0,
  "max_temp": 2200.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_Redstone_Eng/Mercury_Redstone_Fin.glb",
+  "file": "proc/fasa_fasamercuryredstonefin.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

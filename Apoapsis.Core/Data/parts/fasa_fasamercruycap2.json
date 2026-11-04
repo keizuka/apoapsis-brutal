@@ -2,7 +2,7 @@
  "id": "fasa_fasamercruycap2",
  "name": "Mercury Nosecone Decoupler & Antenna",
  "category": "Découpleurs",
- "description": "This cap acts as a faring and protects the parachute during flight. Cap also contains a small antenna as well. Warning do not sit on top of cap while in flight! (FASA)",
+ "description": "This cap acts as a faring and protects the parachute during flight. Cap also contains a small antenna as well. Warning do not sit on top of cap while in flight!",
  "mass": 15.0,
  "height": 0.45,
  "radius": 0.219,
@@ -15,12 +15,17 @@
  "crash_tolerance": 6.0,
  "max_temp": 2400.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_Pod/Mercury_Cap2.glb",
+  "file": "proc/fasa_fasamercruycap2.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

@@ -2,7 +2,7 @@
  "id": "fasa_fasalaunchclamp25",
  "name": "FASA 2.5m Redstone Launch Clamp",
  "category": "Structure",
- "description": "The 2.5 clamp attaches to the bottom of 2.5m rockets. Just make sure your engine can handle the weight. If your rocket explodes your going to need to add some radial clamps. (FASA)",
+ "description": "The 2.5 clamp attaches to the bottom of 2.5m rockets. Just make sure your engine can handle the weight. If your rocket explodes your going to need to add some radial clamps.",
  "mass": 100.0,
  "height": 1.818,
  "radius": 1.192,
@@ -15,12 +15,17 @@
  "crash_tolerance": 100.0,
  "max_temp": 15000.0,
  "model": {
-  "file": "fasa/Misc/FASA_Launch_Clamp_125/FASA_Launch_Clamp_125.glb",
-  "scale": 1.5,
+  "file": "proc/fasa_fasalaunchclamp25.glb",
+  "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": []

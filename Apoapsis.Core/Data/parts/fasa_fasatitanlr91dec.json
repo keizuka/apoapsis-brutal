@@ -2,7 +2,7 @@
  "id": "fasa_fasatitanlr91dec",
  "name": "Gemini Titan LR-91 Decoupler",
  "category": "Découpleurs",
- "description": "This functions as the decoupler for the Gemini-Titan Launcher. (FASA)",
+ "description": "This functions as the decoupler for the Gemini-Titan Launcher.",
  "mass": 200.0,
  "height": 0.82,
  "radius": 1.245,
@@ -15,12 +15,17 @@
  "crash_tolerance": 45.0,
  "max_temp": 2400.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_LR91_Pack/GeminiDecLR91.glb",
+  "file": "proc/fasa_fasatitanlr91dec.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

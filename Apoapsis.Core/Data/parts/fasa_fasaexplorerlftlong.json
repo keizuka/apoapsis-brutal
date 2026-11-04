@@ -2,7 +2,7 @@
  "id": "fasa_fasaexplorerlftlong",
  "name": "Mercury Explorer 1 Liquid Fuel Tank",
  "category": "Réservoirs",
- "description": "A large rocket fuel tank for getting the Explorer probe into orbit. (FASA)",
+ "description": "A large rocket fuel tank for getting the Explorer probe into orbit.",
  "mass": 500.0,
  "height": 7.0,
  "radius": 0.625,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 2200.0,
  "model": {
-  "file": "fasa/Probes/Explorer/Explorer_LFT_Long.glb",
+  "file": "proc/fasa_fasaexplorerlftlong.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

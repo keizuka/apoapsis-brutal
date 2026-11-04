@@ -2,7 +2,7 @@
  "id": "fasa_winggeminifpcontsurf",
  "name": "Gemini Winged Flight Pack Control Surface",
  "category": "Structure",
- "description": "It's not really a control surface, its more of a metal slat that deflects some of the air that goes by. Goes on the Gemini Flight Pack over the holes... (FASA)",
+ "description": "It's not really a control surface, its more of a metal slat that deflects some of the air that goes by. Goes on the Gemini Flight Pack over the holes...",
  "mass": 20.0,
  "height": 0.546,
  "radius": 0.396,
@@ -15,12 +15,17 @@
  "crash_tolerance": 10.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_WingGemini/WingGemini_FP_CtrlSurf.glb",
+  "file": "proc/fasa_winggeminifpcontsurf.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": []

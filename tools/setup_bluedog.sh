@@ -10,6 +10,15 @@
 # données, avec l'attribution (data/models/ATTRIBUTION.md).
 set -euo pipefail
 
+# DÉPRÉCIÉ depuis le passage du jeu en GPL v3 (2026-11-04) : Bluedog Design
+# Bureau est en CC BY-NC-SA 4.0, incompatible avec une distribution GPL.
+# Le script est conservé pour référence et refuse de s'exécuter par défaut.
+if [[ "${APOAPSIS_ALLOW_NC:-0}" != "1" ]]; then
+    echo "setup_bluedog.sh désactivé : assets CC BY-NC-SA, incompatibles GPL." >&2
+    echo "Définir APOAPSIS_ALLOW_NC=1 pour passer outre (usage local seulement)." >&2
+    exit 1
+fi
+
 racine="$(cd "$(dirname "$0")/.." && pwd)"
 archive="${1:?archive Bluedog_Design_Bureau-*.zip attendue}"
 shift

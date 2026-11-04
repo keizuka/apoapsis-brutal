@@ -2,7 +2,7 @@
  "id": "fasa_fasalaunchtower",
  "name": "FASA Launch Tower",
  "category": "Commande",
- "description": "This launch tower lets you load Kerbals from the tower to your spacecraft.  Load it up with Kerbals from the astronaut complex and right click on the doors at the top or bottom to EVA. (FASA)",
+ "description": "This launch tower lets you load astronauts from the tower to your spacecraft. Load it up with astronauts from the astronaut complex and right click on the doors at the top or bottom to EVA.",
  "mass": 1000.0,
  "height": 10.089,
  "radius": 5.8,
@@ -15,12 +15,17 @@
  "crash_tolerance": 1500.0,
  "max_temp": 12000.0,
  "model": {
-  "file": "fasa/Misc/FASA_Launch_Tower/FASA_Launch_Tower.glb",
+  "file": "proc/fasa_fasalaunchtower.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

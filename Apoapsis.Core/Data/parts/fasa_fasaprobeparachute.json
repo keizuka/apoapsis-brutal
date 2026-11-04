@@ -2,7 +2,7 @@
  "id": "fasa_fasaprobeparachute",
  "name": "Mercury Parachute Mini",
  "category": "Aérodynamique",
- "description": "The Mini Parachute is a lot weaker than the standard one and useless for anything heavier than a probe core. DO NOT USE ON LIVE SUBJECTS!!!! (FASA)",
+ "description": "The Mini Parachute is a lot weaker than the standard one and useless for anything heavier than a probe core. DO NOT USE ON LIVE SUBJECTS!!!!",
  "mass": 40.0,
  "height": 0.125,
  "radius": 0.068,
@@ -15,12 +15,17 @@
  "crash_tolerance": 5.0,
  "max_temp": 800.0,
  "model": {
-  "file": "fasa/Probes/Probe_Parachute_Box/model.glb",
-  "scale": 0.33,
+  "file": "proc/fasa_fasaprobeparachute.glb",
+  "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

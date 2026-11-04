@@ -2,7 +2,7 @@
  "id": "fasa_mercury_les",
  "name": "Mercury Launch Escape System",
  "category": "Moteurs",
- "description": "Set up an action group to turn on the engine. Otherwise staging will just release it. Attach this to the top of your Mercury capsule, in case there is an emergency. (FASA)",
+ "description": "Set up an action group to turn on the engine. Otherwise staging will just release it. Attach this to the top of your Mercury capsule, in case there is an emergency.",
  "mass": 50.0,
  "height": 1.744,
  "radius": 0.175,
@@ -15,12 +15,17 @@
  "crash_tolerance": 4.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_LES/Mercury_LES.glb",
+  "file": "proc/fasa_mercury_les.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

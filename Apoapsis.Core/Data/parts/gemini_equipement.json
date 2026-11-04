@@ -2,7 +2,7 @@
 	"id": "gemini_equipement",
 	"name": "Section équipements Gemini",
 	"category": "Gemini",
-	"description": "Piles à combustible, réserves d'eau et d'oxygène, et l'OAMS : propulseurs de manœuvre orbitale (2 × 445 N vers l'avant, translation) — premier vaisseau à changer d'orbite. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Piles à combustible, réserves d'eau et d'oxygène, et l'OAMS : propulseurs de manœuvre orbitale (2 × 445 N vers l'avant, translation) — premier vaisseau à changer d'orbite.",
 	"mass": 1150,
 	"height": 1.378,
 	"radius": 1.449,
@@ -15,12 +15,17 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "bluedog/gemini/gemini_equipement.glb",
+		"file": "proc/gemini_equipement.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

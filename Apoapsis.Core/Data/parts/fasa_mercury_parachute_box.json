@@ -2,7 +2,7 @@
  "id": "fasa_mercury_parachute_box",
  "name": "Mercury Parachute",
  "category": "Aérodynamique",
- "description": "The Mercury parachute is lighter than the standard one. Put this directly on top of the Mercury pod. Then place the cap on top of the parachute to protect it. (FASA)",
+ "description": "The Mercury parachute is lighter than the standard one. Put this directly on top of the Mercury pod. Then place the cap on top of the parachute to protect it.",
  "mass": 50.0,
  "height": 0.1,
  "radius": 0.187,
@@ -15,12 +15,17 @@
  "crash_tolerance": 12.0,
  "max_temp": 1200.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_Parachute_Box/Mercury_Parachute_Box.glb",
+  "file": "proc/fasa_mercury_parachute_box.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

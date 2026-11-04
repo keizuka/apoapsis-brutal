@@ -2,7 +2,7 @@
  "id": "fasa_fasadeltacastorsrb",
  "name": "Delta Castor Solid Rocket Boosters",
  "category": "Moteurs",
- "description": "Castor solid rocket boosters are small, light and cheap first stage boosters. (FASA)",
+ "description": "Castor solid rocket boosters are small, light and cheap first stage boosters.",
  "mass": 1250.0,
  "height": 7.681,
  "radius": 0.453,
@@ -15,12 +15,17 @@
  "crash_tolerance": 12.0,
  "max_temp": 2200.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_SRB_175/Delta_Castor_SRB.glb",
+  "file": "proc/fasa_fasadeltacastorsrb.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

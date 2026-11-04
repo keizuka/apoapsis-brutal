@@ -2,7 +2,7 @@
  "id": "fasa_fasapioneerprobe",
  "name": "Pioneer Probe Core",
  "category": "Commande",
- "description": "Pioneer contains a materials bay and its own solar panels.  The Pioneer program ( Pioneer 6,7,8, and 9)formed a series of solar orbiting satellites designed to gather the first detailed information of solar wind, magnetic field and cosmic rays in interplanetary space. It was humanities first solar weather network. (FASA)",
+ "description": "Pioneer contains a materials bay and its own solar panels. The Pioneer program ( Pioneer 6,7,8, and 9)formed a series of solar orbiting satellites designed to gather the first detailed information of solar wind, magnetic field and cosmic rays in interplanetary space. It was humanities first solar weather network.",
  "mass": 250.0,
  "height": 0.75,
  "radius": 0.47,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1400.0,
  "model": {
-  "file": "fasa/Probes/Pioneer/Pioneer_Probe.glb",
+  "file": "proc/fasa_fasapioneerprobe.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

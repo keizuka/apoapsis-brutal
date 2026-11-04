@@ -2,7 +2,7 @@
  "id": "fasa_fasageminiutilitypack",
  "name": "Gemini Utility Pack and Decoupler (Realistic)",
  "category": "Découpleurs",
- "description": "A science utility pack with top decoupler for the realistic Gemini pod, for that added touch of realism. Attach the Gemini RCS thrusters to this section for extra control. Has mobile material bay, Geiger counter, gravity scan and, Mystery Goo experiments. (FASA)",
+ "description": "A science utility pack with top decoupler for the realistic Gemini pod, for that added touch of realism. Attach the Gemini RCS thrusters to this section for extra control. Has mobile material bay, Geiger counter, gravity scan and, Mystery Goo experiments.",
  "mass": 600.0,
  "height": 1.315,
  "radius": 1.262,
@@ -15,12 +15,17 @@
  "crash_tolerance": 24.0,
  "max_temp": 2400.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_Engine_Fuel2/Gemini_UtilityPack.glb",
+  "file": "proc/fasa_fasageminiutilitypack.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

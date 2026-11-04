@@ -2,7 +2,7 @@
  "id": "fasa_fasaumbilicaltower",
  "name": "FASA Umbilical Tower",
  "category": "Structure",
- "description": "This umbilical tower functions as a launch clamp and fuel pump for liquid fuel, oxidizer and mono-propellent. It also Provides electricity. Right click on the tower to start the fuel flow. (FASA)",
+ "description": "This umbilical tower functions as a launch clamp and fuel pump for liquid fuel, oxidizer and mono-propellent. It also Provides electricity. Right click on the tower to start the fuel flow.",
  "mass": 500.0,
  "height": 4.008,
  "radius": 3.043,
@@ -15,12 +15,17 @@
  "crash_tolerance": 1500.0,
  "max_temp": 12000.0,
  "model": {
-  "file": "fasa/Misc/FASA_Launch_Tower/FASA_Umbilical_Tower.glb",
+  "file": "proc/fasa_fasaumbilicaltower.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": []

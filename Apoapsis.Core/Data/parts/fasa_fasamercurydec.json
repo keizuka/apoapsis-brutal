@@ -2,7 +2,7 @@
  "id": "fasa_fasamercurydec",
  "name": "FASA Mercury Engine Decoupler",
  "category": "Découpleurs",
- "description": "A light decoupler for your Mercury Engine. Attach this directly to the Mercury Pod, then attach the engines. (FASA)",
+ "description": "A light decoupler for your Mercury Engine. Attach this directly to the Mercury Pod, then attach the engines.",
  "mass": 50.0,
  "height": 0.05,
  "radius": 0.561,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1600.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_Eng/Mercury_Dec.glb",
+  "file": "proc/fasa_fasamercurydec.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

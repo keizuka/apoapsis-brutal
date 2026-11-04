@@ -2,7 +2,7 @@
 	"id": "mercury_nez",
 	"name": "Nez à antennes Mercury",
 	"category": "Mercury",
-	"description": "Antennes et capteurs d'horizon, contient le parachute stabilisateur. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Antennes et capteurs d'horizon, contient le parachute stabilisateur.",
 	"mass": 40,
 	"height": 0.631,
 	"radius": 0.388,
@@ -15,12 +15,17 @@
 	"max_temp": 1600,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "bluedog/mercury/mercury_nez.glb",
+		"file": "proc/mercury_nez.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

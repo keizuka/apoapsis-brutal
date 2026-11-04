@@ -2,7 +2,7 @@
  "id": "fasa_apollo_float_ring125",
  "name": "Float Rings 1.25m",
  "category": "Structure",
- "description": "Water floats for your 1.25m Command Module. Place in 4x symmetry and deploy just after splashdown. (FASA)",
+ "description": "Water floats for your 1.25m Command Module. Place in 4x symmetry and deploy just after splashdown.",
  "mass": 25.0,
  "height": 0.046,
  "radius": 0.058,
@@ -15,12 +15,17 @@
  "crash_tolerance": 20.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Apollo/ApolloCSM/FASAApollo_Float_Ring.glb",
-  "scale": 0.5,
+  "file": "proc/fasa_apollo_float_ring125.glb",
+  "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": []

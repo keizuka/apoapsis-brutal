@@ -2,7 +2,7 @@
  "id": "fasa_fasaapallolftj25xplate",
  "name": "Apollo 5m J2 5X Engine Mounting Plate",
  "category": "Réservoirs",
- "description": "A mounting plate for five J2 engines and bottom of the fuel tank for the second stage of Saturn V. (FASA)",
+ "description": "A mounting plate for five J2 engines and bottom of the fuel tank for the second stage of Saturn V.",
  "mass": 3750.0,
  "height": 2.7,
  "radius": 2.494,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Str/LFT_J2_5x_Plate.glb",
+  "file": "proc/fasa_fasaapallolftj25xplate.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

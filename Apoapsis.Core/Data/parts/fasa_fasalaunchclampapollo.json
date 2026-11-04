@@ -2,7 +2,7 @@
  "id": "fasa_fasalaunchclampapollo",
  "name": "FASA Apollo Launch Clamp",
  "category": "Structure",
- "description": "Similar to the clamps that held the Saturn V down while the engines spooled up. The clamp had a special hood it retracted into. It protect the clamps from rocket exhaust so they could be reused for multiple launches. (FASA)",
+ "description": "Similar to the clamps that held the Saturn V down while the engines spooled up. The clamp had a special hood it retracted into. It protect the clamps from rocket exhaust so they could be reused for multiple launches.",
  "mass": 100.0,
  "height": 3.961,
  "radius": 1.52,
@@ -15,12 +15,17 @@
  "crash_tolerance": 1000.0,
  "max_temp": 15000.0,
  "model": {
-  "file": "fasa/Misc/FASA_Launch_Clamp_125/FASA_Launch_Clamp_Apollo.glb",
+  "file": "proc/fasa_fasalaunchclampapollo.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": []

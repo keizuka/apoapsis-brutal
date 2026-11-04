@@ -2,7 +2,7 @@
 	"id": "titan_lr87",
 	"name": "Moteur LR87-AJ-5",
 	"category": "Titan",
-	"description": "Aerojet LR87 à deux chambres : 1 913 kN au sol, Isp 258 s (296 s dans le vide). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Aerojet LR87 à deux chambres : 1 913 kN au sol, Isp 258 s (296 s dans le vide).",
 	"mass": 1800,
 	"height": 2.564,
 	"radius": 1.648,
@@ -15,12 +15,17 @@
 	"max_temp": 2500,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "bluedog/titan/titan_lr87.glb",
+		"file": "proc/titan_lr87.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

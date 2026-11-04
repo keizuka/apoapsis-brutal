@@ -2,7 +2,7 @@
  "id": "fasa_fasaapallolftj2plate",
  "name": "Apollo 3.75m J2 Engine Mounting Plate",
  "category": "Réservoirs",
- "description": "A mounting plate for the J2 engine and bottom of the fuel tank for the second stage of Saturn 1B or third stage of Saturn V. Attach the J2 engine and then the J2 fairing. (FASA)",
+ "description": "A mounting plate for the J2 engine and bottom of the fuel tank for the second stage of Saturn 1B or third stage of Saturn V. Attach the J2 engine and then the J2 fairing.",
  "mass": 2000.0,
  "height": 1.1,
  "radius": 1.875,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Str/LFT_J2_Plate.glb",
+  "file": "proc/fasa_fasaapallolftj2plate.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

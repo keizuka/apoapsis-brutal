@@ -2,7 +2,7 @@
  "id": "fasa_fasaapallolftf1plate",
  "name": "Apollo 5m F1 Engine Mounting Plate",
  "category": "Réservoirs",
- "description": "A mounting plate for the F1 engine and bottom of the fuel tank for the first stage of Saturn V.  Extra attach nodes added for Nova rockets and experimental interplanetary ships. (FASA)",
+ "description": "A mounting plate for the F1 engine and bottom of the fuel tank for the first stage of Saturn V. Extra attach nodes added for Nova rockets and experimental interplanetary ships.",
  "mass": 3500.0,
  "height": 2.91,
  "radius": 2.5,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Str/LFT_F1_Plate.glb",
+  "file": "proc/fasa_fasaapallolftf1plate.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

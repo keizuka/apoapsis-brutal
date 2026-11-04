@@ -2,7 +2,7 @@
 	"id": "mercury_capsule",
 	"name": "Capsule Mercury",
 	"category": "Mercury",
-	"description": "Capsule monoplace du programme Mercury (Friendship 7) : fenêtre trapézoïdale, périscope, propulseurs d'attitude au peroxyde, couchette moulée. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Capsule monoplace du programme Mercury (Friendship 7) : fenêtre trapézoïdale, périscope, propulseurs d'attitude au peroxyde, couchette moulée.",
 	"mass": 700,
 	"height": 1.468,
 	"radius": 0.945,
@@ -19,12 +19,17 @@
 	"crash_tolerance": 12,
 	"crew_capacity": 1,
 	"model": {
-		"file": "bluedog/mercury/mercury_capsule.glb",
+		"file": "proc/mercury_capsule.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

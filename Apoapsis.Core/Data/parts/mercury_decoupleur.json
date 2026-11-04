@@ -2,7 +2,7 @@
 	"id": "mercury_decoupleur",
 	"name": "Anneau de séparation Mercury",
 	"category": "Mercury",
-	"description": "Collier de serrage entre la capsule et l'adaptateur du lanceur. Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Collier de serrage entre la capsule et l'adaptateur du lanceur.",
 	"mass": 40,
 	"height": 0.069,
 	"radius": 1.007,
@@ -15,12 +15,17 @@
 	"max_temp": 1500,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "bluedog/mercury/mercury_decoupleur.glb",
+		"file": "proc/mercury_decoupleur.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

@@ -2,7 +2,7 @@
  "id": "fasa_fasaapollolfef1",
  "name": "Apollo F1 Engine",
  "category": "Moteurs",
- "description": "The Rocketdyne F-1 engine for the Saturn V rocket was the most powerful single-chamber liquid-fueled rocket engine ever made. With 6.77 million Newtons of thrust it could guzzle 2,542 liters of fuel per second. This engine could get just about anything into orbit. (FASA)",
+ "description": "The Rocketdyne F-1 engine for the Saturn V rocket was the most powerful single-chamber liquid-fueled rocket engine ever made. With 6.77 million Newtons of thrust it could guzzle 2,542 liters of fuel per second. This engine could get just about anything into orbit.",
  "mass": 8750.0,
  "height": 3.659,
  "radius": 1.156,
@@ -15,12 +15,17 @@
  "crash_tolerance": 18.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Eng/LFE_F1.glb",
+  "file": "proc/fasa_fasaapollolfef1.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

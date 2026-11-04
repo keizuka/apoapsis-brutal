@@ -2,7 +2,7 @@
  "id": "fasa_winggeminifp",
  "name": "Gemini Winged Flight Pack",
  "category": "Découpleurs",
- "description": "Decoupler, and SAS flight pack for Winged Gemini.  This pack has a decoupler on the bottom to jettison spent fuel tanks or engines. (FASA)",
+ "description": "Decoupler, and SAS flight pack for Winged Gemini. This pack has a decoupler on the bottom to jettison spent fuel tanks or engines.",
  "mass": 350.0,
  "height": 0.69,
  "radius": 1.043,
@@ -15,12 +15,17 @@
  "crash_tolerance": 15.0,
  "max_temp": 3200.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_WingGemini/WingGemini_FP.glb",
+  "file": "proc/fasa_winggeminifp.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

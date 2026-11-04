@@ -2,7 +2,7 @@
  "id": "fasa_fasaapollostrs1bplate",
  "name": "Apollo Saturn 1B 3.75m Engine Mounting Plate",
  "category": "Réservoirs",
- "description": "Bottom of Saturn 1B, where you mount your first stage engines. (FASA)",
+ "description": "Bottom of Saturn 1B, where you mount your first stage engines.",
  "mass": 2500.0,
  "height": 1.029,
  "radius": 1.875,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Str/Str_S1B_Plate.glb",
+  "file": "proc/fasa_fasaapollostrs1bplate.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

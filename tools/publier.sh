@@ -152,16 +152,21 @@ fi
 
 echo "→ Licences…"
 mkdir -p "$sortie/licences"
-if [[ -f /usr/share/common-licenses/GPL-2 ]]; then
-    cp /usr/share/common-licenses/GPL-2 "$sortie/licences/yaAGC-GPL-2.0.txt"
+cp "$racine/LICENSE" "$sortie/licences/LICENSE.txt"
+if [[ -f "$racine/ATTRIBUTION.md" ]]; then
+    cp "$racine/ATTRIBUTION.md" "$sortie/licences/ATTRIBUTION.md"
+else
+    echo "   ATTRIBUTION.md absent : archive sans attributions de modèles." >&2
 fi
 cat > "$sortie/licences/LISEZMOI.txt" <<'EOF'
-Composants redistribués avec Apoapsis (portage BRUTAL)
+Apoapsis (portage BRUTAL) — licences
+
+- Code du jeu : GNU GPL v3 ou ultérieure. Texte complet dans LICENSE.txt.
+  Source : ce dépôt. La GPL s'applique à l'ensemble lié, yaAGC compris.
 
 - CSPICE (NASA/NAIF) : libre de droits, https://naif.jpl.nasa.gov/naif/
-- yaAGC / Virtual AGC (agc_engine) : GPL v2, https://github.com/virtualagc/virtualagc
-  Le texte de la licence est dans yaAGC-GPL-2.0.txt. Source disponible auprès de
-  l'auteur de ce paquet sur demande, et en ligne dans le dépôt ci-dessus.
+- yaAGC / Virtual AGC (agc_engine) : GPL v2 ou ultérieure,
+  https://github.com/virtualagc/virtualagc — compilé dans libyaagc.so.
 - Cordes Luminary099 (LM Apollo 11) et Comanche055 (CM) : domaine public (NASA).
 - ETOPO5 (Terre), LOLA (Lune), MOLA (Mars) : données publiques (NOAA / NASA).
 - Textures : Terre NASA Blue Marble, Lune NASA SVS CGI Moon Kit (LROC), domaine
@@ -177,17 +182,15 @@ Composants redistribués avec Apoapsis (portage BRUTAL)
   3D du Smithsonian National Air and Space Museum, domaine public (CC0),
   https://3d.si.edu/object/3d/command-module-apollo-11:d8c63e8a-4ebc-11ea-b77f-2e728ce88125
 - Saturn V : devPilot (Sketchfab), CC BY 4.0 ; module lunaire Apollo : NINATOR
-  (Sketchfab), CC BY 4.0 ; coques du module de commande, du module de service et de
-  la tour de sauvetage Apollo : Homless_Models (Sketchfab, d'après KSP Bluedog
-  Design Bureau), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-  — modèles convertis, mis à l'échelle et découpés (voir models/ATTRIBUTION.md).
+  (Sketchfab), CC BY 4.0 — modèles convertis et mis à l'échelle
+  (voir ATTRIBUTION.md).
 - Poste de pilotage de la navette, intérieurs des capsules : générés par tools/navette
   et tools/capsules (aucune donnée externe).
-- Capsules Mercury et Gemini (et intérieur de Gemini), lanceurs Redstone, Atlas et
-  Titan II : Bluedog Design Bureau (CobaltWolf et contributeurs), CC BY-NC-SA 4.0,
-  https://creativecommons.org/licenses/by-nc-sa/4.0/
-  — modèles convertis et mis à l'échelle (voir models/ATTRIBUTION.md).
 - .NET, BRUTAL, GLFW, shaderc : licences respectives (MIT / Apache / zlib).
+
+Assets retirés le 2026-11-04 (incompatibles GPL) : Bluedog Design Bureau
+(CC BY-NC-SA 4.0) et FASA (sans licence vérifiable). Les pièces concernées
+utilisent leur modèle procédural.
 EOF
 
 echo "→ Archive…"

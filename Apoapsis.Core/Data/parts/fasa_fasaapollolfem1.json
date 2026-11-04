@@ -2,7 +2,7 @@
  "id": "fasa_fasaapollolfem1",
  "name": "Apollo Nova M1 Engine",
  "category": "Moteurs",
- "description": "The M-1 was designed as a large upper stage engine to take the place of several smaller ones on the Nova rocket.  It has less thrust than the F-1 but is more efficient at higher altitudes. (FASA)",
+ "description": "The M-1 was designed as a large upper stage engine to take the place of several smaller ones on the Nova rocket. It has less thrust than the F-1 but is more efficient at higher altitudes.",
  "mass": 10500.0,
  "height": 4.38,
  "radius": 1.263,
@@ -15,12 +15,17 @@
  "crash_tolerance": 18.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Eng/LFE_M1.glb",
-  "scale": 0.905,
+  "file": "proc/fasa_fasaapollolfem1.glb",
+  "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

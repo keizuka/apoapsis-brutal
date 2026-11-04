@@ -2,7 +2,7 @@
 	"id": "titan_s2",
 	"name": "Deuxième étage Titan II",
 	"category": "Titan",
-	"description": "Aérozine 50 et peroxyde d'azote, hypergoliques stockables (26,8 t). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Aérozine 50 et peroxyde d'azote, hypergoliques stockables (26,8 t).",
 	"mass": 650,
 	"height": 4.813,
 	"radius": 1.484,
@@ -15,12 +15,17 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "bluedog/titan/titan_s2.glb",
+		"file": "proc/titan_s2.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

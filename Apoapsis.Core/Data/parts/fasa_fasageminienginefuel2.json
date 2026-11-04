@@ -2,7 +2,7 @@
  "id": "fasa_fasageminienginefuel2",
  "name": "Gemini Engine and fuel pack (Easy)",
  "category": "Moteurs",
- "description": "The main engines, liquid rocket fuel and mono-propellent for the Gemini pack. Also contains a non-staged decoupler at the top. Also has room for additional fuel for long range missions. Attach the Gemini RCS thrusters to this section for extra control. Now with, Geiger counter, gravity scan and, Mystery Goo experiments. (FASA)",
+ "description": "The main engines, liquid rocket fuel and mono-propellent for the Gemini pack. Also contains a non-staged decoupler at the top. Also has room for additional fuel for long range missions. Attach the Gemini RCS thrusters to this section for extra control. Now with, Geiger counter, gravity scan and, Mystery Goo experiments.",
  "mass": 900.0,
  "height": 1.2,
  "radius": 1.262,
@@ -15,12 +15,17 @@
  "crash_tolerance": 24.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_Engine_Fuel2/GeminiEngineFuel.glb",
+  "file": "proc/fasa_fasageminienginefuel2.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

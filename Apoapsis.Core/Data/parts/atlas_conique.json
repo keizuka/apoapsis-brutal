@@ -2,7 +2,7 @@
 	"id": "atlas_conique",
 	"name": "Réservoir conique Atlas (Mercury)",
 	"category": "Atlas",
-	"description": "Ogive-réservoir d'oxygène liquide de l'Atlas, profilée pour la capsule Mercury (MA-6). Modèle Bluedog Design Bureau (CC BY-NC-SA 4.0).",
+	"description": "Ogive-réservoir d'oxygène liquide de l'Atlas, profilée pour la capsule Mercury (MA-6).",
 	"mass": 300,
 	"height": 3.378,
 	"radius": 1.5,
@@ -15,12 +15,17 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "bluedog/atlas/atlas_conique.glb",
+		"file": "proc/atlas_conique.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
 		]
 	},
 	"modules": [

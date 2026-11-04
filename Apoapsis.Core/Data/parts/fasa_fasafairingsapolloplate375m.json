@@ -2,7 +2,7 @@
  "id": "fasa_fasafairingsapolloplate375m",
  "name": "Apollo LEM - 3.75 Attachment Plate",
  "category": "Découpleurs",
- "description": "Attach this to the bottom of the CSM or LEM, then attach the Apollo fairing walls.  It has a decoupler at the end to release the CSM or any other attached structure without releasing the LEM housed inside. (FASA)",
+ "description": "Attach this to the bottom of the CSM or LEM, then attach the Apollo fairing walls. It has a decoupler at the end to release the CSM or any other attached structure without releasing the LEM housed inside.",
  "mass": 1000.0,
  "height": 0.375,
  "radius": 1.863,
@@ -15,12 +15,17 @@
  "crash_tolerance": 20.0,
  "max_temp": 2800.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Fairings/FairingPlateApollo375m.glb",
+  "file": "proc/fasa_fasafairingsapolloplate375m.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

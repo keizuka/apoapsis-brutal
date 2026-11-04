@@ -2,7 +2,7 @@
  "id": "fasa_fasaapollostrj2strj23m5mdec",
  "name": "Apollo 3m to 5m J2 Decoupler and Engine Fairing",
  "category": "Découpleurs",
- "description": "Attach this to the bottom of the single J2 engine on the Saturn V after you place the engine.  It functions as a decoupler. (FASA)",
+ "description": "Attach this to the bottom of the single J2 engine on the Saturn V after you place the engine. It functions as a decoupler.",
  "mass": 2250.0,
  "height": 3.0,
  "radius": 2.5,
@@ -15,12 +15,17 @@
  "crash_tolerance": 48.0,
  "max_temp": 12600.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Str/Str_J2_3m-5m_Dec.glb",
+  "file": "proc/fasa_fasaapollostrj2strj23m5mdec.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

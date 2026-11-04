@@ -2,7 +2,7 @@
  "id": "fasa_fasamercuryatlaseng",
  "name": "Mercury Atlas Rocket Engine",
  "category": "Moteurs",
- "description": "The Atlas engine was originality designed to launch ICBM's. Why not launch a person instead? Place the engine, then the fairing, then the booster engines. (FASA)",
+ "description": "The Atlas engine was originality designed to launch ICBM's. Why not launch a person instead? Place the engine, then the fairing, then the booster engines.",
  "mass": 3000.0,
  "height": 4.481,
  "radius": 1.268,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 1600.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_Atlas_Eng/Mercury_Atlas_Eng.glb",
+  "file": "proc/fasa_fasamercuryatlaseng.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

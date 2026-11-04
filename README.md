@@ -109,10 +109,25 @@ Le relief attendu est celui du projet Godot : `data/<corps>/elevation.f32`
 +180°) et son `elevation.json` (`width`, `height`). `setup_terrain.sh` crée des
 liens symboliques depuis `~/Projects/apoapsis/data` (ou `APOAPSIS_TERRAIN_SRC`).
 
-Licences : CSPICE est libre de droits (NAIF) ; les cordes Luminary/Comanche sont
-dans le domaine public ; yaAGC (`agc_engine.c`) est sous **GPL v2**, ce qui
-compte si le jeu est un jour distribué : `tools/publier.sh` joint donc le texte
-de la GPL et un `licences/LISEZMOI.txt` à l'archive.
+## Licence
+
+Le code du jeu est distribué sous **GNU GPL v3 ou ultérieure** — voir `LICENSE`.
+
+Ce choix découle de yaAGC : `agc_engine.c` (Virtual AGC, GPL v2 ou ultérieure)
+est compilé dans `libyaagc.so` et lié au jeu par P/Invoke. Sous GPL, l'ensemble
+forme une œuvre dérivée ; le jeu est donc distribué sous la même famille de
+licence.
+
+Les modèles et textures gardent leurs licences propres, toutes compatibles
+GPL v3 : domaine public (NASA 3D Resources, Smithsonian CC0), CC BY 4.0
+(Sketchfab, Solar System Scope). Les assets en CC BY-NC-SA 4.0 (Bluedog Design
+Bureau) et ceux sans licence vérifiable (FASA) ont été retirés le 2026-11-04 et
+mis en quarantaine ; les pièces concernées reçoivent un modèle généré
+(`tools/parts/generer.py`, `data/models/proc/`).
+Détail dans `ATTRIBUTION.md`.
+
+`tools/publier.sh` joint `LICENSE`, `ATTRIBUTION.md` et `LISEZMOI.txt` à
+l'archive.
 
 Textures : Terre (Blue Marble) et Lune (CGI Moon Kit, LROC) sont de la NASA,
 domaine public ; Mars et les autres corps viennent de Solar System Scope
@@ -414,17 +429,14 @@ vient du modèle Sketchfab de NINATOR, coupé de même en étage de descente (DP
 réglable de 10 à 100 %, 8,2 t d'ergols, pieds) et étage de remontée (APS 15,6 kN,
 2 places) qui repart seul. **Hubble** (`hubble`) vient des modèles NASA.
 
-Le **module de commande Apollo** (`apollo_cm`) reprend la coque KSP Bluedog Design
-Bureau (CC BY 4.0) : bouclier, parachutes et sonde d'amarrage. Son poste intérieur
-reste la numérisation 3D Smithsonian du module Columbia (Apollo 11, domaine
-public), convertie par `tools/apollo/convertir.py` en `apollo/poste.glb` (avec
-`poste.json` : œil, planche, manette) ; l'intérieur sert de poste IVA à trois
-places. Le module de service et la tour de sauvetage viennent aussi de KSP
-Bluedog. Les échelles de ces coques KSP ne sont pas homogènes : `"scale"` accepte
-désormais un nombre (uniforme) ou un triplet `[x, y, z]`, ce qui permet de faire
-correspondre le diamètre du modèle au rayon de la pièce sans déformer sa hauteur
-(voir les valeurs dans `Apoapsis.Core/Data/parts/apollo_*.json` et
-`data/models/ATTRIBUTION.md`).
+Le **module de commande Apollo** (`apollo_cm`), le **module de service**
+(`apollo_sm`) et la **tour de sauvetage** (`apollo_les`) utilisent des modèles
+générés par le projet (`tools/parts/generer.py`) : coque conique à bouclier plat,
+hublots, écoutille, blocs RCS, tuyère SPS et treillis de sauvetage, aux cotes
+exactes des pièces. Le poste intérieur reste la numérisation 3D Smithsonian du
+module Columbia (Apollo 11, domaine public), convertie par
+`tools/apollo/convertir.py` en `apollo/poste.glb` (avec `poste.json` : œil,
+planche, manette) ; l'intérieur sert de poste IVA à trois places.
 
 
 **ISS modulaire** : `tools/node/iss_modules.mjs` (gltf-transform, lancé par
@@ -471,7 +483,12 @@ fond ; le regard plonge vers le sol par le hublot du commandant.
 
 ## Pièces FASA (Kerbal Space Program)
 
-Le mod **FASA Light** fournit 148 pièces historiques (Mercury, Gemini, Apollo,
+> **Retiré le 2026-11-04.** FASA n'a pas de licence vérifiable : ses modèles ont
+> été mis en quarantaine. Les 148 pièces `fasa_*` reçoivent désormais un modèle
+> généré par `tools/parts/generer.py` (`data/models/proc/`), aux cotes de leurs
+> nœuds KSP. La chaîne de conversion reste documentée ci-dessous pour référence.
+
+Le mod **FASA Light** fournissait 148 pièces historiques (Mercury, Gemini, Apollo,
 Saturn V, sondes Explorer et Agena, RCS, découpleurs, panneaux solaires,
 amarrages, instruments). Ses modèles sont au format KSP `.mu`, convertis en glTF
 par l'addon Blender `io_object_mu` puis exportés en `.glb` centrés, en mètres,
@@ -488,6 +505,22 @@ avec `blender -b --factory-startup -P batch.py` puis `python3 make_parts.py`.
 
 Les animations et les tuyères ne sont pas reprises : les moteurs FASA sont des
 maillages fixes, sans `nozzles`.
+
+## Modèles générés (Apollo, Mercury, Gemini, Atlas, Titan, FASA)
+
+`tools/parts/generer.py` construit les **182 modèles** des pièces dont le fichier
+KSP a été retiré. Chaque pièce reçoit un archétype paramétré par ses cotes et ses
+modules : réservoir (cerclages, longerons, lignes de panneaux, motif de roulis),
+moteur (cloche, chambres, turbopompe), capsule (bouclier, hublots, écoutille,
+RCS), module de service (SPS, radiateurs), découpleur, coiffe, aileron, panneau
+solaire, antenne, tour de sauvetage, tour/clamp de lancement, sonde, instrument.
+Tout est géométrie calculée (numpy + `tools/navette/glb.py`), sans texture ni
+ressource externe : les fichiers sont donc sous **GPL v3** comme le reste du jeu.
+
+Les GLB vont dans `data/models/proc/<id>.glb` et le bloc `model` de chaque JSON
+pointe dessus (`scale: 1`, axes du jeu). `--force` ne régénère que les pièces
+déjà remplacées, jamais celles qui ont encore un modèle externe valide.
+`tools/parts/apercu.py` rend une planche de contrôle de tous les modèles.
 
 ## Modèles des pièces
 

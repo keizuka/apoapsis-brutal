@@ -2,7 +2,7 @@
  "id": "fasa_fasaagenaprobe",
  "name": "Agena Probe Core",
  "category": "Commande",
- "description": "The Agena Probe core barely has enough computing power to run a modern calculator, but you just need it to sit still while you dock with it.  Also contains a mobile material lab, Mystery Goo, and Geiger counter. (FASA)",
+ "description": "The Agena Probe core barely has enough computing power to run a modern calculator, but you just need it to sit still while you dock with it. Also contains a mobile material lab, Mystery Goo, and Geiger counter.",
  "mass": 250.0,
  "height": 1.25,
  "radius": 0.625,
@@ -15,12 +15,17 @@
  "crash_tolerance": 12.0,
  "max_temp": 800.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Agena/Agena_ProbeCore.glb",
+  "file": "proc/fasa_fasaagenaprobe.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

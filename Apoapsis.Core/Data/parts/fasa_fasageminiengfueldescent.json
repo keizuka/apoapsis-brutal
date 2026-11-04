@@ -2,7 +2,7 @@
  "id": "fasa_fasageminiengfueldescent",
  "name": "Gemini Engine and fuel pack for the descent stage",
  "category": "Moteurs",
- "description": "The main descent engines For a Munar Gemini lander, One third more liquid rocket fuel and mono-propellent for the Gemini pack. Attach as a descent stage to the Gemini for landings, gear sold separately. Also contains a non-staged decoupler at the top. (FASA)",
+ "description": "The main descent engines For a Munar Gemini lander, One third more liquid rocket fuel and mono-propellent for the Gemini pack. Attach as a descent stage to the Gemini for landings, gear sold separately. Also contains a non-staged decoupler at the top.",
  "mass": 600.0,
  "height": 1.6,
  "radius": 1.293,
@@ -15,12 +15,17 @@
  "crash_tolerance": 24.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_Engine_Fuel2/GeminiEngFuel_Descent.glb",
+  "file": "proc/fasa_fasageminiengfueldescent.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

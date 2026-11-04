@@ -2,7 +2,7 @@
  "id": "fasa_fasamercuryatlaslftlong",
  "name": "Mercury Atlas Long Liquid Fuel Tank",
  "category": "Réservoirs",
- "description": "A large heavy fuel tank for the Mercury Atlas rocket. You \"Will\" to make it into orbit with this tank! (FASA)",
+ "description": "A large heavy fuel tank for the Mercury Atlas rocket. You \"Will\" to make it into orbit with this tank!",
  "mass": 3500.0,
  "height": 10.0,
  "radius": 1.734,
@@ -15,12 +15,17 @@
  "crash_tolerance": 18.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_Atlas/Mercury_Atlas_LFT_Long.glb",
+  "file": "proc/fasa_fasamercuryatlaslftlong.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

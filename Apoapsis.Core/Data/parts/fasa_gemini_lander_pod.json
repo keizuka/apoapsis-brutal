@@ -2,7 +2,7 @@
  "id": "fasa_gemini_lander_pod",
  "name": "Gemini Lander Pod",
  "category": "Commande",
- "description": "The Gemini Lander Pod, makes a great one man pod for all your exploration needs. Comes with an emergancy set of RCS thrusters on the bottom and its own SAS stabilization. (FASA)",
+ "description": "The Gemini Lander Pod, makes a great one man pod for all your exploration needs. Comes with an emergancy set of RCS thrusters on the bottom and its own SAS stabilization.",
  "mass": 450.0,
  "height": 0.805,
  "radius": 0.356,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_Lander_Pod/Gemini_Lander_Pod.glb",
+  "file": "proc/fasa_gemini_lander_pod.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

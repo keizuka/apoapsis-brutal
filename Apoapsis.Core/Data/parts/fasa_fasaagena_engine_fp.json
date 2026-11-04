@@ -2,7 +2,7 @@
  "id": "fasa_fasaagena_engine_fp",
  "name": "Agena Flight Pack",
  "category": "Moteurs",
- "description": "A flight pack for the Agena Target Vehicle. Contains secondary monopropelent engines and RCS thrusters. (FASA)",
+ "description": "A flight pack for the Agena Target Vehicle. Contains secondary monopropelent engines and RCS thrusters.",
  "mass": 250.0,
  "height": 0.925,
  "radius": 0.572,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1200.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Agena/Agena_Engine_FP.glb",
+  "file": "proc/fasa_fasaagena_engine_fp.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

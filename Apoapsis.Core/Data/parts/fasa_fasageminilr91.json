@@ -2,7 +2,7 @@
  "id": "fasa_fasageminilr91",
  "name": "Gemini Titan LR-91 Rocket Engine",
  "category": "Moteurs",
- "description": "Second stage engine for the Gemini-Titan rocket. An all around good engine. (FASA)",
+ "description": "Second stage engine for the Gemini-Titan rocket. An all around good engine.",
  "mass": 2000.0,
  "height": 1.6,
  "radius": 1.246,
@@ -15,12 +15,17 @@
  "crash_tolerance": 18.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_LR91_Pack/LFE_LR91.glb",
+  "file": "proc/fasa_fasageminilr91.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

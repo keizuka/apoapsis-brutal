@@ -2,7 +2,7 @@
  "id": "fasa_fasaexplorersgt11",
  "name": "Explorer Sargent 11x Rocket Motor",
  "category": "Moteurs",
- "description": "Attaches on the Explorer 11x decoupler. This solid rocket engine has the ability to be shut down.  This is part #6 for the Explorer Probe. (FASA)",
+ "description": "Attaches on the Explorer 11x decoupler. This solid rocket engine has the ability to be shut down. This is part #6 for the Explorer Probe.",
  "mass": 1000.0,
  "height": 0.916,
  "radius": 0.313,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1200.0,
  "model": {
-  "file": "fasa/Probes/Explorer/Explorer_Sgt_11.glb",
+  "file": "proc/fasa_fasaexplorersgt11.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

@@ -2,7 +2,7 @@
  "id": "fasa_fasaexplorersgt3dec",
  "name": "FASA Explorer Sargent 3 Decoupler",
  "category": "Découpleurs",
- "description": "A small decoupler for your Explorer Sargent 3 engine. This is an omni decoupler. This is part #3 for the Explorer Probe. (FASA)",
+ "description": "A small decoupler for your Explorer Sargent 3 engine. This is an omni decoupler. This is part #3 for the Explorer Probe.",
  "mass": 10.0,
  "height": 0.055,
  "radius": 0.148,
@@ -15,12 +15,17 @@
  "crash_tolerance": 8.0,
  "max_temp": 1000.0,
  "model": {
-  "file": "fasa/Probes/Explorer/Explorer_Sgt_3_Dec.glb",
+  "file": "proc/fasa_fasaexplorersgt3dec.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

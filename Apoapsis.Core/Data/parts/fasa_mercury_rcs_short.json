@@ -2,7 +2,7 @@
  "id": "fasa_mercury_rcs_short",
  "name": "Mercury Short RCS Tank",
  "category": "Réservoirs",
- "description": "A slimline RCS tank for the Mercury rocket. (FASA)",
+ "description": "A slimline RCS tank for the Mercury rocket.",
  "mass": 50.0,
  "height": 0.26,
  "radius": 0.624,
@@ -15,12 +15,17 @@
  "crash_tolerance": 12.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_RCS_Short/Merc_RCS_Short.glb",
+  "file": "proc/fasa_mercury_rcs_short.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

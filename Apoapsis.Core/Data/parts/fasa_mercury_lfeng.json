@@ -2,7 +2,7 @@
  "id": "fasa_mercury_lfeng",
  "name": "Mercury Liquid Fuelled Retro Rocket Engine pack",
  "category": "Moteurs",
- "description": "The more advanced version of the rocket engines for the Mercury capsule. Small engine pack with engines you can turn off. Caries with it an almost useless amount of fuel. (FASA)",
+ "description": "The more advanced version of the rocket engines for the Mercury capsule. Small engine pack with engines you can turn off. Caries with it an almost useless amount of fuel.",
  "mass": 100.0,
  "height": 0.287,
  "radius": 0.64,
@@ -15,12 +15,17 @@
  "crash_tolerance": 6.0,
  "max_temp": 2600.0,
  "model": {
-  "file": "fasa/Mercury/FASA_Mercury_LFEngine/model.glb",
-  "scale": 1.025,
+  "file": "proc/fasa_mercury_lfeng.glb",
+  "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

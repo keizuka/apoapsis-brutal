@@ -2,7 +2,7 @@
  "id": "fasa_fasaapollolferl10",
  "name": "Gemini Centaur RL-10 Engine",
  "category": "Moteurs",
- "description": "Upper stage engine for various rockets. This engine goes with the Centaur engine plate. It has a high vacuum ISP that makes it a good choice for long interplanetary missions. (FASA)",
+ "description": "Upper stage engine for various rockets. This engine goes with the Centaur engine plate. It has a high vacuum ISP that makes it a good choice for long interplanetary missions.",
  "mass": 750.0,
  "height": 1.1,
  "radius": 0.381,
@@ -15,12 +15,17 @@
  "crash_tolerance": 12.0,
  "max_temp": 1600.0,
  "model": {
-  "file": "fasa/Apollo/FASA_Apollo_Eng/LFE_RL10.glb",
+  "file": "proc/fasa_fasaapollolferl10.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": [

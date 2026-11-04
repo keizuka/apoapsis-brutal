@@ -2,7 +2,7 @@
  "id": "fasa_fasageminimolequip",
  "name": "Gemini MOL-E Equipment Module",
  "category": "Structure",
- "description": "The MOL-E is a 2.5 m service module for all your science support needs.  It contains storage space for equipment, fuel tanks, and small probes. (FASA)",
+ "description": "The MOL-E is a 2.5 m service module for all your science support needs. It contains storage space for equipment, fuel tanks, and small probes.",
  "mass": 500.0,
  "height": 2.0,
  "radius": 2.686,
@@ -15,12 +15,17 @@
  "crash_tolerance": 16.0,
  "max_temp": 2800.0,
  "model": {
-  "file": "fasa/Gemini2/FASA_Gemini_MOL/GeminiMOLEquip.glb",
+  "file": "proc/fasa_fasageminimolequip.glb",
   "scale": 1.0,
   "axes": [
    "X",
    "Y",
    "Z"
+  ],
+  "offset": [
+   0.0,
+   0.0,
+   0.0
   ]
  },
  "modules": []
