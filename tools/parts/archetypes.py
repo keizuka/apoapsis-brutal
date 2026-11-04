@@ -387,12 +387,14 @@ def fairing(k, p, st):
     rt = _frac(p, "radius_top", r * 0.4)
     h = _frac(p, "height", 3.0)
     y0, y1 = -h / 2, h / 2
-    # Ogive : rayon qui se referme.
+    # Ogive : rayon qui se referme. Le rayon haut du JSON sert souvent au
+    # raccordement (égal au rayon bas) : la pointe est alors imposée étroite.
+    tip = rt if rt < 0.35 * r else 0.10 * r
     prof = [(r * 0.99, y0)]
     steps = 8
     for i in range(1, steps + 1):
         t = i / steps
-        rr = rt + (r - rt) * math.cos(t * math.pi / 2) ** 0.8
+        rr = tip + (r - tip) * math.cos(t * math.pi / 2) ** 0.85
         prof.append((max(rr, 0.02), y0 + h * t))
     prof[-1] = (0.0, y1)
     k.lathe(prof, st["body"], segs=48, cap_top=False)
@@ -401,8 +403,8 @@ def fairing(k, p, st):
     for a in (math.pi / 2, -math.pi / 2):
         for i in range(steps):
             t0, t1 = i / steps, (i + 1) / steps
-            r0 = rt + (r - rt) * math.cos(t0 * math.pi / 2) ** 0.8
-            r1 = rt + (r - rt) * math.cos(t1 * math.pi / 2) ** 0.8
+            r0 = tip + (r - tip) * math.cos(t0 * math.pi / 2) ** 0.85
+            r1 = tip + (r - tip) * math.cos(t1 * math.pi / 2) ** 0.85
             a0 = (r0 * math.cos(a), y0 + h * t0, r0 * math.sin(a))
             a1 = (r1 * math.cos(a), y0 + h * t1, r1 * math.sin(a))
             k.strut(a0, a1, 0.015, st["accent"], segs=6, caps=False)
