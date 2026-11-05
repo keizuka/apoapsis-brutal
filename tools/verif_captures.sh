@@ -14,6 +14,7 @@ set -uo pipefail
 
 racine="$(cd "$(dirname "$0")/.." && pwd)"
 export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
+export DISPLAY="${DISPLAY:-:0}"  # GLFW a besoin d un ecran, meme pour une capture
 export PATH="$DOTNET_ROOT:$PATH"
 dossier="$racine/build/captures"
 reference="$dossier/reference"
@@ -36,8 +37,8 @@ vues=(
     "sauvegardes|6|APOAPSIS_VUE=sauvegardes $isole"
     "transfert|8|APOAPSIS_VUE=carte APOAPSIS_TRANSFERT=mars $isole"
     "impact|10|APOAPSIS_VUE=carte APOAPSIS_DEPART=lune:3000 APOAPSIS_CARTE_DISTANCE=6000 $isole"
-    "vab|8|APOAPSIS_VUE=atelier APOAPSIS_CAMERA=70,40,10"
-    "vab_gizmo|8|APOAPSIS_VUE=atelier APOAPSIS_CAMERA=70,40,10 APOAPSIS_GIZMO=3"
+    "vab|8|APOAPSIS_VUE=atelier APOAPSIS_CAMERA=70,40,10 $isole"
+    "vab_gizmo|8|APOAPSIS_VUE=atelier APOAPSIS_CAMERA=70,40,10 APOAPSIS_GIZMO=3 $isole"
     "hangar|8|APOAPSIS_VUE=hangar APOAPSIS_CAMERA=40,40,15"
     "carte|10|APOAPSIS_VUE=carte APOAPSIS_DEPART=terre:33000000 APOAPSIS_CARTE_DISTANCE=150000"
     "tutoriel|10|APOAPSIS_TUTORIEL=orbite"
