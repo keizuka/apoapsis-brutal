@@ -12,7 +12,7 @@ namespace Apoapsis.Game;
 /// </summary>
 public static class DataPack
 {
-    public const int Version = 15;
+    public const int Version = 16;
     public const string Repository = "keizuka/launcher";
 
     public static string Tag => $"apoapsis-brutal-donnees-v{Version}";
