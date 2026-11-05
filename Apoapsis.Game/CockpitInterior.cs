@@ -1502,8 +1502,11 @@ public sealed class CockpitInterior
     /// </summary>
     private void AddCrewmates()
     {
-        // APOAPSIS_EQUIPAGE=0 : cabine vide (captures de mise au point).
-        if (Environment.GetEnvironmentVariable("APOAPSIS_EQUIPAGE") == "0")
+        // Poste Apollo : cabine vide par défaut — un équipier assis à 0,6 m de
+        // l'œil bouche les hublots latéraux. APOAPSIS_EQUIPAGE=1 les remet ;
+        // =0 vide la cabine partout (captures de mise au point).
+        var equipage = Environment.GetEnvironmentVariable("APOAPSIS_EQUIPAGE");
+        if (equipage == "0" || (equipage is null && Config.Deck.StartsWith("apollo/", StringComparison.Ordinal)))
             return;
         var (eyes, frame) = CrewFigure.Seats(Config);
         var figure = CrewFigure.Seated();
