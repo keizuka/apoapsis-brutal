@@ -25,6 +25,15 @@ Les 182 pièces Apollo, Mercury, Gemini, Atlas, Titan et FASA dont le modèle KS
 `tools/navette/glb.py`), sans ressource externe, et sont distribués sous GNU GPL
 v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y applique.
 
+## Rust Space Suit (astronaute)
+
+- Auteur : hl_models (https://sketchfab.com/hl_models)
+- Source : https://sketchfab.com/3d-models/rust-space-suit-c9b05b4878d64c68945ba8858c523a68
+- Licence : Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+- Fichier : `astronaut_rust.glb` (conversion statique : squelette appliqué en pose de
+  repos, centrage, 1,90 m). Textures d'origine remontées par IA (mention de l'auteur).
+
 ## Landing Gear
 
 - Auteur : Victor Garrido

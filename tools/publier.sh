@@ -182,8 +182,8 @@ Apoapsis (portage BRUTAL) — licences
   3D du Smithsonian National Air and Space Museum, domaine public (CC0),
   https://3d.si.edu/object/3d/command-module-apollo-11:d8c63e8a-4ebc-11ea-b77f-2e728ce88125
 - Saturn V : devPilot (Sketchfab), CC BY 4.0 ; module lunaire Apollo : NINATOR
-  (Sketchfab), CC BY 4.0 — modèles convertis et mis à l'échelle
-  (voir ATTRIBUTION.md).
+  (Sketchfab), CC BY 4.0 ; scaphandre d'astronaute : hl_models (Sketchfab),
+  CC BY 4.0 — modèles convertis et mis à l'échelle (voir ATTRIBUTION.md).
 - Poste de pilotage de la navette, intérieurs des capsules : générés par tools/navette
   et tools/capsules (aucune donnée externe).
 - .NET, BRUTAL, GLFW, shaderc : licences respectives (MIT / Apache / zlib).
