@@ -7,7 +7,8 @@ namespace Apoapsis.Core;
 /// rotatifs viendront avec l'éditeur.</param>
 /// <param name="Action">Action liée, en clair (<c>sas</c>, <c>gear</c>, <c>none</c>…) : le
 /// jeu la traduit en comportement, le fichier reste indépendant du code.</param>
-public sealed record CockpitControl(string Kind, double U, double V, string Action, string Label);
+public sealed record CockpitControl(string Kind, double U, double V, string Action, string Label,
+    double Param = 0.0, string Arg = "", double Width = 0.0, double Height = 0.0);
 
 /// <summary>
 /// Planche de poste décrite par données (<c>Data/cockpit/*.json</c> embarqués dans
@@ -43,6 +44,14 @@ public sealed class CockpitDeck
                 writer.WriteNumber("v", Math.Round(control.V, 4));
                 writer.WriteString("action", control.Action);
                 writer.WriteString("label", control.Label);
+                if (control.Param != 0.0)
+                    writer.WriteNumber("param", Math.Round(control.Param, 3));
+                if (control.Arg.Length > 0)
+                    writer.WriteString("arg", control.Arg);
+                if (control.Width > 0.0)
+                    writer.WriteNumber("w", Math.Round(control.Width, 3));
+                if (control.Height > 0.0)
+                    writer.WriteNumber("h", Math.Round(control.Height, 3));
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
@@ -122,7 +131,11 @@ public sealed class CockpitDeck
                     var kind = Text(item, "kind", "toggle");
                     var action = Text(item, "action", "none");
                     var label = Text(item, "label", string.Empty);
-                    controls.Add(new CockpitControl(kind, u, v, action, label));
+                    var param = TryDouble(item, "param", out var pv) ? pv : 0.0;
+                    var arg = Text(item, "arg", string.Empty);
+                    var width = TryDouble(item, "w", out var wv) ? wv : 0.0;
+                    var height = TryDouble(item, "h", out var hv) ? hv : 0.0;
+                    controls.Add(new CockpitControl(kind, u, v, action, label, param, arg, width, height));
                 }
             }
 

@@ -18,7 +18,6 @@ public static class CockpitEditorUi
 {
     private const double HalfU = 0.72, HalfV = 0.43, Snap = 0.005;
     private const float Hit = 22f;
-    private static readonly string[] Actions = ["none", "sas", "rcs", "gear", "brakes", "ap", "stage", "abort"];
     private static readonly ImInputString LabelField = new(32);
     private static readonly List<CockpitControl> Controls = [];
     private static readonly Stack<List<CockpitControl>> Undo = new();
@@ -67,6 +66,14 @@ public static class CockpitEditorUi
         {
             Snapshot();
             Controls.Add(new CockpitControl("toggle", 0.0, 0.0, "none", "NOUVEAU"));
+            _selected = Controls.Count - 1;
+            SyncLabelField();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Écran"u8))
+        {
+            Snapshot();
+            Controls.Add(new CockpitControl("screen", 0.0, 0.15, "none", "ECRAN", 0, "VOL", 0.12, 0.08));
             _selected = Controls.Count - 1;
             SyncLabelField();
         }
@@ -138,8 +145,10 @@ public static class CockpitEditorUi
             var center = origin + new float2(
                 (float)((control.U + HalfU) * scale),
                 (float)((HalfV - control.V) * scale));
-            ImGui.SetCursorScreenPos(center - new float2(Hit * 0.5f, Hit * 0.5f));
-            var clicked = ImGui.InvisibleButton($"##ctl{i}", new float2(Hit, Hit));
+            var hitW = control.Kind == "screen" ? (float)Math.Max(control.Width, 0.02) * scale : Hit;
+            var hitH = control.Kind == "screen" ? (float)Math.Max(control.Height, 0.02) * scale : Hit;
+            ImGui.SetCursorScreenPos(center - new float2(hitW * 0.5f, hitH * 0.5f));
+            var clicked = ImGui.InvisibleButton($"##ctl{i}", new float2(hitW, hitH));
             var hovered = ImGui.IsItemHovered();
             var active = ImGui.IsItemActive();
 
@@ -170,14 +179,26 @@ public static class CockpitEditorUi
             if (_dragIndex == i && !active)
                 _dragIndex = -1;
 
-            var half = 9f;
+            var halfW = control.Kind == "screen" ? (float)(Math.Max(control.Width, 0.02) * scale * 0.5) : 9f;
+            var halfH = control.Kind == "screen" ? (float)(Math.Max(control.Height, 0.02) * scale * 0.5) : 9f;
+            var half = halfW; // compatibilite dessin
             var fill = i == _selected
                 ? new ImColor8(90, 200, 245, 255)
                 : hovered ? new ImColor8(220, 222, 215, 255) : new ImColor8(150, 156, 150, 255);
-            dl.AddRectFilled(center - new float2(half, half), center + new float2(half, half), fill, 3f);
-            dl.AddRect(center - new float2(half, half), center + new float2(half, half),
-                new ImColor8(20, 22, 22, 255), 3f);
-            dl.AddText(ImGui.GetFont(), 11f, center + new float2(-half, half + 2f), new ImColor8(200, 205, 200, 255), control.Label);
+            var min = center - new float2(halfW, halfH);
+            var max = center + new float2(halfW, halfH);
+            if (control.Kind == "screen")
+            {
+                dl.AddRectFilled(min, max, new ImColor8(6, 18, 10, 255), 2f);
+                dl.AddRect(min, max, fill, 2f);
+                dl.AddText(ImGui.GetFont(), 11f, min + new float2(3f, 3f), new ImColor8(90, 220, 140, 255), control.Arg);
+            }
+            else
+            {
+                dl.AddRectFilled(min, max, fill, 3f);
+                dl.AddRect(min, max, new ImColor8(20, 22, 22, 255), 3f);
+                dl.AddText(ImGui.GetFont(), 11f, center + new float2(-halfW, halfH + 2f), new ImColor8(200, 205, 200, 255), control.Label);
+            }
         }
 
         // Fond cliquable en dernier : les contrôles, soumis avant lui, gardent la
@@ -210,16 +231,44 @@ public static class CockpitEditorUi
             Controls[_selected] = control with { Label = label };
         }
 
-        ImGui.SetNextItemWidth(180f);
-        if (ImGui.BeginCombo("Action"u8, control.Action))
+        if (control.Kind == "screen")
         {
-            foreach (var action in Actions)
+            ImGui.SetNextItemWidth(160f);
+            if (ImGui.BeginCombo("Page"u8, control.Arg))
             {
-                if (ImGui.Selectable(action, control.Action == action))
-                    Controls[_selected] = control with { Action = action };
+                foreach (var page in new[] { "VOL", "SYS", "TEL" })
+                    if (ImGui.Selectable(page, control.Arg == page))
+                        Controls[_selected] = control with { Arg = page };
+                ImGui.EndCombo();
             }
-            ImGui.EndCombo();
+
+            var largeur = (float)(control.Width > 0.0 ? control.Width : 0.12);
+            var hauteur = (float)(control.Height > 0.0 ? control.Height : 0.08);
+            ImGui.SetNextItemWidth(240f);
+            if (ImGui.SliderFloat("largeur (m)"u8, ref largeur, 0.04f, 0.30f, "%.3f"u8))
+                Controls[_selected] = control with { Width = Math.Max(largeur, 0.04f) };
+            ImGui.SetNextItemWidth(240f);
+            if (ImGui.SliderFloat("hauteur (m)"u8, ref hauteur, 0.03f, 0.20f, "%.3f"u8))
+                Controls[_selected] = control with { Height = Math.Max(hauteur, 0.03f) };
         }
+        else
+        {
+            ImGui.SetNextItemWidth(180f);
+            if (ImGui.BeginCombo("Action"u8, control.Action))
+            {
+                foreach (var action in CockpitActions.Names)
+                    if (ImGui.Selectable(action, control.Action == action))
+                        Controls[_selected] = control with { Action = action };
+                ImGui.EndCombo();
+            }
+
+            var param = (int)Math.Round(control.Param);
+            ImGui.SetNextItemWidth(100f);
+            if (ImGui.InputInt("param"u8, ref param))
+                Controls[_selected] = control with { Param = Math.Clamp(param, 0, 99) };
+        }
+
+        control = Controls[_selected];
 
         var u = (float)control.U;
         var v = (float)control.V;

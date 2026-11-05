@@ -770,6 +770,18 @@ boutons Ajouter / Dupliquer / Supprimer / Annuler / Enregistrer. L'enregistremen
 réécrit `Apoapsis.Core/Data/cockpit/apollo.json` dans le dépôt ; relancer le poste
 reconstruit la planche 3D à partir du fichier.
 
+Chaque contrôle porte un **nom d'action** en clair, exécuté par
+`CockpitActions` : `none`, `sas`, `rcs`, `gear`, `brakes`, `ap`, `stage`,
+`abort`, `mfd`, `dsky`, `transfer`. Le champ `param` (entier) passe la page du
+MFD (0 = VOL, 1 = ORB, 2 = SYS, 3 = PIL, 4 = AMR, 5 = MAN, 6 = TRF) ; les noms
+inconnus ne font rien. Un contrôle de type `screen` dessine un écran de planche
+avec sa télémesure vivante : `arg` choisit la page (`VOL`, `SYS`, `TEL`) et
+`w`/`h` sa taille en mètres.
+
+`APOAPSIS_POSTE=chemin.json` charge une planche hors assembly (essais, mods) ;
+sans cette variable, le jeu lit le JSON embarqué. L'éditeur utilise le même
+paramètre comme chemin d'enregistrement quand il est posé.
+
 ## Son
 
 `FlightAudio` (Brutal.OpenAl, OpenAL Soft livré dans le paquet) joue six

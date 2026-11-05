@@ -14,7 +14,6 @@ namespace Apoapsis.Game;
 /// en mètres dans ce repère, puis ramené chaque frame relatif à la caméra.
 /// </summary>
 /// <summary>Action d'un interrupteur 3D de la planche Apollo.</summary>
-public enum CockpitSwitchAction { None, Sas, Rcs, Gear, Brakes, Autopilot, Stage, Abort }
 
 public sealed class CockpitInterior
 {
@@ -51,11 +50,12 @@ public sealed class CockpitInterior
 
     /// <param name="console3d">Planche Apollo dessinée en 3D (interrupteurs cliquables) :
     /// null = réglage APOAPSIS_PLANCHE (désactivée par défaut, le scan de la MDC suffit).</param>
-    public CockpitInterior(Part part, CockpitModule config, bool? console3d)
+    public CockpitInterior(Part part, CockpitModule config, bool? console3d, string? deckPath = null)
     {
         Part = part;
         Config = config;
         _console3d = console3d;
+        _deckPath = deckPath;
         Build();
     }
 
@@ -95,8 +95,10 @@ public sealed class CockpitInterior
     public Dsky? DskyState { get; set; }
 
     /// <summary>Interrupteurs 3D de la planche Apollo (positions, action, libellé).</summary>
-    private sealed record CockpitSwitch(double U, double V, CockpitSwitchAction Action, string Label);
+    private sealed record CockpitSwitch(double U, double V, string Action, double Param, string Arg, string Label);
     private readonly List<CockpitSwitch> _switches = [];
+    private readonly List<CockpitControl> _screens = [];
+    private readonly string? _deckPath;
     private readonly Dictionary<int, bool> _switchLocal = [];
 
     /// <summary>Index de l'interrupteur survolé (surbrillance), −1 sinon.</summary>
@@ -981,32 +983,67 @@ public sealed class CockpitInterior
 
         // Contrôles de la planche : positions, libellés et actions viennent de
         // Data/cockpit/apollo.json. Le dessin et les zones cliquables restent ici.
-        if (CockpitDeck.LoadEmbedded("apollo/poste") is { } deck)
+        // APOAPSIS_POSTE=fichier.json : planche hors assembly (éditeur, essais, mods).
+        var deckPath = _deckPath ?? Environment.GetEnvironmentVariable("APOAPSIS_POSTE");
+        var deck = (deckPath is { Length: > 0 } ? CockpitDeck.LoadFromFile(deckPath) : null)
+            ?? CockpitDeck.LoadEmbedded("apollo/poste");
+        if (deck is not null)
         {
             foreach (var control in deck.Controls)
             {
+                if (control.Kind == "screen")
+                {
+                    ScreenBezel(control.U, control.V, control.Width, control.Height, Front);
+                    _screens.Add(control);
+                    continue;
+                }
                 if (control.Kind != "toggle")
                     continue;
-                var action = control.Action switch
-                {
-                    "sas" => CockpitSwitchAction.Sas,
-                    "rcs" => CockpitSwitchAction.Rcs,
-                    "gear" => CockpitSwitchAction.Gear,
-                    "brakes" => CockpitSwitchAction.Brakes,
-                    "ap" => CockpitSwitchAction.Autopilot,
-                    "stage" => CockpitSwitchAction.Stage,
-                    "abort" => CockpitSwitchAction.Abort,
-                    _ => CockpitSwitchAction.None,
-                };
                 Plate(control.U, control.V, Front + 0.011, 0.022, 0.022, 0.008, Rgb(0.20, 0.21, 0.22));
-                if (action is CockpitSwitchAction.Abort or CockpitSwitchAction.Stage)
+                if (control.Action is "abort" or "stage")
                     Plate(control.U, control.V + 0.014, Front + 0.014, 0.026, 0.006, 0.004, Rgb(0.62, 0.10, 0.07));
-                _switches.Add(new CockpitSwitch(control.U, control.V, action, control.Label));
+                _switches.Add(new CockpitSwitch(control.U, control.V, control.Action, control.Param, control.Arg, control.Label));
                 PanelText(control.U, control.V - 0.019, 0.0042, control.Label, label);
             }
         }
         else
             Console.WriteLine("[apoapsis] planche apollo/poste absente : aucun interrupteur cliquable");
+    }
+
+    /// <summary>Cadre et verre d'un écran de planche (statique ; le contenu est redessiné chaque frame).</summary>
+    private void ScreenBezel(double u, double v, double width, double height, double front)
+    {
+        var p = _panelSectionPoint!;
+        var axes = _panelSectionAxes!(u);
+        var w = width > 0.0 ? width : 0.10;
+        var h = height > 0.0 ? height : 0.075;
+        Box(p(u, v, front + 0.006), axes, new DVec3(w + 0.014, h + 0.014, 0.006), Rgb(0.11, 0.12, 0.12));
+        Box(p(u, v, front + 0.010), axes, new DVec3(w, h, 0.002), Rgb(0.02, 0.05, 0.03));
+    }
+
+    /// <summary>Contenu vivant des écrans de planche : quelques lignes de télémesure.</summary>
+    private void DrawScreens(Vessel v)
+    {
+        if (_screens.Count == 0)
+            return;
+        var green = MeshVertex.Rgba(0.35f, 1.0f, 0.55f, 1f);
+        var dim = MeshVertex.Rgba(0.16f, 0.52f, 0.28f, 1f);
+        var tanks = v.Parts.SelectMany(p => p.Modules).OfType<TankModule>().ToList();
+        var fuel = tanks.Sum(t => t.Capacity) > 0.0 ? tanks.Sum(t => t.Amount) / tanks.Sum(t => t.Capacity) : 0.0;
+        var alt = v.AltitudeM / 1000.0;
+        var speed = v.Velocity.Length();
+        foreach (var screen in _screens)
+        {
+            var h = screen.Height > 0.0 ? screen.Height : 0.075;
+            string[] lines = screen.Arg.ToUpperInvariant() switch
+            {
+                "VOL" => [$"ALT {alt,7:0.0} KM", $"VIT {speed,7:0.0} M/S", $"GAZ {v.Throttle * 100.0,6:0} %"],
+                "SYS" => [$"CARB {fuel * 100.0,6:0} %", $"RCS {(v.RcsOn ? "ON" : "OFF")}", $"SAS {(v.SasOn ? "ON" : "OFF")}"],
+                _ => [$"ALT {alt,7:0.0} KM", $"VIT {speed,7:0.0} M/S", $"GAZ {v.Throttle * 100.0,6:0} %"],
+            };
+            for (var i = 0; i < lines.Length; i++)
+                PanelText(screen.U, screen.V + h * 0.5 - h * 0.22 - i * h * 0.22, h * 0.085, lines[i], i == 0 ? green : dim, 0.0335);
+        }
     }
 
     private void Screw(double u, double v)
@@ -1142,12 +1179,12 @@ public sealed class CockpitInterior
             var axes = _panelSectionAxes!(sw.U);
             var on = sw.Action switch
             {
-                CockpitSwitchAction.Sas => v.SasOn,
-                CockpitSwitchAction.Rcs => v.RcsOn,
-                CockpitSwitchAction.Gear => v.GearDown,
-                CockpitSwitchAction.Brakes => v.Brakes,
-                CockpitSwitchAction.Autopilot => AutopilotOn,
-                CockpitSwitchAction.None => _switchLocal.TryGetValue(i, out var local) && local,
+                "sas" => v.SasOn,
+                "rcs" => v.RcsOn,
+                "gear" => v.GearDown,
+                "brakes" => v.Brakes,
+                "ap" => AutopilotOn,
+                "none" => _switchLocal.TryGetValue(i, out var local) && local,
                 _ => false,
             };
             var hot = SwitchHot == i;
@@ -2073,6 +2110,7 @@ public sealed class CockpitInterior
             DrawEms(vessel);
             DrawMissionTimer(vessel);
             DrawSwitches(vessel);
+            DrawScreens(vessel);
         }
 
         // Vitres en dernier : le renderer les dessine à part, avec mélange.
@@ -2213,14 +2251,22 @@ public sealed class CockpitInterior
         return origin + q.Rotate(_panelSectionPoint!(sw.U, sw.V, 0.040));
     }
 
-    /// <summary>Action d'un interrupteur (None = simple bascule visuelle).</summary>
-    public CockpitSwitchAction ActionAt(int index) =>
-        index >= 0 && index < _switches.Count ? _switches[index].Action : CockpitSwitchAction.None;
+    /// <summary>Action d'un interrupteur (<c>none</c> = simple bascule visuelle).</summary>
+    public string ActionAt(int index) =>
+        index >= 0 && index < _switches.Count ? _switches[index].Action : "none";
+
+    /// <summary>Paramètre numérique de l'action (page de MFD, par exemple).</summary>
+    public double ParamAt(int index) =>
+        index >= 0 && index < _switches.Count ? _switches[index].Param : 0.0;
+
+    /// <summary>Argument texte de l'action (page, cible…).</summary>
+    public string ArgAt(int index) =>
+        index >= 0 && index < _switches.Count ? _switches[index].Arg : string.Empty;
 
     /// <summary>Bascule un interrupteur sans action de jeu (état local, purement visuel).</summary>
     public void PressSwitch(int index)
     {
-        if (index < 0 || index >= _switches.Count || _switches[index].Action != CockpitSwitchAction.None)
+        if (index < 0 || index >= _switches.Count || _switches[index].Action != "none")
             return;
         _switchLocal[index] = !(_switchLocal.TryGetValue(index, out var on) && on);
     }

@@ -86,7 +86,7 @@ public class CockpitTests
         cockpit.CameraBasis(v, abs, 0.0, 0.0, out var eye, out _, out _);
         var center = cockpit.SwitchWorldCenter(v, abs, 0);
         Assert.Equal(0, cockpit.SwitchAt(v, abs, eye, (center - eye).Normalized()));
-        Assert.Equal(CockpitSwitchAction.Sas, cockpit.ActionAt(0));
+        Assert.Equal("sas", cockpit.ActionAt(0));
     }
 
     [Fact]
@@ -124,6 +124,58 @@ public class CockpitTests
     }
 
     [Fact]
+    public void Cockpit_Deck_Carries_Action_Parameters_And_Screens()
+    {
+        var deck = CockpitDeck.Parse(
+            """{"id":"essai","controls":[{"kind":"toggle","u":0.1,"v":0.2,"action":"mfd","label":"MFD","param":5,"arg":"MAN"},{"kind":"screen","u":-0.2,"v":0.1,"action":"none","label":"ECRAN","arg":"VOL","w":0.12,"h":0.08}]}""");
+        Assert.NotNull(deck);
+        Assert.Equal(2, deck!.Controls.Count);
+        Assert.Equal(5, deck.Controls[0].Param);
+        Assert.Equal("MAN", deck.Controls[0].Arg);
+        Assert.Equal(0.12, deck.Controls[1].Width, 6);
+        Assert.Equal(0.08, deck.Controls[1].Height, 6);
+
+        var copy = CockpitDeck.Parse(deck.ToJson());
+        Assert.NotNull(copy);
+        Assert.Equal(deck.Controls, copy!.Controls);
+    }
+
+    [Fact]
+    public void Apollo_Screen_Controls_Draw_Live_Text()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"deck-{Guid.NewGuid():N}.json");
+        var baseDeck = CockpitDeck.LoadEmbedded("apollo/poste");
+        Assert.NotNull(baseDeck);
+        var withScreen = baseDeck!.WithControls(baseDeck.Controls.Append(
+            new CockpitControl("screen", 0.0, -0.30, "none", "MFD", 0, "VOL", 0.16, 0.10)));
+        withScreen.Save(path);
+        try
+        {
+            var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
+            var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+            var part = v.Parts.First(p => p.Id == "apollo_cm");
+            var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, true, path);
+            var scene = new SceneView
+            {
+                CockpitVertices = new CockpitVertex[SceneView.MaxCockpitVertices],
+                CockpitIndices = new uint[SceneView.MaxCockpitIndices],
+            };
+            cockpit.Fill(scene, v, DVec3.Zero, DVec3.Zero);
+
+            var green = MeshVertex.Rgba(0.35f, 1.0f, 0.55f, 1f);
+            var count = 0;
+            for (var i = 0; i < scene.CockpitVertexCount; i++)
+                if (scene.CockpitVertices[i].Color == green)
+                    count++;
+            Assert.True(count > 100, $"sommets verts = {count}");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Apollo_Deck_Comes_From_Data()
     {
         var deck = CockpitDeck.LoadEmbedded("apollo/poste");
@@ -141,9 +193,9 @@ public class CockpitTests
         var part = v.Parts.First(p => p.Id == "apollo_cm");
         var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, console3d: true);
         Assert.Equal(deck.Controls.Count, cockpit.SwitchCount);
-        Assert.Equal(CockpitSwitchAction.Sas, cockpit.ActionAt(0));
-        Assert.Equal(CockpitSwitchAction.Abort, cockpit.ActionAt(7));
-        Assert.Equal(CockpitSwitchAction.None, cockpit.ActionAt(8));
+        Assert.Equal("sas", cockpit.ActionAt(0));
+        Assert.Equal("abort", cockpit.ActionAt(7));
+        Assert.Equal("none", cockpit.ActionAt(8));
     }
 
     [Fact]

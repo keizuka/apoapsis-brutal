@@ -44,6 +44,13 @@ public static class MfdUi
     private static int _trfSource;
     private static int _trfDestination = 1;
 
+    /// <summary>Ouvre un écran sur une page (0 = VOL … 6 = TRF), pour une action de planche.</summary>
+    public static void ShowPage(int index)
+    {
+        Page[0] = Math.Clamp(index, 0, Pages.Length - 1);
+        Screens = Math.Max(Screens, 1);
+    }
+
     public static void Toggle() => Screens = (Screens + 1) % 3;
 
     /// <summary><c>APOAPSIS_MFD=VOL,ORB</c> : écrans ouverts au lancement sur ces pages (mise au point).</summary>

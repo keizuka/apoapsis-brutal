@@ -434,34 +434,7 @@ public static class Program
             return;
 
         cockpit.PressSwitch(index);
-        switch (cockpit.ActionAt(index))
-        {
-            case CockpitSwitchAction.Sas:
-                game.Vessel.ToggleSas();
-                break;
-            case CockpitSwitchAction.Rcs:
-                game.Vessel.RcsOn = !game.Vessel.RcsOn;
-                break;
-            case CockpitSwitchAction.Gear:
-                game.Vessel.GearDown = !game.Vessel.GearDown;
-                break;
-            case CockpitSwitchAction.Brakes:
-                game.Vessel.Brakes = !game.Vessel.Brakes;
-                break;
-            case CockpitSwitchAction.Autopilot:
-                if (game.Autopilot.Mode == Apoapsis.Game.AutopilotMode.Off)
-                    game.Autopilot.StartAttitude(Apoapsis.Game.AttitudeMode.Prograde);
-                else
-                    game.Autopilot.Stop(game.Vessel);
-                break;
-            case CockpitSwitchAction.Stage:
-                game.Stage();
-                break;
-            case CockpitSwitchAction.Abort:
-                if (game.Vessel.Parts.FirstOrDefault(p => p.Id == "apollo_les") is { } les)
-                    game.FirePart(les);
-                break;
-        }
+        CockpitActions.Apply(game, cockpit.ActionAt(index), cockpit.ParamAt(index), cockpit.ArgAt(index));
     }
 
     /// <summary>Les touches du DSKY 3D (poste Apollo) partent vers l'AGC émulé.</summary>
