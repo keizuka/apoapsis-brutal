@@ -95,6 +95,14 @@ public static class Program
             }
         }
 
+        // APOAPSIS_VUE=poste : éditeur de planche de poste (lot 2), sans scène de jeu.
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "poste")
+        {
+            game.View = ViewMode.Menu;
+            MenuUi.FlightStarted = true;
+            CockpitEditorUi.Open = true;
+        }
+
         // APOAPSIS_VOL=fichier.json : rejoue ce vol enregistré (mise au point), à mi-parcours.
         if (Environment.GetEnvironmentVariable("APOAPSIS_VOL") is { Length: > 0 } volPath && FlightRecorder.Load(volPath) is { } vol && game.StartReplay(vol))
         {
@@ -307,7 +315,9 @@ public static class Program
             else
                 renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle, inCockpit));
             var t1 = Stopwatch.GetTimestamp();
-            if (game.View == ViewMode.Menu)
+            if (CockpitEditorUi.Open)
+                CockpitEditorUi.Build();
+            else if (game.View == ViewMode.Menu)
                 MenuUi.Build(game, renderer, audio);
             else
                 EditorUi.Build(renderer, game, mapCamera, flightCamera);

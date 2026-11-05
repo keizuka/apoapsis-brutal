@@ -1,0 +1,317 @@
+using System.Text;
+using Apoapsis.Core;
+using Brutal.ImGuiApi;
+using Brutal.Numerics;
+
+namespace Apoapsis.Editor;
+
+/// <summary>
+/// Éditeur de planche de poste (lot 2) : plan 2D à l'échelle de la planche Apollo
+/// (1,44 × 0,86 m), contrôles déplaçables à la souris et aimantés à 5 mm, panneau
+/// de propriétés (libellé, action, position) et enregistrement direct dans
+/// <c>Apoapsis.Core/Data/cockpit/apollo.json</c>.
+///
+/// Le fichier est la source de vérité du jeu : après enregistrement, relancer le
+/// poste (ou le jeu) pour voir la planche reconstruite.
+/// </summary>
+public static class CockpitEditorUi
+{
+    private const double HalfU = 0.72, HalfV = 0.43, Snap = 0.005;
+    private const float Hit = 22f;
+    private static readonly string[] Actions = ["none", "sas", "rcs", "gear", "brakes", "ap", "stage", "abort"];
+    private static readonly ImInputString LabelField = new(32);
+    private static readonly List<CockpitControl> Controls = [];
+    private static readonly Stack<List<CockpitControl>> Undo = new();
+    private static string _path = "";
+    private static string _status = "";
+    private static bool _loaded;
+    private static int _selected = -1;
+    private static int _dragIndex = -1;
+    private static double _grabU, _grabV;
+
+    /// <summary>Fenêtre ouverte (APOAPSIS_VUE=poste).</summary>
+    public static bool Open { get; set; }
+
+    public static void Build()
+    {
+        if (!_loaded)
+            Load();
+
+        var display = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowPos(new float2(0f, 0f), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(display, ImGuiCond.Always);
+        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize
+            | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar;
+        if (!ImGui.Begin("##poste"u8, flags))
+        {
+            ImGui.End();
+            return;
+        }
+
+        DrawToolbar();
+        ImGui.Separator();
+        DrawCanvas(display);
+        ImGui.Separator();
+        DrawProperties();
+
+        ImGui.End();
+    }
+
+    private static void DrawToolbar()
+    {
+        ImGui.Text("Planche de poste — Apollo"u8);
+        ImGui.SameLine();
+        ImGui.Text("— glisser un contrôle pour le déplacer (pas de 5 mm)"u8);
+        ImGui.SameLine();
+        if (ImGui.Button("Ajouter"u8))
+        {
+            Snapshot();
+            Controls.Add(new CockpitControl("toggle", 0.0, 0.0, "none", "NOUVEAU"));
+            _selected = Controls.Count - 1;
+            SyncLabelField();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Dupliquer"u8) && _selected >= 0)
+        {
+            Snapshot();
+            var source = Controls[_selected];
+            Controls.Add(source with { U = source.U + 0.03, Label = source.Label + " 2" });
+            _selected = Controls.Count - 1;
+            SyncLabelField();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Supprimer"u8) && _selected >= 0)
+        {
+            Snapshot();
+            Controls.RemoveAt(_selected);
+            _selected = Math.Min(_selected, Controls.Count - 1);
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Annuler"u8))
+            UndoLast();
+        ImGui.SameLine();
+        if (ImGui.Button("Enregistrer"u8))
+            Save();
+        ImGui.SameLine();
+        if (ImGui.Button("Recharger"u8))
+            Load();
+    }
+
+    private static void DrawCanvas(float2 display)
+    {
+        var width = MathF.Min(display.X - 40f, 1020f);
+        var height = width * 0.86f / 1.44f;
+        var scale = width / 1.44f;
+
+        if (!ImGui.BeginChild("##plan"u8, new float2(width, height), ImGuiChildFlags.Borders))
+        {
+            ImGui.EndChild();
+            return;
+        }
+
+        var origin = ImGui.GetCursorScreenPos();
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(origin, origin + new float2(width, height), new ImColor8(32, 34, 36, 255));
+
+        // Grille : 5 cm fin, 25 cm épais ; axes au centre ; plis de la planche.
+        for (var m = -0.70; m <= 0.70; m += 0.05)
+        {
+            var x = origin.X + (float)((m + HalfU) * scale);
+            var major = Math.Abs(m % 0.25) < 1e-6;
+            dl.AddLine(new float2(x, origin.Y), new float2(x, origin.Y + height),
+                new ImColor8(52, 56, 58, 255), major ? 1.5f : 1f);
+        }
+        for (var m = -0.40; m <= 0.40; m += 0.05)
+        {
+            var y = origin.Y + (float)((HalfV - m) * scale);
+            var major = Math.Abs(m % 0.25) < 1e-6;
+            dl.AddLine(new float2(origin.X, y), new float2(origin.X + width, y),
+                new ImColor8(52, 56, 58, 255), major ? 1.5f : 1f);
+        }
+        dl.AddLine(origin + new float2(width * 0.5f, 0f), origin + new float2(width * 0.5f, height), new ImColor8(80, 84, 86, 255), 2f);
+        dl.AddLine(origin + new float2(0f, height * 0.5f), origin + new float2(width, height * 0.5f), new ImColor8(80, 84, 86, 255), 2f);
+
+        // Contrôles : boutons invisibles posés sur le plan, dessin par-dessus.
+        for (var i = 0; i < Controls.Count; i++)
+        {
+            var control = Controls[i];
+            var center = origin + new float2(
+                (float)((control.U + HalfU) * scale),
+                (float)((HalfV - control.V) * scale));
+            ImGui.SetCursorScreenPos(center - new float2(Hit * 0.5f, Hit * 0.5f));
+            var clicked = ImGui.InvisibleButton($"##ctl{i}", new float2(Hit, Hit));
+            var hovered = ImGui.IsItemHovered();
+            var active = ImGui.IsItemActive();
+
+            if (clicked)
+            {
+                _selected = i;
+                SyncLabelField();
+            }
+
+            if (active && _selected == i)
+            {
+                var mouse = ImGui.GetIO().MousePos - origin;
+                var u = mouse.X / scale - HalfU;
+                var v = HalfV - mouse.Y / scale;
+                if (_dragIndex != i)
+                {
+                    Snapshot();
+                    _dragIndex = i;
+                    _grabU = u - control.U;
+                    _grabV = v - control.V;
+                }
+                Controls[i] = control with
+                {
+                    U = Math.Clamp(Round(u - _grabU), -HalfU, HalfU),
+                    V = Math.Clamp(Round(v - _grabV), -HalfV, HalfV),
+                };
+            }
+            if (_dragIndex == i && !active)
+                _dragIndex = -1;
+
+            var half = 9f;
+            var fill = i == _selected
+                ? new ImColor8(90, 200, 245, 255)
+                : hovered ? new ImColor8(220, 222, 215, 255) : new ImColor8(150, 156, 150, 255);
+            dl.AddRectFilled(center - new float2(half, half), center + new float2(half, half), fill, 3f);
+            dl.AddRect(center - new float2(half, half), center + new float2(half, half),
+                new ImColor8(20, 22, 22, 255), 3f);
+            dl.AddText(ImGui.GetFont(), 11f, center + new float2(-half, half + 2f), new ImColor8(200, 205, 200, 255), control.Label);
+        }
+
+        // Fond cliquable en dernier : les contrôles, soumis avant lui, gardent la
+        // priorité de survol et de clic (sinon le fond avalerait le glisser).
+        ImGui.SetCursorScreenPos(origin);
+        ImGui.InvisibleButton("##fond"u8, new float2(width, height));
+        if (ImGui.IsItemClicked())
+            _selected = -1;
+
+        ImGui.EndChild();
+    }
+
+    private static void DrawProperties()
+    {
+        if (_selected < 0 || _selected >= Controls.Count)
+        {
+            ImGui.Text("Sélectionne un contrôle sur le plan."u8);
+            ImGui.SameLine();
+            ImGui.Text(_status);
+            return;
+        }
+
+        var control = Controls[_selected];
+        ImGui.Text($"Contrôle {_selected + 1} / {Controls.Count}");
+        ImGui.SetNextItemWidth(220f);
+        if (ImGui.InputTextWithHint("##libelle"u8, "Libellé"u8, LabelField.Buffer, ImGuiInputTextFlags.None))
+        {
+            LabelField.EvaluateLength();
+            var label = Encoding.UTF8.GetString(LabelField.ValueSpan).Trim();
+            Controls[_selected] = control with { Label = label };
+        }
+
+        ImGui.SetNextItemWidth(180f);
+        if (ImGui.BeginCombo("Action"u8, control.Action))
+        {
+            foreach (var action in Actions)
+            {
+                if (ImGui.Selectable(action, control.Action == action))
+                    Controls[_selected] = control with { Action = action };
+            }
+            ImGui.EndCombo();
+        }
+
+        var u = (float)control.U;
+        var v = (float)control.V;
+        ImGui.SetNextItemWidth(240f);
+        if (ImGui.SliderFloat("u (m)"u8, ref u, (float)-HalfU, (float)HalfU, "%.3f"u8))
+            Controls[_selected] = control with { U = Math.Clamp(Round(u), -HalfU, HalfU) };
+        ImGui.SetNextItemWidth(240f);
+        if (ImGui.SliderFloat("v (m)"u8, ref v, (float)-HalfV, (float)HalfV, "%.3f"u8))
+            Controls[_selected] = control with { V = Math.Clamp(Round(v), -HalfV, HalfV) };
+
+        ImGui.SameLine();
+        ImGui.Text(_status);
+    }
+
+    private static void Load()
+    {
+        _path = FindDeckFile();
+        var fromDisk = CockpitDeck.LoadFromFile(_path);
+        var deck = fromDisk ?? CockpitDeck.LoadEmbedded("apollo/poste");
+        Controls.Clear();
+        if (deck is not null)
+            Controls.AddRange(deck.Controls);
+        _loaded = true;
+        _selected = Controls.Count > 0 ? 0 : -1;
+        _dragIndex = -1;
+        Undo.Clear();
+        SyncLabelField();
+        _status = fromDisk is null
+            ? "Fichier absent : planche lue dans l'assembly. Enregistrer créera le fichier."
+            : $"Chargé : {_path}";
+    }
+
+    private static void Save()
+    {
+        var deck = new CockpitDeck { Id = "apollo/poste", Version = 1, Controls = Controls.ToList() };
+        try
+        {
+            deck.Save(_path);
+            _status = $"Enregistré : {_path}";
+        }
+        catch (Exception ex)
+        {
+            _status = $"Échec : {ex.Message}";
+        }
+    }
+
+    private static void Snapshot()
+    {
+        Undo.Push(Controls.ToList());
+        if (Undo.Count > 50)
+            Undo.TrimExcess();
+    }
+
+    private static void UndoLast()
+    {
+        if (Undo.Count == 0)
+            return;
+        var previous = Undo.Pop();
+        Controls.Clear();
+        Controls.AddRange(previous);
+        _selected = Math.Min(_selected, Controls.Count - 1);
+        SyncLabelField();
+    }
+
+    private static void SyncLabelField()
+    {
+        if (_selected < 0 || _selected >= Controls.Count)
+        {
+            LabelField.Clear();
+            return;
+        }
+        LabelField.SetValue(Encoding.UTF8.GetBytes(Controls[_selected].Label));
+    }
+
+    private static double Round(double value) => Math.Round(value / Snap) * Snap;
+
+    /// <summary>Fichier de planche édité : dépôt si on le trouve, sinon dossier de l'exécutable.</summary>
+    private static string FindDeckFile()
+    {
+        if (Environment.GetEnvironmentVariable("APOAPSIS_POSTE") is { Length: > 0 } forced)
+            return forced;
+        var starts = new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() };
+        foreach (var start in starts)
+        {
+            var dir = new DirectoryInfo(start);
+            for (var i = 0; i < 8 && dir is not null; i++, dir = dir.Parent)
+            {
+                var candidate = Path.Combine(dir.FullName, "Apoapsis.Core", "Data", "cockpit", "apollo.json");
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+        }
+        return Path.Combine(AppContext.BaseDirectory, "Data", "cockpit", "apollo.json");
+    }
+}

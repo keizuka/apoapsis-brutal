@@ -21,6 +21,44 @@ public sealed class CockpitDeck
     public required IReadOnlyList<CockpitControl> Controls { get; init; }
 
     /// <summary>Planche embarquée portant cet identifiant, ou null si absente.</summary>
+    /// <summary>Copie de la planche avec une nouvelle liste de contrôles.</summary>
+    public CockpitDeck WithControls(IEnumerable<CockpitControl> controls) =>
+        new() { Id = Id, Version = Version, Controls = controls.ToList() };
+
+    /// <summary>Écrit la planche dans le format des fichiers embarqués.</summary>
+    public string ToJson()
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", Id);
+            writer.WriteNumber("version", Version);
+            writer.WriteStartArray("controls");
+            foreach (var control in Controls)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("kind", control.Kind);
+                writer.WriteNumber("u", Math.Round(control.U, 4));
+                writer.WriteNumber("v", Math.Round(control.V, 4));
+                writer.WriteString("action", control.Action);
+                writer.WriteString("label", control.Label);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    /// <summary>Enregistre la planche (création des dossiers comprise).</summary>
+    public void Save(string path)
+    {
+        if (Path.GetDirectoryName(path) is { Length: > 0 } directory)
+            Directory.CreateDirectory(directory);
+        File.WriteAllText(path, ToJson() + "\n");
+    }
+
     public static CockpitDeck? LoadEmbedded(string id)
     {
         var asm = typeof(CockpitDeck).Assembly;

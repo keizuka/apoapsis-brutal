@@ -90,6 +90,40 @@ public class CockpitTests
     }
 
     [Fact]
+    public void Cockpit_Deck_RoundTrips_Through_Json()
+    {
+        var deck = CockpitDeck.LoadEmbedded("apollo/poste");
+        Assert.NotNull(deck);
+        var copy = CockpitDeck.Parse(deck!.ToJson());
+        Assert.NotNull(copy);
+        Assert.Equal(deck.Id, copy!.Id);
+        Assert.Equal(deck.Controls.Count, copy.Controls.Count);
+        for (var i = 0; i < deck.Controls.Count; i++)
+            Assert.Equal(deck.Controls[i], copy.Controls[i]);
+    }
+
+    [Fact]
+    public void Cockpit_Deck_Saves_And_Reloads()
+    {
+        var deck = CockpitDeck.LoadEmbedded("apollo/poste");
+        Assert.NotNull(deck);
+        var path = Path.Combine(Path.GetTempPath(), $"poste-{Guid.NewGuid():N}.json");
+        try
+        {
+            deck!.Save(path);
+            Assert.True(File.Exists(path));
+            var reread = CockpitDeck.LoadFromFile(path);
+            Assert.NotNull(reread);
+            Assert.Equal(deck.Controls.Count, reread!.Controls.Count);
+            Assert.Equal(deck.Controls[0], reread.Controls[0]);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Apollo_Deck_Comes_From_Data()
     {
         var deck = CockpitDeck.LoadEmbedded("apollo/poste");

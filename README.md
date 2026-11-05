@@ -763,6 +763,13 @@ poste ; un nouveau poste ajoute simplement son JSON avec un `id` unique
 (`apollo/poste`). Les types bouton, rotatif, levier et écran seront pris en
 charge par l'éditeur de poste.
 
+L'éditeur s'ouvre avec `APOAPSIS_VUE=poste` : plan à l'échelle (1,44 × 0,86 m),
+grille de 5 cm, contrôle sélectionné au clic puis déplacé à la souris avec
+aimantation au demi-centimètre, panneau de propriétés (libellé, action, u/v) et
+boutons Ajouter / Dupliquer / Supprimer / Annuler / Enregistrer. L'enregistrement
+réécrit `Apoapsis.Core/Data/cockpit/apollo.json` dans le dépôt ; relancer le poste
+reconstruit la planche 3D à partir du fichier.
+
 ## Son
 
 `FlightAudio` (Brutal.OpenAl, OpenAL Soft livré dans le paquet) joue six
@@ -791,6 +798,7 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_SON=0` | coupe le son |
 | `APOAPSIS_COCKPIT=1` | démarre en vue intérieure (cockpit IVA) |
 | `APOAPSIS_VUE=carte` | démarre sur la carte (`menu` : force le menu ; `options` / `sauvegardes` : ces pages ; `atelier` / `hangar` : l'éditeur) |
+| `APOAPSIS_VUE=poste` | ouvre l'éditeur de planche de poste (plan 2D, glisser-déposer, enregistrement dans `Data/cockpit/apollo.json`) |
 | `APOAPSIS_CAMERA=60,40,-10` | caméra poursuite au départ : distance (m), lacet et tangage (degrés) |
 | `APOAPSIS_HEBERGER=1` / `APOAPSIS_REJOINDRE=ip[:port]` | session multijoueur dès le lancement (`APOAPSIS_JOUEUR=nom`) |
 | `APOAPSIS_COLONIE=1` | ouvre la fenêtre Colonie au lancement |
