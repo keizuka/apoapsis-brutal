@@ -521,7 +521,9 @@ def nosecanister(k, p, st):
     juste le carénage du parachute stabilisateur et des capteurs d'horizon.
     """
     r = _frac(p, "radius", 0.42)
-    rt = _frac(p, "radius_top", 0.30)
+    # Le JSON garde un radius_top quasi nul (couple aérodynamique d'origine) :
+    # la visière du boîtier se déduit du rayon, pas de cette valeur.
+    rt = max(_frac(p, "radius_top", 0.0), r * 0.65)
     h = _frac(p, "height", 0.63)
     y0, y1 = -h / 2, h / 2
     shoulder = y0 + min(0.14, h * 0.22)
