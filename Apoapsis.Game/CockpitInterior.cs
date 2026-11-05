@@ -1502,6 +1502,9 @@ public sealed class CockpitInterior
     /// </summary>
     private void AddCrewmates()
     {
+        // APOAPSIS_EQUIPAGE=0 : cabine vide (captures de mise au point).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_EQUIPAGE") == "0")
+            return;
         var (eyes, frame) = CrewFigure.Seats(Config);
         var figure = CrewFigure.Seated();
         var count = Math.Min(Math.Min(Part.Crew, eyes.Count), 3);
@@ -1513,9 +1516,15 @@ public sealed class CockpitInterior
             if (_vertices.Count + figure.Positions.Count > SceneView.MaxCockpitVertices - 4000)
                 break;
             var (hips, rot) = CrewFigure.Place(eyes[i], frame);
+            PadLayers();
             var first = _vertices.Count;
             for (var k = 0; k < figure.Positions.Count; k++)
-                _vertices.Add((hips + rot.Rotate(figure.Positions[k]), rot.Rotate(figure.Normals[k]), -1f, -1f, figure.Colors[k] | 0xFF000000u));
+            {
+                // Textures de la combinaison (sinon la figure est un bloc gris uni).
+                var (u, v, layer) = figure.Tex[k];
+                _vertices.Add((hips + rot.Rotate(figure.Positions[k]), rot.Rotate(figure.Normals[k]), u, v, figure.Colors[k] | 0xFF000000u));
+                _layers.Add(layer);
+            }
             foreach (var index in figure.Indices)
                 _indices.Add(first + index);
         }
