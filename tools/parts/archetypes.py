@@ -271,10 +271,14 @@ def capsule(k, p, st, family="apollo", docking=False, lander=False):
                 width * 0.15, STEEL, segs=10)
 
     if family == "mercury":
+        # Capsule Mercury : bords de tuiles ablatifs horizontaux (renflements fins),
+        # hublot rond de l'astronaute et fenetre laterale rectangulaire.
         porthole(0.35, 0.62, max(0.055, r * 0.055))
-        for i in range(36):
-            a = TAU * i / 36
-            k.radial_box(a, r * 0.995, y0 + h * 0.44, 0.008, 0.012, h * 0.55, SILVER)
+        for i in range(11):
+            f = 0.08 + 0.80 * i / 10.0
+            rr = hull_r(f)
+            k.band(rr * 1.004, y0 + h * f, max(0.007, h * 0.013), SILVER, grow=0.003)
+        k.torus(top_r * 1.02, max(0.012, h * 0.012), y1 - h * 0.03, STEEL, segs=48)
         for q in range(3):
             a = TAU * q / 3 + 0.4
             k.radial_box(a, r * 0.96, y0 + h * 0.28, 0.04, 0.08, 0.12, BLACK)

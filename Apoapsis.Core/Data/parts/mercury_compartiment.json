@@ -2,11 +2,11 @@
 	"id": "mercury_compartiment",
 	"name": "Compartiment des parachutes Mercury",
 	"category": "Mercury",
-	"description": "Parachute principal de 19 m (290 m²), parachute de secours, balise et propulseurs de roulis.",
+	"description": "Compartiment antenne/parachute du haut de la capsule Mercury : cylindre borde, trappes et antennes fouet.",
 	"mass": 110,
 	"height": 0.686,
 	"radius": 0.478,
-	"radius_top": 0.251,
+	"radius_top": 0.478,
 	"color": [
 		0.15,
 		0.15,
