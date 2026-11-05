@@ -514,6 +514,36 @@ def towerbase(k, p, st):
                 0.006, st["trim"], segs=5, caps=False)
 
 
+def nosecanister(k, p, st):
+    """Nez Mercury : collerette surbaissée, boîtier d'antennes et fouets.
+
+    La capsule MR-1A se termine par un méplat de 0,43 m : pas de cône pointu,
+    juste le carénage du parachute stabilisateur et des capteurs d'horizon.
+    """
+    r = _frac(p, "radius", 0.42)
+    rt = _frac(p, "radius_top", 0.30)
+    h = _frac(p, "height", 0.63)
+    y0, y1 = -h / 2, h / 2
+    shoulder = y0 + min(0.14, h * 0.22)
+    # Collerette qui raccorde le méplat de la capsule au boîtier.
+    k.lathe([(r, y0), (r * 0.995, y0 + 0.018), (rt * 1.03, shoulder)],
+            st["metal"], segs=40, cap_bottom=True, cap_top=False)
+    # Boîtier cylindrique, toit bombe.
+    k.cylinder(rt, shoulder, y1 - 0.075, st["body"], segs=40, caps=False)
+    k.lathe([(rt, y1 - 0.075), (rt * 0.99, y1 - 0.045), (rt * 0.95, y1 - 0.018),
+             (rt * 0.86, y1)], st["body"], segs=40, cap_bottom=False, cap_top=True)
+    # Colliers et trappe d'accès.
+    k.torus(rt * 1.012, 0.011, shoulder + 0.035, st["metal"], segs=40, sides=8)
+    k.torus(rt * 1.012, 0.011, y1 - 0.095, st["metal"], segs=40, sides=8)
+    k.radial_box(0.0, rt * 0.99, (shoulder + y1) * 0.5, 0.012, 0.10, 0.11, st["accent"])
+    # Trois fouets d'antenne partant du toit.
+    for q in range(3):
+        a = TAU * q / 3 + 0.5
+        base = (rt * 0.80 * math.cos(a), y1 - 0.02, rt * 0.80 * math.sin(a))
+        tip = (rt * 1.12 * math.cos(a), y1 + 0.14, rt * 1.12 * math.sin(a))
+        k.strut(base, tip, 0.006, st["trim"], segs=5, caps=False)
+
+
 def rcs(k, p, st):
     r = _frac(p, "radius", 0.2)
     h = _frac(p, "height", 0.3)

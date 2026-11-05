@@ -6,7 +6,7 @@
 	"mass": 40,
 	"height": 0.631,
 	"radius": 0.462,
-	"radius_top": 0.016,
+	"radius_top": 0.3,
 	"color": [
 		0.15,
 		0.15,
