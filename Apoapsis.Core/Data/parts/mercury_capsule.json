@@ -2,7 +2,7 @@
 	"id": "mercury_capsule",
 	"name": "Capsule Mercury",
 	"category": "Mercury",
-	"description": "Capsule monoplace du programme Mercury (Friendship 7) : fenêtre trapézoïdale, périscope, propulseurs d'attitude au peroxyde, couchette moulée.",
+	"description": "Capsule monoplace Mercury d'après le scan Sketchfab MR-1A (TomasLA, CC BY 4.0) : tuiles ablatif, United States, hublot ; cockpit d'origine conservé.",
 	"mass": 700,
 	"height": 1.468,
 	"radius": 0.945,
@@ -19,7 +19,7 @@
 	"crash_tolerance": 12,
 	"crew_capacity": 1,
 	"model": {
-		"file": "proc/mercury_capsule.glb",
+		"file": "mercury_capsule_mr1a.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
