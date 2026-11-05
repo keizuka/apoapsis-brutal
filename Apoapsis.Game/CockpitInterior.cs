@@ -1000,6 +1000,9 @@ public sealed class CockpitInterior
                 if (control.Kind != "toggle")
                     continue;
                 Plate(control.U, control.V, Front + 0.011, 0.022, 0.022, 0.008, Rgb(0.20, 0.21, 0.22));
+                // Gardes imprimées sur les interrupteurs d'action (les veilles restent nues).
+                if (control.Action != "none")
+                    AddGuard(control.U, control.V, Front);
                 if (control.Action is "abort" or "stage")
                     Plate(control.U, control.V + 0.014, Front + 0.014, 0.026, 0.006, 0.004, Rgb(0.62, 0.10, 0.07));
                 _switches.Add(new CockpitSwitch(control.U, control.V, control.Action, control.Param, control.Arg, control.Label));
@@ -1008,6 +1011,37 @@ public sealed class CockpitInterior
         }
         else
             Console.WriteLine("[apoapsis] planche apollo/poste absente : aucun interrupteur cliquable");
+    }
+
+    private PartModel? _guardModel;
+
+    /// <summary>Garde métallique imprimée (Thingiverse) posée sur un interrupteur.</summary>
+    private void AddGuard(double u, double v, double front)
+    {
+        _guardModel ??= Models.ModelLibrary.File("apollo/switch_guard.glb")?.Mesh;
+        if (_guardModel is not { } model)
+        {
+            Console.WriteLine("[apoapsis] garde apollo/switch_guard introuvable");
+            return;
+        }
+        var p = _panelSectionPoint!;
+        var axes = _panelSectionAxes!(u);
+        var center = p(u, v, front + 0.003);
+        var color = PartModel.Color(0.62, 0.63, 0.64, Finish.Paint);
+        const double scale = 0.9;
+        var start = _vertices.Count;
+        for (var i = 0; i < model.Positions.Count; i++)
+        {
+            var pos = model.Positions[i];
+            var nrm = i < model.Normals.Count ? model.Normals[i] : DVec3.UnitZ;
+            // Demi-tour autour de Y : x → −x, z → −z, la boucle passe devant la planche.
+            // Quart de tour autour de la normale : l'arceau passe dans l'axe du levier (Y).
+            var world = center + axes.X * (pos.Y * scale) + axes.Y * (-pos.X * scale) + axes.Z * (-pos.Z * scale);
+            var normal = (axes.X * nrm.Y + axes.Y * (-nrm.X) + axes.Z * (-nrm.Z)).Normalized();
+            _vertices.Add((world, normal, -1f, -1f, color));
+        }
+        foreach (var index in model.Indices)
+            _indices.Add(start + index);
     }
 
     /// <summary>Cadre et verre d'un écran de planche (statique ; le contenu est redessiné chaque frame).</summary>

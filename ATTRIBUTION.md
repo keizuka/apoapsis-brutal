@@ -85,3 +85,22 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
   pieds et porche métalliques, marquage « UNITED STATES ») dans le repère du jeu.
 - Ajustements : deux tranches (`clip`), étage de descente ≈ [0,848 ; 0,620 ; 0,848],
   étage de remontée ≈ [0,840 ; 0,941 ; 0,840], offset Y par étage.
+
+## Garde d'interrupteur Apollo (ImAThingsGuy / Thingiverse)
+
+- Auteur : ImAThingsGuy
+- Source : https://www.thingiverse.com/thing:3414585
+- Licence : Creative Commons Attribution (CC BY)
+  https://creativecommons.org/licenses/by/4.0/
+- Fichier : `apollo/switch_guard.glb`, converti depuis `Apollo_Switch_Guard.stl`
+  (échelle mm → m, décimation à 2 634 triangles, matériau gris) et posé sur les
+  interrupteurs d'action de la planche 3D du module de commande.
+
+## Panneau DSKY / FDAI Apollo (Tackelberry / Thingiverse)
+
+- Auteur : Tackelberry
+- Source : https://www.thingiverse.com/thing:3832094
+- Licence : Creative Commons Attribution (CC BY)
+  https://creativecommons.org/licenses/by/4.0/
+- Modèles STL et planches d'étiquettes fournis pour impression 3D ; repris pour
+  les cadrans, le cadre du DSKY et les étiquettes du poste (voir `data/models/apollo`).
