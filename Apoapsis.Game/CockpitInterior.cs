@@ -372,6 +372,8 @@ public sealed class CockpitInterior
         foreach (var extra in names.Skip(1))
             if (Models.ModelLibrary.File(extra + ".glb") is { } more)
                 AddDeckMesh(more.Mesh);
+        if (name == "apollo/poste")
+            DressApolloWindows();
         return true;
     }
 
@@ -403,6 +405,303 @@ public sealed class CockpitInterior
     {
         while (_layers.Count < _vertices.Count)
             _layers.Add(-1f);
+    }
+
+
+    /// <summary>
+    /// Hublots du scan Apollo : le musée a laissé les vitres nues, avec un joint
+    /// d'étanchéité modelé en vrac. On pose sur chaque vitre un joint caoutchouc
+    /// propre et un cadre métallique boulonné, en suivant le contour du verre.
+    /// APOAPSIS_HUBLOTS=0 rend le scan d'origine (captures de comparaison).
+    /// </summary>
+    private void DressApolloWindows()
+    {
+        if (Environment.GetEnvironmentVariable("APOAPSIS_HUBLOTS") == "0" || _glassTriangles.Count == 0)
+            return;
+
+        var count = _glassTriangles.Count;
+        var parent = new int[count];
+        for (var i = 0; i < count; i++)
+            parent[i] = i;
+        int Root(int x)
+        {
+            while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+            return x;
+        }
+        void Join(int a, int b)
+        {
+            a = Root(a); b = Root(b);
+            if (a != b) parent[b] = a;
+        }
+
+        // Un même panneau de verre partage ses sommets : on recolle d'abord les
+        // triangles, puis on réunit les deux panneaux (interne/externe) d'un hublot.
+        var weld = new Dictionary<(long X, long Y, long Z), int>();
+        for (var i = 0; i < count; i++)
+        {
+            var (a, b, c) = _glassTriangles[i];
+            foreach (var p in new[] { a, b, c })
+            {
+                var key = ((long)Math.Round(p.X * 2000.0), (long)Math.Round(p.Y * 2000.0), (long)Math.Round(p.Z * 2000.0));
+                if (weld.TryGetValue(key, out var other))
+                    Join(i, other);
+                else
+                    weld[key] = i;
+            }
+        }
+
+        var paneTris = new Dictionary<int, List<int>>();
+        for (var i = 0; i < count; i++)
+        {
+            var root = Root(i);
+            if (!paneTris.TryGetValue(root, out var list))
+                paneTris[root] = list = [];
+            list.Add(i);
+        }
+
+        var panes = new List<(DVec3 Center, DVec3 Normal, double Area, List<int> Tris)>();
+        foreach (var tris in paneTris.Values)
+        {
+            if (tris.Count < 2)
+                continue;
+            var center = DVec3.Zero;
+            var normal = DVec3.Zero;
+            var area = 0.0;
+            foreach (var t in tris)
+            {
+                var (a, b, c) = _glassTriangles[t];
+                var cross = (b - a).Cross(c - a);
+                var weight = cross.Length();
+                if (weight < 1e-12)
+                    continue;
+                center += (a + b + c) * (weight / 3.0);
+                normal += cross.Normalized() * weight;
+                area += weight;
+            }
+            if (area < 1e-6)
+                continue;
+            panes.Add((center * (1.0 / area), normal.LengthSquared() > 1e-18 ? normal.Normalized() : DVec3.UnitY, area, tris));
+        }
+
+        // Deux panneaux d'un hublot sont à ~6 cm ; deux hublots à plus de 0,4 m.
+        var pending = new List<int>(Enumerable.Range(0, panes.Count));
+        var windows = new List<List<int>>();
+        while (pending.Count > 0)
+        {
+            var window = new List<int> { pending[0] };
+            pending.RemoveAt(0);
+            for (var k = 0; k < window.Count; k++)
+                for (var j = pending.Count - 1; j >= 0; j--)
+                    if ((panes[window[k]].Center - panes[pending[j]].Center).LengthSquared() < 0.09 * 0.09)
+                    {
+                        window.Add(pending[j]);
+                        pending.RemoveAt(j);
+                    }
+            windows.Add(window);
+        }
+
+        foreach (var window in windows)
+        {
+            if (window.Sum(i => panes[i].Tris.Count) < 6)
+                continue;
+            // Cadre posé sur le panneau le plus proche de l'œil (le verre interne).
+            var inner = window[0];
+            foreach (var i in window)
+                if ((panes[i].Center - Eye).LengthSquared() < (panes[inner].Center - Eye).LengthSquared())
+                    inner = i;
+            var center = panes[inner].Center;
+            var normal = panes[inner].Normal;
+            if (normal.Dot(Eye - center) < 0.0)
+                normal = -normal;
+            var u = normal.AnyPerpendicular().Normalized();
+            var v = normal.Cross(u);
+            // Contour du seul panneau interne : projeter aussi l'externe (souvent
+            // légèrement désaxé) donnerait un cadre de travers.
+            var tris = panes[inner].Tris;
+
+            var flat = new List<(double X, double Y)>();
+            foreach (var t in tris)
+            {
+                var (a, b, c) = _glassTriangles[t];
+                foreach (var p in new[] { a, b, c })
+                    flat.Add(((p - center).Dot(u), (p - center).Dot(v)));
+            }
+            var hull = ConvexHull(flat);
+            if (hull.Count < 3)
+                continue;
+            if (SignedArea(hull) < 0.0)
+                hull.Reverse();
+            if (Environment.GetEnvironmentVariable("APOAPSIS_HUBLOTS_DEBUG") == "1")
+            {
+                var minX = hull.Min(q => q.X); var maxX = hull.Max(q => q.X);
+                var minY = hull.Min(q => q.Y); var maxY = hull.Max(q => q.Y);
+                Console.WriteLine($"[apoapsis] hublot c={center.X:F2},{center.Y:F2},{center.Z:F2} n={normal.X:F2},{normal.Y:F2},{normal.Z:F2} pts={hull.Count} taille={maxX - minX:F3}x{maxY - minY:F3}");
+            }
+
+            DVec3 Point(List<(double X, double Y)> poly, int i, double height) =>
+                center + u * poly[i].X + v * poly[i].Y + normal * height;
+
+            void Band(List<(double X, double Y)> from, double h0, List<(double X, double Y)> to, double h1, uint color)
+            {
+                for (var i = 0; i < from.Count; i++)
+                {
+                    var j = (i + 1) % from.Count;
+                    Quad(Point(from, i, h0), Point(to, i, h1), Point(to, j, h1), Point(from, j, h0), color);
+                }
+            }
+
+            // Profil du cadre, du verre vers la cloison : joint noir, lèvre,
+            // plat boulonné, chanfrein, jupe qui rentre dans la paroi.
+            var seal = Rgb(0.045, 0.045, 0.05);
+            var metal = Rgb(0.34, 0.34, 0.35);
+            var shadow = Rgb(0.12, 0.12, 0.13);
+            // Le verre du scan est enfoncé d'une dizaine de centimètres dans la
+            // cloison : le cadre se pose au nu du joint d'origine, avec un fourreau
+            // qui redescend jusqu'aux vitres (APOAPSIS_HUBLOTS_LIFT pour ajuster).
+            var lift = double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_HUBLOTS_LIFT"),
+                System.Globalization.CultureInfo.InvariantCulture, out var liftValue) ? liftValue : 0.095;
+            var o4 = OffsetPolygon(hull, 0.004);
+            var o14 = OffsetPolygon(hull, 0.014);
+            var o40 = OffsetPolygon(hull, 0.040);
+            var o48 = OffsetPolygon(hull, 0.048);
+            Band(hull, 0.000, o4, lift + 0.004, seal);
+            Band(o4, lift + 0.004, o14, lift + 0.017, metal);
+            Band(o14, lift + 0.017, o40, lift + 0.020, metal);
+            Band(o40, lift + 0.020, o48, lift + 0.005, metal);
+            Band(o48, lift + 0.005, o48, -0.015, shadow);
+
+            // Vis à tête hexagonale tous les 8 cm sur le plat du cadre.
+            var bolts = OffsetPolygon(hull, 0.027);
+            var perimeter = 0.0;
+            for (var i = 0; i < bolts.Count; i++)
+            {
+                var j = (i + 1) % bolts.Count;
+                perimeter += Math.Sqrt(Math.Pow(bolts[j].X - bolts[i].X, 2) + Math.Pow(bolts[j].Y - bolts[i].Y, 2));
+            }
+            var faces = Math.Clamp((int)Math.Round(perimeter / 0.08), 6, 16);
+            for (var k = 0; k < faces; k++)
+            {
+                var s = (k + 0.5) * perimeter / faces;
+                var i = 0;
+                while (i < bolts.Count - 1)
+                {
+                    var j = i + 1;
+                    var len = Math.Sqrt(Math.Pow(bolts[j].X - bolts[i].X, 2) + Math.Pow(bolts[j].Y - bolts[i].Y, 2));
+                    if (s <= len)
+                        break;
+                    s -= len;
+                    i++;
+                }
+                var next = (i + 1) % bolts.Count;
+                var seg = Math.Sqrt(Math.Pow(bolts[next].X - bolts[i].X, 2) + Math.Pow(bolts[next].Y - bolts[i].Y, 2));
+                var t = seg > 1e-9 ? s / seg : 0.0;
+                var bx = bolts[i].X + (bolts[next].X - bolts[i].X) * t;
+                var by = bolts[i].Y + (bolts[next].Y - bolts[i].Y) * t;
+                Bolt(center + u * bx + v * by + normal * (lift + 0.020), normal, 0.006, 0.006, Rgb(0.78, 0.77, 0.74));
+            }
+        }
+    }
+
+    /// <summary>Vis à tête hexagonale posée sur la normale <paramref name="normal"/>.</summary>
+    private void Bolt(DVec3 center, DVec3 normal, double radius, double height, uint color)
+    {
+        var u = normal.AnyPerpendicular().Normalized();
+        var v = normal.Cross(u);
+        const int sides = 6;
+        var start = _vertices.Count;
+        var top = center + normal * height;
+        _vertices.Add((top, normal, -1f, -1f, color));
+        for (var i = 0; i < sides; i++)
+        {
+            var (s, c) = Math.SinCos(2.0 * Math.PI * i / sides);
+            _vertices.Add((center + (u * c + v * s) * radius + normal * height, normal, -1f, -1f, color));
+        }
+        for (var i = 0; i < sides; i++)
+            _indices.AddRange([start, start + 1 + i, start + 1 + (i + 1) % sides]);
+        for (var i = 0; i < sides; i++)
+        {
+            var j = (i + 1) % sides;
+            var (s0, c0) = Math.SinCos(2.0 * Math.PI * i / sides);
+            var (s1, c1) = Math.SinCos(2.0 * Math.PI * j / sides);
+            var p0 = center + (u * c0 + v * s0) * radius;
+            var p1 = center + (u * c1 + v * s1) * radius;
+            Quad(p0 - normal * 0.001, p1 - normal * 0.001, p1 + normal * height, p0 + normal * height, color);
+        }
+    }
+
+    /// <summary>Enveloppe convexe d'un nuage 2D (chaîne monotone), ordre direct.</summary>
+    private static List<(double X, double Y)> ConvexHull(List<(double X, double Y)> points)
+    {
+        var pts = points
+            .Select(p => (X: Math.Round(p.X, 4), Y: Math.Round(p.Y, 4)))
+            .Distinct()
+            .OrderBy(p => p.X).ThenBy(p => p.Y)
+            .ToList();
+        double Turn((double X, double Y) o, (double X, double Y) a, (double X, double Y) b) =>
+            (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
+        var hull = new List<(double X, double Y)>(pts.Count * 2);
+        foreach (var p in pts)
+        {
+            while (hull.Count >= 2 && Turn(hull[^2], hull[^1], p) <= 1e-12)
+                hull.RemoveAt(hull.Count - 1);
+            hull.Add(p);
+        }
+        var lower = hull.Count + 1;
+        for (var i = pts.Count - 2; i >= 0; i--)
+        {
+            var p = pts[i];
+            while (hull.Count >= lower && Turn(hull[^2], hull[^1], p) <= 1e-12)
+                hull.RemoveAt(hull.Count - 1);
+            hull.Add(p);
+        }
+        if (hull.Count > 1)
+            hull.RemoveAt(hull.Count - 1);
+        return hull;
+    }
+
+    private static double SignedArea(List<(double X, double Y)> poly)
+    {
+        var area = 0.0;
+        for (var i = 0; i < poly.Count; i++)
+        {
+            var j = (i + 1) % poly.Count;
+            area += poly[i].X * poly[j].Y - poly[j].X * poly[i].Y;
+        }
+        return area * 0.5;
+    }
+
+    /// <summary>Polygone convexe décalé vers l'extérieur de <paramref name="distance"/> (onglets).</summary>
+    private static List<(double X, double Y)> OffsetPolygon(List<(double X, double Y)> poly, double distance)
+    {
+        var result = new List<(double X, double Y)>(poly.Count);
+        for (var i = 0; i < poly.Count; i++)
+        {
+            var prev = poly[(i - 1 + poly.Count) % poly.Count];
+            var here = poly[i];
+            var next = poly[(i + 1) % poly.Count];
+            var ax = here.X - prev.X; var ay = here.Y - prev.Y;
+            var bx = next.X - here.X; var by = next.Y - here.Y;
+            var la = Math.Sqrt(ax * ax + ay * ay);
+            var lb = Math.Sqrt(bx * bx + by * by);
+            if (la < 1e-9 || lb < 1e-9)
+            {
+                result.Add(here);
+                continue;
+            }
+            var n1x = ay / la; var n1y = -ax / la;
+            var n2x = by / lb; var n2y = -bx / lb;
+            var mx = n1x + n2x; var my = n1y + n2y;
+            var lm = Math.Sqrt(mx * mx + my * my);
+            if (lm < 1e-9)
+            {
+                result.Add(here);
+                continue;
+            }
+            mx /= lm; my /= lm;
+            var scale = distance / Math.Max(mx * n1x + my * n1y, 0.35);
+            result.Add((here.X + mx * scale, here.Y + my * scale));
+        }
+        return result;
     }
 
     // ------------------------------------------------------------- Apollo (module de commande)

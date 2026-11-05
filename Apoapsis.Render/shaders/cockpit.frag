@@ -43,8 +43,8 @@ void main()
         float glint = pow(facing, 60.0) * 0.35;
         vec3 p = v_pos * 9.0;
         float smudge = fract(sin(dot(floor(p.xy + p.z), vec2(12.9898, 78.233))) * 43758.5453);
-        float alpha = clamp(0.05 + fresnel * 0.3 + glint + smudge * 0.02, 0.0, 0.7);
-        vec3 tint = mix(vec3(0.55, 0.68, 0.75), vec3(1.0, 0.92, 0.8), glint * 2.0);
+        float alpha = clamp(0.11 + fresnel * 0.34 + glint + smudge * 0.02, 0.0, 0.75);
+        vec3 tint = mix(vec3(0.60, 0.71, 0.74), vec3(1.0, 0.93, 0.82), glint * 2.0);
         o_color = vec4(tint, alpha);
         return;
     }
