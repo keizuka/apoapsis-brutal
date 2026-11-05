@@ -559,12 +559,16 @@ public sealed class CockpitInterior
             // cloison : le cadre se pose au nu du joint d'origine, avec un fourreau
             // qui redescend jusqu'aux vitres (APOAPSIS_HUBLOTS_LIFT pour ajuster).
             var lift = double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_HUBLOTS_LIFT"),
-                System.Globalization.CultureInfo.InvariantCulture, out var liftValue) ? liftValue : 0.095;
+                System.Globalization.CultureInfo.InvariantCulture, out var liftValue) ? liftValue : 0.06;
             var o4 = OffsetPolygon(hull, 0.004);
             var o14 = OffsetPolygon(hull, 0.014);
             var o40 = OffsetPolygon(hull, 0.040);
             var o48 = OffsetPolygon(hull, 0.048);
-            Band(hull, 0.000, o4, lift + 0.004, seal);
+            // Le joint orange du scan déborde à l'intérieur du contour du verre : un
+            // collier noir de 1,8 cm, presque au nu, le couvre sans masquer la vue.
+            var lip = OffsetPolygon(hull, -0.018);
+            Band(lip, -0.012, lip, 0.006, seal);
+            Band(lip, 0.006, o4, lift + 0.004, metal);
             Band(o4, lift + 0.004, o14, lift + 0.017, metal);
             Band(o14, lift + 0.017, o40, lift + 0.020, metal);
             Band(o40, lift + 0.020, o48, lift + 0.005, metal);
