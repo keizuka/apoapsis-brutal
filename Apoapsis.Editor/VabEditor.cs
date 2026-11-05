@@ -24,7 +24,6 @@ public sealed class VabEditor
     private readonly ImInputString _search = new(48);
     private string _shownName = "";
     private string? _categoryFilter;
-    private int _packFilter;
 
     private double _yaw = 0.7, _pitch = 0.12, _distance = 70.0, _focusY = 30.0;
     private double _lastX, _lastY;
@@ -560,19 +559,8 @@ public sealed class VabEditor
                     _categoryFilter = category;
             ImGui.EndCombo();
         }
-        string[] packs = ["Tout", "Base", "FASA"];
-        for (var i = 0; i < packs.Length; i++)
-        {
-            if (i > 0)
-                ImGui.SameLine();
-            if (ImGui.Button(_packFilter == i ? $"[{packs[i]}]##pack{i}" : $"{packs[i]}##pack{i}"))
-                _packFilter = i;
-        }
-
-        static bool Fasa(Part p) => p.Id.StartsWith("fasa_", StringComparison.Ordinal);
         bool Keep(Part p) =>
             (_categoryFilter is null || p.Category == _categoryFilter)
-            && (_packFilter == 0 || _packFilter == (Fasa(p) ? 2 : 1))
             && (filter.Length == 0 || p.Name.ToLowerInvariant().Contains(filter)
                 || p.Description.ToLowerInvariant().Contains(filter)
                 || p.Category.ToLowerInvariant().Contains(filter));

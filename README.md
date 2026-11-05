@@ -483,33 +483,26 @@ fond ; le regard plonge vers le sol par le hublot du commandant.
 
 ## Pièces FASA (Kerbal Space Program)
 
-> **Retiré le 2026-11-04.** FASA n'a pas de licence vérifiable : ses modèles ont
-> été mis en quarantaine. Les 148 pièces `fasa_*` reçoivent désormais un modèle
-> généré par `tools/parts/generer.py` (`data/models/proc/`), aux cotes de leurs
-> nœuds KSP. La chaîne de conversion reste documentée ci-dessous pour référence.
+> **Retiré le 2026-11-05.** FASA n'a pas de licence vérifiable : les 148 pièces
+> `fasa_*` (définitions comprises) ont été supprimées du jeu, en plus des modèles
+> déjà mis en quarantaine le 2026-11-04. Les vaisseaux historiques (Mercury,
+> Gemini, Atlas, Titan, Saturn, Apollo) reposent sur les pièces maison
+> (`mercury_*`, `gemini_*`, `atlas_*`, `titan_*`, `saturn_*`, `apollo_*`) aux
+> modèles procéduraux GPL. La chaîne de conversion FASA reste documentée pour
+> mémoire ci-dessous.
 
 Le mod **FASA Light** fournissait 148 pièces historiques (Mercury, Gemini, Apollo,
 Saturn V, sondes Explorer et Agena, RCS, découpleurs, panneaux solaires,
-amarrages, instruments). Ses modèles sont au format KSP `.mu`, convertis en glTF
-par l'addon Blender `io_object_mu` puis exportés en `.glb` centrés, en mètres,
-avec **+Y = nez** et textures embarquées. Les JSON correspondants
-(`Apoapsis.Core/Data/parts/fasa_*.json`) sont générés depuis les `.cfg` d'origine
-— masse, hauteur des nœuds, ergols, poussée et Isp (`atmosphereCurve`), gimbal,
-équipage, instruments.
+amarrages, instruments). Ses modèles étaient au format KSP `.mu`, convertis en
+`.glb` avec textures embarquées. Le dossier de conversion `~/ApoapsisFASA`
+(`batch.py`, `make_manifest.py`, `make_parts.py`) n'est plus utilisé : tout est
+retiré du catalogue.
 
-Les modèles vivent dans `data/models/fasa/` et ne sont **pas versionnés**
-(`data/*` est ignoré) : ils sont embarqués dans l'archive de publication par
-`tools/publier.sh`. Le dossier de conversion `~/ApoapsisFASA` contient la
-chaîne complète (`batch.py`, `make_manifest.py`, `make_parts.py`) et se relance
-avec `blender -b --factory-startup -P batch.py` puis `python3 make_parts.py`.
+## Modèles générés (Apollo, Mercury, Gemini, Atlas, Titan)
 
-Les animations et les tuyères ne sont pas reprises : les moteurs FASA sont des
-maillages fixes, sans `nozzles`.
-
-## Modèles générés (Apollo, Mercury, Gemini, Atlas, Titan, FASA)
-
-`tools/parts/generer.py` construit les **182 modèles** des pièces dont le fichier
-KSP a été retiré. Chaque pièce reçoit un archétype paramétré par ses cotes et ses
+`tools/parts/generer.py` construit les modèles procéduraux des pièces dont le
+fichier KSP d'origine a été retiré (Bluedog / FASA). Chaque pièce reçoit un
+archétype paramétré par ses cotes et ses
 modules : réservoir (cerclages, longerons, lignes de panneaux, motif de roulis),
 moteur (cloche, chambres, turbopompe), capsule (bouclier, hublots, écoutille,
 RCS), module de service (SPS, radiateurs), découpleur, coiffe, aileron, panneau
