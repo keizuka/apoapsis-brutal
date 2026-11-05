@@ -547,7 +547,7 @@ public sealed class VabEditor
             _search.EvaluateLength();
         var filter = System.Text.Encoding.UTF8.GetString(_search.ValueSpan).Trim().ToLowerInvariant();
 
-        // Filtres : catégorie (liste déroulante) et provenance (jeu de base / FASA).
+        // Filtre : catégorie (liste déroulante).
         var categories = _game.Catalog.All.Select(p => p.Category).Distinct().OrderBy(c => c).ToList();
         ImGui.SetNextItemWidth(-1f);
         if (ImGui.BeginCombo("##categorie"u8, _categoryFilter ?? "Toutes les catégories"))
