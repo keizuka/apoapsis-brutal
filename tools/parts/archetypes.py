@@ -487,6 +487,33 @@ def antenna(k, p, st):
     k.strut((r * 0.4, y0 + h * 0.15, 0), (r * 1.2, y0 + h * 0.15, 0), 0.008, SILVER, segs=5)
 
 
+def towerbase(k, p, st):
+    """Base conique tronquee de la tour de sauvetage (nez Mercury)."""
+    r = _frac(p, "radius", 0.38)
+    rt = _frac(p, "radius_top", 0.16)
+    h = _frac(p, "height", 0.6)
+    y0, y1 = -h / 2, h / 2
+    def rad(t):
+        return r + (rt - r) * (t ** 1.2) + 0.02 * math.sin(math.pi * min(max(t, 0.0), 1.0))
+    prof = [(rad(i / 12), y0 + h * i / 12) for i in range(13)]
+    k.lathe(prof, st["accent"], segs=48, cap_bottom=True, cap_top=True)
+    for q in range(3):
+        a = TAU * q / 3 + 0.4
+        for i in range(5):
+            t0, t1 = i / 5, (i + 1) / 5
+            r0, r1 = rad(t0) + 0.014, rad(t1) + 0.014
+            k.strut((r0 * math.cos(a), y0 + h * t0, r0 * math.sin(a)),
+                    (r1 * math.cos(a), y0 + h * t1, r1 * math.sin(a)),
+                    0.018, st["metal"], segs=6, caps=False)
+    k.torus(rt, 0.016, y1 - 0.012, st["metal"], segs=32, sides=8)
+    k.cylinder(rt * 0.72, y1 - 0.03, y1 + 0.012, st["trim"], segs=24)
+    for q in range(2):
+        a = TAU * (q + 0.5) / 2 + 0.9
+        k.strut((r * 1.02 * math.cos(a), y0 + 0.03, r * 1.02 * math.sin(a)),
+                (r * 1.02 * math.cos(a), y1 + 0.10, r * 1.02 * math.sin(a)),
+                0.006, st["trim"], segs=5, caps=False)
+
+
 def rcs(k, p, st):
     r = _frac(p, "radius", 0.2)
     h = _frac(p, "height", 0.3)

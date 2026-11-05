@@ -5,7 +5,7 @@
 	"description": "Antennes et capteurs d'horizon, contient le parachute stabilisateur.",
 	"mass": 40,
 	"height": 0.631,
-	"radius": 0.388,
+	"radius": 0.462,
 	"radius_top": 0.016,
 	"color": [
 		0.15,

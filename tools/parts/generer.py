@@ -50,6 +50,7 @@ def is_missing(p):
 OVERRIDES = {
     "apollo_sm": ("service", {}),
     "atlas_conique": ("tank", {}),
+    "mercury_nez": ("towerbase", {}),
     "fasa_fasaagena_engine_fp": ("equipment", {}),
     "fasa_fasaagenaprobe": ("tank", {}),
     "fasa_fasaapollodecsv5m": ("decoupler", {}),
@@ -197,6 +198,7 @@ BUILDERS = {
     "decoupler": A.decoupler,
     "fairing": A.fairing,
     "nosecone": A.nosecone,
+    "towerbase": A.towerbase,
     "solar": A.solar,
     "antenna": A.antenna,
     "rcs": A.rcs,

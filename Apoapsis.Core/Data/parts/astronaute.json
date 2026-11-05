@@ -2,7 +2,7 @@
 	"id": "astronaute",
 	"name": "Astronaute",
 	"category": "Équipage",
-	"description": "Astronaute en scaphandre avec son unite de manoeuvre (PLSS) : 220 kg tout compris, 6 kg d'azote. Modele : Rust Space Suit (hl_models, CC BY 4.0).",
+	"description": "Astronaute en scaphandre avec son unité de manœuvre (jetpack) : 220 kg tout compris, 6 kg d'azote. Modèle NASA.",
 	"mass": 220,
 	"height": 1.9,
 	"radius": 0.45,
@@ -17,17 +17,17 @@
 	"crew_capacity": 1,
 	"leg": true,
 	"model": {
-		"file": "astronaut_rust.glb",
-		"scale": 1.0,
+		"file": "astronaut.glb",
+		"scale": 0.0254,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
 		],
 		"offset": [
-			0.0,
-			-0.95,
-			0.04
+			0,
+			0,
+			0
 		]
 	},
 	"modules": [
