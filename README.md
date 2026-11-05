@@ -752,6 +752,17 @@ voyants et afficheurs à sept segments en haut à gauche, clavier cliquable en h
 la souris** (clic gauche puis glisser le long de sa course, surbrillance au
 survol), et un réticule vert marque la direction du nez à l'écran (amarrage).
 
+La planche 3D du poste Apollo (`APOAPSIS_PLANCHE=1`, ou `console3d` dans les
+tests) est décrite par **données** : `Apoapsis.Core/Data/cockpit/apollo.json`
+liste chaque contrôle avec son type (`toggle` pour l'instant), sa position `u`/`v`
+sur la planche (mètres, origine au centre), son action (`sas`, `rcs`, `gear`,
+`brakes`, `ap`, `stage`, `abort`, `none`) et son libellé. Le jeu dessine le plot,
+le capot rouge des actions dangereuses et l'étiquette, puis expose la zone
+cliquable. Le fichier est embarqué (`Data/cockpit/*.json`), relu au chargement du
+poste ; un nouveau poste ajoute simplement son JSON avec un `id` unique
+(`apollo/poste`). Les types bouton, rotatif, levier et écran seront pris en
+charge par l'éditeur de poste.
+
 ## Son
 
 `FlightAudio` (Brutal.OpenAl, OpenAL Soft livré dans le paquet) joue six

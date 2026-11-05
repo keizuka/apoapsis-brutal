@@ -14,6 +14,7 @@
          Embarquées dans l'assembly : aucun chemin de fichier à gérer au runtime. -->
     <EmbeddedResource Include="Data\parts\*.json" />
     <EmbeddedResource Include="Data\crafts\*.json" />
+    <EmbeddedResource Include="Data\cockpit\*.json" />
   </ItemGroup>
 
 </Project>

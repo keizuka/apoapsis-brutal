@@ -860,18 +860,6 @@ public sealed class CockpitInterior
             }
         }
 
-        void SwitchRow(double u0, double v, double step, params (CockpitSwitchAction Action, string Label)[] items)
-        {
-            for (var i = 0; i < items.Length; i++)
-            {
-                var u = u0 + i * step;
-                Plate(u, v, Front + 0.011, 0.022, 0.022, 0.008, Rgb(0.20, 0.21, 0.22));
-                if (items[i].Action is CockpitSwitchAction.Abort or CockpitSwitchAction.Stage)
-                    Plate(u, v + 0.014, Front + 0.014, 0.026, 0.006, 0.004, Rgb(0.62, 0.10, 0.07));
-                _switches.Add(new CockpitSwitch(u, v, items[i].Action, items[i].Label));
-                PanelText(u, v - 0.019, 0.0042, items[i].Label, label);
-            }
-        }
 
         // Fond, cadre biseauté, bandeau supérieur et plis (trois sections).
         Plate(0.0, 0.0, Front, W, H, 0.014, metal);
@@ -911,10 +899,6 @@ public sealed class CockpitInterior
         PanelText(-0.205, -0.098, 0.0050, "DSKY", label);
 
         // Panneau 1 (gauche) : rangées de veille, disjoncteurs, petits cadrans.
-        SwitchRow(-0.285, -0.135, 0.038, (CockpitSwitchAction.Sas, "SAS"), (CockpitSwitchAction.Rcs, "RCS"),
-            (CockpitSwitchAction.Gear, "GEAR"), (CockpitSwitchAction.Brakes, "BRAKE"));
-        SwitchRow(-0.285, -0.205, 0.038, (CockpitSwitchAction.Autopilot, "AP"), (CockpitSwitchAction.Stage, "STAGE"),
-            (CockpitSwitchAction.None, "LIGHT"), (CockpitSwitchAction.Abort, "ABORT"));
         Breakers(-0.275, -0.265, Front, 3, 0.042);
         Breakers(-0.275, -0.325, Front, 3, 0.042);
         SwitchGrid(P(-0.372, -0.205, Front + 0.012), A(-0.372).X, py, A(-0.372).Z, 1, 1, 0.038);
@@ -961,8 +945,6 @@ public sealed class CockpitInterior
         SwitchGrid(P(-0.270, 0.255, Front + 0.012), A(-0.270).X, py, A(-0.270).Z, 5, 1, 0.045);
         PanelText(-0.180, 0.275, 0.0065, "ATT", label);
         SwitchGrid(P(0.020, 0.215, Front + 0.012), A(0.020).X, py, A(0.020).Z, 3, 1, 0.045);
-        SwitchRow(-0.270, -0.110, 0.045, (CockpitSwitchAction.None, "SPS"), (CockpitSwitchAction.None, "EMS"),
-            (CockpitSwitchAction.None, "GIMB"), (CockpitSwitchAction.None, "RATE"), (CockpitSwitchAction.None, "TLM"));
         SwitchGrid(P(-0.270, -0.170, Front + 0.012), A(-0.270).X, py, A(-0.270).Z, 5, 1, 0.045);
         SwitchGrid(P(-0.230, -0.245, Front + 0.012), A(-0.230).X, py, A(-0.230).Z, 5, 1, 0.040);
         PanelText(-0.140, -0.226, 0.0065, "ELEC", label);
@@ -971,8 +953,6 @@ public sealed class CockpitInterior
 
         // Panneau 3 (droite) : barres-graphiques, veille, disjoncteurs.
         Bars(0.205, -0.010, 4, 0.032, 0.026, 0.115, GaugeKind.Tank0, GaugeKind.Tank1, GaugeKind.Tank2, GaugeKind.Tank3);
-        SwitchRow(0.185, 0.085, 0.045, (CockpitSwitchAction.None, "FUEL"), (CockpitSwitchAction.None, "OXID"),
-            (CockpitSwitchAction.None, "BUS A"), (CockpitSwitchAction.None, "BUS B"));
         SwitchGrid(P(0.185, -0.140, Front + 0.012), A(0.185).X, py, A(0.185).Z, 4, 1, 0.045);
         PanelText(0.250, -0.120, 0.0065, "OXID", label);
         SwitchGrid(P(0.185, -0.205, Front + 0.012), A(0.185).X, py, A(0.185).Z, 4, 1, 0.045);
@@ -998,6 +978,35 @@ public sealed class CockpitInterior
         // Rangée basse pleine largeur (EDSEQ / section basse de la planche).
         SwitchGrid(P(-0.310, -0.405, Front + 0.012), A(-0.310).X, py, A(-0.310).Z, 12, 1, 0.056);
         PanelText(-0.060, -0.386, 0.0065, "EDS", label);
+
+        // Contrôles de la planche : positions, libellés et actions viennent de
+        // Data/cockpit/apollo.json. Le dessin et les zones cliquables restent ici.
+        if (CockpitDeck.LoadEmbedded("apollo/poste") is { } deck)
+        {
+            foreach (var control in deck.Controls)
+            {
+                if (control.Kind != "toggle")
+                    continue;
+                var action = control.Action switch
+                {
+                    "sas" => CockpitSwitchAction.Sas,
+                    "rcs" => CockpitSwitchAction.Rcs,
+                    "gear" => CockpitSwitchAction.Gear,
+                    "brakes" => CockpitSwitchAction.Brakes,
+                    "ap" => CockpitSwitchAction.Autopilot,
+                    "stage" => CockpitSwitchAction.Stage,
+                    "abort" => CockpitSwitchAction.Abort,
+                    _ => CockpitSwitchAction.None,
+                };
+                Plate(control.U, control.V, Front + 0.011, 0.022, 0.022, 0.008, Rgb(0.20, 0.21, 0.22));
+                if (action is CockpitSwitchAction.Abort or CockpitSwitchAction.Stage)
+                    Plate(control.U, control.V + 0.014, Front + 0.014, 0.026, 0.006, 0.004, Rgb(0.62, 0.10, 0.07));
+                _switches.Add(new CockpitSwitch(control.U, control.V, action, control.Label));
+                PanelText(control.U, control.V - 0.019, 0.0042, control.Label, label);
+            }
+        }
+        else
+            Console.WriteLine("[apoapsis] planche apollo/poste absente : aucun interrupteur cliquable");
     }
 
     private void Screw(double u, double v)

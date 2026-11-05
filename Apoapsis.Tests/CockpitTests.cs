@@ -90,6 +90,44 @@ public class CockpitTests
     }
 
     [Fact]
+    public void Apollo_Deck_Comes_From_Data()
+    {
+        var deck = CockpitDeck.LoadEmbedded("apollo/poste");
+        Assert.NotNull(deck);
+        Assert.Equal(17, deck!.Controls.Count);
+        Assert.All(deck.Controls, c => Assert.Equal("toggle", c.Kind));
+        Assert.Equal("sas", deck.Controls[0].Action);
+        Assert.Equal("SAS", deck.Controls[0].Label);
+        Assert.Equal(-0.285, deck.Controls[0].U, 6);
+        Assert.Equal(-0.135, deck.Controls[0].V, 6);
+
+        // La planche 3D reprend le fichier, dans le même ordre.
+        var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        var part = v.Parts.First(p => p.Id == "apollo_cm");
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, console3d: true);
+        Assert.Equal(deck.Controls.Count, cockpit.SwitchCount);
+        Assert.Equal(CockpitSwitchAction.Sas, cockpit.ActionAt(0));
+        Assert.Equal(CockpitSwitchAction.Abort, cockpit.ActionAt(7));
+        Assert.Equal(CockpitSwitchAction.None, cockpit.ActionAt(8));
+    }
+
+    [Fact]
+    public void Cockpit_Deck_Rejects_Invalid_Json()
+    {
+        Assert.Null(CockpitDeck.Parse("{ pas du json"));
+        Assert.Null(CockpitDeck.Parse("{}"));
+
+        // Un contrôle sans v est ignoré ; les champs absents prennent les valeurs par défaut.
+        var deck = CockpitDeck.Parse(
+            """{"id":"essai","controls":[{"u":0.1},{"u":0.2,"v":0.3,"action":"gear","label":"G"}]}""");
+        Assert.NotNull(deck);
+        var control = Assert.Single(deck!.Controls);
+        Assert.Equal("toggle", control.Kind);
+        Assert.Equal("gear", control.Action);
+    }
+
+    [Fact]
     public void Apollo_Deck_Fits_In_The_Scene_Buffers()
     {
         var entry = Craft.Catalog().First(c => c.Id == "saturn_v");

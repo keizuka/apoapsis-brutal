@@ -1,0 +1,23 @@
+{
+  "id": "apollo/poste",
+  "version": 1,
+  "controls": [
+    { "kind": "toggle", "u": -0.285, "v": -0.135, "action": "sas",    "label": "SAS" },
+    { "kind": "toggle", "u": -0.247, "v": -0.135, "action": "rcs",    "label": "RCS" },
+    { "kind": "toggle", "u": -0.209, "v": -0.135, "action": "gear",   "label": "GEAR" },
+    { "kind": "toggle", "u": -0.171, "v": -0.135, "action": "brakes", "label": "BRAKE" },
+    { "kind": "toggle", "u": -0.285, "v": -0.205, "action": "ap",     "label": "AP" },
+    { "kind": "toggle", "u": -0.247, "v": -0.205, "action": "stage",  "label": "STAGE" },
+    { "kind": "toggle", "u": -0.209, "v": -0.205, "action": "none",   "label": "LIGHT" },
+    { "kind": "toggle", "u": -0.171, "v": -0.205, "action": "abort",  "label": "ABORT" },
+    { "kind": "toggle", "u": -0.270, "v": -0.110, "action": "none",   "label": "SPS" },
+    { "kind": "toggle", "u": -0.225, "v": -0.110, "action": "none",   "label": "EMS" },
+    { "kind": "toggle", "u": -0.180, "v": -0.110, "action": "none",   "label": "GIMB" },
+    { "kind": "toggle", "u": -0.135, "v": -0.110, "action": "none",   "label": "RATE" },
+    { "kind": "toggle", "u": -0.090, "v": -0.110, "action": "none",   "label": "TLM" },
+    { "kind": "toggle", "u": 0.185,  "v": 0.085,  "action": "none",   "label": "FUEL" },
+    { "kind": "toggle", "u": 0.230,  "v": 0.085,  "action": "none",   "label": "OXID" },
+    { "kind": "toggle", "u": 0.275,  "v": 0.085,  "action": "none",   "label": "BUS A" },
+    { "kind": "toggle", "u": 0.320,  "v": 0.085,  "action": "none",   "label": "BUS B" }
+  ]
+}
