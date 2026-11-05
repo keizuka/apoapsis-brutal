@@ -1,0 +1,19 @@
+{
+	"id": "apollo_cm_cover",
+	"name": "Couverture parachute - CM Apollo",
+	"category": "Saturn V",
+	"description": "Anneau blanc qui ferme le compartiment parachute autour du tunnel du module de commande, avec attaches. Se place sur le CM (y 1,12).",
+	"mass": 20,
+	"height": 0.24,
+	"radius": 0.71,
+	"radius_top": 0.46,
+	"color": [
+		0.86,
+		0.87,
+		0.85
+	],
+	"metallic": 0.15,
+	"roughness": 0.55,
+	"pattern": "cm_cover",
+	"max_temp": 1500
+}

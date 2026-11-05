@@ -248,6 +248,8 @@ public sealed class PartModel
             m.Heatshield(p);
         else if (p.Pattern == "drogue")
             m.DockingDrogue(p, body);
+        else if (p.Pattern == "cm_cover")
+            m.CmParachuteCover(p, body);
         else if (p.Module<DockingPortModule>() is not null)
             m.DockingPort(p, body);
         else if (p.Module<FairingModule>() is not null)
@@ -870,6 +872,27 @@ public sealed class PartModel
             Box(dir * (p.RadiusTop * 0.82) + DVec3.UnitY * (h - 0.05),
                 (tangent, DVec3.UnitY, dir),
                 new DVec3(p.RadiusTop * 0.30, 0.10, p.RadiusTop * 0.16), metal);
+        }
+    }
+
+    /// <summary>Couverture du compartiment parachute : anneau conique blanc autour du
+    /// tunnel du module de commande, qui ferme l'ouverture du modèle numérisé.</summary>
+    private void CmParachuteCover(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var metal = Color(0.70, 0.71, 0.72, Finish.Metal);
+        Lathe([(p.Radius, -h), (p.Radius * 0.94, 0.0), (p.RadiusTop, h)], body, caps: false, segs: 48);
+        Band(-h + 0.012, 0.024, p.Radius * 1.005, metal, segs: 48);
+        Disc(h, p.RadiusTop * 0.998, p.RadiusTop, up: true, body, segs: 48);
+        // Quatre attaches à la base de la jupe.
+        for (var i = 0; i < 4; i++)
+        {
+            var a = 2.0 * Math.PI * i / 4.0 + 0.3;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            var tangent = DVec3.UnitY.Cross(dir);
+            Box(dir * (p.Radius * 0.98) + DVec3.UnitY * (-h + 0.05),
+                (tangent, DVec3.UnitY, dir),
+                new DVec3(0.06, 0.05, 0.02), metal);
         }
     }
 

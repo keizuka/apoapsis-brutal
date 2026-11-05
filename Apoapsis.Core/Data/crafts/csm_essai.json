@@ -5,7 +5,56 @@
 	"editor": "atelier",
 	"description": "Module de commande et de service, plan de contrôle pour le rendu.",
 	"parts": [
-		{"part": "apollo_cm", "pos": [0, 0, 0], "rot": [0, 0, 0, 1], "parent": -1, "stage": -1, "sym": -1},
-		{"part": "apollo_sm", "pos": [0, -3.66, 0], "rot": [0, 0, 0, 1], "parent": 0, "stage": -1, "sym": -1}
+		{
+			"part": "apollo_cm",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "apollo_sm",
+			"pos": [
+				0,
+				-3.66,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "apollo_cm_cover",
+			"pos": [
+				0,
+				1.12,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
 	]
 }

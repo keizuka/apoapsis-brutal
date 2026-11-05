@@ -19,8 +19,12 @@
 	"crash_tolerance": 14,
 	"crew_capacity": 3,
 	"model": {
-		"file": "proc/apollo_cm.glb",
-		"scale": 1.0,
+		"file": "apollo/cm_exterieur_blanc.glb",
+		"scale": [
+			1.0,
+			1.0,
+			1.0
+		],
 		"axes": [
 			"X",
 			"Y",

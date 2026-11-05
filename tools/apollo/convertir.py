@@ -261,6 +261,16 @@ def construire_atlas(materiaux, interieur, tuiles_max):
             continue
         crop = _decouper(img, u0, vt0, u1, vt1)
         crop = crop.resize((w, h), Image.LANCZOS)
+        # L'éclairage du musée tire la coque vers le brun : pour l'extérieur, on
+        # éclaircit et on neutralise la dominante (APOLLO_LUM / APOLLO_SAT).
+        if not interieur:
+            from PIL import ImageEnhance
+            lum = float(os.environ.get("APOLLO_LUM", "1.0"))
+            sat = float(os.environ.get("APOLLO_SAT", "1.0"))
+            if lum != 1.0:
+                crop = ImageEnhance.Brightness(crop).enhance(lum)
+            if sat != 1.0:
+                crop = ImageEnhance.Color(crop).enhance(sat)
         images[ti].paste(crop, (x, y))
         m["_atlas"] = (ti, x, y, w, h, u0, vt0, u1 - u0, vt1 - vt0)
         del img, crop, source

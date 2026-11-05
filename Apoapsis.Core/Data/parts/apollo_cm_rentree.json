@@ -1,0 +1,85 @@
+{
+	"id": "apollo_cm_rentree",
+	"name": "CM Apollo (après rentrée)",
+	"category": "Saturn V",
+	"description": "Module de commande Apollo carbonisé par la rentrée : coque brune, bouclier chauffé. Même masse et mêmes modules que le CM propre.",
+	"mass": 5560,
+	"height": 3.014,
+	"radius": 1.95,
+	"radius_top": 0.4,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"drag": 0.3,
+	"drag_base": 1.3,
+	"blunt_offset": 4.5,
+	"max_temp": 3000,
+	"crash_tolerance": 14,
+	"crew_capacity": 3,
+	"model": {
+		"file": "apollo/cm_exterieur.glb",
+		"scale": [
+			1.0,
+			1.0,
+			1.0
+		],
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	"modules": [
+		{
+			"type": "docking_port",
+			"capture_range": 0.35,
+			"capture_angle": 15,
+			"capture_speed": 1.0
+		},
+		{
+			"type": "command",
+			"torque": 40
+		},
+		{
+			"type": "cockpit",
+			"seats": 3,
+			"deck": "apollo/poste",
+			"eye": [
+				-0.0025,
+				-0.383,
+				-0.8135
+			],
+			"look": [
+				0.0,
+				0.948534,
+				0.316673
+			],
+			"up": [
+				0.0,
+				0.0,
+				-1.0
+			]
+		},
+		{
+			"type": "heatshield",
+			"ablator": 850,
+			"ablate_temp": 700
+		},
+		{
+			"type": "parachute",
+			"area": 1500,
+			"drogue_area": 40
+		},
+		{
+			"type": "battery",
+			"capacity": 3000
+		}
+	]
+}
