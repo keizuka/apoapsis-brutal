@@ -325,7 +325,13 @@ public static class Program
             // Cockpit : la planche se dessine dans le contexte ImGui de la toile, avec
             // pour souris le curseur projeté sur la planche 3D. Le poste Apollo a une
             // planche en vraie 3D : pas de toile.
-            if (inCockpit && game.Cockpit is { HasCanvas: true } panel)
+            if (inCockpit && game.Cockpit is { HasScreens: true } screens)
+            {
+                renderer.BeginCanvasFrame(null, false, (float)dt);
+                CockpitScreenUi.Build(game);
+                renderer.EndCanvasFrame();
+            }
+            else if (inCockpit && game.Cockpit is { HasCanvas: true } panel)
             {
                 renderer.BeginCanvasFrame(PanelCursor(renderer, game, panel, camPos, forward, up, tanFov, aspect),
                     Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS,

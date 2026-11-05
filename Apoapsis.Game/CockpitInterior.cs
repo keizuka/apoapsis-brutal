@@ -1019,6 +1019,12 @@ public sealed class CockpitInterior
         var h = height > 0.0 ? height : 0.075;
         Box(p(u, v, front + 0.006), axes, new DVec3(w + 0.014, h + 0.014, 0.006), Rgb(0.11, 0.12, 0.12));
         Box(p(u, v, front + 0.010), axes, new DVec3(w, h, 0.002), Rgb(0.02, 0.05, 0.03));
+        // Le contenu est dessiné dans la toile ; ce quad l'échantillonne (non éclairé).
+        var (tx, ty, tw, th) = ScreenTile(_screens.Count);
+        FlatQuadUv(p(u, v, front + 0.012), axes.X, axes.Y, w * 0.98, h * 0.94,
+            (float)tx / SceneView.CanvasWidth, (float)ty / SceneView.CanvasHeight,
+            (float)(tx + tw) / SceneView.CanvasWidth, (float)(ty + th) / SceneView.CanvasHeight,
+            MeshVertex.Rgba(1f, 1f, 1f, 1f));
     }
 
     /// <summary>Contenu vivant des écrans de planche : quelques lignes de télémesure.</summary>
@@ -1479,6 +1485,32 @@ public sealed class CockpitInterior
     }
 
     /// <summary>Quadrilatère plat (4 sommets au lieu de 24 pour une boîte) : pixels d'étiquettes et segments.</summary>
+    /// <summary>Tuile de la toile réservée à l'écran <paramref name="index"/> (pixels).</summary>
+    public static (int X, int Y, int W, int H) ScreenTile(int index)
+    {
+        const int w = 420, h = 300, pad = 16;
+        var columns = 4;
+        var col = index % columns;
+        var row = index / columns;
+        return (pad + col * (w + pad), pad + row * (h + pad), w, h);
+    }
+
+    /// <summary>Quad texturé par la toile : u/v désignent un rectangle de la toile de la planche.</summary>
+    private void FlatQuadUv(DVec3 center, DVec3 ax, DVec3 ay, double sx, double sy,
+        float u0, float v0, float u1, float v1, uint color)
+    {
+        var hx = ax * (sx * 0.5);
+        var hy = ay * (sy * 0.5);
+        var n = ax.Cross(ay);
+        n = n.LengthSquared() > 1e-18 ? n.Normalized() : ax;
+        var start = _vertices.Count;
+        _vertices.Add((center - hx - hy, n, u0, v1, color));
+        _vertices.Add((center + hx - hy, n, u1, v1, color));
+        _vertices.Add((center + hx + hy, n, u1, v0, color));
+        _vertices.Add((center - hx + hy, n, u0, v0, color));
+        _indices.AddRange([start, start + 1, start + 2, start, start + 2, start + 3]);
+    }
+
     private void FlatQuad(DVec3 center, DVec3 ax, DVec3 ay, double sx, double sy, uint color)
     {
         var hx = ax * (sx * 0.5);
@@ -2239,6 +2271,12 @@ public sealed class CockpitInterior
         }
         return -1;
     }
+
+    /// <summary>La planche a-t-elle des écrans (toile de planche utilisée) ?</summary>
+    public bool HasScreens => _screens.Count > 0;
+
+    /// <summary>Écrans de la planche, dans l'ordre des tuiles de la toile.</summary>
+    public IReadOnlyList<CockpitControl> Screens => _screens;
 
     /// <summary>Nombre d'interrupteurs de la planche.</summary>
     public int SwitchCount => _switches.Count;

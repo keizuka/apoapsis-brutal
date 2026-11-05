@@ -168,6 +168,16 @@ public class CockpitTests
                 if (scene.CockpitVertices[i].Color == green)
                     count++;
             Assert.True(count > 100, $"sommets verts = {count}");
+
+            // Le quad de l'écran échantillonne la toile : u/v positifs, sans couche de modèle.
+            var textured = 0;
+            for (var i = 0; i < scene.CockpitVertexCount; i++)
+            {
+                var vertex = scene.CockpitVertices[i];
+                if (vertex.Layer < 0f && vertex.U >= 0f && vertex.V >= 0f)
+                    textured++;
+            }
+            Assert.True(textured >= 4, $"sommets texturés par la toile = {textured}");
         }
         finally
         {

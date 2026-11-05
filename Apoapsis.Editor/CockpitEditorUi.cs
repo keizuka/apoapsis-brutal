@@ -73,7 +73,7 @@ public static class CockpitEditorUi
         if (ImGui.Button("Écran"u8))
         {
             Snapshot();
-            Controls.Add(new CockpitControl("screen", 0.0, 0.15, "none", "ECRAN", 0, "VOL", 0.12, 0.08));
+            Controls.Add(new CockpitControl("screen", 0.0, -0.30, "none", "ECRAN", 0, "VOL", 0.12, 0.08));
             _selected = Controls.Count - 1;
             SyncLabelField();
         }

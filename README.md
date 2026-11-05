@@ -782,6 +782,12 @@ avec sa télémesure vivante : `arg` choisit la page (`VOL`, `SYS`, `TEL`) et
 sans cette variable, le jeu lit le JSON embarqué. L'éditeur utilise le même
 paramètre comme chemin d'enregistrement quand il est posé.
 
+Le contenu des écrans est dessiné par ImGui dans la **toile hors écran** du
+cockpit (tuile 420 × 300 px par écran, `CockpitInterior.ScreenTile`), puis
+échantillonné par le quad 3D du verre : titre, cadre et barre restent nets, et
+les valeurs numériques restent en géométrie 3D par-dessus. La toile n'est
+rendue que si la planche porte au moins un écran.
+
 ## Son
 
 `FlightAudio` (Brutal.OpenAl, OpenAL Soft livré dans le paquet) joue six
