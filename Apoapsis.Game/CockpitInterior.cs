@@ -45,9 +45,17 @@ public sealed class CockpitInterior
     public bool ThrottleHot { get; set; }
 
     public CockpitInterior(Part part, CockpitModule config)
+        : this(part, config, null)
+    {
+    }
+
+    /// <param name="console3d">Planche Apollo dessinée en 3D (interrupteurs cliquables) :
+    /// null = réglage APOAPSIS_PLANCHE (désactivée par défaut, le scan de la MDC suffit).</param>
+    public CockpitInterior(Part part, CockpitModule config, bool? console3d)
     {
         Part = part;
         Config = config;
+        _console3d = console3d;
         Build();
     }
 
@@ -77,6 +85,8 @@ public sealed class CockpitInterior
 
     /// <summary>La planche 3D a-t-elle été construite (APOAPSIS_SANS_PLANCHE=1 la saute).</summary>
     private bool _consoleBuilt;
+
+    private readonly bool? _console3d;
 
     /// <summary>La planche a-t-elle une toile ImGui (écrans MFD) à dessiner ?</summary>
     public bool HasCanvas => !_apolloConsole;
@@ -348,7 +358,7 @@ public sealed class CockpitInterior
             _apolloConsole = true;
             // Par defaut, la planche du scan (vraie MDC numérisée) suffit : la planche
             // procédurale la recouvrait d'un pastiche. APOAPSIS_PLANCHE=1 la remet.
-            if (Environment.GetEnvironmentVariable("APOAPSIS_PLANCHE") == "1")
+            if (_console3d ?? Environment.GetEnvironmentVariable("APOAPSIS_PLANCHE") == "1")
                 BuildApolloConsole();
         }
         else if (Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")

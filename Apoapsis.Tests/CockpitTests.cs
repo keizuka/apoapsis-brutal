@@ -58,7 +58,7 @@ public class CockpitTests
         var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
         var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
         var part = v.Parts.First(p => p.Id == "apollo_cm");
-        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, console3d: true);
         Assert.False(cockpit.HasCanvas); // planche en vraie 3D : pas de toile ImGui
 
         var abs = DVec3.Zero;
@@ -79,7 +79,7 @@ public class CockpitTests
         var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
         var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
         var part = v.Parts.First(p => p.Id == "apollo_cm");
-        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, console3d: true);
         Assert.True(cockpit.SwitchCount >= 8);
 
         var abs = DVec3.Zero;
