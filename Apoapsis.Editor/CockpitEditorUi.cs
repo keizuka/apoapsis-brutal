@@ -1,4 +1,6 @@
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Apoapsis.Core;
 using Brutal.ImGuiApi;
 using Brutal.Numerics;
@@ -21,6 +23,19 @@ public static class CockpitEditorUi
     private static readonly ImInputString LabelField = new(32);
     private static readonly ImInputString NameField = new(32);
     private static readonly List<CockpitControl> Controls = [];
+    private static readonly List<CockpitShape> Shapes = [];
+
+    /// <summary>Identifiant de la planche (celui que les pièces déclarent), conservé au fil des enregistrements.</summary>
+    private static string _deckId = "apollo/poste";
+
+    // Outil de dessin : 0 = sélection, 1 = plaque, 2 = trait.
+    private static int _tool;
+
+    // Pièce à cockpit sélectionnée (pour lui rattacher la planche courante).
+    private static string _partFile = "";
+    private static string _partId = "";
+    private static bool _shaping;
+    private static (double U, double V) _shapeStart;
     private static readonly Stack<List<CockpitControl>> Undo = new();
     private static string _path = "";
     private static string _status = "";
@@ -163,6 +178,81 @@ public static class CockpitEditorUi
             Save();
             Reload3D?.Invoke();
         }
+
+        // Outils de dessin du fond : glisser sur le plan pour poser une plaque ou un trait.
+        ImGui.Text("Outil :"u8);
+        ImGui.SameLine();
+        if (ImGui.Button(_tool == 0 ? "[Sélection]"u8 : "Sélection"u8)) _tool = 0;
+        ImGui.SameLine();
+        if (ImGui.Button(_tool == 1 ? "[Plaque]"u8 : "Plaque"u8)) _tool = 1;
+        ImGui.SameLine();
+        if (ImGui.Button(_tool == 2 ? "[Trait]"u8 : "Trait"u8)) _tool = 2;
+        ImGui.SameLine();
+        if (ImGui.Button("Effacer la dernière forme"u8) && Shapes.Count > 0)
+            Shapes.RemoveAt(Shapes.Count - 1);
+
+        // Pièce à cockpit : rattache la planche courante à son module.
+        ImGui.Text("Pièce :"u8);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(260f);
+        if (ImGui.BeginCombo("##piece"u8, _partId.Length > 0 ? _partId : "(choisir)"))
+        {
+            foreach (var (file, id, deck) in CockpitParts())
+                if (ImGui.Selectable($"{id} — {deck}", file == _partFile))
+                {
+                    _partFile = file;
+                    _partId = id;
+                }
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Rattacher cette planche"u8) && _partFile.Length > 0)
+            AttachDeck();
+    }
+
+    private static string PartsDirectory() => Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "parts");
+
+    /// <summary>Pièces à module cockpit : fichier, id, planche déclarée.</summary>
+    private static IEnumerable<(string File, string Id, string Deck)> CockpitParts()
+    {
+        var dir = PartsDirectory();
+        if (!Directory.Exists(dir))
+            yield break;
+        foreach (var file in Directory.GetFiles(dir, "*.json").OrderBy(Path.GetFileName))
+        {
+            JsonNode? node = null;
+            try
+            {
+                node = JsonNode.Parse(File.ReadAllText(file));
+            }
+            catch (JsonException)
+            {
+            }
+
+            if (node?["id"]?.GetValue<string>() is not { Length: > 0 } id)
+                continue;
+            foreach (var module in node["modules"]?.AsArray() ?? [])
+                if (module?["type"]?.GetValue<string>() == "cockpit")
+                    yield return (file, id, module["deck"]?.GetValue<string>() ?? "");
+        }
+    }
+
+    /// <summary>Écrit l'identifiant de la planche dans le module cockpit de la pièce.</summary>
+    private static void AttachDeck()
+    {
+        try
+        {
+            var node = JsonNode.Parse(File.ReadAllText(_partFile));
+            foreach (var module in node?["modules"]?.AsArray() ?? [])
+                if (module?["type"]?.GetValue<string>() == "cockpit")
+                    module["deck"] = _deckId;
+            File.WriteAllText(_partFile, node!.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+            _status = $"Planche {_deckId} rattachée à {_partId} (au prochain lancement)";
+        }
+        catch (Exception ex)
+        {
+            _status = $"Échec : {ex.Message}";
+        }
     }
 
     private static void DrawCanvas(float2 display)
@@ -180,6 +270,27 @@ public static class CockpitEditorUi
         var origin = ImGui.GetCursorScreenPos();
         var dl = ImGui.GetWindowDrawList();
         dl.AddRectFilled(origin, origin + new float2(width, height), new ImColor8(32, 34, 36, 255));
+
+        // Formes du fond (plaques et traits dessinés à la souris), sous les contrôles.
+        foreach (var shape in Shapes)
+        {
+            var a = origin + new float2((float)((shape.U - shape.Width * 0.5 + HalfU) * scale),
+                (float)((HalfV - shape.V - shape.Height * 0.5) * scale));
+            var b = origin + new float2((float)((shape.U + shape.Width * 0.5 + HalfU) * scale),
+                (float)((HalfV - shape.V + shape.Height * 0.5) * scale));
+            var fill = shape.Color switch
+            {
+                "dark" => new ImColor8(40, 42, 43, 255),
+                "red" => new ImColor8(120, 28, 22, 255),
+                "white" => new ImColor8(206, 206, 200, 255),
+                "black" => new ImColor8(12, 12, 14, 255),
+                _ => new ImColor8(96, 98, 96, 255),
+            };
+            if (shape.Kind == "line")
+                dl.AddLine(a, b, fill, 2f);
+            else
+                dl.AddRectFilled(a, b, fill, 2f);
+        }
 
         // Grille : 5 cm fin, 25 cm épais ; axes au centre ; plis de la planche.
         for (var m = -0.70; m <= 0.70; m += 0.05)
@@ -266,7 +377,35 @@ public static class CockpitEditorUi
         // priorité de survol et de clic (sinon le fond avalerait le glisser).
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##fond"u8, new float2(width, height));
-        if (ImGui.IsItemClicked())
+        var mouseUv = ImGui.GetIO().MousePos - origin;
+        var uu = mouseUv.X / scale - HalfU;
+        var vv = HalfV - mouseUv.Y / scale;
+        if (_tool != 0 && ImGui.IsItemActivated())
+        {
+            _shaping = true;
+            _shapeStart = (Math.Clamp(uu, -HalfU, HalfU), Math.Clamp(vv, -HalfV, HalfV));
+        }
+        if (_shaping && ImGui.IsItemActive())
+        {
+            var a = origin + new float2((float)((_shapeStart.U + HalfU) * scale), (float)((HalfV - _shapeStart.V) * scale));
+            var b = origin + new float2((float)((Math.Clamp(uu, -HalfU, HalfU) + HalfU) * scale), (float)((HalfV - Math.Clamp(vv, -HalfV, HalfV)) * scale));
+            dl.AddRect(a, b, new ImColor8(240, 200, 90, 220), 1.5f);
+        }
+        if (_shaping && ImGui.IsItemDeactivated())
+        {
+            _shaping = false;
+            var u1 = Math.Clamp(uu, -HalfU, HalfU);
+            var v1 = Math.Clamp(vv, -HalfV, HalfV);
+            var w = Math.Abs(u1 - _shapeStart.U);
+            var h = Math.Abs(v1 - _shapeStart.V);
+            if (w > 0.015 && h > 0.004)
+            {
+                Shapes.Add(new CockpitShape(_tool == 1 ? "plate" : "line",
+                    (_shapeStart.U + u1) * 0.5, (_shapeStart.V + v1) * 0.5, Round(w), Round(h)));
+                _status = $"Forme ajoutée ({Shapes.Count})";
+            }
+        }
+        else if (ImGui.IsItemClicked())
             _selected = -1;
 
         ImGui.EndChild();
@@ -373,8 +512,13 @@ public static class CockpitEditorUi
         var fromDisk = CockpitDeck.LoadFromFile(_path);
         var deck = fromDisk ?? CockpitDeck.LoadEmbedded("apollo/poste");
         Controls.Clear();
+        Shapes.Clear();
         if (deck is not null)
+        {
             Controls.AddRange(deck.Controls);
+            Shapes.AddRange(deck.Shapes);
+            _deckId = deck.Id;
+        }
         _loaded = true;
         _selected = Controls.Count > 0 ? 0 : -1;
         _dragIndex = -1;
@@ -387,7 +531,13 @@ public static class CockpitEditorUi
 
     private static void Save()
     {
-        var deck = new CockpitDeck { Id = "apollo/poste", Version = 1, Controls = Controls.ToList() };
+        var deck = new CockpitDeck
+        {
+            Id = _deckId,
+            Version = 1,
+            Controls = Controls.ToList(),
+            Shapes = Shapes.ToList(),
+        };
         try
         {
             deck.Save(_path);

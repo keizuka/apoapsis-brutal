@@ -33,6 +33,25 @@ public sealed class PartCatalog
             if (part is not null)
                 catalog._templates[part.Id] = part;
         }
+
+        // Depuis les sources : les fichiers du dépôt priment, pour que l'éditeur de poste
+        // puisse rattacher une planche à une pièce sans recompiler.
+        var source = Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "parts");
+        if (Directory.Exists(source))
+        {
+            foreach (var file in Directory.EnumerateFiles(source, "*.json"))
+            {
+                try
+                {
+                    if (ParsePart(File.ReadAllText(file)) is { } fromDisk)
+                        catalog._templates[fromDisk.Id] = fromDisk;
+                }
+                catch (IOException)
+                {
+                    // Fichier en cours d'écriture : on garde la version compilée.
+                }
+            }
+        }
         return catalog;
     }
 

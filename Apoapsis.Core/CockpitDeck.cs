@@ -11,6 +11,14 @@ public sealed record CockpitControl(string Kind, double U, double V, string Acti
     double Param = 0.0, string Arg = "", double Width = 0.0, double Height = 0.0, double Rotation = 0.0);
 
 /// <summary>
+/// Forme dessinée sur le fond de planche (rectangle plein, trait ou creux), en u/v.
+/// </summary>
+/// <param name="Kind">"plate" (plaque), "line" (trait), "hole" (creux sombre).</param>
+/// <param name="Color">Nuance : "panel", "dark", "red", "white", "black".</param>
+public sealed record CockpitShape(string Kind, double U, double V, double Width, double Height,
+    double Rotation = 0.0, string Color = "panel");
+
+/// <summary>
 /// Planche de poste décrite par données (<c>Data/cockpit/*.json</c> embarqués dans
 /// l'assembly) : positions des contrôles, libellés et actions. Les fichiers sont
 /// la source de vérité ; l'éditeur de poste écrira dans ce même format.
@@ -21,10 +29,13 @@ public sealed class CockpitDeck
     public required int Version { get; init; }
     public required IReadOnlyList<CockpitControl> Controls { get; init; }
 
+    /// <summary>Formes du fond (contours, plaques, traits) dessinées sous les contrôles.</summary>
+    public IReadOnlyList<CockpitShape> Shapes { get; init; } = [];
+
     /// <summary>Planche embarquée portant cet identifiant, ou null si absente.</summary>
     /// <summary>Copie de la planche avec une nouvelle liste de contrôles.</summary>
     public CockpitDeck WithControls(IEnumerable<CockpitControl> controls) =>
-        new() { Id = Id, Version = Version, Controls = controls.ToList() };
+        new() { Id = Id, Version = Version, Controls = controls.ToList(), Shapes = Shapes };
 
     /// <summary>Écrit la planche dans le format des fichiers embarqués.</summary>
     public string ToJson()
@@ -57,6 +68,25 @@ public sealed class CockpitDeck
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
+            if (Shapes.Count > 0)
+            {
+                writer.WriteStartArray("shapes");
+                foreach (var shape in Shapes)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("kind", shape.Kind);
+                    writer.WriteNumber("u", Math.Round(shape.U, 4));
+                    writer.WriteNumber("v", Math.Round(shape.V, 4));
+                    writer.WriteNumber("w", Math.Round(shape.Width, 4));
+                    writer.WriteNumber("h", Math.Round(shape.Height, 4));
+                    if (shape.Rotation != 0.0)
+                        writer.WriteNumber("rot", Math.Round(shape.Rotation, 1));
+                    if (shape.Color != "panel")
+                        writer.WriteString("color", shape.Color);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+            }
             writer.WriteEndObject();
         }
         return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
@@ -166,9 +196,23 @@ public sealed class CockpitDeck
                 }
             }
 
+            var shapes = new List<CockpitShape>();
+            if (root.TryGetProperty("shapes", out var shapesElement) && shapesElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in shapesElement.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object
+                        || !TryDouble(item, "u", out var su) || !TryDouble(item, "v", out var sv)
+                        || !TryDouble(item, "w", out var sw) || !TryDouble(item, "h", out var sh))
+                        continue;
+                    shapes.Add(new CockpitShape(Text(item, "kind", "plate"), su, sv, sw, sh,
+                        TryDouble(item, "rot", out var srot) ? srot : 0.0, Text(item, "color", "panel")));
+                }
+            }
+
             var version = root.TryGetProperty("version", out var versionElement)
                 && versionElement.TryGetDouble(out var versionValue) ? (int)versionValue : 1;
-            return new CockpitDeck { Id = id, Version = version, Controls = controls };
+            return new CockpitDeck { Id = id, Version = version, Controls = controls, Shapes = shapes };
         }
     }
 

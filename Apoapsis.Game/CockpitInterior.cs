@@ -1000,6 +1000,21 @@ public sealed class CockpitInterior
         // (Data/cockpit/<planche>.json). Le dessin et les zones cliquables restent ici.
         if (deck is not null)
         {
+            // Formes du fond (contours, plaques, traits) : dessinées sous les contrôles.
+            foreach (var shape in deck.Shapes)
+            {
+                var color = shape.Color switch
+                {
+                    "dark" => Rgb(0.12, 0.13, 0.13),
+                    "red" => Rgb(0.45, 0.09, 0.07),
+                    "white" => Rgb(0.80, 0.80, 0.76),
+                    "black" => Rgb(0.04, 0.04, 0.05),
+                    _ => Rgb(0.42, 0.43, 0.41),
+                };
+                var depth = shape.Kind switch { "line" => 0.0015, "hole" => 0.002, _ => 0.003 };
+                Box(P(shape.U, shape.V, Front + 0.012), A(shape.U),
+                    new DVec3(shape.Width, shape.Height, depth), color);
+            }
             foreach (var control in deck.Controls)
             {
                 switch (control.Kind)
