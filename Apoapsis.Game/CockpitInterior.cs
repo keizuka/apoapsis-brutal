@@ -366,8 +366,19 @@ public sealed class CockpitInterior
             _apolloConsole = true;
             // Par defaut, la planche du scan (vraie MDC numérisée) suffit : la planche
             // procédurale la recouvrait d'un pastiche. APOAPSIS_PLANCHE=1 la remet.
-            if (_console3d ?? Environment.GetEnvironmentVariable("APOAPSIS_PLANCHE") == "1")
+            // La planche du JSON remplace le panneau d'origine dès qu'elle a du contenu :
+            // les modifications de l'éditeur se voient donc en jeu. APOAPSIS_PLANCHE_DECOR=1
+            // remet le poste décoratif (cadrans, disjoncteurs) pour référence.
+            var deckForApollo = LoadDeck();
+            if (_console3d == true || Environment.GetEnvironmentVariable("APOAPSIS_PLANCHE_DECOR") == "1")
+            {
+                // Poste décoratif (cadrans, disjoncteurs, DSKY) : référence et tests.
                 BuildApolloConsole();
+            }
+            else if (deckForApollo is { } apolloDeck && (apolloDeck.Controls.Count > 0 || apolloDeck.Shapes.Count > 0))
+            {
+                BuildGenericConsole(apolloDeck, backing: true, width: 1.44, height: 0.86);
+            }
         }
         else if (Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")
         {
@@ -821,7 +832,12 @@ public sealed class CockpitInterior
         // La planche couvre tout le champ de la vue intérieure (1,44 × 0,86 m à 0,54 m
         // de l'œil), 2 cm devant le scan. Les sections latérales se replient de 25°
         // vers l'équipage autour des plis à ±0,32 m.
-        const double Front = 0.020;
+        // Écart entre la planche et l'ancre du scan. Le scan a des protrusions
+        // (interrupteurs, cadres) : APOAPSIS_PLANCHE_FRONT permet de la reculer
+        // devant eux pour que la planche éditable les couvre.
+        var Front = double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_PLANCHE_FRONT"),
+            System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var frontOverride)
+            ? frontOverride : 0.020;
         const double W = 1.44, H = 0.86;
         const double Fold = 0.32;
         var (sinA, cosA) = Math.SinCos(25.0 * Math.PI / 180.0);
@@ -1008,16 +1024,22 @@ public sealed class CockpitInterior
     }
 
     /// <summary>Planche posée sur la face du panneau du modèle (capsules hors Apollo).</summary>
-    private void BuildGenericConsole(CockpitDeck deck)
+    private void BuildGenericConsole(CockpitDeck deck, bool backing = false, double width = 0.0, double height = 0.0)
     {
         var (px, py, pz) = PanelAxes;
-        // Contrôles posés devant la face du panneau, sans la recouvrir d'une plaque :
-        // le modèle garde ses instruments, la planche n'ajoute que ce qu'elle déclare.
+        // Contrôles posés devant la face du panneau. Sans fond, le modèle garde ses
+        // instruments ; avec fond (édition Apollo), la plaque couvre le panneau d'origine.
         const double Front = 0.012;
         DVec3 P(double u, double v, double wi) => PanelCenter + px * u + py * v + pz * wi;
         (DVec3 X, DVec3 Y, DVec3 Z) A(double u) => (px, py, pz);
         _panelSectionPoint = P;
         _panelSectionAxes = A;
+        if (backing)
+        {
+            var w = width > 0.0 ? width : PanelWidth * PanelScale;
+            var h = height > 0.0 ? height : PanelHeight * PanelScale;
+            Box(P(0.0, 0.0, Front), (px, py, pz), new DVec3(w, h, 0.006), Rgb(0.40, 0.41, 0.39));
+        }
         DrawDeckControls(deck, Front);
     }
 
