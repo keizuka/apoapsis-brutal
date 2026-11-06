@@ -37,6 +37,7 @@ public static class CockpitEditorUi
 
     // Pièce à cockpit sélectionnée (pour lui rattacher la planche courante).
     private static string _partFile = "";
+    private static bool _syncingPart;
     private static string _partId = "";
     private static bool _shaping;
     private static (double U, double V) _shapeStart;
@@ -50,6 +51,12 @@ public static class CockpitEditorUi
 
     /// <summary>Reconstruit le poste 3D après enregistrement (branché par Program).</summary>
     public static Action? Reload3D;
+
+    /// <summary>Change la pièce affichée en 3D (branché par Program).</summary>
+    public static Action<string>? SelectPart;
+
+    /// <summary>Pièce du poste au lancement (remplie par Program).</summary>
+    public static string InitialPart = "";
     private static int _selected = -1;
     private static int _dragIndex = -1;
     private static double _grabU, _grabV;
@@ -86,7 +93,7 @@ public static class CockpitEditorUi
 
     private static void DrawToolbar()
     {
-        ImGui.Text("Planche de poste — Apollo"u8);
+        ImGui.Text($"Planche : {_deckId}   ·   pièce : {(_partId.Length > 0 ? _partId : "—")}");
         ImGui.Text("Glisser un contrôle pour le déplacer (pas de 5 mm)."u8);
         if (ImGui.Button("Ajouter"u8))
         {
@@ -206,6 +213,7 @@ public static class CockpitEditorUi
                 {
                     _partFile = file;
                     _partId = id;
+                    SwitchToPart(deck);
                 }
             ImGui.EndCombo();
         }
@@ -239,6 +247,36 @@ public static class CockpitEditorUi
                 if (module?["type"]?.GetValue<string>() == "cockpit")
                     yield return (file, id, module["deck"]?.GetValue<string>() ?? "");
         }
+    }
+
+    /// <summary>Change la pièce de travail : aperçu 3D et planche chargée suivent.</summary>
+    private static void SwitchToPart(string deckId)
+    {
+        SelectPart?.Invoke(_partId);
+        if (deckId.Length == 0)
+        {
+            _status = $"Pièce {_partId} : aucune planche déclarée";
+            return;
+        }
+        // Plusieurs planches déclarées (gemini) : on édite la première.
+        deckId = deckId.Split(';')[0].Trim();
+        if (CockpitDeck.FindSourceFile(deckId) is not { } file)
+        {
+            // Aucun fichier : on repart d'une planche vide au bon nom, pour ne pas
+            // éditer la planche d'une autre pièce sans le voir.
+            _deckId = deckId;
+            _path = Path.Combine(DeckDirectory(), deckId.Split('/')[^1] + ".json");
+            Controls.Clear();
+            Shapes.Clear();
+            _selected = -1;
+            _shapeSelected = -1;
+            _status = $"Planche {deckId} absente : Enregistrer la créera";
+            return;
+        }
+        if (file != _path)
+            Load(file);
+        _deckId = deckId;
+        _status = $"Pièce {_partId} → planche {deckId}";
     }
 
     /// <summary>Écrit l'identifiant de la planche dans le module cockpit de la pièce.</summary>
@@ -631,9 +669,28 @@ public static class CockpitEditorUi
         }
         _loaded = true;
         _selected = Controls.Count > 0 ? 0 : -1;
+        _shapeSelected = -1;
         _dragIndex = -1;
         Undo.Clear();
         SyncLabelField();
+        if (_partId.Length == 0 && InitialPart.Length > 0)
+        {
+            foreach (var (file, id, declared) in CockpitParts())
+                if (id == InitialPart)
+                {
+                    _partFile = file;
+                    _partId = id;
+                    if (declared.Length > 0 && declared.Split(';')[0].Trim() != _deckId && !_syncingPart)
+                    {
+                        // La pièce du poste n'utilise pas la planche chargée : on bascule
+                        // dessus, sinon on éditerait la planche d'une autre pièce.
+                        _syncingPart = true;
+                        SwitchToPart(declared);
+                        _syncingPart = false;
+                    }
+                    break;
+                }
+        }
         _status = fromDisk is null
             ? "Fichier absent : planche lue dans l'assembly. Enregistrer créera le fichier."
             : $"Chargé : {_path}";

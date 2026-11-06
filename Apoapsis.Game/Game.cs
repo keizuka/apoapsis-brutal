@@ -155,10 +155,21 @@ public sealed partial class Game
         _cockpit = null;
     }
 
+    /// <summary>Éditeur de poste : pièce imposée pour l'aperçu (null : celle du vaisseau).</summary>
+    public string? CockpitPartOverride { get; set; }
+
     public CockpitInterior? Cockpit
     {
         get
         {
+            if (CockpitPartOverride is { Length: > 0 } forcedId
+                && Catalog.Create(forcedId) is { } forced
+                && forced.Module<CockpitModule>() is { } forcedModule)
+            {
+                if (_cockpit?.Part.Id != forced.Id)
+                    _cockpit = new CockpitInterior(forced, forcedModule);
+                return _cockpit;
+            }
             var part = Vessel.Parts
                 .Where(p => p.Module<CockpitModule>() is not null)
                 .OrderByDescending(p => p.Position.Y)

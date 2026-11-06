@@ -95,9 +95,9 @@
     },
     {
       "kind": "toggle",
-      "u": 0.165,
-      "v": 0.085,
-      "action": "none",
+      "u": 0.18,
+      "v": 0.185,
+      "action": "mfd",
       "label": "FUEL"
     },
     {
@@ -123,23 +123,13 @@
     },
     {
       "kind": "screen",
-      "u": 0.435,
-      "v": 0.17,
-      "action": "none",
-      "label": "ECRAN",
-      "arg": "VOL",
-      "w": 0.22,
-      "h": 0.145
-    },
-    {
-      "kind": "screen",
       "u": 0.07,
       "v": -0.25,
       "action": "none",
       "label": "ECRAN",
       "arg": "SYS",
-      "w": 0.22,
-      "h": 0.145
+      "w": 0.3,
+      "h": 0.2
     },
     {
       "kind": "toggle",
@@ -154,6 +144,14 @@
       "v": -0.115,
       "action": "mfd",
       "label": "mfd"
+    },
+    {
+      "kind": "fdai",
+      "u": 0.05,
+      "v": -0.035,
+      "action": "none",
+      "label": "FDAI",
+      "param": 0.055
     }
   ]
 }

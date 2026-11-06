@@ -113,6 +113,19 @@ public static class Program
                 MenuUi.FlightStarted = true;
                 CockpitEditorUi.Preview3D = true;
                 CockpitEditorUi.Reload3D = game.RebuildCockpit;
+                // APOAPSIS_POSTE_PART=mercury… : ouvrir l'éditeur sur cette pièce (essais).
+                if (Environment.GetEnvironmentVariable("APOAPSIS_POSTE_PART") is { Length: > 0 } partId)
+                {
+                    game.CockpitPartOverride = partId;
+                    game.RebuildCockpit();
+                }
+                CockpitEditorUi.InitialPart = game.Cockpit?.Part.Id ?? "";
+                // Changement de pièce à chaud : l'aperçu 3D reconstruit le poste de cette pièce.
+                CockpitEditorUi.SelectPart = id =>
+                {
+                    game.CockpitPartOverride = id;
+                    game.RebuildCockpit();
+                };
             }
         }
 
