@@ -649,9 +649,13 @@ public static class CockpitEditorUi
         return -1;
     }
 
-    private static string DeckDirectory() => Path.GetDirectoryName(_path) is { Length: > 0 } dir
-        ? dir
-        : Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "cockpit");
+    /// <summary>Dossier des planches : celui du dépôt (indépendant du lancement), sinon
+    /// celui du fichier ouvert.</summary>
+    private static string DeckDirectory() =>
+        CockpitDeck.SourceDirectory()
+        ?? (Path.GetDirectoryName(_path) is { Length: > 0 } dir
+            ? dir
+            : Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "cockpit"));
 
     private static string DeckName() => _path is { Length: > 0 } ? Path.GetFileNameWithoutExtension(_path) : "aucune";
 

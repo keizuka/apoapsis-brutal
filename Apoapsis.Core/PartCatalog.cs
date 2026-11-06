@@ -36,8 +36,10 @@ public sealed class PartCatalog
 
         // Depuis les sources : les fichiers du dépôt priment, pour que l'éditeur de poste
         // puisse rattacher une planche à une pièce sans recompiler.
-        var source = Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "parts");
-        if (Directory.Exists(source))
+        // Sources du dépôt, trouvées en remontant depuis l'exécutable (et non depuis le
+        // répertoire courant, qui change selon le lancement).
+        var source = SourceDirectory();
+        if (source is { Length: > 0 })
         {
             foreach (var file in Directory.EnumerateFiles(source, "*.json"))
             {
@@ -68,6 +70,19 @@ public sealed class PartCatalog
                 catalog._templates[part.Id] = part;
         }
         return catalog;
+    }
+
+    /// <summary>Dossier des pièces du dépôt, trouvé depuis l'exécutable ou le lancement.</summary>
+    public static string? SourceDirectory()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "Apoapsis.Core", "Data", "parts");
+            if (Directory.Exists(candidate))
+                return candidate;
+        }
+        var fromCwd = Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "parts");
+        return Directory.Exists(fromCwd) ? fromCwd : null;
     }
 
     public Part? Template(string id) => _templates.GetValueOrDefault(id);

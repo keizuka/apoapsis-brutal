@@ -121,9 +121,37 @@ public sealed class CockpitDeck
     /// Fichier du dépôt (ou d'un dossier de mods) portant cet identifiant : l'éditeur et
     /// le jeu partagent ainsi la même planche, sans passer par la copie compilée.
     /// </summary>
+    /// <summary>
+    /// Dossiers où chercher les planches, dans l'ordre : à côté de l'exécutable en remontant
+    /// (bin → dépôt), puis le paquet de données partagé, puis le répertoire courant.
+    /// Le chemin du lancement n'a donc plus d'importance.
+    /// </summary>
+    public static IEnumerable<string> SourceDirectories()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            yield return Path.Combine(dir.FullName, "Apoapsis.Core", "Data", "cockpit");
+            yield return Path.Combine(dir.FullName, "data", "cockpit");
+        }
+        yield return Path.Combine(DataPaths.Shared, "cockpit");
+        yield return Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "cockpit");
+    }
+
+    /// <summary>Premier dossier de planches qui existe (dépôt, données partagées).</summary>
+    public static string? SourceDirectory() => SourceDirectories().FirstOrDefault(Directory.Exists);
+
     public static string? FindSourceFile(string id, string? directory = null)
     {
-        directory ??= Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "cockpit");
+        if (directory is not null)
+            return FindIn(id, directory);
+        foreach (var candidate in SourceDirectories())
+            if (FindIn(id, candidate) is { } found)
+                return found;
+        return null;
+    }
+
+    private static string? FindIn(string id, string directory)
+    {
         if (!Directory.Exists(directory))
             return null;
         foreach (var file in Directory.EnumerateFiles(directory, "*.json"))

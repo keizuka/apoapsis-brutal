@@ -1161,6 +1161,9 @@ public sealed class CockpitInterior
         var path = _deckPath ?? Environment.GetEnvironmentVariable("APOAPSIS_POSTE") ?? CockpitDeck.FindSourceFile(id);
         var deck = (path is { Length: > 0 } ? CockpitDeck.LoadFromFile(path) : null)
             ?? CockpitDeck.LoadEmbedded(id);
+        Console.WriteLine(path is { Length: > 0 } && System.IO.File.Exists(path)
+            ? $"[apoapsis] planche {id} : {path}"
+            : $"[apoapsis] planche {id} : copie embarquée (aucun fichier trouvé)");
         if (path is { Length: > 0 } && System.IO.File.Exists(path))
         {
             DeckFile = path;
