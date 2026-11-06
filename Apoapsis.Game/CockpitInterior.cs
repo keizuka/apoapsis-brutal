@@ -917,6 +917,8 @@ public sealed class CockpitInterior
         PanelText(-0.150, 0.353, 0.0050, "ABORT", label);
         PanelText(0.010, 0.353, 0.0050, "MISSION TIMER", label);
         Bars(-0.110, 0.115, 2, 0.034, 0.027, 0.092, GaugeKind.Fuel, GaugeKind.Fuel);
+        AddDecal(0.170, 0.135, 0.15, Front, "apollo/decal_labels1.glb");
+        AddDecal(0.170, 0.070, 0.15, Front, "apollo/decal_labels2.glb");
         Dial(0.010, 0.120, 0.019, GaugeKind.Active);
         Dial(0.055, 0.120, 0.019, GaugeKind.Q);
         Dial(0.100, 0.120, 0.019, GaugeKind.Fuel);
@@ -1011,6 +1013,32 @@ public sealed class CockpitInterior
         }
         else
             Console.WriteLine("[apoapsis] planche apollo/poste absente : aucun interrupteur cliquable");
+    }
+
+    private readonly System.Collections.Generic.Dictionary<string, PartModel?> _decalModels = [];
+
+    /// <summary>Décalque imprimé (planche d'étiquettes du panneau Apollo) posé à plat.</summary>
+    private void AddDecal(double u, double v, double width, double front, string file)
+    {
+        if (!_decalModels.TryGetValue(file, out var model))
+            _decalModels[file] = model = Models.ModelLibrary.File(file)?.Mesh;
+        if (model is not { } mesh)
+            return;
+        var p = _panelSectionPoint!;
+        var axes = _panelSectionAxes!(u);
+        // Au-dessus de la peau de la planche (Front + 0,011, épaisseur 0,008).
+        var center = p(u, v, front + 0.0195);
+        var color = PartModel.Color(1, 1, 1, Finish.Paint);
+        var start = _vertices.Count;
+        for (var i = 0; i < mesh.Positions.Count; i++)
+        {
+            var pos = mesh.Positions[i];
+            var world = center + axes.X * (pos.X * width) + axes.Y * (pos.Y * width);
+            var tex = i < mesh.Tex.Count ? mesh.Tex[i] : (-1f, -1f, -1f);
+            _vertices.Add((world, axes.Z, tex.Item1, tex.Item2, color));
+        }
+        foreach (var index in mesh.Indices)
+            _indices.Add(start + index);
     }
 
     private PartModel? _guardModel;

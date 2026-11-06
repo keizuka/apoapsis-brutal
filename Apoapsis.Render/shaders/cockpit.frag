@@ -51,7 +51,12 @@ void main()
     // Poste modélisé : texture des modèles (panneaux, parois) modulant la couleur.
     vec3 base = v_color.rgb;
     if (v_layer >= 0.0)
-        base *= texture(u_models, vec3(v_uv, v_layer)).rgb;
+    {
+        // Décalque : le fond uni est transparent (KeyBackground), seul le texte s'imprime.
+        vec4 decal = texture(u_models, vec3(v_uv, v_layer));
+        if (decal.a > 0.5)
+            base *= decal.rgb;
+    }
     else if (v_uv.x >= 0.0)
     {
         o_color = vec4(texture(u_canvas, v_uv).rgb, 1.0);
