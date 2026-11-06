@@ -1,8 +1,8 @@
 {
   "id": "apollo_cm",
   "name": "Module de commande Apollo",
-  "category": "Saturn V",
-  "description": "Module de commande (3 places) : bouclier ablatif, parachutes principaux de 1 500 m\u00B2. Coque g\u00E9n\u00E9r\u00E9e par le projet, poste int\u00E9rieur num\u00E9ris\u00E9 par le Smithsonian (CC0).",
+  "category": "Apollo CM",
+  "description": "Module de commande (3 places) : bouclier ablatif, parachutes principaux de 1 500 m². Coque générée par le projet, poste intérieur numérisé par le Smithsonian (CC0).",
   "mass": 5560,
   "height": 3.014,
   "radius": 1.95,
@@ -65,7 +65,8 @@
         0.0,
         0.0,
         -1.0
-      ]
+      ],
+      "interior": "apollo/poste"
     },
     {
       "type": "heatshield",

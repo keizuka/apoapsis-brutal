@@ -335,6 +335,10 @@ public sealed class CockpitInterior
         // repères sont ceux du premier.
         var names = deck.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var name = names[0];
+        // La cabine est celle de la pièce (module "interior"), même si la planche
+        // éditée est un autre fichier : changer de planche ne change plus l'intérieur.
+        if (Config.Interior is { Length: > 0 } interior)
+            name = interior;
         if (Models.ModelLibrary.File(name + ".glb") is not { } model || Models.ModelLibrary.PathOf(name + ".json") is not { } anchorsPath)
             return false;
         System.Text.Json.Nodes.JsonNode? anchors;
@@ -377,7 +381,7 @@ public sealed class CockpitInterior
             }
             else if (deckForApollo is { } apolloDeck && (apolloDeck.Controls.Count > 0 || apolloDeck.Shapes.Count > 0))
             {
-                BuildGenericConsole(apolloDeck, backing: true, width: 1.44, height: 0.86, folded: true);
+                BuildGenericConsole(apolloDeck, backing: true, width: PanelWidth * PanelScale, height: 0.80, folded: true);
             }
         }
         else if (Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")
@@ -1057,15 +1061,20 @@ public sealed class CockpitInterior
             var h = height > 0.0 ? height : PanelHeight * PanelScale;
             // Sérigraphie : trois bandes (plus claires vers le haut, comme sous une
             // lampe de cabine), un filet gravé et quatre vis.
-            var (centreW, sideW) = fold > 0.0 ? (fold * 2.0, 0.40) : (width > 0.0 ? width : PanelWidth * PanelScale, 0.0);
+            // Deux flancs de largeur égale pour tenir dans la largeur totale demandée.
+            var totalW = width > 0.0 ? width : PanelWidth * PanelScale;
+            var (centreW, sideW) = fold > 0.0
+                ? (fold * 2.0, Math.Max((totalW - fold * 2.0) * 0.5, 0.12))
+                : (totalW, 0.0);
             void Band(double u, double w, double v, double bandH, uint tone) =>
                 Box(P(u, v, Front), A(u), new DVec3(w, bandH, 0.006), tone);
             var toneLow = Rgb(0.33, 0.34, 0.32);
             var toneMid = Rgb(0.39, 0.40, 0.38);
             var toneHigh = Rgb(0.45, 0.46, 0.43);
             var bandH = h / 3.0;
+            var columnOffset = fold + sideW * 0.5;
             var columns = fold > 0.0
-                ? new[] { (0.0, centreW), (-(fold + 0.20), sideW), (fold + 0.20, sideW) }
+                ? new[] { (0.0, centreW), (-columnOffset, sideW), (columnOffset, sideW) }
                 : new[] { (0.0, centreW) };
             foreach (var (u, w) in columns)
             {

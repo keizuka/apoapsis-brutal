@@ -7,56 +7,64 @@
       "u": -0.285,
       "v": -0.165,
       "action": "sas",
-      "label": "SAS"
+      "label": "SAS",
+      "rot": 90
     },
     {
       "kind": "toggle",
       "u": -0.235,
       "v": -0.165,
       "action": "rcs",
-      "label": "RCS"
+      "label": "RCS",
+      "rot": 90
     },
     {
       "kind": "toggle",
       "u": -0.185,
       "v": -0.165,
       "action": "gear",
-      "label": "GEAR"
+      "label": "GEAR",
+      "rot": 90
     },
     {
       "kind": "toggle",
       "u": -0.135,
       "v": -0.165,
       "action": "brakes",
-      "label": "BRAKE"
+      "label": "BRAKE",
+      "rot": 90
     },
     {
       "kind": "toggle",
       "u": -0.285,
       "v": -0.215,
       "action": "ap",
-      "label": "AP"
+      "label": "AP",
+      "rot": 90
     },
     {
       "kind": "toggle",
       "u": -0.235,
       "v": -0.215,
       "action": "stage",
-      "label": "STAGE"
+      "label": "STAGE",
+      "rot": 90
     },
     {
       "kind": "toggle",
       "u": -0.085,
       "v": -0.165,
       "action": "none",
-      "label": "LIGHT"
+      "label": "LIGHT",
+      "rot": 90
     },
     {
       "kind": "toggle",
       "u": -0.085,
       "v": -0.215,
       "action": "abort",
-      "label": "ABORT"
+      "label": "ABORT",
+      "rot": 90
     },
     {
       "kind": "toggle",
@@ -91,14 +99,16 @@
       "u": -0.09,
       "v": -0.115,
       "action": "mfd",
-      "label": "TLM"
+      "label": "TLM",
+      "rot": 90
     },
     {
       "kind": "toggle",
-      "u": 0.18,
-      "v": 0.185,
+      "u": 0.155,
+      "v": 0.085,
       "action": "mfd",
-      "label": "FUEL"
+      "label": "FUEL",
+      "rot": 90
     },
     {
       "kind": "toggle",
@@ -123,8 +133,8 @@
     },
     {
       "kind": "screen",
-      "u": 0.42,
-      "v": -0.105,
+      "u": 0.155,
+      "v": -0.275,
       "action": "none",
       "label": "ECRAN",
       "arg": "TEL",
@@ -136,14 +146,16 @@
       "u": 0.08,
       "v": -0.115,
       "action": "dsky",
-      "label": "DSKY"
+      "label": "DSKY",
+      "rot": 90
     },
     {
       "kind": "toggle",
       "u": 0.215,
       "v": -0.115,
       "action": "mfd",
-      "label": "mfd"
+      "label": "mfd",
+      "rot": 90
     },
     {
       "kind": "fdai",
@@ -152,6 +164,26 @@
       "action": "none",
       "label": "FDAI",
       "param": 0.055
+    },
+    {
+      "kind": "screen",
+      "u": 0.505,
+      "v": 0,
+      "action": "none",
+      "label": "ECRAN 2",
+      "arg": "VOL",
+      "w": 0.3,
+      "h": 0.2
+    },
+    {
+      "kind": "screen",
+      "u": 0.505,
+      "v": -0.275,
+      "action": "none",
+      "label": "ECRAN 2",
+      "arg": "SYS",
+      "w": 0.3,
+      "h": 0.2
     }
   ]
 }

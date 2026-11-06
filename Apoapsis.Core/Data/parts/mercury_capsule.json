@@ -1,76 +1,77 @@
 {
-	"id": "mercury_capsule",
-	"name": "Capsule Mercury",
-	"category": "Mercury",
-	"description": "Capsule monoplace Mercury d'après le scan Sketchfab MR-1A (TomasLA, CC BY 4.0) : tuiles ablatif, United States, hublot ; cockpit d'origine conservé.",
-	"mass": 700,
-	"height": 1.468,
-	"radius": 0.945,
-	"radius_top": 0.473,
-	"color": [
-		0.15,
-		0.15,
-		0.16
-	],
-	"drag": 0.3,
-	"drag_base": 1.3,
-	"blunt_offset": 2.2,
-	"max_temp": 1600,
-	"crash_tolerance": 12,
-	"crew_capacity": 1,
-	"model": {
-		"file": "mercury_capsule_mr1a.glb",
-		"scale": 1.0,
-		"axes": [
-			"X",
-			"Y",
-			"Z"
-		],
-		"offset": [
-			0.0,
-			0.0,
-			0.0
-		]
-	},
-	"modules": [
-		{
-			"type": "command",
-			"torque": 0.3
-		},
-		{
-			"type": "cockpit",
-			"seats": 1,
-			"deck": "capsules/mercury_poste",
-			"eye": [
-				0.0,
-				-0.28,
-				0.06
-			],
-			"look": [
-				0.0,
-				0.94386,
-				-0.33035
-			],
-			"up": [
-				0.0,
-				0.0,
-				-1.0
-			]
-		},
-		{
-			"type": "rcs",
-			"thrust": 0.11,
-			"isp": 160,
-			"propellant": 27
-		},
-		{
-			"type": "battery",
-			"capacity": 13000
-		},
-		{
-			"type": "antenna",
-			"power": 2000000.0,
-			"relay": false
-		}
-	]
+  "id": "mercury_capsule",
+  "name": "Capsule Mercury",
+  "category": "Mercury",
+  "description": "Capsule monoplace Mercury d'après le scan Sketchfab MR-1A (TomasLA, CC BY 4.0) : tuiles ablatif, United States, hublot ; cockpit d'origine conservé.",
+  "mass": 700,
+  "height": 1.468,
+  "radius": 0.945,
+  "radius_top": 0.473,
+  "color": [
+    0.15,
+    0.15,
+    0.16
+  ],
+  "drag": 0.3,
+  "drag_base": 1.3,
+  "blunt_offset": 2.2,
+  "max_temp": 1600,
+  "crash_tolerance": 12,
+  "crew_capacity": 1,
+  "model": {
+    "file": "mercury_capsule_mr1a.glb",
+    "scale": 1.0,
+    "axes": [
+      "X",
+      "Y",
+      "Z"
+    ],
+    "offset": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "modules": [
+    {
+      "type": "command",
+      "torque": 0.3
+    },
+    {
+      "type": "cockpit",
+      "seats": 1,
+      "deck": "capsules/mercury_poste",
+      "eye": [
+        0.0,
+        -0.28,
+        0.06
+      ],
+      "look": [
+        0.0,
+        0.94386,
+        -0.33035
+      ],
+      "up": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "interior": "capsules/mercury_poste"
+    },
+    {
+      "type": "rcs",
+      "thrust": 0.11,
+      "isp": 160,
+      "propellant": 27
+    },
+    {
+      "type": "battery",
+      "capacity": 13000
+    },
+    {
+      "type": "antenna",
+      "power": 2000000.0,
+      "relay": false
+    }
+  ]
 }

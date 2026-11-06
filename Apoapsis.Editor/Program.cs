@@ -114,7 +114,7 @@ public static class Program
                 CockpitEditorUi.Preview3D = true;
                 CockpitEditorUi.LargeView = Environment.GetEnvironmentVariable("APOAPSIS_POSTE_GRAND") == "1";
                 FlightUi.ShowDeckInfo = Environment.GetEnvironmentVariable("APOAPSIS_DIAGNOSTIC") == "1";
-                CockpitEditorUi.Reload3D = game.RebuildCockpit;
+                CockpitEditorUi.Reload3D = () => game.RebuildCockpit(CockpitEditorUi.CurrentDeckFile);
                 // APOAPSIS_POSTE_PART=mercury… : ouvrir l'éditeur sur cette pièce (essais).
                 if (Environment.GetEnvironmentVariable("APOAPSIS_POSTE_PART") is { Length: > 0 } partId)
                 {

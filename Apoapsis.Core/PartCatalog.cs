@@ -340,6 +340,7 @@ public sealed class PartCatalog
                     TopWindow = Num(m, "top_window", 0.22),
                     Style = Str(m, "style", ""),
                     Deck = Str(m, "deck", ""),
+                    Interior = Str(m, "interior", ""),
                 };
                 if (Vec(m, "eye") is { } eye)
                 {

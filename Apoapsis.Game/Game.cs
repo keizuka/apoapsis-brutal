@@ -150,10 +150,19 @@ public sealed partial class Game
     /// habitables), reconstruit si la pièce change ; null sans cockpit.
     /// </summary>
     /// <summary>Jette le poste en cache : la prochaine lecture reconstruit la planche (éditeur).</summary>
-    public void RebuildCockpit()
+    public void RebuildCockpit(string? deckPath = null)
     {
         _cockpit = null;
+        // Éditeur : la planche affichée peut être un autre fichier que celle déclarée.
+        if (deckPath is { Length: > 0 })
+            CockpitDeckOverride = deckPath;
     }
+
+    /// <summary>Fichier de planche imposé à l'aperçu (éditeur), null : celle de la pièce.</summary>
+    public string? CockpitDeckOverride { get; set; }
+
+    /// <summary>Poste déjà construit, sans le construire (sauvegarde, diagnostics).</summary>
+    public CockpitInterior? CockpitIfBuilt => _cockpit;
 
     /// <summary>Éditeur de poste : pièce imposée pour l'aperçu (null : celle du vaisseau).</summary>
     public string? CockpitPartOverride { get; set; }
@@ -167,7 +176,7 @@ public sealed partial class Game
                 && forced.Module<CockpitModule>() is { } forcedModule)
             {
                 if (_cockpit?.Part.Id != forced.Id)
-                    _cockpit = new CockpitInterior(forced, forcedModule);
+                    _cockpit = new CockpitInterior(forced, forcedModule, null, CockpitDeckOverride);
                 return _cockpit;
             }
             var part = Vessel.Parts
@@ -181,7 +190,7 @@ public sealed partial class Game
                 && global::System.IO.File.GetLastWriteTimeUtc(deckFile) != _cockpit.DeckStamp)
                 _cockpit = null;
             if (_cockpit?.Part != part)
-                _cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+                _cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, null, CockpitDeckOverride);
             return _cockpit;
         }
     }

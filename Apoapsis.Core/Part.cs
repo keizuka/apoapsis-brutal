@@ -595,6 +595,10 @@ public sealed class CockpitModule : PartModule
     /// <summary>Poste modélisé (data/models/&lt;deck&gt;.glb et .json), prioritaire sur le style ; vide : aucun.</summary>
     public string Deck = "";
 
+    /// <summary>Intérieur modélisé, quand il diffère de la planche : la cabine ne change plus
+    /// si l'on rattache une autre planche à la pièce (vide : c'est <see cref="Deck"/>).</summary>
+    public string Interior = "";
+
     public override PartModule Clone() => (CockpitModule)MemberwiseClone();
 }
 

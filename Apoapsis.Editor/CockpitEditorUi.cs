@@ -76,6 +76,9 @@ public static class CockpitEditorUi
     /// <summary>Reconstruit le poste 3D après enregistrement (branché par Program).</summary>
     public static Action? Reload3D;
 
+    /// <summary>Fichier de planche ouvert dans l'éditeur (planche imposée à l'aperçu 3D).</summary>
+    public static string? CurrentDeckFile => _path is { Length: > 0 } path ? path : null;
+
     /// <summary>Change la pièce affichée en 3D (branché par Program).</summary>
     public static Action<string>? SelectPart;
 
@@ -691,7 +694,11 @@ public static class CockpitEditorUi
         {
             var a = origin + new float2((float)((_shapeStart.U + HalfU) * scale), (float)((HalfV - _shapeStart.V) * scale));
             var b = origin + new float2((float)((Math.Clamp(uu, -HalfU, HalfU) + HalfU) * scale), (float)((HalfV - Math.Clamp(vv, -HalfV, HalfV)) * scale));
-            dl.AddRect(a, b, new ImColor8(240, 200, 90, 220), 1.5f);
+            // Trait : segment de l'origine au curseur ; plaque : rectangle de sélection.
+            if (_tool == 2)
+                dl.AddLine(a, b, new ImColor8(240, 200, 90, 220), 2f);
+            else
+                dl.AddRect(a, b, new ImColor8(240, 200, 90, 220), 1.5f);
         }
         if (_shaping && ImGui.IsItemDeactivated())
         {
@@ -700,12 +707,27 @@ public static class CockpitEditorUi
             var v1 = Math.Clamp(vv, -HalfV, HalfV);
             var w = Math.Abs(u1 - _shapeStart.U);
             var h = Math.Abs(v1 - _shapeStart.V);
-            if (w > 0.015 && h > 0.004)
+            if (_tool == 2)
+            {
+                // Un trait est un segment : longueur, épaisseur et angle du glisser.
+                var du = u1 - _shapeStart.U;
+                var dv = v1 - _shapeStart.V;
+                var length = Math.Sqrt(du * du + dv * dv);
+                if (length > 0.02)
+                {
+                    Snapshot();
+                    var angle = Math.Atan2(dv, du) * 180.0 / Math.PI;
+                    Shapes.Add(new CockpitShape("line", Round((_shapeStart.U + u1) * 0.5), Round((_shapeStart.V + v1) * 0.5),
+                        Math.Round(length, 3), 0.004, Math.Round(angle, 1)));
+                    _status = $"Trait ajouté ({length * 100.0:0} cm, {angle:0}°) — {Shapes.Count} formes";
+                }
+            }
+            else if (w > 0.015 && h > 0.004)
             {
                 Snapshot();
-                Shapes.Add(new CockpitShape(_tool == 1 ? "plate" : "line",
+                Shapes.Add(new CockpitShape("plate",
                     (_shapeStart.U + u1) * 0.5, (_shapeStart.V + v1) * 0.5, Round(w), Round(h)));
-                _status = $"Forme ajoutée ({Shapes.Count})";
+                _status = $"Plaque ajoutée ({Shapes.Count} formes)";
             }
         }
         else if (ImGui.IsItemClicked())
@@ -954,6 +976,9 @@ public static class CockpitEditorUi
             _deckId = deck.Id;
             _fold = deck.Fold;
             _foldAngle = deck.FoldAngle;
+            // Une planche vide ne dessine rien : le poste garde son panneau d'origine.
+            if (deck.Controls.Count == 0 && deck.Shapes.Count == 0)
+                _status = $"Planche {deck.Id} vide : le poste garde son panneau d'origine";
         }
         _loaded = true;
         _selected = Controls.Count > 0 ? 0 : -1;

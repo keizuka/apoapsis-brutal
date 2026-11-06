@@ -1,27 +1,27 @@
 {
-	"id": "apollo_drogue",
-	"name": "Drogue d'amarrage Apollo",
-	"category": "Saturn V",
-	"description": "Tunnel d'amarrage du module lunaire : tube depuis le toit de l'étage de remontée, entonnoir de capture, lèvre métallique et trois verrous pour la sonde du module de commande.",
-	"mass": 180,
-	"height": 0.79,
-	"radius": 0.5,
-	"radius_top": 0.46,
-	"color": [
-		0.78,
-		0.78,
-		0.76
-	],
-	"metallic": 0.1,
-	"roughness": 0.6,
-	"pattern": "drogue",
-	"modules": [
-		{
-			"type": "docking_port",
-			"capture_range": 0.35,
-			"capture_angle": 15,
-			"capture_speed": 1.0
-		}
-	],
-	"max_temp": 1400
+  "id": "apollo_drogue",
+  "name": "Drogue d'amarrage Apollo",
+  "category": "Apollo CM",
+  "description": "Tunnel d'amarrage du module lunaire : tube depuis le toit de l'étage de remontée, entonnoir de capture, lèvre métallique et trois verrous pour la sonde du module de commande.",
+  "mass": 180,
+  "height": 0.79,
+  "radius": 0.5,
+  "radius_top": 0.46,
+  "color": [
+    0.78,
+    0.78,
+    0.76
+  ],
+  "metallic": 0.1,
+  "roughness": 0.6,
+  "pattern": "drogue",
+  "modules": [
+    {
+      "type": "docking_port",
+      "capture_range": 0.35,
+      "capture_angle": 15,
+      "capture_speed": 1.0
+    }
+  ],
+  "max_temp": 1400
 }
