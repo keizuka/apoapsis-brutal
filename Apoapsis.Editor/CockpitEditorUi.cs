@@ -31,6 +31,10 @@ public static class CockpitEditorUi
     // Outil de dessin : 0 = sélection, 1 = plaque, 2 = trait.
     private static int _tool;
 
+    // Forme sélectionnée (index dans Shapes) et décalage de saisie.
+    private static int _shapeSelected = -1;
+    private static double _shapeGrabU, _shapeGrabV;
+
     // Pièce à cockpit sélectionnée (pour lui rattacher la planche courante).
     private static string _partFile = "";
     private static string _partId = "";
@@ -272,24 +276,32 @@ public static class CockpitEditorUi
         dl.AddRectFilled(origin, origin + new float2(width, height), new ImColor8(32, 34, 36, 255));
 
         // Formes du fond (plaques et traits dessinés à la souris), sous les contrôles.
-        foreach (var shape in Shapes)
+        for (var si = 0; si < Shapes.Count; si++)
         {
+            var shape = Shapes[si];
             var a = origin + new float2((float)((shape.U - shape.Width * 0.5 + HalfU) * scale),
                 (float)((HalfV - shape.V - shape.Height * 0.5) * scale));
             var b = origin + new float2((float)((shape.U + shape.Width * 0.5 + HalfU) * scale),
                 (float)((HalfV - shape.V + shape.Height * 0.5) * scale));
-            var fill = shape.Color switch
+            var fill = ShapeColor(shape.Color);
+            if (Math.Abs(shape.Rotation % 180.0) > 1e-6)
             {
-                "dark" => new ImColor8(40, 42, 43, 255),
-                "red" => new ImColor8(120, 28, 22, 255),
-                "white" => new ImColor8(206, 206, 200, 255),
-                "black" => new ImColor8(12, 12, 14, 255),
-                _ => new ImColor8(96, 98, 96, 255),
-            };
-            if (shape.Kind == "line")
+                // Quart de tour dans le plan : quatre coins tournés autour du centre.
+                var rad = shape.Rotation * Math.PI / 180.0;
+                var (cs, sn) = (Math.Cos(rad), Math.Sin(rad));
+                float2 Corner(double dx, double dy) => origin + new float2(
+                    (float)((shape.U + dx * cs - dy * sn + HalfU) * scale),
+                    (float)((HalfV - (shape.V + dx * sn + dy * cs)) * scale));
+                var hw = shape.Width * 0.5;
+                var hh = shape.Height * 0.5;
+                dl.AddQuadFilled(Corner(-hw, -hh), Corner(hw, -hh), Corner(hw, hh), Corner(-hw, hh), fill);
+            }
+            else if (shape.Kind == "line")
                 dl.AddLine(a, b, fill, 2f);
             else
                 dl.AddRectFilled(a, b, fill, 2f);
+            if (si == _shapeSelected)
+                dl.AddRect(a - new float2(2f, 2f), b + new float2(2f, 2f), new ImColor8(240, 200, 90, 220), 1.5f);
         }
 
         // Grille : 5 cm fin, 25 cm épais ; axes au centre ; plis de la planche.
@@ -327,6 +339,7 @@ public static class CockpitEditorUi
             if (clicked)
             {
                 _selected = i;
+                _shapeSelected = -1;
                 SyncLabelField();
             }
 
@@ -380,6 +393,26 @@ public static class CockpitEditorUi
         var mouseUv = ImGui.GetIO().MousePos - origin;
         var uu = mouseUv.X / scale - HalfU;
         var vv = HalfV - mouseUv.Y / scale;
+        if (_tool == 0 && ImGui.IsItemActivated())
+        {
+            // Sélection d'une forme, puis glisser pour la déplacer.
+            _shapeSelected = HitShape(uu, vv);
+            if (_shapeSelected >= 0)
+            {
+                _selected = -1;
+                _shapeGrabU = uu - Shapes[_shapeSelected].U;
+                _shapeGrabV = vv - Shapes[_shapeSelected].V;
+            }
+        }
+        if (_tool == 0 && _shapeSelected >= 0 && ImGui.IsItemActive())
+        {
+            var s = Shapes[_shapeSelected];
+            Shapes[_shapeSelected] = s with
+            {
+                U = Math.Clamp(Round(uu - _shapeGrabU), -HalfU, HalfU),
+                V = Math.Clamp(Round(vv - _shapeGrabV), -HalfV, HalfV),
+            };
+        }
         if (_tool != 0 && ImGui.IsItemActivated())
         {
             _shaping = true;
@@ -413,6 +446,11 @@ public static class CockpitEditorUi
 
     private static void DrawProperties()
     {
+        if (_tool == 0 && _shapeSelected >= 0 && _shapeSelected < Shapes.Count && _selected < 0)
+        {
+            DrawShapeProperties();
+            return;
+        }
         if (_selected < 0 || _selected >= Controls.Count)
         {
             ImGui.Text("Sélectionne un contrôle sur le plan."u8);
@@ -490,6 +528,78 @@ public static class CockpitEditorUi
 
         ImGui.SameLine();
         ImGui.Text(_status);
+    }
+
+    /// <summary>Propriétés d'une forme : position, taille, rotation, couleur.</summary>
+    private static void DrawShapeProperties()
+    {
+        var shape = Shapes[_shapeSelected];
+        ImGui.Text($"Forme {_shapeSelected + 1} / {Shapes.Count} — {(shape.Kind == "line" ? "trait" : "plaque")}");
+
+        var u = (float)shape.U;
+        ImGui.SetNextItemWidth(240f);
+        if (ImGui.SliderFloat("u (m)"u8, ref u, (float)-HalfU, (float)HalfU, "%.3f"u8))
+            Shapes[_shapeSelected] = shape with { U = Math.Clamp(Round(u), -HalfU, HalfU) };
+        var v = (float)shape.V;
+        ImGui.SetNextItemWidth(240f);
+        if (ImGui.SliderFloat("v (m)"u8, ref v, (float)-HalfV, (float)HalfV, "%.3f"u8))
+            Shapes[_shapeSelected] = shape with { V = Math.Clamp(Round(v), -HalfV, HalfV) };
+
+        var w = (float)shape.Width;
+        ImGui.SetNextItemWidth(240f);
+        if (ImGui.SliderFloat("largeur (m)"u8, ref w, 0.004f, 1.40f, "%.3f"u8))
+            Shapes[_shapeSelected] = shape with { Width = Math.Max(Round(w), 0.004) };
+        var h = (float)shape.Height;
+        ImGui.SetNextItemWidth(240f);
+        if (ImGui.SliderFloat("hauteur (m)"u8, ref h, 0.002f, 0.80f, "%.3f"u8))
+            Shapes[_shapeSelected] = shape with { Height = Math.Max(Round(h), 0.002) };
+
+        ImGui.SameLine();
+        ImGui.Text($"rotation {shape.Rotation:0}°");
+        ImGui.SameLine();
+        if (ImGui.Button("Pivoter 90°"u8))
+            Shapes[_shapeSelected] = shape with { Rotation = (shape.Rotation + 90.0) % 360.0 };
+        ImGui.SameLine();
+        if (ImGui.Button("Supprimer la forme"u8))
+        {
+            Shapes.RemoveAt(_shapeSelected);
+            _shapeSelected = -1;
+            return;
+        }
+
+        ImGui.SetNextItemWidth(160f);
+        if (ImGui.BeginCombo("Couleur"u8, shape.Color))
+        {
+            foreach (var color in new[] { "panel", "dark", "red", "white", "black" })
+                if (ImGui.Selectable(color, shape.Color == color))
+                    Shapes[_shapeSelected] = shape with { Color = color };
+            ImGui.EndCombo();
+        }
+
+        ImGui.SameLine();
+        ImGui.Text(_status);
+    }
+
+    /// <summary>Couleur d'une forme (mêmes noms que côté jeu).</summary>
+    private static ImColor8 ShapeColor(string name) => name switch
+    {
+        "dark" => new ImColor8(40, 42, 43, 255),
+        "red" => new ImColor8(120, 28, 22, 255),
+        "white" => new ImColor8(206, 206, 200, 255),
+        "black" => new ImColor8(12, 12, 14, 255),
+        _ => new ImColor8(96, 98, 96, 255),
+    };
+
+    /// <summary>Forme sous le curseur (la plus récente d'abord).</summary>
+    private static int HitShape(double u, double v)
+    {
+        for (var i = Shapes.Count - 1; i >= 0; i--)
+        {
+            var s = Shapes[i];
+            if (Math.Abs(u - s.U) <= s.Width * 0.5 + 0.004 && Math.Abs(v - s.V) <= s.Height * 0.5 + 0.004)
+                return i;
+        }
+        return -1;
     }
 
     private static string DeckDirectory() => Path.GetDirectoryName(_path) is { Length: > 0 } dir

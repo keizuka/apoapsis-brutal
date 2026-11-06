@@ -1012,7 +1012,15 @@ public sealed class CockpitInterior
                     _ => Rgb(0.42, 0.43, 0.41),
                 };
                 var depth = shape.Kind switch { "line" => 0.0015, "hole" => 0.002, _ => 0.003 };
-                Box(P(shape.U, shape.V, Front + 0.012), A(shape.U),
+                var sa = A(shape.U);
+                if (shape.Rotation != 0.0)
+                {
+                    // Quart de tour dans le plan de la planche (autour de la normale).
+                    var rad = shape.Rotation * Math.PI / 180.0;
+                    var (cs, sn) = (Math.Cos(rad), Math.Sin(rad));
+                    sa = (sa.X * cs + sa.Y * sn, -sa.X * sn + sa.Y * cs, sa.Z);
+                }
+                Box(P(shape.U, shape.V, Front + 0.012), sa,
                     new DVec3(shape.Width, shape.Height, depth), color);
             }
             foreach (var control in deck.Controls)
