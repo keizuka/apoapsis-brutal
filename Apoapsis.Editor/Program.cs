@@ -112,6 +112,7 @@ public static class Program
                 game.View = ViewMode.Flight;
                 MenuUi.FlightStarted = true;
                 CockpitEditorUi.Preview3D = true;
+                CockpitEditorUi.LargeView = Environment.GetEnvironmentVariable("APOAPSIS_POSTE_GRAND") == "1";
                 CockpitEditorUi.Reload3D = game.RebuildCockpit;
                 // APOAPSIS_POSTE_PART=mercury… : ouvrir l'éditeur sur cette pièce (essais).
                 if (Environment.GetEnvironmentVariable("APOAPSIS_POSTE_PART") is { Length: > 0 } partId)

@@ -1,14 +1,31 @@
 {
   "id": "test",
   "version": 1,
-  "controls": [],
+  "controls": [
+    {
+      "kind": "dsky",
+      "u": 0.005,
+      "v": 0.01,
+      "action": "none",
+      "label": "DSKY"
+    },
+    {
+      "kind": "fdai",
+      "u": 0.325,
+      "v": -0.055,
+      "action": "none",
+      "label": "FDAI",
+      "param": 0.055
+    }
+  ],
   "shapes": [
     {
       "kind": "plate",
-      "u": 0.0016,
-      "v": -0.0036,
-      "w": 0.605,
-      "h": 0.4
+      "u": -0.005,
+      "v": 0.005,
+      "w": 1.4,
+      "h": 0.8,
+      "color": "dark"
     }
   ]
 }

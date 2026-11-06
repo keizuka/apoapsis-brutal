@@ -13,9 +13,8 @@ export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
 export PATH="$DOTNET_ROOT:$PATH"
 export APOAPSIS_VUE=poste APOAPSIS_SON=0
 export APOAPSIS_PLANCHE=1
-# Le poste 3D lit le fichier (et non la copie compilée) : « Appliquer au poste 3D »
-# reconstruit donc la planche sans relancer.
-export APOAPSIS_POSTE="$racine/Apoapsis.Core/Data/cockpit/apollo.json"
+# Pas d'APOAPSIS_POSTE ici : chaque pièce résout sa planche (module cockpit) et
+# l'éditeur suit la pièce choisie. Le poste 3D relit le fichier quand il change.
 if [[ "${1:-}" == "--plan" ]]; then
     shift
     unset APOAPSIS_VAISSEAU

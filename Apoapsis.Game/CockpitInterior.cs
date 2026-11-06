@@ -370,7 +370,13 @@ public sealed class CockpitInterior
                 BuildApolloConsole();
         }
         else if (Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")
+        {
             PanelFace();
+            // Planche pilotée par les données sur les autres capsules : la face du panneau
+            // du modèle reçoit les formes et les contrôles du fichier de la pièce.
+            if (LoadDeck() is { } other && (other.Controls.Count > 0 || other.Shapes.Count > 0))
+                BuildGenericConsole(other);
+        }
         _consoleCenter = V("throttle_center");
         _consoleAxes = (V("throttle_x"), V("throttle_y"), V("throttle_z"));
         ThrottleTravel = (double?)anchors?["throttle_travel"] ?? ThrottleTravel;
@@ -998,7 +1004,36 @@ public sealed class CockpitInterior
 
         // Contrôles de la planche : positions, libellés et actions viennent du JSON
         // (Data/cockpit/<planche>.json). Le dessin et les zones cliquables restent ici.
-        if (deck is not null)
+        DrawDeckControls(deck, Front);
+    }
+
+    /// <summary>Planche posée sur la face du panneau du modèle (capsules hors Apollo).</summary>
+    private void BuildGenericConsole(CockpitDeck deck)
+    {
+        var (px, py, pz) = PanelAxes;
+        // Contrôles posés devant la face du panneau, sans la recouvrir d'une plaque :
+        // le modèle garde ses instruments, la planche n'ajoute que ce qu'elle déclare.
+        const double Front = 0.012;
+        DVec3 P(double u, double v, double wi) => PanelCenter + px * u + py * v + pz * wi;
+        (DVec3 X, DVec3 Y, DVec3 Z) A(double u) => (px, py, pz);
+        _panelSectionPoint = P;
+        _panelSectionAxes = A;
+        DrawDeckControls(deck, Front);
+    }
+
+    /// <summary>
+    /// Pose les formes et les contrôles d'une planche sur la section de planche courante
+    /// (<see cref="_panelSectionPoint"/>) : utilisée par le poste Apollo comme par les
+    /// autres capsules, la géométrie venant de la section, pas du corps de la méthode.
+    /// </summary>
+    private void DrawDeckControls(CockpitDeck? deck, double front)
+    {
+        if (deck is null || _panelSectionPoint is not { } p || _panelSectionAxes is not { } a)
+        {
+            Console.WriteLine("[apoapsis] planche absente : aucun interrupteur cliquable");
+            return;
+        }
+
         {
             // Formes du fond (contours, plaques, traits) : dessinées sous les contrôles.
             foreach (var shape in deck.Shapes)
@@ -1012,7 +1047,7 @@ public sealed class CockpitInterior
                     _ => Rgb(0.42, 0.43, 0.41),
                 };
                 var depth = shape.Kind switch { "line" => 0.0015, "hole" => 0.002, _ => 0.003 };
-                var sa = A(shape.U);
+                var sa = a(shape.U);
                 if (shape.Rotation != 0.0)
                 {
                     // Quart de tour dans le plan de la planche (autour de la normale).
@@ -1020,7 +1055,7 @@ public sealed class CockpitInterior
                     var (cs, sn) = (Math.Cos(rad), Math.Sin(rad));
                     sa = (sa.X * cs + sa.Y * sn, -sa.X * sn + sa.Y * cs, sa.Z);
                 }
-                Box(P(shape.U, shape.V, Front + 0.012), sa,
+                Box(p(shape.U, shape.V, front + 0.012), sa,
                     new DVec3(shape.Width, shape.Height, depth), color);
             }
             foreach (var control in deck.Controls)
@@ -1028,11 +1063,11 @@ public sealed class CockpitInterior
                 switch (control.Kind)
                 {
                     case "screen":
-                        ScreenBezel(control.U, control.V, control.Width, control.Height, Front);
+                        ScreenBezel(control.U, control.V, control.Width, control.Height, front);
                         _screens.Add(control);
                         continue;
                     case "dsky":
-                        BuildDsky(Front, control.U, control.V);
+                        BuildDsky(front, control.U, control.V);
                         continue;
                     case "fdai":
                     {
@@ -1043,11 +1078,11 @@ public sealed class CockpitInterior
                     }
                     case "knob":
                     {
-                        var axes = A(control.U);
+                        var axes = a(control.U);
                         var r = control.Param > 0.0 ? control.Param : 0.024;
-                        Disc3(P(control.U, control.V, Front + 0.012), axes.Z, r, Rgb(0.26, 0.27, 0.27));
-                        Disc3(P(control.U, control.V, Front + 0.016), axes.Z, r * 0.75, Rgb(0.13, 0.13, 0.14));
-                        Box(P(control.U, control.V + r * 0.35, Front + 0.020), axes, new DVec3(0.004, r * 0.85, 0.002), Rgb(0.85, 0.85, 0.80));
+                        Disc3(p(control.U, control.V, front + 0.012), axes.Z, r, Rgb(0.26, 0.27, 0.27));
+                        Disc3(p(control.U, control.V, front + 0.016), axes.Z, r * 0.75, Rgb(0.13, 0.13, 0.14));
+                        Box(p(control.U, control.V + r * 0.35, front + 0.020), axes, new DVec3(0.004, r * 0.85, 0.002), Rgb(0.85, 0.85, 0.80));
                         continue;
                     }
                     case "toggle":
@@ -1055,18 +1090,18 @@ public sealed class CockpitInterior
                     default:
                         continue;
                 }
-                Plate(control.U, control.V, Front + 0.011, 0.022, 0.022, 0.008, Rgb(0.20, 0.21, 0.22));
+                Box(p(control.U, control.V, front + 0.011), a(control.U),
+                    new DVec3(0.022, 0.022, 0.008), Rgb(0.20, 0.21, 0.22));
                 // Gardes imprimées sur les interrupteurs d'action (les veilles restent nues).
                 if (control.Action != "none")
-                    AddGuard(control.U, control.V, Front, control.Rotation);
+                    AddGuard(control.U, control.V, front, control.Rotation);
                 if (control.Action is "abort" or "stage")
-                    Plate(control.U, control.V + 0.014, Front + 0.014, 0.026, 0.006, 0.004, Rgb(0.62, 0.10, 0.07));
+                    Box(p(control.U, control.V + 0.014, front + 0.014), a(control.U),
+                        new DVec3(0.026, 0.006, 0.004), Rgb(0.62, 0.10, 0.07));
                 _switches.Add(new CockpitSwitch(control.U, control.V, control.Action, control.Param, control.Arg, control.Label));
-                PanelText(control.U, control.V - 0.019, 0.0042, control.Label, label);
+                PanelText(control.U, control.V - 0.019, 0.0042, control.Label, Rgb(0.80, 0.81, 0.77));
             }
         }
-        else
-            Console.WriteLine("[apoapsis] planche apollo/poste absente : aucun interrupteur cliquable");
     }
 
     /// <summary>Planche de la pièce : fichier du dépôt (APOAPSIS_POSTE, sinon id du module)

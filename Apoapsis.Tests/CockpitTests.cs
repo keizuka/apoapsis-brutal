@@ -190,10 +190,11 @@ public class CockpitTests
     {
         var deck = CockpitDeck.LoadEmbedded("apollo/poste");
         Assert.NotNull(deck);
-        // 19 interrupteurs + 2 écrans (VOL, SYS), positionnés à l'éditeur de poste.
+        // 19 interrupteurs + 1 écran + 1 boule FDAI, positionnés à l'éditeur de poste.
         Assert.Equal(21, deck!.Controls.Count);
         Assert.Equal(19, deck.Controls.Count(c => c.Kind == "toggle"));
-        Assert.Equal(2, deck.Controls.Count(c => c.Kind == "screen"));
+        Assert.Equal(1, deck.Controls.Count(c => c.Kind == "screen"));
+        Assert.Equal(1, deck.Controls.Count(c => c.Kind == "fdai"));
         Assert.Equal("sas", deck.Controls[0].Action);
         Assert.Equal("SAS", deck.Controls[0].Label);
         Assert.Equal(-0.285, deck.Controls[0].U, 6);

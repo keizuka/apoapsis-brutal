@@ -38,6 +38,10 @@ public static class CockpitEditorUi
     // Pièce à cockpit sélectionnée (pour lui rattacher la planche courante).
     private static string _partFile = "";
     private static bool _syncingPart;
+    private static bool _emptyConfirmed;
+
+    /// <summary>Éditeur réduit pour voir tout le poste 3D (APOAPSIS_POSTE_GRAND=1 au lancement).</summary>
+    public static bool LargeView;
     private static string _partId = "";
     private static bool _shaping;
     private static (double U, double V) _shapeStart;
@@ -71,7 +75,9 @@ public static class CockpitEditorUi
 
         var display = ImGui.GetIO().DisplaySize;
         // Aperçu 3D : l'éditeur reste à gauche pour laisser voir le poste.
-        var size = Preview3D ? new float2(MathF.Min(display.X * 0.58f, 900f), display.Y) : display;
+        var size = Preview3D
+            ? new float2(MathF.Min(display.X * (LargeView ? 0.30f : 0.58f), 900f), display.Y)
+            : display;
         ImGui.SetNextWindowPos(new float2(0f, 0f), ImGuiCond.Always);
         ImGui.SetNextWindowSize(size, ImGuiCond.Always);
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize
@@ -220,6 +226,9 @@ public static class CockpitEditorUi
         ImGui.SameLine();
         if (ImGui.Button("Rattacher cette planche"u8) && _partFile.Length > 0)
             AttachDeck();
+        ImGui.SameLine();
+        if (Preview3D && ImGui.Button(LargeView ? "Éditeur large"u8 : "Voir le poste en grand"u8))
+            LargeView = !LargeView;
     }
 
     private static string PartsDirectory() => Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "parts");
@@ -656,7 +665,9 @@ public static class CockpitEditorUi
 
     private static void Load(string? path = null)
     {
-        _path = path ?? FindDeckFile();
+        // On garde la planche ouverte si elle existe encore (Recharger ne doit pas
+        // sauter sur la planche d'une autre pièce via l'environnement).
+        _path = path ?? (File.Exists(_path) ? _path : FindDeckFile());
         var fromDisk = CockpitDeck.LoadFromFile(_path);
         var deck = fromDisk ?? CockpitDeck.LoadEmbedded("apollo/poste");
         Controls.Clear();
@@ -698,6 +709,18 @@ public static class CockpitEditorUi
 
     private static void Save()
     {
+        // Garde-fou : ne pas écraser une planche remplie par une planche vide (un
+        // changement de pièce vide l'éditeur ; il faut confirmer).
+        if (Controls.Count == 0 && Shapes.Count == 0 && File.Exists(_path) && new FileInfo(_path).Length > 40)
+        {
+            if (!_emptyConfirmed)
+            {
+                _emptyConfirmed = true;
+                _status = $"Planche vide : cliquer à nouveau pour écraser {Path.GetFileName(_path)}";
+                return;
+            }
+        }
+        _emptyConfirmed = false;
         var deck = new CockpitDeck
         {
             Id = _deckId,
