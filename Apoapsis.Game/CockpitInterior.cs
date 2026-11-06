@@ -377,7 +377,7 @@ public sealed class CockpitInterior
             }
             else if (deckForApollo is { } apolloDeck && (apolloDeck.Controls.Count > 0 || apolloDeck.Shapes.Count > 0))
             {
-                BuildGenericConsole(apolloDeck, backing: true, width: 1.44, height: 0.86);
+                BuildGenericConsole(apolloDeck, backing: true, width: 1.44, height: 0.86, folded: true);
             }
         }
         else if (Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")
@@ -1024,21 +1024,48 @@ public sealed class CockpitInterior
     }
 
     /// <summary>Planche posée sur la face du panneau du modèle (capsules hors Apollo).</summary>
-    private void BuildGenericConsole(CockpitDeck deck, bool backing = false, double width = 0.0, double height = 0.0)
+    private void BuildGenericConsole(CockpitDeck deck, bool backing = false, double width = 0.0, double height = 0.0, bool folded = false)
     {
         var (px, py, pz) = PanelAxes;
         // Contrôles posés devant la face du panneau. Sans fond, le modèle garde ses
         // instruments ; avec fond (édition Apollo), la plaque couvre le panneau d'origine.
         const double Front = 0.012;
-        DVec3 P(double u, double v, double wi) => PanelCenter + px * u + py * v + pz * wi;
-        (DVec3 X, DVec3 Y, DVec3 Z) A(double u) => (px, py, pz);
+        // Planche pliée en trois sections (comme le panneau Apollo) : les flancs se
+        // replient de 25° vers l'équipage, ce qui laisse voir les hublots.
+        var fold = folded ? 0.32 : 0.0;
+        var (sinA, cosA) = Math.SinCos(25.0 * Math.PI / 180.0);
+        var hingeL = PanelCenter - px * fold;
+        var hingeR = PanelCenter + px * fold;
+        var leftX = -px * cosA + pz * sinA;
+        var leftZ = px * sinA + pz * cosA;
+        var rightX = px * cosA + pz * sinA;
+        var rightZ = -px * sinA + pz * cosA;
+        DVec3 P(double u, double v, double wi) =>
+            fold > 0.0 && u < -fold ? hingeL + py * v + leftX * (-u - fold) + leftZ * wi
+            : fold > 0.0 && u > fold ? hingeR + py * v + rightX * (u - fold) + rightZ * wi
+            : PanelCenter + px * u + py * v + pz * wi;
+        (DVec3 X, DVec3 Y, DVec3 Z) A(double u) =>
+            fold > 0.0 && u < -fold ? (leftX, py, leftZ)
+            : fold > 0.0 && u > fold ? (rightX, py, rightZ)
+            : (px, py, pz);
         _panelSectionPoint = P;
         _panelSectionAxes = A;
         if (backing)
         {
-            var w = width > 0.0 ? width : PanelWidth * PanelScale;
             var h = height > 0.0 ? height : PanelHeight * PanelScale;
-            Box(P(0.0, 0.0, Front), (px, py, pz), new DVec3(w, h, 0.006), Rgb(0.40, 0.41, 0.39));
+            var metal = Rgb(0.40, 0.41, 0.39);
+            if (fold > 0.0)
+            {
+                // Trois sections : centre et deux flancs repliés.
+                Box(P(0.0, 0.0, Front), A(0.0), new DVec3(fold * 2.0, h, 0.006), metal);
+                Box(P(-(fold + 0.20), 0.0, Front), A(-(fold + 0.20)), new DVec3(0.40, h, 0.006), metal);
+                Box(P(fold + 0.20, 0.0, Front), A(fold + 0.20), new DVec3(0.40, h, 0.006), metal);
+            }
+            else
+            {
+                var w = width > 0.0 ? width : PanelWidth * PanelScale;
+                Box(P(0.0, 0.0, Front), (px, py, pz), new DVec3(w, h, 0.006), metal);
+            }
         }
         DrawDeckControls(deck, Front);
     }

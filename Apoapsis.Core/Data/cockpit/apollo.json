@@ -123,11 +123,11 @@
     },
     {
       "kind": "screen",
-      "u": 0.07,
-      "v": -0.25,
+      "u": 0.42,
+      "v": -0.105,
       "action": "none",
       "label": "ECRAN",
-      "arg": "SYS",
+      "arg": "TEL",
       "w": 0.3,
       "h": 0.2
     },
@@ -147,8 +147,8 @@
     },
     {
       "kind": "fdai",
-      "u": 0.05,
-      "v": -0.035,
+      "u": -0,
+      "v": -0,
       "action": "none",
       "label": "FDAI",
       "param": 0.055
