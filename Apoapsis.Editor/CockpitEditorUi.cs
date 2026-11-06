@@ -67,9 +67,7 @@ public static class CockpitEditorUi
     private static void DrawToolbar()
     {
         ImGui.Text("Planche de poste — Apollo"u8);
-        ImGui.SameLine();
-        ImGui.Text("— glisser un contrôle pour le déplacer (pas de 5 mm)"u8);
-        ImGui.SameLine();
+        ImGui.Text("Glisser un contrôle pour le déplacer (pas de 5 mm)."u8);
         if (ImGui.Button("Ajouter"u8))
         {
             Snapshot();
@@ -104,7 +102,7 @@ public static class CockpitEditorUi
         ImGui.SameLine();
         if (ImGui.Button("Annuler"u8))
             UndoLast();
-        ImGui.SameLine();
+        // Deuxième rangée : les actions de fichier, sinon elles sortent de la fenêtre.
         if (ImGui.Button("Enregistrer"u8))
             Save();
         ImGui.SameLine();
