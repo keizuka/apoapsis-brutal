@@ -791,7 +791,7 @@ public sealed class CockpitInterior
         ['/'] = ["....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."],
     };
 
-    private const double DskyScale = 0.88;
+    private const double DskyScale = 1.0; // modèle fourni, à l'échelle 1:1
     private DVec3 _dskyCenter;
     private DVec3 _dskyDisplay;
     private (DVec3 X, DVec3 Y, DVec3 Z) _dskyAxes;
@@ -803,28 +803,25 @@ public sealed class CockpitInterior
     private enum GaugeKind { Fuel, Rcs, G, Q, Tank0, Tank1, Tank2, Tank3, Active }
     private readonly List<(double U, double V, double R, GaugeKind Kind)> _dials = [];
     private readonly List<(double U, double V, double W, double H, GaugeKind Kind)> _bars = [];
-    private double _dskyKeyPitchX = 0.0212;
-    private double _dskyKeyPitchY = 0.0152;
 
     /// <summary>Repère courbe de la planche (trois sections) : point et axes locaux.</summary>
     private Func<double, double, double, DVec3>? _panelSectionPoint;
     private Func<double, (DVec3 X, DVec3 Y, DVec3 Z)>? _panelSectionAxes;
 
-    /// <summary>Touches du DSKY, disposition réelle du module de commande (3 × 7).</summary>
-    private static readonly DskyKey?[,] DskyLayout =
-    {
-        { DskyKey.Verb, DskyKey.Plus, DskyKey.D7, DskyKey.D8, DskyKey.D9, DskyKey.Clear, DskyKey.Enter },
-        { DskyKey.Noun, DskyKey.Minus, DskyKey.D4, DskyKey.D5, DskyKey.D6, DskyKey.Pro, DskyKey.Reset },
-        { null, DskyKey.D0, DskyKey.D1, DskyKey.D2, DskyKey.D3, DskyKey.KeyRel, null },
-    };
-
-    /// <summary>Libellés peints sur les touches du DSKY (disposition réelle).</summary>
-    private static readonly string?[,] DskyKeyLabels =
-    {
-        { "VERB", "+", "7", "8", "9", "CLR", "ENT" },
-        { "NOUN", "-", "4", "5", "6", "PRO", "RST" },
-        { "", "0", "1", "2", "3", "KEY REL", "" },
-    };
+    /// <summary>Touches du DSKY, aux coordonnées du modèle (face à z = 0) : x, y, code.</summary>
+    private static readonly (double X, double Y, DskyKey Key)[] DskyKeys =
+    [
+        (-0.0106, -0.0242, DskyKey.Plus), (-0.0530, -0.0242, DskyKey.Verb),
+        (-0.0318, -0.0242, DskyKey.Noun), ( 0.0106, -0.0242, DskyKey.D7),
+        ( 0.0318, -0.0242, DskyKey.D8), ( 0.0530, -0.0242, DskyKey.D9),
+        (-0.0530, -0.0454, DskyKey.Clear), (-0.0318, -0.0454, DskyKey.Enter),
+        (-0.0106, -0.0454, DskyKey.Minus), ( 0.0106, -0.0454, DskyKey.D4),
+        ( 0.0318, -0.0454, DskyKey.D5), ( 0.0530, -0.0454, DskyKey.D6),
+        (-0.0530, -0.0666, DskyKey.Pro), (-0.0318, -0.0666, DskyKey.KeyRel),
+        ( 0.0106, -0.0666, DskyKey.D1), ( 0.0318, -0.0666, DskyKey.D2),
+        ( 0.0530, -0.0666, DskyKey.D3),
+        (-0.0530, -0.0878, DskyKey.Reset), ( 0.0318, -0.0878, DskyKey.D0),
+    ];
 
     /// <summary>
     /// Planche du module de commande Apollo, en vraie 3D : le Main Display Console
@@ -1354,59 +1351,54 @@ public sealed class CockpitInterior
     }
 
     /// <summary>DSKY 3D : voyants, afficheurs (chiffres dessinés à part) et clavier réel 3 × 7.</summary>
-    private void BuildDsky(double front, double du = -0.205, double dv = 0.012)
+    private PartModel? _dskyModel;
+
+    /// <summary>
+    /// Boîtier et clavier du DSKY : le modèle fourni (apollo/dsky.glb), à l'échelle 1:1.
+    /// Les afficheurs, les voyants et les touches restent dessinés et animés par le jeu,
+    /// donc le dit modèle est posé sans ses glyphes lumineux.
+    /// </summary>
+    private void BuildDsky(double front, double du = 0.0, double dv = 0.0)
     {
-        const double s = DskyScale;
         var p = _panelSectionPoint!;
         _dskyAxes = _panelSectionAxes!(du);
         var axes = _dskyAxes;
-        DVec3 Q(double x, double y, double w) => p(du + x * s, dv + y * s, w);
-        void DBox(double x, double y, double w, double sx, double sy, double sz, uint c) =>
-            Box(Q(x, y, w), axes, new DVec3(sx * s, sy * s, sz), c);
+        // Le scan du panneau est à ~2 cm devant le plan théorique : le DSKY se pose
+        // devant lui, comme la planche.
+        var origin = p(du, dv, front + 0.030);
+        _dskyDisplay = p(du, dv + 0.043, front + 0.0318);
+        _dskyCenter = p(du, dv, front + 0.0318);
+        _dskyUnit = _dskyDisplay;
 
-        // Boîtier, face, blocs voyants et afficheur.
-        DBox(0.0, 0.0, front + 0.006, 0.172, 0.212, 0.012, Rgb(0.15, 0.16, 0.17));
-        DBox(0.0, 0.0, front + 0.014, 0.162, 0.202, 0.004, Rgb(0.30, 0.31, 0.31));
-        DBox(-0.052, 0.055, front + 0.018, 0.062, 0.092, 0.002, Rgb(0.10, 0.10, 0.11));
-        DBox(0.030, 0.055, front + 0.018, 0.100, 0.092, 0.002, Rgb(0.035, 0.045, 0.040));
-        // Libellés PROG / VERB / NOUN / R1-R3.
-        var lbl = Rgb(0.78, 0.79, 0.74);
-        PanelText(du + 0.020 * s, dv + 0.090 * s, 0.0028, "PROG", lbl, 0.0435);
-        PanelText(du - 0.012 * s, dv + 0.066 * s, 0.0028, "VERB", lbl, 0.0435);
-        PanelText(du + 0.036 * s, dv + 0.066 * s, 0.0028, "NOUN", lbl, 0.0435);
-        PanelText(du - 0.012 * s, dv + 0.042 * s, 0.0026, "R1", lbl, 0.0435);
-        PanelText(du - 0.012 * s, dv + 0.018 * s, 0.0026, "R2", lbl, 0.0435);
-        PanelText(du - 0.012 * s, dv - 0.006 * s, 0.0026, "R3", lbl, 0.0435);
+        _dskyModel ??= Models.ModelLibrary.File("apollo/dsky.glb")?.Mesh;
+        if (_dskyModel is not { } model)
+        {
+            Console.WriteLine("[apoapsis] apollo/dsky.glb introuvable : DSKY sans boîtier");
+            return;
+        }
 
-        // Voyants et COMP ACTY : redessinés chaque frame depuis l'état du DSKY.
-        _dskyUnit = Q(0.0, 0.0, front + 0.020);
-
-        // Étiquettes des rangées d'afficheurs.
-        DBox(0.045, 0.098, front + 0.0195, 0.020, 0.004, 0.001, Rgb(0.42, 0.44, 0.42));
-        DBox(0.005, 0.072, front + 0.0195, 0.018, 0.003, 0.001, Rgb(0.42, 0.44, 0.42));
-        DBox(0.050, 0.072, front + 0.0195, 0.018, 0.003, 0.001, Rgb(0.42, 0.44, 0.42));
-
-        // Clavier : 7 colonnes × 3 rangées, touches noires à liseré clair.
-        _dskyCenter = Q(0.0, -0.052, front + 0.026);
-        _dskyDisplay = Q(0.0, 0.0, front + 0.020);
-        _dskyKeyPitchX = 0.0212 * s;
-        _dskyKeyPitchY = 0.0152 * s;
-        for (var row = 0; row < 3; row++)
-            for (var col = 0; col < 7; col++)
-            {
-                if (DskyLayout[row, col] is null)
-                    continue;
-                var x = (col - 3) * 0.0212;
-                var y = (1 - row) * 0.0152;
-                DBox(x, y, front + 0.024, 0.019, 0.013, 0.006, Rgb(0.16, 0.16, 0.17));
-                var keyText = DskyKeyLabels[row, col] ?? "";
-                if (keyText.Length > 0)
-                {
-                    var kh = keyText.Length > 4 ? 0.0021 : 0.0026;
-                    PanelText(du + x * s, dv + (y + 0.002) * s, kh, keyText,
-                        Rgb(0.85, 0.86, 0.82), 0.0495);
-                }
-            }
+        var start = _vertices.Count;
+        for (var i = 0; i < model.Positions.Count; i++)
+        {
+            var pos = model.Positions[i];
+            var nrm = i < model.Normals.Count ? model.Normals[i] : DVec3.UnitZ;
+            // Le modèle est orienté face vers −Z (export Blender) : demi-tour autour de Y,
+            // sinon c'est le fond du boîtier qu'on voit.
+            var world = origin - axes.X * pos.X + axes.Y * pos.Y - axes.Z * pos.Z;
+            var normal = (-axes.X * nrm.X + axes.Y * nrm.Y - axes.Z * nrm.Z).Normalized();
+            var (u, v) = i < model.Tex.Count ? (model.Tex[i].U, model.Tex[i].V) : (-1f, -1f);
+            var color = i < model.Colors.Count ? model.Colors[i] : MeshVertex.Rgba(0.4f, 0.4f, 0.4f, 0f);
+            _vertices.Add((world, normal, u, v, color));
+        }
+        // Winding inversé : le glTF du DSKY est orienté comme Blender, pas comme nos
+        // boîtes (sinon les faces avant sont éliminées par le back-face culling).
+        for (var i = 0; i + 2 < model.Indices.Count; i += 3)
+        {
+            _indices.Add(start + model.Indices[i]);
+            _indices.Add(start + model.Indices[i + 2]);
+            _indices.Add(start + model.Indices[i + 1]);
+        }
+        Console.WriteLine($"[apoapsis] DSKY posé en ({origin.X:0.000}, {origin.Y:0.000}, {origin.Z:0.000}), {model.Positions.Count} sommets");
     }
 
     /// <summary>Leviers des interrupteurs : position selon l'état, surbrillance au survol.</summary>
@@ -1441,30 +1433,28 @@ public sealed class CockpitInterior
     private void DrawDskyLamps()
     {
         var d = DskyState;
-        var (ax, ay, az) = _dskyAxes;
-        const double s = DskyScale;
-        var amber = MeshVertex.Rgba(0.95f, 0.82f, 0.22f, 0f);
-        var green = MeshVertex.Rgba(0.25f, 1.0f, 0.45f, 0f);
-        var off = Rgb(0.10, 0.12, 0.11);
-        (bool On, uint Col)[] lamps =
+        var amber = MeshVertex.Rgba(1.0f, 0.78f, 0.16f, 0f);
+        var green = MeshVertex.Rgba(0.30f, 1.0f, 0.48f, 0f);
+        var off = Rgb(0.055, 0.062, 0.058);
+        // Fenêtres des voyants du modèle, en coordonnées modèle.
+        (double X, double Y, bool On, uint Col)[] lamps =
         [
-            (d?.UplinkActy ?? false, green), (d?.Temp ?? false, amber),
-            (d?.NoAtt ?? false, amber), (d?.GimbalLock ?? false, amber),
-            (d?.Stby ?? false, amber), (d?.ProgAlarm ?? false, amber),
-            (d?.KeyRel ?? false, amber), (d?.Restart ?? false, amber),
-            (d?.OprErr ?? false, amber), (d?.Tracker ?? false, green),
+            (-0.0690, 0.0820, d?.UplinkActy ?? false, green),
+            (-0.0425, 0.0820, d?.ProgAlarm ?? false, amber),
+            (-0.0690, 0.0630, d?.Temp ?? false, amber),
+            (-0.0425, 0.0630, d?.KeyRel ?? false, amber),
+            (-0.0690, 0.0439, d?.NoAtt ?? false, amber),
+            (-0.0425, 0.0439, d?.Restart ?? false, amber),
+            (-0.0690, 0.0250, d?.GimbalLock ?? false, amber),
+            (-0.0425, 0.0250, d?.OprErr ?? false, amber),
+            (-0.0690, 0.0060, d?.Stby ?? false, amber),
+            (-0.0425, 0.0060, d?.Tracker ?? false, green),
+            ( 0.0685, 0.0010, d?.CompActy ?? false, green),
         ];
-        for (var i = 0; i < lamps.Length; i++)
-        {
-            var col = i % 2;
-            var row = i / 2;
-            var x = (-0.076 + col * 0.040 + 0.014) * s;
-            var y = (0.088 - row * 0.016) * s;
-            Box(_dskyUnit + ax * x + ay * y + az * 0.0012, _dskyAxes,
-                new DVec3(0.026 * s, 0.010 * s, 0.0012), lamps[i].On ? lamps[i].Col : off);
-        }
-        Box(_dskyUnit + ax * (-0.010 * s) + ay * (0.086 * s) + az * 0.0012, _dskyAxes,
-            new DVec3(0.009 * s, 0.009 * s, 0.0012), (d?.CompActy ?? false) ? green : off);
+        var (ax, ay, az) = _dskyAxes;
+        foreach (var lamp in lamps)
+            FlatQuad(_dskyDisplay + ax * lamp.X + ay * (lamp.Y - 0.043) + az * 0.0016,
+                ax, ay, 0.0095, 0.0058, lamp.On ? lamp.Col : off);
     }
 
     /// <summary>Cap, assiette et roulis (degrés), comme la boule de navigation.</summary>
@@ -1785,18 +1775,19 @@ public sealed class CockpitInterior
     private void DrawDskyDigits()
     {
         var (ax, ay, az) = _dskyAxes;
-        var on = MeshVertex.Rgba(0.35f, 1.0f, 0.5f, 0f);
-        var off = MeshVertex.Rgba(0.015f, 0.045f, 0.025f, 0f);
-        const double t = 0.0021; // épaisseur d'un segment
-        const double w = 0.011, h = 0.017;
-        const double s = DskyScale;
+        var on = MeshVertex.Rgba(0.42f, 1.0f, 0.55f, 0f);
+        var off = MeshVertex.Rgba(0.012f, 0.036f, 0.021f, 0f);
+        const double t = 0.0014;   // épaisseur d'un segment
+        const double w = 0.0090, h = 0.0110;
+        const double pitch = 0.0109; // pas d'un caractère, mesuré sur le modèle
         var display = _dskyDisplay;
 
         void Bar(double x, double y, double sx, double sy, bool lit) =>
-            FlatQuad(display + ax * ((x + sx * 0.5) * s) + ay * ((y + sy * 0.5) * s) + az * 0.002,
-                ax, ay, sx * s, sy * s, lit ? on : off);
+            FlatQuad(display + ax * (x + sx * 0.5) + ay * (y + sy * 0.5) + az * 0.0018,
+                ax, ay, sx, sy, lit ? on : off);
 
-        void Digit(double x, double y, char c)
+        /// Sept segments, centré sur (cx, cy).
+        void Digit(double cx, double cy, char c)
         {
             var mask = c switch
             {
@@ -1804,6 +1795,8 @@ public sealed class CockpitInterior
                 '4' => 0b1100110, '5' => 0b1101101, '6' => 0b1111101, '7' => 0b0000111,
                 '8' => 0b1111111, '9' => 0b1101111, _ => 0,
             };
+            var x = cx - w * 0.5;
+            var y = cy - h * 0.5;
             Bar(x + t, y + h - t, w - 2 * t, t, (mask & 1) != 0);          // a
             Bar(x + w - t, y + h * 0.5, t, h * 0.5, (mask & 2) != 0);      // b
             Bar(x + w - t, y, t, h * 0.5, (mask & 4) != 0);                // c
@@ -1813,56 +1806,54 @@ public sealed class CockpitInterior
             Bar(x + t, y + h * 0.5 - t * 0.5, w - 2 * t, t, (mask & 64) != 0); // g
         }
 
-        void Sign(double x, double y, char c)
+        void Sign(double cx, double cy, char c)
         {
-            Bar(x, y + h * 0.5 - 0.0008, 0.006, 0.0016, c is '+' or '-');
+            Bar(cx - 0.003, cy - 0.0008, 0.006, 0.0016, c == '+');
             if (c == '+')
-                Bar(x + 0.0022, y + h * 0.5 - 0.0034, 0.0016, 0.0068, true);
+                Bar(cx - 0.0008, cy - 0.003, 0.0016, 0.006, true);
         }
 
-        void Pair(double x, double y, string text)
+        void Pair(double firstX, double cy, string text)
         {
-            for (var i = 0; i < text.Length; i++)
-                Digit(x + i * 0.0135, y, text[i]);
+            for (var i = 0; i < 2; i++)
+                Digit(firstX + i * pitch, cy, i < text.Length ? text[i] : ' ');
         }
 
-        void Register(double x, double y, string text)
+        void Register(double signX, double firstX, double cy, string text)
         {
-            var cx = x;
-            for (var i = 0; i < text.Length; i++)
+            var i = 0;
+            if (text.Length > 0 && (text[0] is '+' or '-'))
             {
-                if (i == 0 && (text[i] == '+' || text[i] == '-'))
-                {
-                    Sign(cx, y, text[i]);
-                    cx += 0.0080;
-                    continue;
-                }
-                Digit(cx, y, text[i]);
-                cx += 0.0135;
+                Sign(signX, cy, text[0]);
+                i = 1;
             }
+            var k = 0;
+            for (; i < text.Length && k < 5; i++, k++)
+                Digit(firstX + k * pitch, cy, text[i]);
+            for (; k < 5; k++)
+                Digit(firstX + k * pitch, cy, ' ');
         }
 
+        // Coordonnées du modèle : PROG/VERB/NOUN à y = 0,068 ; R1/R2/R3 à 0,044/0,026/0,008.
+        const double top = 0.025;   // 0,068 − 0,043 (centre de l'afficheur)
         var d = DskyState;
         if (d is null)
         {
-            // AGC absent : segments éteints, l'afficheur reste lisible comme du matériel.
-            for (var i = 0; i < 2; i++)
-            {
-                Digit(0.040 + i * 0.0135, 0.082, ' ');
-                Digit(0.002 + i * 0.0135, 0.058, ' ');
-                Digit(0.047 + i * 0.0135, 0.058, ' ');
-            }
-            foreach (var y in new[] { 0.034, 0.010, -0.014 })
-                Register(0.000, y, "      ");
+            Pair(-0.0064, top, "  ");
+            Pair(0.0206, top, "  ");
+            Pair(0.0476, top, "  ");
+            Register(-0.0122, 0.0, 0.001, "");
+            Register(-0.0122, 0.0, -0.017, "");
+            Register(-0.0122, 0.0, -0.035, "");
             return;
         }
 
-        Pair(0.040, 0.082, d.Prog);
-        Pair(0.002, 0.058, d.Verb);
-        Pair(0.047, 0.058, d.Noun);
-        Register(0.000, 0.034, d.Register(0));
-        Register(0.000, 0.010, d.Register(1));
-        Register(0.000, -0.014, d.Register(2));
+        Pair(-0.0064, top, d.Prog);
+        Pair(0.0206, top, d.Verb);
+        Pair(0.0476, top, d.Noun);
+        Register(-0.0122, 0.0, 0.001, d.Register(0));
+        Register(-0.0122, 0.0, -0.017, d.Register(1));
+        Register(-0.0122, 0.0, -0.035, d.Register(2));
     }
 
     // ------------------------------------------------------------- avion
@@ -2626,14 +2617,22 @@ public sealed class CockpitInterior
         var hit = rayOrigin + rayDirection * t - center;
         var x = hit.Dot(nx);
         var y = hit.Dot(ny);
-        var col = (int)Math.Round(x / _dskyKeyPitchX) + 3;
-        var row = 1 - (int)Math.Round(y / _dskyKeyPitchY);
-        if (row is < 0 or > 2 || col is < 0 or > 6)
-            return null;
-        var cx = (col - 3) * _dskyKeyPitchX;
-        var cy = (1 - row) * _dskyKeyPitchY;
-        if (Math.Abs(x - cx) > 0.0095 * DskyScale || Math.Abs(y - cy) > 0.0065 * DskyScale)
-            return null;
-        return DskyLayout[row, col];
+        // Chaque touche du modèle fait 0,019 × 0,019 m : on tolère un peu moins.
+        DskyKey? best = null;
+        var bestDist = double.MaxValue;
+        foreach (var (kx, ky, key) in DskyKeys)
+        {
+            var dx = Math.Abs(x - kx);
+            var dy = Math.Abs(y - ky);
+            if (dx > 0.0095 || dy > 0.0095)
+                continue;
+            var dist = dx + dy;
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                best = key;
+            }
+        }
+        return best;
     }
 }
