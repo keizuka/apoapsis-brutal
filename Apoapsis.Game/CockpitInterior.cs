@@ -61,6 +61,12 @@ public sealed class CockpitInterior
 
     public Part Part { get; }
 
+    /// <summary>Fichier de planche réellement lu (null : copie compilée).</summary>
+    public string? DeckFile { get; private set; }
+
+    /// <summary>Date de dernière écriture du fichier au moment de la construction.</summary>
+    public DateTime DeckStamp { get; private set; }
+
     public CockpitModule Config { get; }
 
     /// <summary>Œil et base du regard au repos (repère de la pièce) : X droite, Y tête, Z arrière.</summary>
@@ -985,8 +991,23 @@ public sealed class CockpitInterior
         // Data/cockpit/apollo.json. Le dessin et les zones cliquables restent ici.
         // APOAPSIS_POSTE=fichier.json : planche hors assembly (éditeur, essais, mods).
         var deckPath = _deckPath ?? Environment.GetEnvironmentVariable("APOAPSIS_POSTE");
+        // Depuis les sources : le fichier du dépôt prime, pour que l'éditeur de poste fasse
+        // vivre la planche (« Appliquer au poste 3D ») sans recompiler ni relancer.
+        if (deckPath is null)
+        {
+            var source = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(),
+                "Apoapsis.Core", "Data", "cockpit", "apollo.json");
+            if (System.IO.File.Exists(source))
+                deckPath = source;
+        }
         var deck = (deckPath is { Length: > 0 } ? CockpitDeck.LoadFromFile(deckPath) : null)
             ?? CockpitDeck.LoadEmbedded("apollo/poste");
+        // Fichier lu et son horodatage : le jeu reconstruit la planche s'il change sur le disque.
+        if (deckPath is { Length: > 0 } && System.IO.File.Exists(deckPath))
+        {
+            DeckFile = deckPath;
+            DeckStamp = System.IO.File.GetLastWriteTimeUtc(deckPath);
+        }
         if (deck is not null)
         {
             foreach (var control in deck.Controls)

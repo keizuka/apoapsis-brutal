@@ -133,8 +133,8 @@
     },
     {
       "kind": "screen",
-      "u": 0.26,
-      "v": -0.025,
+      "u": 0.01,
+      "v": 0.24,
       "action": "none",
       "label": "ECRAN",
       "arg": "SYS",

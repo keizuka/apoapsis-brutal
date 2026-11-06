@@ -165,6 +165,10 @@ public sealed partial class Game
                 .FirstOrDefault();
             if (part is null)
                 return _cockpit = null;
+            // Planche éditée sur le disque : on la reconstruit sans relancer.
+            if (_cockpit is { DeckFile: { } deckFile } && global::System.IO.File.Exists(deckFile)
+                && global::System.IO.File.GetLastWriteTimeUtc(deckFile) != _cockpit.DeckStamp)
+                _cockpit = null;
             if (_cockpit?.Part != part)
                 _cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
             return _cockpit;
