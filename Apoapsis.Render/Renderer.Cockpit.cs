@@ -460,6 +460,12 @@ public unsafe sealed partial class Renderer
         cb.BindIndexBuffer(_cockpitIndexBuffers[slot], (ByteSize64)0, VkIndexType.UInt32);
 
         var push = BuildPush(scene);
+        // Lampe de cabine : le projecteur du shader sert de lumière intérieure (position
+        // relative à la caméra, en km). Chaude, juste au-dessus de la planche.
+        push.Cx = 0.0f;
+        push.Cy = 0.34f / 1000.0f;
+        push.Cz = -0.30f / 1000.0f;
+        push.SpinSin = 0.30f;
         cb.PushConstants(
             _sceneLayout,
             VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,

@@ -2534,6 +2534,19 @@ public sealed class CockpitInterior
     public static string SwitchStatePath(string partId) =>
         Path.Combine(DataPaths.UserData, "apoapsis", "cockpit", partId + ".json");
 
+    /// <summary>Indices des interrupteurs locaux basculés (état sauvegardable).</summary>
+    public IReadOnlyList<int> PressedSwitches =>
+        _switchLocal.Where(pair => pair.Value).Select(pair => pair.Key).OrderBy(i => i).ToList();
+
+    /// <summary>Applique un état d'interrupteurs locaux (chargement d'une partie).</summary>
+    public void SetPressedSwitches(IEnumerable<int> indices)
+    {
+        _switchLocal.Clear();
+        foreach (var index in indices)
+            if (index >= 0 && index < _switches.Count)
+                _switchLocal[index] = true;
+    }
+
     private void LoadSwitchState()
     {
         try

@@ -60,10 +60,10 @@ public static class CockpitEditorUi
     private static double _fold = 0.32;
     private static double _foldAngle = 25.0;
 
-    // Calque fantôme : planche de référence à aligner.
     // Calque fantôme : planche de référence affichée en transparence.
     private static CockpitDeck? _ghost;
     private static string _ghostFile = "";
+    private static readonly ImInputString GhostPath = new(256);
 
 
     private static string _path = "";
@@ -286,7 +286,26 @@ public static class CockpitEditorUi
             ImGui.EndCombo();
         }
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(110f);
+        ImGui.SetNextItemWidth(190f);
+        ImGui.InputTextWithHint("##calquechemin"u8, "chemin d'une planche .json"u8, GhostPath.Buffer, ImGuiInputTextFlags.None);
+        ImGui.SameLine();
+        if (ImGui.Button("Calque"u8))
+        {
+            GhostPath.EvaluateLength();
+            var path = Encoding.UTF8.GetString(GhostPath.ValueSpan).Trim();
+            if (path.Length > 0 && CockpitDeck.LoadFromFile(path) is { } loaded)
+            {
+                _ghost = loaded;
+                _ghostFile = path;
+                _status = $"Calque : {loaded.Id} ({loaded.Controls.Count} contrôles)";
+            }
+            else
+            {
+                _status = "Calque illisible : " + path;
+            }
+        }
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(100f);
         var foldValue = (float)_fold;
         if (ImGui.SliderFloat("plis"u8, ref foldValue, 0f, 0.60f, "%.2f"u8))
             _fold = Math.Round(foldValue, 3);

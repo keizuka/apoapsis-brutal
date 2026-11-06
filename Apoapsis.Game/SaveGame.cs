@@ -132,6 +132,14 @@ public sealed partial class Game
             ["target"] = Target is null ? -1 : all.IndexOf(Target),
             ["nodes"] = new JsonArray([.. Maneuvers.Nodes.Select(n => (JsonNode)new JsonObject { ["ut"] = n.Ut, ["dv"] = VesselSnapshot.Vec(n.Dv) })]),
             ["terrain"] = bodies,
+            // Poste du vaisseau actif : interrupteurs locaux basculés (repris au chargement).
+            ["cockpit"] = Cockpit is { } cockpit
+                ? new JsonObject
+                {
+                    ["part"] = cockpit.Part.Id,
+                    ["switches"] = new JsonArray([.. cockpit.PressedSwitches.Select(i => (JsonNode)i)]),
+                }
+                : null,
         };
     }
 
@@ -234,6 +242,12 @@ public sealed partial class Game
             foreach (var n in (o["nodes"]?.AsArray() ?? []).OfType<JsonObject>())
                 Maneuvers.Nodes.Add(new ManeuverNode { Ut = (double?)n["ut"] ?? 0.0, Dv = VesselSnapshot.ReadVec(n["dv"]) });
             Transfers.Clear();
+            // Poste : l'état des interrupteurs suit la partie chargée.
+            if (o["cockpit"] is JsonObject cockpitState
+                && (string?)cockpitState["part"] is { } partId
+                && Cockpit is { } cockpit && cockpit.Part.Id == partId
+                && cockpitState["switches"] is JsonArray switches)
+                cockpit.SetPressedSwitches(switches.Select(n => (int?)n ?? -1).Where(i => i >= 0));
             View = ViewMode.Flight;
             return true;
         }
