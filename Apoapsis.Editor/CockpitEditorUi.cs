@@ -24,6 +24,12 @@ public static class CockpitEditorUi
     private static string _path = "";
     private static string _status = "";
     private static bool _loaded;
+
+    /// <summary>Poste 3D derrière l'éditeur (l'éditeur n'occupe plus qu'une bande à gauche).</summary>
+    public static bool Preview3D;
+
+    /// <summary>Reconstruit le poste 3D après enregistrement (branché par Program).</summary>
+    public static Action? Reload3D;
     private static int _selected = -1;
     private static int _dragIndex = -1;
     private static double _grabU, _grabV;
@@ -37,8 +43,10 @@ public static class CockpitEditorUi
             Load();
 
         var display = ImGui.GetIO().DisplaySize;
+        // Aperçu 3D : l'éditeur reste à gauche pour laisser voir le poste.
+        var size = Preview3D ? new float2(MathF.Min(display.X * 0.58f, 900f), display.Y) : display;
         ImGui.SetNextWindowPos(new float2(0f, 0f), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(display, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(size, ImGuiCond.Always);
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize
             | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar;
         if (!ImGui.Begin("##poste"u8, flags))
@@ -49,7 +57,7 @@ public static class CockpitEditorUi
 
         DrawToolbar();
         ImGui.Separator();
-        DrawCanvas(display);
+        DrawCanvas(size);
         ImGui.Separator();
         DrawProperties();
 
@@ -102,6 +110,12 @@ public static class CockpitEditorUi
         ImGui.SameLine();
         if (ImGui.Button("Recharger"u8))
             Load();
+        ImGui.SameLine();
+        if (ImGui.Button("Appliquer au poste 3D"u8))
+        {
+            Save();
+            Reload3D?.Invoke();
+        }
     }
 
     private static void DrawCanvas(float2 display)

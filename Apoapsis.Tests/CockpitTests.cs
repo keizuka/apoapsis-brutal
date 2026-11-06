@@ -190,19 +190,21 @@ public class CockpitTests
     {
         var deck = CockpitDeck.LoadEmbedded("apollo/poste");
         Assert.NotNull(deck);
-        Assert.Equal(17, deck!.Controls.Count);
-        Assert.All(deck.Controls, c => Assert.Equal("toggle", c.Kind));
+        // 19 interrupteurs + 2 écrans (VOL, SYS), positionnés à l'éditeur de poste.
+        Assert.Equal(21, deck!.Controls.Count);
+        Assert.Equal(19, deck.Controls.Count(c => c.Kind == "toggle"));
+        Assert.Equal(2, deck.Controls.Count(c => c.Kind == "screen"));
         Assert.Equal("sas", deck.Controls[0].Action);
         Assert.Equal("SAS", deck.Controls[0].Label);
         Assert.Equal(-0.285, deck.Controls[0].U, 6);
-        Assert.Equal(-0.135, deck.Controls[0].V, 6);
+        Assert.Equal(-0.165, deck.Controls[0].V, 6);
 
         // La planche 3D reprend le fichier, dans le même ordre.
         var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
         var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
         var part = v.Parts.First(p => p.Id == "apollo_cm");
         var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, console3d: true);
-        Assert.Equal(deck.Controls.Count, cockpit.SwitchCount);
+        Assert.Equal(deck.Controls.Count(c => c.Kind == "toggle"), cockpit.SwitchCount);
         Assert.Equal("sas", cockpit.ActionAt(0));
         Assert.Equal("abort", cockpit.ActionAt(7));
         Assert.Equal("none", cockpit.ActionAt(8));

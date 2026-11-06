@@ -149,6 +149,12 @@ public sealed partial class Game
     /// Intérieur du poste de pilotage du vaisseau actif (le plus haut des postes
     /// habitables), reconstruit si la pièce change ; null sans cockpit.
     /// </summary>
+    /// <summary>Jette le poste en cache : la prochaine lecture reconstruit la planche (éditeur).</summary>
+    public void RebuildCockpit()
+    {
+        _cockpit = null;
+    }
+
     public CockpitInterior? Cockpit
     {
         get

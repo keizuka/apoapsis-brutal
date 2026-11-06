@@ -98,9 +98,22 @@ public static class Program
         // APOAPSIS_VUE=poste : éditeur de planche de poste (lot 2), sans scène de jeu.
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "poste")
         {
-            game.View = ViewMode.Menu;
-            MenuUi.FlightStarted = true;
             CockpitEditorUi.Open = true;
+            // Avec APOAPSIS_VAISSEAU (et APOAPSIS_COCKPIT=1, APOAPSIS_PLANCHE=1) : l'éditeur
+            // s'ouvre par-dessus le poste 3D, pour voir ce qu'on déplace. Sans vaisseau :
+            // plan 2D plein écran, sans scène.
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APOAPSIS_VAISSEAU")))
+            {
+                game.View = ViewMode.Menu;
+                MenuUi.FlightStarted = true;
+            }
+            else
+            {
+                game.View = ViewMode.Flight;
+                MenuUi.FlightStarted = true;
+                CockpitEditorUi.Preview3D = true;
+                CockpitEditorUi.Reload3D = game.RebuildCockpit;
+            }
         }
 
         // APOAPSIS_VOL=fichier.json : rejoue ce vol enregistré (mise au point), à mi-parcours.
