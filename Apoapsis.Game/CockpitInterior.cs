@@ -809,6 +809,8 @@ public sealed class CockpitInterior
     private void BuildApolloConsole()
     {
         _consoleBuilt = true;
+        // Planche lue une fois : le dessin procédural sait quels éléments elle fournit.
+        var deck = LoadDeck();
         var (px, py, pz) = PanelAxes;
         // La planche couvre tout le champ de la vue intérieure (1,44 × 0,86 m à 0,54 m
         // de l'œil), 2 cm devant le scan. Les sections latérales se replient de 25°
@@ -897,14 +899,21 @@ public sealed class CockpitInterior
 
         // Boules FDAI : celle de gauche au-dessus du DSKY, l'autre à droite.
         // Seul le bezel est statique : la bille suit l'assiette à chaque frame.
-        FdaiBezel(-0.225, 0.200, 0.060);
-        FdaiBezel(0.225, 0.200, 0.050);
-        _fdais.Add((-0.225, 0.200, 0.060));
-        _fdais.Add((0.225, 0.200, 0.050));
+        var deckHasFdai = deck?.Controls.Any(c => c.Kind == "fdai") == true;
+        if (!deckHasFdai)
+        {
+            FdaiBezel(-0.225, 0.200, 0.060);
+            FdaiBezel(0.225, 0.200, 0.050);
+            _fdais.Add((-0.225, 0.200, 0.060));
+            _fdais.Add((0.225, 0.200, 0.050));
+        }
 
         // DSKY sous la boule de gauche : afficheur, voyants et clavier réels.
-        BuildDsky(Front);
-        PanelText(-0.205, -0.098, 0.0050, "DSKY", label);
+        if (deck?.Controls.Any(c => c.Kind == "dsky") != true)
+        {
+            BuildDsky(Front);
+            PanelText(-0.205, -0.098, 0.0050, "DSKY", label);
+        }
 
         // Panneau 1 (gauche) : rangées de veille, disjoncteurs, petits cadrans.
         Breakers(-0.275, -0.265, Front, 3, 0.042);
@@ -987,43 +996,46 @@ public sealed class CockpitInterior
         SwitchGrid(P(-0.310, -0.405, Front + 0.012), A(-0.310).X, py, A(-0.310).Z, 12, 1, 0.056);
         PanelText(-0.060, -0.386, 0.0065, "EDS", label);
 
-        // Contrôles de la planche : positions, libellés et actions viennent de
-        // Data/cockpit/apollo.json. Le dessin et les zones cliquables restent ici.
-        // APOAPSIS_POSTE=fichier.json : planche hors assembly (éditeur, essais, mods).
-        var deckPath = _deckPath ?? Environment.GetEnvironmentVariable("APOAPSIS_POSTE");
-        // Depuis les sources : le fichier du dépôt prime, pour que l'éditeur de poste fasse
-        // vivre la planche (« Appliquer au poste 3D ») sans recompiler ni relancer.
-        if (deckPath is null)
-        {
-            var source = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(),
-                "Apoapsis.Core", "Data", "cockpit", "apollo.json");
-            if (System.IO.File.Exists(source))
-                deckPath = source;
-        }
-        var deck = (deckPath is { Length: > 0 } ? CockpitDeck.LoadFromFile(deckPath) : null)
-            ?? CockpitDeck.LoadEmbedded("apollo/poste");
-        // Fichier lu et son horodatage : le jeu reconstruit la planche s'il change sur le disque.
-        if (deckPath is { Length: > 0 } && System.IO.File.Exists(deckPath))
-        {
-            DeckFile = deckPath;
-            DeckStamp = System.IO.File.GetLastWriteTimeUtc(deckPath);
-        }
+        // Contrôles de la planche : positions, libellés et actions viennent du JSON
+        // (Data/cockpit/<planche>.json). Le dessin et les zones cliquables restent ici.
         if (deck is not null)
         {
             foreach (var control in deck.Controls)
             {
-                if (control.Kind == "screen")
+                switch (control.Kind)
                 {
-                    ScreenBezel(control.U, control.V, control.Width, control.Height, Front);
-                    _screens.Add(control);
-                    continue;
+                    case "screen":
+                        ScreenBezel(control.U, control.V, control.Width, control.Height, Front);
+                        _screens.Add(control);
+                        continue;
+                    case "dsky":
+                        BuildDsky(Front, control.U, control.V);
+                        continue;
+                    case "fdai":
+                    {
+                        var r = control.Param > 0.0 ? control.Param : 0.055;
+                        FdaiBezel(control.U, control.V, r);
+                        _fdais.Add((control.U, control.V, r));
+                        continue;
+                    }
+                    case "knob":
+                    {
+                        var axes = A(control.U);
+                        var r = control.Param > 0.0 ? control.Param : 0.024;
+                        Disc3(P(control.U, control.V, Front + 0.012), axes.Z, r, Rgb(0.26, 0.27, 0.27));
+                        Disc3(P(control.U, control.V, Front + 0.016), axes.Z, r * 0.75, Rgb(0.13, 0.13, 0.14));
+                        Box(P(control.U, control.V + r * 0.35, Front + 0.020), axes, new DVec3(0.004, r * 0.85, 0.002), Rgb(0.85, 0.85, 0.80));
+                        continue;
+                    }
+                    case "toggle":
+                        break;
+                    default:
+                        continue;
                 }
-                if (control.Kind != "toggle")
-                    continue;
                 Plate(control.U, control.V, Front + 0.011, 0.022, 0.022, 0.008, Rgb(0.20, 0.21, 0.22));
                 // Gardes imprimées sur les interrupteurs d'action (les veilles restent nues).
                 if (control.Action != "none")
-                    AddGuard(control.U, control.V, Front);
+                    AddGuard(control.U, control.V, Front, control.Rotation);
                 if (control.Action is "abort" or "stage")
                     Plate(control.U, control.V + 0.014, Front + 0.014, 0.026, 0.006, 0.004, Rgb(0.62, 0.10, 0.07));
                 _switches.Add(new CockpitSwitch(control.U, control.V, control.Action, control.Param, control.Arg, control.Label));
@@ -1034,10 +1046,26 @@ public sealed class CockpitInterior
             Console.WriteLine("[apoapsis] planche apollo/poste absente : aucun interrupteur cliquable");
     }
 
+    /// <summary>Planche de la pièce : fichier du dépôt (APOAPSIS_POSTE, sinon id du module)
+    /// ou copie compilée. Retient le fichier et sa date pour la relecture à chaud.</summary>
+    private CockpitDeck? LoadDeck()
+    {
+        var id = Config.Deck is { Length: > 0 } declared ? declared : "apollo/poste";
+        var path = _deckPath ?? Environment.GetEnvironmentVariable("APOAPSIS_POSTE") ?? CockpitDeck.FindSourceFile(id);
+        var deck = (path is { Length: > 0 } ? CockpitDeck.LoadFromFile(path) : null)
+            ?? CockpitDeck.LoadEmbedded(id);
+        if (path is { Length: > 0 } && System.IO.File.Exists(path))
+        {
+            DeckFile = path;
+            DeckStamp = System.IO.File.GetLastWriteTimeUtc(path);
+        }
+        return deck;
+    }
+
     private PartModel? _guardModel;
 
     /// <summary>Garde métallique imprimée (Thingiverse) posée sur un interrupteur.</summary>
-    private void AddGuard(double u, double v, double front)
+    private void AddGuard(double u, double v, double front, double degrees = 0.0)
     {
         _guardModel ??= Models.ModelLibrary.File("apollo/switch_guard.glb")?.Mesh;
         if (_guardModel is not { } model)
@@ -1057,8 +1085,17 @@ public sealed class CockpitInterior
             var nrm = i < model.Normals.Count ? model.Normals[i] : DVec3.UnitZ;
             // Demi-tour autour de Y : x → −x, z → −z, la boucle passe devant la planche.
             // Quart de tour autour de la normale : l'arceau passe dans l'axe du levier (Y).
-            var world = center + axes.X * (pos.Y * scale) + axes.Y * (-pos.X * scale) + axes.Z * (-pos.Z * scale);
-            var normal = (axes.X * nrm.Y + axes.Y * (-nrm.X) + axes.Z * (-nrm.Z)).Normalized();
+            var (x, y) = (pos.Y * scale, -pos.X * scale);
+            var (nx, ny) = (nrm.Y, -nrm.X);
+            if (degrees != 0.0)
+            {
+                var a = degrees * Math.PI / 180.0;
+                var (c, s) = (Math.Cos(a), Math.Sin(a));
+                (x, y) = (x * c - y * s, x * s + y * c);
+                (nx, ny) = (nx * c - ny * s, nx * s + ny * c);
+            }
+            var world = center + axes.X * x + axes.Y * y + axes.Z * (-pos.Z * scale);
+            var normal = (axes.X * nx + axes.Y * ny + axes.Z * (-nrm.Z)).Normalized();
             _vertices.Add((world, normal, -1f, -1f, color));
         }
         foreach (var index in model.Indices)
@@ -1174,9 +1211,8 @@ public sealed class CockpitInterior
     }
 
     /// <summary>DSKY 3D : voyants, afficheurs (chiffres dessinés à part) et clavier réel 3 × 7.</summary>
-    private void BuildDsky(double front)
+    private void BuildDsky(double front, double du = -0.205, double dv = 0.012)
     {
-        const double du = -0.205, dv = 0.012;
         const double s = DskyScale;
         var p = _panelSectionPoint!;
         _dskyAxes = _panelSectionAxes!(du);

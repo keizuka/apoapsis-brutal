@@ -19,6 +19,7 @@ public static class CockpitEditorUi
     private const double HalfU = 0.72, HalfV = 0.43, Snap = 0.005;
     private const float Hit = 22f;
     private static readonly ImInputString LabelField = new(32);
+    private static readonly ImInputString NameField = new(32);
     private static readonly List<CockpitControl> Controls = [];
     private static readonly Stack<List<CockpitControl>> Undo = new();
     private static string _path = "";
@@ -84,6 +85,30 @@ public static class CockpitEditorUi
             SyncLabelField();
         }
         ImGui.SameLine();
+        if (ImGui.Button("DSKY"u8))
+        {
+            Snapshot();
+            Controls.Add(new CockpitControl("dsky", -0.205, 0.012, "none", "DSKY"));
+            _selected = Controls.Count - 1;
+            SyncLabelField();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("FDAI"u8))
+        {
+            Snapshot();
+            Controls.Add(new CockpitControl("fdai", -0.225, 0.200, "none", "FDAI", 0.055));
+            _selected = Controls.Count - 1;
+            SyncLabelField();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Rotatif"u8))
+        {
+            Snapshot();
+            Controls.Add(new CockpitControl("knob", 0.030, 0.020, "none", "ROT", 0.024));
+            _selected = Controls.Count - 1;
+            SyncLabelField();
+        }
+        ImGui.SameLine();
         if (ImGui.Button("Dupliquer"u8) && _selected >= 0)
         {
             Snapshot();
@@ -102,7 +127,31 @@ public static class CockpitEditorUi
         ImGui.SameLine();
         if (ImGui.Button("Annuler"u8))
             UndoLast();
-        // Deuxième rangée : les actions de fichier, sinon elles sortent de la fenêtre.
+        // Deuxième rangée : planche courante, création, puis les actions de fichier.
+        ImGui.SetNextItemWidth(260f);
+        if (ImGui.BeginCombo("##planche"u8, DeckName()))
+        {
+            foreach (var file in Decks())
+                if (ImGui.Selectable(Path.GetFileNameWithoutExtension(file), file == _path))
+                    Load(file);
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(150f);
+        ImGui.InputTextWithHint("##nouvelle"u8, "nouvelle planche"u8, NameField.Buffer, ImGuiInputTextFlags.None);
+        ImGui.SameLine();
+        if (ImGui.Button("Créer"u8))
+        {
+            NameField.EvaluateLength();
+            var name = Encoding.UTF8.GetString(NameField.ValueSpan).Trim();
+            if (name.Length > 0)
+            {
+                var file = Path.Combine(DeckDirectory(), name + ".json");
+                new CockpitDeck { Id = name, Version = 1, Controls = [] }.Save(file);
+                Load(file);
+                _status = $"Planche créée : {file}";
+            }
+        }
         if (ImGui.Button("Enregistrer"u8))
             Save();
         ImGui.SameLine();
@@ -291,13 +340,36 @@ public static class CockpitEditorUi
         if (ImGui.SliderFloat("v (m)"u8, ref v, (float)-HalfV, (float)HalfV, "%.3f"u8))
             Controls[_selected] = control with { V = Math.Clamp(Round(v), -HalfV, HalfV) };
 
+        if (control.Kind == "toggle")
+        {
+            ImGui.SameLine();
+            ImGui.Text($"garde {control.Rotation:0}°");
+            ImGui.SameLine();
+            if (ImGui.Button("Pivoter 90°"u8))
+                Controls[_selected] = control with { Rotation = (control.Rotation + 90.0) % 360.0 };
+        }
+
         ImGui.SameLine();
         ImGui.Text(_status);
     }
 
-    private static void Load()
+    private static string DeckDirectory() => Path.GetDirectoryName(_path) is { Length: > 0 } dir
+        ? dir
+        : Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "cockpit");
+
+    private static string DeckName() => _path is { Length: > 0 } ? Path.GetFileNameWithoutExtension(_path) : "aucune";
+
+    private static IEnumerable<string> Decks()
     {
-        _path = FindDeckFile();
+        var dir = DeckDirectory();
+        return Directory.Exists(dir)
+            ? Directory.GetFiles(dir, "*.json").OrderBy(Path.GetFileName)
+            : [];
+    }
+
+    private static void Load(string? path = null)
+    {
+        _path = path ?? FindDeckFile();
         var fromDisk = CockpitDeck.LoadFromFile(_path);
         var deck = fromDisk ?? CockpitDeck.LoadEmbedded("apollo/poste");
         Controls.Clear();

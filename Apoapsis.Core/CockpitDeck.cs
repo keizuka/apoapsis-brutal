@@ -8,7 +8,7 @@ namespace Apoapsis.Core;
 /// <param name="Action">Action liée, en clair (<c>sas</c>, <c>gear</c>, <c>none</c>…) : le
 /// jeu la traduit en comportement, le fichier reste indépendant du code.</param>
 public sealed record CockpitControl(string Kind, double U, double V, string Action, string Label,
-    double Param = 0.0, string Arg = "", double Width = 0.0, double Height = 0.0);
+    double Param = 0.0, string Arg = "", double Width = 0.0, double Height = 0.0, double Rotation = 0.0);
 
 /// <summary>
 /// Planche de poste décrite par données (<c>Data/cockpit/*.json</c> embarqués dans
@@ -52,6 +52,8 @@ public sealed class CockpitDeck
                     writer.WriteNumber("w", Math.Round(control.Width, 3));
                 if (control.Height > 0.0)
                     writer.WriteNumber("h", Math.Round(control.Height, 3));
+                if (control.Rotation != 0.0)
+                    writer.WriteNumber("rot", Math.Round(control.Rotation, 1));
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
@@ -81,6 +83,30 @@ public sealed class CockpitDeck
             using var reader = new StreamReader(stream);
             if (Parse(reader.ReadToEnd()) is { } deck && deck.Id == id)
                 return deck;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Fichier du dépôt (ou d'un dossier de mods) portant cet identifiant : l'éditeur et
+    /// le jeu partagent ainsi la même planche, sans passer par la copie compilée.
+    /// </summary>
+    public static string? FindSourceFile(string id, string? directory = null)
+    {
+        directory ??= Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "cockpit");
+        if (!Directory.Exists(directory))
+            return null;
+        foreach (var file in Directory.EnumerateFiles(directory, "*.json"))
+        {
+            try
+            {
+                if (Parse(File.ReadAllText(file))?.Id == id)
+                    return file;
+            }
+            catch (IOException)
+            {
+                // Fichier en cours d'écriture : on l'ignore.
+            }
         }
         return null;
     }
@@ -135,7 +161,8 @@ public sealed class CockpitDeck
                     var arg = Text(item, "arg", string.Empty);
                     var width = TryDouble(item, "w", out var wv) ? wv : 0.0;
                     var height = TryDouble(item, "h", out var hv) ? hv : 0.0;
-                    controls.Add(new CockpitControl(kind, u, v, action, label, param, arg, width, height));
+                    var rotation = TryDouble(item, "rot", out var rv) ? rv : 0.0;
+                    controls.Add(new CockpitControl(kind, u, v, action, label, param, arg, width, height, rotation));
                 }
             }
 

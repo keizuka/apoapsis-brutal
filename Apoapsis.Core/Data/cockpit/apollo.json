@@ -123,8 +123,8 @@
     },
     {
       "kind": "screen",
-      "u": -0.19,
-      "v": -0.025,
+      "u": 0.435,
+      "v": 0.17,
       "action": "none",
       "label": "ECRAN",
       "arg": "VOL",
@@ -133,8 +133,8 @@
     },
     {
       "kind": "screen",
-      "u": 0.01,
-      "v": 0.24,
+      "u": 0.07,
+      "v": -0.25,
       "action": "none",
       "label": "ECRAN",
       "arg": "SYS",
@@ -143,7 +143,7 @@
     },
     {
       "kind": "toggle",
-      "u": 0.165,
+      "u": 0.08,
       "v": -0.115,
       "action": "dsky",
       "label": "DSKY"
