@@ -43,6 +43,30 @@ public static class CockpitScreenUi
             dl.AddText(ImGui.GetFont(), 20f, origin + new float2(12f, 8f),
                 new ImColor8(120, 255, 160, 255), screen.Arg.ToUpperInvariant());
 
+            // Valeurs réelles du vaisseau, selon la page de l'écran.
+            var page = screen.Arg.ToUpperInvariant();
+            string[] lines = page switch
+            {
+                "VOL" =>
+                [
+                    $"ALT {vessel.AltitudeM / 1000.0:0.0} km",
+                    $"VIT {vessel.Velocity.Length():0} m/s",
+                ],
+                "TEL" =>
+                [
+                    $"APO {vessel.Apoapsis() / 1000.0:0.0} km",
+                    $"PER {vessel.Periapsis() / 1000.0:0.0} km",
+                ],
+                _ =>
+                [
+                    $"CARB {fuel * 100.0:0} %",
+                    $"MASSE {vessel.Parts.Sum(p => p.TotalMass) / 1000.0:0.0} t",
+                ],
+            };
+            for (var k = 0; k < lines.Length; k++)
+                dl.AddText(ImGui.GetFont(), 15f, origin + new float2(12f, 42f + k * 19f),
+                    new ImColor8(150, 255, 180, 255), lines[k]);
+
             // Barre : carburant sur SYS, sinon poussée.
             var fraction = screen.Arg.ToUpperInvariant() == "SYS" ? fuel : vessel.Throttle;
             fraction = Math.Clamp(fraction, 0.0, 1.0);

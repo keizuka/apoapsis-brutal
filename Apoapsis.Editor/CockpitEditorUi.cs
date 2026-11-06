@@ -45,7 +45,27 @@ public static class CockpitEditorUi
     private static string _partId = "";
     private static bool _shaping;
     private static (double U, double V) _shapeStart;
-    private static readonly Stack<List<CockpitControl>> Undo = new();
+    /// <summary>État annulable : contrôles et formes ensemble.</summary>
+    private sealed record EditState(List<CockpitControl> Controls, List<CockpitShape> Shapes);
+
+    private static readonly Stack<EditState> Undo = new();
+
+    // Sélection multiple (mode « Multi ») : indices de contrôles.
+    private static readonly HashSet<int> Selection = [];
+    private static bool _multiMode;
+    private static readonly Dictionary<int, (double U, double V)> DragOrigins = [];
+    private static double? _guideU, _guideV;
+
+    // Plis de la planche (repris du JSON, réglables ici).
+    private static double _fold = 0.32;
+    private static double _foldAngle = 25.0;
+
+    // Calque fantôme : planche de référence à aligner.
+    // Calque fantôme : planche de référence affichée en transparence.
+    private static CockpitDeck? _ghost;
+    private static string _ghostFile = "";
+
+
     private static string _path = "";
     private static string _status = "";
     private static bool _loaded;
@@ -229,9 +249,142 @@ public static class CockpitEditorUi
         ImGui.SameLine();
         if (Preview3D && ImGui.Button(LargeView ? "Éditeur large"u8 : "Voir le poste en grand"u8))
             LargeView = !LargeView;
+
+        // Sélection multiple, déplacement fin, alignement, calque de référence.
+        if (ImGui.Button(_multiMode ? "[Multi]"u8 : "Multi"u8)) _multiMode = !_multiMode;
+        ImGui.SameLine();
+        if (ImGui.Button("<"u8)) Nudge(-Snap, 0.0);
+        ImGui.SameLine();
+        if (ImGui.Button(">"u8)) Nudge(Snap, 0.0);
+        ImGui.SameLine();
+        if (ImGui.Button("^"u8)) Nudge(0.0, Snap);
+        ImGui.SameLine();
+        if (ImGui.Button("v"u8)) Nudge(0.0, -Snap);
+        ImGui.SameLine();
+        if (ImGui.Button("Aligner U"u8)) Align("u");
+        ImGui.SameLine();
+        if (ImGui.Button("Aligner V"u8)) Align("v");
+        ImGui.SameLine();
+        if (ImGui.Button("Répartir U"u8)) Distribute(horizontal: true);
+        ImGui.SameLine();
+        if (ImGui.Button("Répartir V"u8)) Distribute(horizontal: false);
+
+        ImGui.SetNextItemWidth(160f);
+        if (ImGui.BeginCombo("##calque"u8, _ghostFile.Length > 0 ? Path.GetFileNameWithoutExtension(_ghostFile) : "calque : aucun"u8))
+        {
+            if (ImGui.Selectable("aucun", _ghost is null))
+            {
+                _ghost = null;
+                _ghostFile = "";
+            }
+            foreach (var file in Decks())
+                if (ImGui.Selectable(Path.GetFileNameWithoutExtension(file), file == _ghostFile))
+                {
+                    _ghost = CockpitDeck.LoadFromFile(file);
+                    _ghostFile = file;
+                }
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(110f);
+        var foldValue = (float)_fold;
+        if (ImGui.SliderFloat("plis"u8, ref foldValue, 0f, 0.60f, "%.2f"u8))
+            _fold = Math.Round(foldValue, 3);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(110f);
+        var angleValue = (float)_foldAngle;
+        if (ImGui.SliderFloat("angle"u8, ref angleValue, 0f, 60f, "%.0f"u8))
+            _foldAngle = Math.Round(angleValue);
     }
 
-    private static string PartsDirectory() => Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "parts");
+    /// <summary>Sélectionne un contrôle depuis l'aperçu 3D (clic sur un interrupteur).</summary>
+    public static void SelectFrom3D(int index)
+    {
+        if (!_loaded)
+            Load();
+        if (index < 0 || index >= Controls.Count)
+            return;
+        _selected = index;
+        _shapeSelected = -1;
+        _multiMode = false;
+        Selection.Clear();
+        Selection.Add(index);
+        SyncLabelField();
+        _status = $"3D : contrôle {index + 1} sélectionné ({Controls[index].Label})";
+    }
+
+    /// <summary>Déplace la sélection (ou le contrôle courant) d'un pas de 5 mm.</summary>
+    private static void Nudge(double du, double dv)
+    {
+        var targets = (Selection.Count > 0 ? Selection : new HashSet<int> { _selected })
+            .Where(i => i >= 0 && i < Controls.Count).ToList();
+        if (targets.Count == 0)
+            return;
+        Snapshot();
+        foreach (var i in targets)
+            Controls[i] = Controls[i] with
+            {
+                U = Math.Clamp(Round(Controls[i].U + du), -HalfU, HalfU),
+                V = Math.Clamp(Round(Controls[i].V + dv), -HalfV, HalfV),
+            };
+        _status = $"{targets.Count} contrôle(s) déplacé(s)";
+    }
+
+    /// <summary>Aligne la sélection sur la même colonne (u) ou la même ligne (v).</summary>
+    private static void Align(string axis)
+    {
+        var targets = Selection.Where(i => i >= 0 && i < Controls.Count).OrderBy(i => i).ToList();
+        if (targets.Count < 2)
+        {
+            _status = "Multi : sélectionne au moins deux contrôles";
+            return;
+        }
+        Snapshot();
+        if (axis == "u")
+        {
+            var target = Round(targets.Average(i => Controls[i].U));
+            foreach (var i in targets)
+                Controls[i] = Controls[i] with { U = Math.Clamp(target, -HalfU, HalfU) };
+        }
+        else
+        {
+            var target = Round(targets.Average(i => Controls[i].V));
+            foreach (var i in targets)
+                Controls[i] = Controls[i] with { V = Math.Clamp(target, -HalfV, HalfV) };
+        }
+        _status = $"{targets.Count} contrôles alignés ({axis})";
+    }
+
+    /// <summary>Répartit la sélection régulièrement entre le premier et le dernier.</summary>
+    private static void Distribute(bool horizontal)
+    {
+        var targets = Selection.Where(i => i >= 0 && i < Controls.Count).ToList();
+        if (targets.Count < 3)
+        {
+            _status = "Multi : sélectionne au moins trois contrôles";
+            return;
+        }
+        Snapshot();
+        var ordered = targets
+            .OrderBy(i => horizontal ? Controls[i].U : Controls[i].V)
+            .ToList();
+        var first = horizontal ? Controls[ordered[0]].U : Controls[ordered[0]].V;
+        var last = horizontal ? Controls[ordered[^1]].U : Controls[ordered[^1]].V;
+        var step = (last - first) / (ordered.Count - 1);
+        for (var k = 1; k < ordered.Count - 1; k++)
+        {
+            var value = Round(first + step * k);
+            var i = ordered[k];
+            Controls[i] = horizontal
+                ? Controls[i] with { U = value }
+                : Controls[i] with { V = value };
+        }
+        _status = $"{ordered.Count} contrôles répartis";
+    }
+
+    private static string PartsDirectory() =>
+        PartCatalog.SourceDirectory()
+        ?? Path.Combine(Directory.GetCurrentDirectory(), "Apoapsis.Core", "Data", "parts");
 
     /// <summary>Pièces à module cockpit : fichier, id, planche déclarée.</summary>
     private static IEnumerable<(string File, string Id, string Deck)> CockpitParts()
@@ -351,6 +504,27 @@ public static class CockpitEditorUi
                 dl.AddRect(a - new float2(2f, 2f), b + new float2(2f, 2f), new ImColor8(240, 200, 90, 220), 1.5f);
         }
 
+        // Calque fantôme : la planche de référence en contours fins.
+        if (_ghost is not null)
+        {
+            var ghost = new ImColor8(120, 170, 210, 110);
+            foreach (var control in _ghost.Controls)
+            {
+                var p0 = origin + new float2((float)((control.U + HalfU) * scale), (float)((HalfV - control.V) * scale));
+                dl.AddCircle(p0, 5f, ghost, 12, 1f);
+                if (control.Label.Length > 0)
+                    dl.AddText(p0 + new float2(6f, -6f), new ImColor8(130, 180, 220, 140), control.Label);
+            }
+            foreach (var shape in _ghost.Shapes)
+            {
+                var a0 = origin + new float2((float)((shape.U - shape.Width * 0.5 + HalfU) * scale),
+                    (float)((HalfV - shape.V - shape.Height * 0.5) * scale));
+                var b0 = origin + new float2((float)((shape.U + shape.Width * 0.5 + HalfU) * scale),
+                    (float)((HalfV - shape.V + shape.Height * 0.5) * scale));
+                dl.AddRect(a0, b0, ghost, 1f);
+            }
+        }
+
         // Grille : 5 cm fin, 25 cm épais ; axes au centre ; plis de la planche.
         for (var m = -0.70; m <= 0.70; m += 0.05)
         {
@@ -385,12 +559,22 @@ public static class CockpitEditorUi
 
             if (clicked)
             {
-                _selected = i;
                 _shapeSelected = -1;
+                if (_multiMode)
+                {
+                    if (!Selection.Add(i))
+                        Selection.Remove(i);
+                }
+                else
+                {
+                    Selection.Clear();
+                    Selection.Add(i);
+                }
+                _selected = i;
                 SyncLabelField();
             }
 
-            if (active && _selected == i)
+            if (active && Selection.Contains(i))
             {
                 var mouse = ImGui.GetIO().MousePos - origin;
                 var u = mouse.X / scale - HalfU;
@@ -401,15 +585,33 @@ public static class CockpitEditorUi
                     _dragIndex = i;
                     _grabU = u - control.U;
                     _grabV = v - control.V;
+                    DragOrigins.Clear();
+                    foreach (var j in Selection)
+                        if (j >= 0 && j < Controls.Count)
+                            DragOrigins[j] = (Controls[j].U, Controls[j].V);
                 }
-                Controls[i] = control with
+                var (targetU, targetV) = SnapToGuides(i,
+                    Math.Clamp(Round(u - _grabU), -HalfU, HalfU),
+                    Math.Clamp(Round(v - _grabV), -HalfV, HalfV));
+                if (DragOrigins.TryGetValue(i, out var origin0))
                 {
-                    U = Math.Clamp(Round(u - _grabU), -HalfU, HalfU),
-                    V = Math.Clamp(Round(v - _grabV), -HalfV, HalfV),
-                };
+                    var dU = targetU - origin0.U;
+                    var dV = targetV - origin0.V;
+                    foreach (var (j, start) in DragOrigins)
+                        Controls[j] = Controls[j] with
+                        {
+                            U = Math.Clamp(Round(start.U + dU), -HalfU, HalfU),
+                            V = Math.Clamp(Round(start.V + dV), -HalfV, HalfV),
+                        };
+                }
             }
             if (_dragIndex == i && !active)
+            {
                 _dragIndex = -1;
+                DragOrigins.Clear();
+                _guideU = null;
+                _guideV = null;
+            }
 
             var halfW = control.Kind == "screen" ? (float)(Math.Max(control.Width, 0.02) * scale * 0.5) : 9f;
             var halfH = control.Kind == "screen" ? (float)(Math.Max(control.Height, 0.02) * scale * 0.5) : 9f;
@@ -446,6 +648,7 @@ public static class CockpitEditorUi
             _shapeSelected = HitShape(uu, vv);
             if (_shapeSelected >= 0)
             {
+                Snapshot();
                 _selected = -1;
                 _shapeGrabU = uu - Shapes[_shapeSelected].U;
                 _shapeGrabV = vv - Shapes[_shapeSelected].V;
@@ -480,13 +683,31 @@ public static class CockpitEditorUi
             var h = Math.Abs(v1 - _shapeStart.V);
             if (w > 0.015 && h > 0.004)
             {
+                Snapshot();
                 Shapes.Add(new CockpitShape(_tool == 1 ? "plate" : "line",
                     (_shapeStart.U + u1) * 0.5, (_shapeStart.V + v1) * 0.5, Round(w), Round(h)));
                 _status = $"Forme ajoutée ({Shapes.Count})";
             }
         }
         else if (ImGui.IsItemClicked())
+        {
             _selected = -1;
+            Selection.Clear();
+        }
+
+        // Guides d'alignement pendant un glisser.
+        if (_guideU is { } gu)
+        {
+            var x = origin.X + (float)((gu + HalfU) * scale);
+            dl.AddLine(new float2(x, origin.Y), new float2(x, origin.Y + height),
+                new ImColor8(240, 200, 90, 170), 1f);
+        }
+        if (_guideV is { } gv)
+        {
+            var y = origin.Y + (float)((HalfV - gv) * scale);
+            dl.AddLine(new float2(origin.X, y), new float2(origin.X + width, y),
+                new ImColor8(240, 200, 90, 170), 1f);
+        }
 
         ImGui.EndChild();
     }
@@ -609,6 +830,7 @@ public static class CockpitEditorUi
         ImGui.SameLine();
         if (ImGui.Button("Supprimer la forme"u8))
         {
+            Snapshot();
             Shapes.RemoveAt(_shapeSelected);
             _shapeSelected = -1;
             return;
@@ -636,6 +858,36 @@ public static class CockpitEditorUi
         "black" => new ImColor8(12, 12, 14, 255),
         _ => new ImColor8(96, 98, 96, 255),
     };
+
+    /// <summary>Aimante le déplacement au centre (u ou v) d'un contrôle non sélectionné,
+    /// et retient les lignes de guide à dessiner.</summary>
+    private static (double U, double V) SnapToGuides(int moving, double u, double v)
+    {
+        _guideU = null;
+        _guideV = null;
+        const double tolerance = 0.008;
+        var bestU = tolerance;
+        var bestV = tolerance;
+        for (var j = 0; j < Controls.Count; j++)
+        {
+            if (j == moving || Selection.Contains(j))
+                continue;
+            var other = Controls[j];
+            var dU = Math.Abs(other.U - u);
+            if (dU < bestU)
+            {
+                bestU = dU;
+                _guideU = other.U;
+            }
+            var dV = Math.Abs(other.V - v);
+            if (dV < bestV)
+            {
+                bestV = dV;
+                _guideV = other.V;
+            }
+        }
+        return (_guideU ?? u, _guideV ?? v);
+    }
 
     /// <summary>Forme sous le curseur (la plus récente d'abord).</summary>
     private static int HitShape(double u, double v)
@@ -681,6 +933,8 @@ public static class CockpitEditorUi
             Controls.AddRange(deck.Controls);
             Shapes.AddRange(deck.Shapes);
             _deckId = deck.Id;
+            _fold = deck.Fold;
+            _foldAngle = deck.FoldAngle;
         }
         _loaded = true;
         _selected = Controls.Count > 0 ? 0 : -1;
@@ -731,6 +985,8 @@ public static class CockpitEditorUi
             Version = 1,
             Controls = Controls.ToList(),
             Shapes = Shapes.ToList(),
+            Fold = _fold,
+            FoldAngle = _foldAngle,
         };
         try
         {
@@ -745,7 +1001,7 @@ public static class CockpitEditorUi
 
     private static void Snapshot()
     {
-        Undo.Push(Controls.ToList());
+        Undo.Push(new EditState(Controls.ToList(), Shapes.ToList()));
         if (Undo.Count > 50)
             Undo.TrimExcess();
     }
@@ -756,8 +1012,14 @@ public static class CockpitEditorUi
             return;
         var previous = Undo.Pop();
         Controls.Clear();
-        Controls.AddRange(previous);
+        Controls.AddRange(previous.Controls);
+        Shapes.Clear();
+        Shapes.AddRange(previous.Shapes);
         _selected = Math.Min(_selected, Controls.Count - 1);
+        _shapeSelected = Math.Min(_shapeSelected, Shapes.Count - 1);
+        Selection.Clear();
+        if (_selected >= 0)
+            Selection.Add(_selected);
         SyncLabelField();
     }
 

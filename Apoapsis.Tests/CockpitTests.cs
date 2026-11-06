@@ -89,6 +89,27 @@ public class CockpitTests
         Assert.Equal("sas", cockpit.ActionAt(0));
     }
 
+    /// <summary>Variante « planche de données » : c'est elle qui tourne en jeu et dans
+    /// l'éditeur (console3d false) ; le poste décoratif n'est qu'une référence.</summary>
+    [Fact]
+    public void Apollo_Data_Console_Replaces_The_Panel()
+    {
+        var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        var part = v.Parts.First(p => p.Id == "apollo_cm");
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, console3d: false);
+
+        var deck = (cockpit.DeckFile is { } file ? CockpitDeck.LoadFromFile(file) : null)
+            ?? CockpitDeck.LoadEmbedded("apollo/poste")!;
+        Assert.Equal(deck.Controls.Count(c => c.Kind == "toggle"), cockpit.SwitchCount);
+        Assert.True(cockpit.HasScreens);
+
+        var abs = DVec3.Zero;
+        cockpit.CameraBasis(v, abs, 0.0, 0.0, out var eye, out _, out _);
+        var center = cockpit.SwitchWorldCenter(v, abs, 0);
+        Assert.Equal(0, cockpit.SwitchAt(v, abs, eye, (center - eye).Normalized()));
+    }
+
     [Fact]
     public void Cockpit_Deck_RoundTrips_Through_Json()
     {

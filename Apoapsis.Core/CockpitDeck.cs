@@ -32,10 +32,20 @@ public sealed class CockpitDeck
     /// <summary>Formes du fond (contours, plaques, traits) dessinées sous les contrôles.</summary>
     public IReadOnlyList<CockpitShape> Shapes { get; init; } = [];
 
+    /// <summary>Demi-largeur de la section centrale : les flancs se replient au-delà (m).</summary>
+    public double Fold { get; init; } = 0.32;
+
+    /// <summary>Angle de repli des flancs, en degrés.</summary>
+    public double FoldAngle { get; init; } = 25.0;
+
     /// <summary>Planche embarquée portant cet identifiant, ou null si absente.</summary>
     /// <summary>Copie de la planche avec une nouvelle liste de contrôles.</summary>
     public CockpitDeck WithControls(IEnumerable<CockpitControl> controls) =>
-        new() { Id = Id, Version = Version, Controls = controls.ToList(), Shapes = Shapes };
+        new()
+        {
+            Id = Id, Version = Version, Controls = controls.ToList(), Shapes = Shapes,
+            Fold = Fold, FoldAngle = FoldAngle,
+        };
 
     /// <summary>Écrit la planche dans le format des fichiers embarqués.</summary>
     public string ToJson()
@@ -87,6 +97,10 @@ public sealed class CockpitDeck
                 }
                 writer.WriteEndArray();
             }
+            if (Math.Abs(Fold - 0.32) > 1e-9)
+                writer.WriteNumber("fold", Math.Round(Fold, 4));
+            if (Math.Abs(FoldAngle - 25.0) > 1e-9)
+                writer.WriteNumber("fold_angle", Math.Round(FoldAngle, 2));
             writer.WriteEndObject();
         }
         return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
@@ -240,7 +254,12 @@ public sealed class CockpitDeck
 
             var version = root.TryGetProperty("version", out var versionElement)
                 && versionElement.TryGetDouble(out var versionValue) ? (int)versionValue : 1;
-            return new CockpitDeck { Id = id, Version = version, Controls = controls, Shapes = shapes };
+            return new CockpitDeck
+            {
+                Id = id, Version = version, Controls = controls, Shapes = shapes,
+                Fold = TryDouble(root, "fold", out var fold) ? fold : 0.32,
+                FoldAngle = TryDouble(root, "fold_angle", out var foldAngle) ? foldAngle : 25.0,
+            };
         }
     }
 

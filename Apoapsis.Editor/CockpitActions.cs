@@ -1,3 +1,4 @@
+using Apoapsis.Core;
 using Apoapsis.Game;
 
 namespace Apoapsis.Editor;
@@ -10,8 +11,7 @@ namespace Apoapsis.Editor;
 public static class CockpitActions
 {
     /// <summary>Actions proposées par l'éditeur de planche, dans l'ordre.</summary>
-    public static readonly string[] Names =
-        ["none", "sas", "rcs", "gear", "brakes", "ap", "stage", "abort", "mfd", "dsky", "transfer"];
+    public static readonly string[] Names = CockpitActionCatalog.Names;
 
     /// <summary>Exécute l'action ; un nom inconnu ne fait rien.</summary>
     /// <param name="param">Valeur numérique : page de MFD (0 = VOL … 6 = TRF).</param>

@@ -113,6 +113,7 @@ public static class Program
                 MenuUi.FlightStarted = true;
                 CockpitEditorUi.Preview3D = true;
                 CockpitEditorUi.LargeView = Environment.GetEnvironmentVariable("APOAPSIS_POSTE_GRAND") == "1";
+                FlightUi.ShowDeckInfo = Environment.GetEnvironmentVariable("APOAPSIS_DIAGNOSTIC") == "1";
                 CockpitEditorUi.Reload3D = game.RebuildCockpit;
                 // APOAPSIS_POSTE_PART=mercury… : ouvrir l'éditeur sur cette pièce (essais).
                 if (Environment.GetEnvironmentVariable("APOAPSIS_POSTE_PART") is { Length: > 0 } partId)
@@ -466,6 +467,14 @@ public static class Program
         if (!pressed || index < 0)
             return;
 
+        // Éditeur ouvert : le clic sélectionne le contrôle (sans l'actionner, pour ne
+        // pas déclencher un abandon ou une séparation en pleine mise au point).
+        if (CockpitEditorUi.Preview3D)
+        {
+            CockpitEditorUi.SelectFrom3D(index);
+            return;
+        }
+
         cockpit.PressSwitch(index);
         CockpitActions.Apply(game, cockpit.ActionAt(index), cockpit.ParamAt(index), cockpit.ArgAt(index));
     }
@@ -597,6 +606,8 @@ public static class Program
             MissionsUi.Open = !MissionsUi.Open;
         if (Edge(window, Glfw.Constants.GLFW_KEY_F8))
             ScienceUi.Open = !ScienceUi.Open;
+        if (Edge(window, Glfw.Constants.GLFW_KEY_F10))
+            Apoapsis.Editor.FlightUi.ShowDeckInfo = !Apoapsis.Editor.FlightUi.ShowDeckInfo;
 
         // Sauvegarde et chargement rapides.
         // Invité : F5 garde nos vaisseaux pour cet hôte ; pas de chargement (le monde est à l'hôte).

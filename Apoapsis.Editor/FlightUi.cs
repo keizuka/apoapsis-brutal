@@ -78,6 +78,7 @@ public static class FlightUi
         var display = ImGui.GetIO().DisplaySize;
         DrawHeatGauges();
         CrashPanel(game);
+        BuildDeckInfo(game, display);
 
         // En cockpit, la planche montre tout : un bandeau compact suffit (comme le jeu Godot).
         if (camera.Cockpit && game.Cockpit is not null)
@@ -133,6 +134,27 @@ public static class FlightUi
         dl.AddLine(p + new float2(0f, -26f), p + new float2(0f, -8f), col, 1.5f);
         dl.AddLine(p + new float2(0f, 8f), p + new float2(0f, 26f), col, 1.5f);
         dl.AddCircleFilled(p, 1.6f, col);
+    }
+
+    /// <summary>F10 : pièce, planche et fichier réellement chargés (diagnostic).</summary>
+    public static bool ShowDeckInfo;
+
+    private static void BuildDeckInfo(Apoapsis.Game.Game game, float2 display)
+    {
+        if (!ShowDeckInfo || game.Cockpit is not { } cockpit)
+            return;
+        ImGui.SetNextWindowPos(new float2(display.X - 12f, 40f), ImGuiCond.Always, new float2(1f, 0f));
+        if (!ImGui.Begin("##planche"u8, Overlay | ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            ImGui.End();
+            return;
+        }
+        ImGui.Text("pièce : " + cockpit.Part.Id);
+        ImGui.Text("planche : " + cockpit.Config.Deck);
+        var file = cockpit.DeckFile;
+        var exists = file is { Length: > 0 } && File.Exists(file);
+        ImGui.Text((exists ? "fichier : " : "!! copie embarquée : ") + (file ?? "aucun fichier"));
+        ImGui.End();
     }
 
     /// <summary>Bandeau de vol en vue intérieure : altitude, vitesse, gaz, g.</summary>

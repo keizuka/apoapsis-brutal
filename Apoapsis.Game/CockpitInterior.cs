@@ -399,6 +399,7 @@ public sealed class CockpitInterior
                 AddDeckMesh(more.Mesh);
         if (name == "apollo/poste")
             DressApolloWindows();
+        LoadSwitchState();
         return true;
     }
 
@@ -1026,14 +1027,15 @@ public sealed class CockpitInterior
     /// <summary>Planche posée sur la face du panneau du modèle (capsules hors Apollo).</summary>
     private void BuildGenericConsole(CockpitDeck deck, bool backing = false, double width = 0.0, double height = 0.0, bool folded = false)
     {
+        _consoleBuilt = true;
         var (px, py, pz) = PanelAxes;
         // Contrôles posés devant la face du panneau. Sans fond, le modèle garde ses
         // instruments ; avec fond (édition Apollo), la plaque couvre le panneau d'origine.
         const double Front = 0.012;
         // Planche pliée en trois sections (comme le panneau Apollo) : les flancs se
         // replient de 25° vers l'équipage, ce qui laisse voir les hublots.
-        var fold = folded ? 0.32 : 0.0;
-        var (sinA, cosA) = Math.SinCos(25.0 * Math.PI / 180.0);
+        var fold = folded ? Math.Max(deck.Fold, 0.0) : 0.0;
+        var (sinA, cosA) = Math.SinCos(Math.Clamp(deck.FoldAngle, 0.0, 75.0) * Math.PI / 180.0);
         var hingeL = PanelCenter - px * fold;
         var hingeR = PanelCenter + px * fold;
         var leftX = -px * cosA + pz * sinA;
@@ -1053,18 +1055,34 @@ public sealed class CockpitInterior
         if (backing)
         {
             var h = height > 0.0 ? height : PanelHeight * PanelScale;
-            var metal = Rgb(0.40, 0.41, 0.39);
-            if (fold > 0.0)
+            // Sérigraphie : trois bandes (plus claires vers le haut, comme sous une
+            // lampe de cabine), un filet gravé et quatre vis.
+            var (centreW, sideW) = fold > 0.0 ? (fold * 2.0, 0.40) : (width > 0.0 ? width : PanelWidth * PanelScale, 0.0);
+            void Band(double u, double w, double v, double bandH, uint tone) =>
+                Box(P(u, v, Front), A(u), new DVec3(w, bandH, 0.006), tone);
+            var toneLow = Rgb(0.33, 0.34, 0.32);
+            var toneMid = Rgb(0.39, 0.40, 0.38);
+            var toneHigh = Rgb(0.45, 0.46, 0.43);
+            var bandH = h / 3.0;
+            var columns = fold > 0.0
+                ? new[] { (0.0, centreW), (-(fold + 0.20), sideW), (fold + 0.20, sideW) }
+                : new[] { (0.0, centreW) };
+            foreach (var (u, w) in columns)
             {
-                // Trois sections : centre et deux flancs repliés.
-                Box(P(0.0, 0.0, Front), A(0.0), new DVec3(fold * 2.0, h, 0.006), metal);
-                Box(P(-(fold + 0.20), 0.0, Front), A(-(fold + 0.20)), new DVec3(0.40, h, 0.006), metal);
-                Box(P(fold + 0.20, 0.0, Front), A(fold + 0.20), new DVec3(0.40, h, 0.006), metal);
-            }
-            else
-            {
-                var w = width > 0.0 ? width : PanelWidth * PanelScale;
-                Box(P(0.0, 0.0, Front), (px, py, pz), new DVec3(w, h, 0.006), metal);
+                Band(u, w, -h / 3.0, bandH, toneLow);
+                Band(u, w, 0.0, bandH, toneMid);
+                Band(u, w, h / 3.0, bandH, toneHigh);
+                // Filet gravé autour de la section.
+                Box(P(u, h * 0.5 - 0.006, Front + 0.004), A(u), new DVec3(w - 0.012, 0.004, 0.002), Rgb(0.24, 0.25, 0.24));
+                Box(P(u, -h * 0.5 + 0.006, Front + 0.004), A(u), new DVec3(w - 0.012, 0.004, 0.002), Rgb(0.24, 0.25, 0.24));
+                // Vis aux quatre coins.
+                foreach (var (su, sv) in new[] { (-0.5, 0.5), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5) })
+                {
+                    var uu = u + su * (w - 0.03);
+                    var vv = sv * (h - 0.03);
+                    Box(P(uu, vv, Front + 0.006), A(uu), new DVec3(0.010, 0.010, 0.004), Rgb(0.30, 0.31, 0.30));
+                    Box(P(uu, vv, Front + 0.009), A(uu), new DVec3(0.006, 0.002, 0.002), Rgb(0.55, 0.56, 0.53));
+                }
             }
         }
         DrawDeckControls(deck, Front);
@@ -2508,6 +2526,51 @@ public sealed class CockpitInterior
         if (index < 0 || index >= _switches.Count || _switches[index].Action != "none")
             return;
         _switchLocal[index] = !(_switchLocal.TryGetValue(index, out var on) && on);
+        SaveSwitchState();
+    }
+
+    /// <summary>Fichier d'état des interrupteurs locaux de cette pièce (positions gardées
+    /// d'une partie à l'autre).</summary>
+    public static string SwitchStatePath(string partId) =>
+        Path.Combine(DataPaths.UserData, "apoapsis", "cockpit", partId + ".json");
+
+    private void LoadSwitchState()
+    {
+        try
+        {
+            var path = SwitchStatePath(Part.Id);
+            if (!File.Exists(path))
+                return;
+            var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path));
+            if (node?["basculees"] is not System.Text.Json.Nodes.JsonArray list)
+                return;
+            foreach (var item in list)
+                if (item is not null && (int?)item is { } index && index >= 0 && index < _switches.Count)
+                    _switchLocal[index] = true;
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException)
+        {
+            Console.WriteLine($"[apoapsis] état des interrupteurs illisible : {ex.Message}");
+        }
+    }
+
+    private void SaveSwitchState()
+    {
+        try
+        {
+            var path = SwitchStatePath(Part.Id);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var list = new System.Text.Json.Nodes.JsonArray();
+            foreach (var (index, on) in _switchLocal)
+                if (on)
+                    list.Add(index);
+            var root = new System.Text.Json.Nodes.JsonObject { ["basculees"] = list };
+            File.WriteAllText(path, root.ToJsonString() + "\n");
+        }
+        catch (IOException ex)
+        {
+            Console.WriteLine($"[apoapsis] état des interrupteurs non enregistré : {ex.Message}");
+        }
     }
 
     /// <summary>Centre du clavier DSKY (repère de la pièce).</summary>
