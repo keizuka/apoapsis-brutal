@@ -1,0 +1,15 @@
+{
+  "id": "test2",
+  "version": 1,
+  "controls": [],
+  "shapes": [
+    {
+      "kind": "plate",
+      "u": 0.02,
+      "v": 0.065,
+      "w": 0.385,
+      "h": 0.285,
+      "color": "white"
+    }
+  ]
+}

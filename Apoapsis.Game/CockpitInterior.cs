@@ -381,7 +381,13 @@ public sealed class CockpitInterior
             }
             else if (deckForApollo is { } apolloDeck && (apolloDeck.Controls.Count > 0 || apolloDeck.Shapes.Count > 0))
             {
-                BuildGenericConsole(apolloDeck, backing: true, width: PanelWidth * PanelScale, height: 0.80, folded: true);
+                // Le fond de planche est un choix du fichier : une planche dessinée à la
+                // main n'en veut pas (elle couvrirait tout), celle d'Apollo l'active.
+                BuildGenericConsole(apolloDeck,
+                    backing: apolloDeck.Backing,
+                    width: apolloDeck.BackingWidth > 0.0 ? apolloDeck.BackingWidth : PanelWidth * PanelScale,
+                    height: apolloDeck.BackingHeight > 0.0 ? apolloDeck.BackingHeight : 0.80,
+                    folded: true);
             }
         }
         else if (Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")

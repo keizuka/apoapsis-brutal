@@ -159,8 +159,8 @@
     },
     {
       "kind": "fdai",
-      "u": -0,
-      "v": -0,
+      "u": 0,
+      "v": 0,
       "action": "none",
       "label": "FDAI",
       "param": 0.055
@@ -185,5 +185,6 @@
       "w": 0.3,
       "h": 0.2
     }
-  ]
+  ],
+  "backing": true
 }

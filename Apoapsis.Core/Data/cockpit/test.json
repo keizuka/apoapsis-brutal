@@ -17,15 +17,5 @@
       "label": "FDAI",
       "param": 0.055
     }
-  ],
-  "shapes": [
-    {
-      "kind": "plate",
-      "u": -0.005,
-      "v": 0.005,
-      "w": 1.4,
-      "h": 0.8,
-      "color": "dark"
-    }
   ]
 }

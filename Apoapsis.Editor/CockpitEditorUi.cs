@@ -60,6 +60,10 @@ public static class CockpitEditorUi
     private static double _fold = 0.32;
     private static double _foldAngle = 25.0;
 
+    // Fond de planche (plaque qui masque le panneau d'origine) et sa taille.
+    private static bool _backing;
+    private static double _backingW, _backingH;
+
     // Calque fantôme : planche de référence affichée en transparence.
     private static CockpitDeck? _ghost;
     private static string _ghostFile = "";
@@ -306,6 +310,22 @@ public static class CockpitEditorUi
             {
                 _status = "Calque illisible : " + path;
             }
+        }
+        ImGui.SameLine();
+        if (ImGui.Checkbox("fond"u8, ref _backing))
+            _status = _backing ? "Fond de planche activé" : "Fond de planche retiré";
+        if (_backing)
+        {
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(90f);
+            var bw = (float)_backingW;
+            if (ImGui.SliderFloat("larg"u8, ref bw, 0.2f, 1.6f, "%.2f"u8))
+                _backingW = Math.Round(bw, 3);
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(90f);
+            var bh = (float)_backingH;
+            if (ImGui.SliderFloat("haut"u8, ref bh, 0.2f, 1.0f, "%.2f"u8))
+                _backingH = Math.Round(bh, 3);
         }
         ImGui.SameLine();
         ImGui.SetNextItemWidth(100f);
@@ -976,6 +996,9 @@ public static class CockpitEditorUi
             _deckId = deck.Id;
             _fold = deck.Fold;
             _foldAngle = deck.FoldAngle;
+            _backing = deck.Backing;
+            _backingW = deck.BackingWidth;
+            _backingH = deck.BackingHeight;
             // Une planche vide ne dessine rien : le poste garde son panneau d'origine.
             if (deck.Controls.Count == 0 && deck.Shapes.Count == 0)
                 _status = $"Planche {deck.Id} vide : le poste garde son panneau d'origine";
@@ -1031,6 +1054,9 @@ public static class CockpitEditorUi
             Shapes = Shapes.ToList(),
             Fold = _fold,
             FoldAngle = _foldAngle,
+            Backing = _backing,
+            BackingWidth = _backingW,
+            BackingHeight = _backingH,
         };
         try
         {

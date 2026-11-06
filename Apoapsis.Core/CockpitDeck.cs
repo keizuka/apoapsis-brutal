@@ -38,13 +38,24 @@ public sealed class CockpitDeck
     /// <summary>Angle de repli des flancs, en degrés.</summary>
     public double FoldAngle { get; init; } = 25.0;
 
+    /// <summary>Fond de planche (plaque métallique) : masque le panneau d'origine du modèle.
+    /// Une planche dessinée à la main n'en a pas besoin : ses propres formes suffisent.</summary>
+    public bool Backing { get; init; }
+
+    /// <summary>Largeur du fond (m, 0 = celle du panneau du poste).</summary>
+    public double BackingWidth { get; init; }
+
+    /// <summary>Hauteur du fond (m, 0 = 0,80 m).</summary>
+    public double BackingHeight { get; init; }
+
     /// <summary>Planche embarquée portant cet identifiant, ou null si absente.</summary>
     /// <summary>Copie de la planche avec une nouvelle liste de contrôles.</summary>
     public CockpitDeck WithControls(IEnumerable<CockpitControl> controls) =>
         new()
         {
             Id = Id, Version = Version, Controls = controls.ToList(), Shapes = Shapes,
-            Fold = Fold, FoldAngle = FoldAngle,
+            Fold = Fold, FoldAngle = FoldAngle, Backing = Backing,
+            BackingWidth = BackingWidth, BackingHeight = BackingHeight,
         };
 
     /// <summary>Écrit la planche dans le format des fichiers embarqués.</summary>
@@ -101,6 +112,12 @@ public sealed class CockpitDeck
                 writer.WriteNumber("fold", Math.Round(Fold, 4));
             if (Math.Abs(FoldAngle - 25.0) > 1e-9)
                 writer.WriteNumber("fold_angle", Math.Round(FoldAngle, 2));
+            if (Backing)
+                writer.WriteBoolean("backing", true);
+            if (BackingWidth > 0.0)
+                writer.WriteNumber("backing_w", Math.Round(BackingWidth, 3));
+            if (BackingHeight > 0.0)
+                writer.WriteNumber("backing_h", Math.Round(BackingHeight, 3));
             writer.WriteEndObject();
         }
         return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
@@ -259,6 +276,10 @@ public sealed class CockpitDeck
                 Id = id, Version = version, Controls = controls, Shapes = shapes,
                 Fold = TryDouble(root, "fold", out var fold) ? fold : 0.32,
                 FoldAngle = TryDouble(root, "fold_angle", out var foldAngle) ? foldAngle : 25.0,
+                Backing = root.TryGetProperty("backing", out var backingElement)
+                    && backingElement.ValueKind == JsonValueKind.True,
+                BackingWidth = TryDouble(root, "backing_w", out var backingW) ? backingW : 0.0,
+                BackingHeight = TryDouble(root, "backing_h", out var backingH) ? backingH : 0.0,
             };
         }
     }
