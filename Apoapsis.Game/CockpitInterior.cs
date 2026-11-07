@@ -363,34 +363,42 @@ public sealed class CockpitInterior
         PanelCenter = V("panel_center");
         PanelAxes = (V("panel_x"), V("panel_y"), V("panel_z"));
         PanelScale = (double?)anchors?["panel_scale"] ?? 1.0;
+        // « panel »: false dans les ancres : le modèle apporte sa propre console
+        // (intérieur MDC) et l'on ne pose aucune planche par-dessus.
+        var panel = (bool?)anchors?["panel"] ?? true;
         // Le poste Apollo a sa planche en vraie 3D (outils ci-dessous), sans toile.
         // APOAPSIS_SANS_PLANCHE=1 : garder le panneau du modèle (captures de référence).
         if (name == "apollo/poste")
         {
             _apolloConsole = true;
-            // Par defaut, la planche du scan (vraie MDC numérisée) suffit : la planche
-            // procédurale la recouvrait d'un pastiche. APOAPSIS_PLANCHE=1 la remet.
-            // La planche du JSON remplace le panneau d'origine dès qu'elle a du contenu :
-            // les modifications de l'éditeur se voient donc en jeu. APOAPSIS_PLANCHE_DECOR=1
-            // remet le poste décoratif (cadrans, disjoncteurs) pour référence.
-            var deckForApollo = LoadDeck();
-            if (_console3d == true || Environment.GetEnvironmentVariable("APOAPSIS_PLANCHE_DECOR") == "1")
+            // console3d: true (éditeur, tests) ou APOAPSIS_PLANCHE_DECOR=1 : la
+            // planche de référence en 3D, par-dessus l'intérieur modélisé.
+            if (panel || _console3d == true || Environment.GetEnvironmentVariable("APOAPSIS_PLANCHE_DECOR") == "1")
             {
-                // Poste décoratif (cadrans, disjoncteurs, DSKY) : référence et tests.
-                BuildApolloConsole();
-            }
-            else if (deckForApollo is { } apolloDeck && (apolloDeck.Controls.Count > 0 || apolloDeck.Shapes.Count > 0))
-            {
-                // Le fond de planche est un choix du fichier : une planche dessinée à la
-                // main n'en veut pas (elle couvrirait tout), celle d'Apollo l'active.
-                BuildGenericConsole(apolloDeck,
-                    backing: apolloDeck.Backing,
-                    width: apolloDeck.BackingWidth > 0.0 ? apolloDeck.BackingWidth : PanelWidth * PanelScale,
-                    height: apolloDeck.BackingHeight > 0.0 ? apolloDeck.BackingHeight : 0.80,
-                    folded: true);
+                // Par defaut, la planche du scan (vraie MDC numérisée) suffit : la planche
+                // procédurale la recouvrait d'un pastiche. APOAPSIS_PLANCHE=1 la remet.
+                // La planche du JSON remplace le panneau d'origine dès qu'elle a du contenu :
+                // les modifications de l'éditeur se voient donc en jeu. APOAPSIS_PLANCHE_DECOR=1
+                // remet le poste décoratif (cadrans, disjoncteurs) pour référence.
+                var deckForApollo = LoadDeck();
+                if (_console3d == true || Environment.GetEnvironmentVariable("APOAPSIS_PLANCHE_DECOR") == "1")
+                {
+                    // Poste décoratif (cadrans, disjoncteurs, DSKY) : référence et tests.
+                    BuildApolloConsole();
+                }
+                else if (deckForApollo is { } apolloDeck && (apolloDeck.Controls.Count > 0 || apolloDeck.Shapes.Count > 0))
+                {
+                    // Le fond de planche est un choix du fichier : une planche dessinée à la
+                    // main n'en veut pas (elle couvrirait tout), celle d'Apollo l'active.
+                    BuildGenericConsole(apolloDeck,
+                        backing: apolloDeck.Backing,
+                        width: apolloDeck.BackingWidth > 0.0 ? apolloDeck.BackingWidth : PanelWidth * PanelScale,
+                        height: apolloDeck.BackingHeight > 0.0 ? apolloDeck.BackingHeight : 0.80,
+                        folded: true);
+                }
             }
         }
-        else if (Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")
+        else if (panel && Environment.GetEnvironmentVariable("APOAPSIS_SANS_PLANCHE") != "1")
         {
             PanelFace();
             // Planche pilotée par les données sur les autres capsules : la face du panneau
@@ -407,7 +415,9 @@ public sealed class CockpitInterior
         foreach (var extra in names.Skip(1))
             if (Models.ModelLibrary.File(extra + ".glb") is { } more)
                 AddDeckMesh(more.Mesh);
-        if (name == "apollo/poste")
+        // Cadres de hublots procéduraux : seulement sur l'ancien scan (le modèle MDC
+        // a ses hublots et ses joints). « windows »: false dans les ancres les coupe.
+        if (name == "apollo/poste" && (bool?)anchors?["windows"] != false)
             DressApolloWindows();
         LoadSwitchState();
         return true;

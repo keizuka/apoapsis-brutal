@@ -89,25 +89,29 @@ public class CockpitTests
         Assert.Equal("sas", cockpit.ActionAt(0));
     }
 
-    /// <summary>Variante « planche de données » : c'est elle qui tourne en jeu et dans
-    /// l'éditeur (console3d false) ; le poste décoratif n'est qu'une référence.</summary>
+    /// <summary>En jeu, le poste Apollo est l'intérieur modélisé du projet MDC : sa
+    /// console (interrupteurs, DSKY) fait partie du maillage, aucune planche n'est
+    /// posée par-dessus. La planche de référence reste accessible pour l'éditeur.</summary>
     [Fact]
-    public void Apollo_Data_Console_Replaces_The_Panel()
+    public void Apollo_Modeled_Interior_Has_No_Custom_Panel()
     {
         var entry = Craft.Catalog().First(c => c.Id == "saturn_v");
         var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
         var part = v.Parts.First(p => p.Id == "apollo_cm");
         var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, console3d: false);
 
-        var deck = (cockpit.DeckFile is { } file ? CockpitDeck.LoadFromFile(file) : null)
-            ?? CockpitDeck.LoadEmbedded("apollo/poste")!;
-        Assert.Equal(deck.Controls.Count(c => c.Kind == "toggle"), cockpit.SwitchCount);
-        Assert.True(cockpit.HasScreens);
+        Assert.False(cockpit.HasCanvas);
+        Assert.Equal(0, cockpit.SwitchCount);
+        Assert.False(cockpit.HasScreens);
 
-        var abs = DVec3.Zero;
-        cockpit.CameraBasis(v, abs, 0.0, 0.0, out var eye, out _, out _);
-        var center = cockpit.SwitchWorldCenter(v, abs, 0);
-        Assert.Equal(0, cockpit.SwitchAt(v, abs, eye, (center - eye).Normalized()));
+        // L'intérieur est bien là : les sommets du maillage modélisé remplissent le tampon.
+        var scene = new SceneView
+        {
+            CockpitVertices = new CockpitVertex[SceneView.MaxCockpitVertices],
+            CockpitIndices = new uint[SceneView.MaxCockpitIndices],
+        };
+        cockpit.Fill(scene, v, DVec3.Zero, DVec3.Zero);
+        Assert.True(scene.CockpitVertexCount > 400000, $"sommets = {scene.CockpitVertexCount}");
     }
 
     [Fact]
