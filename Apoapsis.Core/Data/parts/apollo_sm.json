@@ -2,7 +2,7 @@
 	"id": "apollo_sm",
 	"name": "Module de service Apollo",
 	"category": "Saturn V",
-	"description": "Module de service : moteur SPS de 91 kN, 18 t d'ergols, blocs RCS. Modèle généré par le projet (GPL v3).0).",
+	"description": "Module de service Block II : moteur SPS de 91 kN (cardan ±4,5°), 18 t d'ergols, 4 quads RCS, antenne grand gain déployée. Modèle d'après l'Apollo Operations Handbook (projet apollo_cm_mdc).",
 	"mass": 6100,
 	"height": 4.305,
 	"radius": 1.95,
@@ -13,17 +13,17 @@
 		0.9
 	],
 	"model": {
-		"file": "proc/apollo_sm.glb",
+		"file": "apollo/sm_bloc2.glb",
 		"scale": 1.0,
 		"axes": [
-			"X",
+			"-X",
 			"Y",
-			"Z"
+			"-Z"
 		],
 		"offset": [
-			0.0,
-			0.0,
-			0.0
+			-0.0027,
+			1.7675,
+			0.0072
 		]
 	},
 	"modules": [
@@ -56,10 +56,10 @@
 	],
 	"nozzles": [
 		[
-			0.0,
-			-3.919,
-			0.0,
-			1.27
+			-0.0027,
+			-4.8295,
+			0.0072,
+			1.25
 		]
 	]
 }

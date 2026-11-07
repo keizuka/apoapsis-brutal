@@ -129,3 +129,10 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
   https://creativecommons.org/licenses/by/4.0/
 - Modèles STL et planches d'étiquettes fournis pour impression 3D ; repris pour
   les cadrans, le cadre du DSKY et les étiquettes du poste (voir `data/models/apollo`).
+
+## Module de service Apollo (Block II)
+
+- Généré par le projet `~/Projects/apollo_cm_mdc` (`build_sm.py`, Blender), sans ressource
+  externe, d'après l'Apollo Operations Handbook SM2A-03-BLOCK II-(1) (NASA, 1969, domaine
+  public) et une photo NASA du CSM d'Apollo 15 pour le marquage. Distribué sous GPL v3.
+- Fichier : `apollo/sm_bloc2.glb` (pièce `apollo_sm`).
