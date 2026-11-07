@@ -2749,6 +2749,16 @@ public sealed class CockpitInterior
         return -1;
     }
 
+    /// <summary>Le poste modélisé porte des instruments vivants (DSKY, billes FDAI).</summary>
+    public bool HasModeledInstruments => _modelInstruments;
+
+    /// <summary>Touches du DSKY du poste modélisé, centres en repère racine (tests, survol).</summary>
+    public IReadOnlyList<(DskyKey Key, DVec3 Center)> ModeledDskyKeys(Vessel vessel, DVec3 vesselAbs)
+    {
+        var (origin, q) = PartToWorld(vessel, vesselAbs);
+        return _modelDskyKeys.Select(k => (k.Key, origin + q.Rotate(k.Center))).ToList();
+    }
+
     /// <summary>La planche a-t-elle des écrans (toile de planche utilisée) ?</summary>
     public bool HasScreens => _screens.Count > 0;
 

@@ -1,5 +1,7 @@
+using Apoapsis.Agc;
 using Apoapsis.Core;
 using Apoapsis.Game;
+using Apoapsis.Game.Models;
 using Apoapsis.Render;
 using Xunit;
 
@@ -15,6 +17,30 @@ public class CockpitTests
         v.Attitude = DQuat.FromAxisAngle(new DVec3(0.3, 1.0, 0.2).Normalized(), 0.7);
         var part = v.Parts.First(p => p.Module<CockpitModule>() is not null);
         return (v, new CockpitInterior(part, part.Module<CockpitModule>()!));
+    }
+
+    /// <summary>Poste Apollo MDC : chaque touche du DSKY répond au rayon qui la vise.</summary>
+    [Fact]
+    public void Apollo_Modeled_Dsky_Keys_Answer_The_Ray_That_Aims_At_Them()
+    {
+        if (Apoapsis.Game.Models.ModelLibrary.PathOf("apollo/poste.glb") is null)
+            return; // données 3D absentes (dépôt de test minimal)
+        var entry = Craft.Catalog().First(c => c.Id == "csm_essai");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        var part = v.Parts.First(p => p.Module<CockpitModule>()?.Interior == "apollo/poste");
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+        Assert.True(cockpit.HasModeledInstruments, "le poste MDC doit exposer ses instruments");
+
+        var abs = new DVec3(7e6, 1e5, -3e5);
+        cockpit.CameraBasis(v, abs, 0.0, 0.0, out var eye, out _, out _);
+        var keys = cockpit.ModeledDskyKeys(v, abs);
+        Assert.Equal(19, keys.Count);
+        Assert.Contains(keys, k => k.Key == DskyKey.Enter);
+        foreach (var (key, center) in keys)
+        {
+            var dir = (center - eye).Normalized();
+            Assert.Equal(key, cockpit.DskyKeyAt(v, abs, eye, dir));
+        }
     }
 
     [Fact]
