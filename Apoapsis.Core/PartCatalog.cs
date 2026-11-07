@@ -155,6 +155,21 @@ public sealed class PartCatalog
                     part.ModelClip = (clip[0].GetDouble(), clip[1].GetDouble());
                 if (model.TryGetProperty("offset", out var offset) && offset.ValueKind == JsonValueKind.Array && offset.GetArrayLength() >= 3)
                     part.ModelOffset = new DVec3(offset[0].GetDouble(), offset[1].GetDouble(), offset[2].GetDouble());
+                if (model.TryGetProperty("joints", out var joints) && joints.ValueKind == JsonValueKind.Array)
+                    foreach (var j in joints.EnumerateArray())
+                    {
+                        static DVec3 Vec(JsonElement o, string key) =>
+                            o.TryGetProperty(key, out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() >= 3
+                                ? new DVec3(a[0].GetDouble(), a[1].GetDouble(), a[2].GetDouble())
+                                : DVec3.Zero;
+                        var nodes = j.TryGetProperty("nodes", out var ns) && ns.ValueKind == JsonValueKind.Array
+                            ? ns.EnumerateArray().Select(n => n.GetString() ?? "").Where(n => n.Length > 0).ToArray()
+                            : [];
+                        if (nodes.Length > 0)
+                            part.ModelJoints.Add(new ModelJoint(Str(j, "kind", "gimbal"), nodes, Str(j, "pivot", nodes[0]),
+                                Vec(j, "axis"), Vec(j, "stowed"), Num(j, "seconds", 5.0),
+                                Vec(j, "axis2"), Vec(j, "boresight"), (int)Num(j, "parent", -1.0)));
+                    }
             }
             if (r.TryGetProperty("model_cut", out var cut) && cut.ValueKind == JsonValueKind.Object
                 && cut.TryGetProperty("box", out var box) && box.GetArrayLength() == 6

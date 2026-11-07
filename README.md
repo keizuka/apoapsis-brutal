@@ -822,6 +822,7 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_COLONIE=1` | ouvre la fenêtre Colonie au lancement |
 | `APOAPSIS_PROFIL=1` | temps moyens par image (scène, interface, rendu, physique) dans la console |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
+| `APOAPSIS_DEPLOIEMENT=0..1` / `APOAPSIS_CARDAN=degrés` / `APOAPSIS_VISEE=degrés` | articulations des modèles forcées (antenne du module de service Apollo dépliée, tuyère braquée, lacet de l'antenne) pour les captures |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |
 | `APOAPSIS_DONNEES=dossier` / `APOAPSIS_DONNEES_URL=url` | autre dossier pour le paquet de données partagé / autre adresse pour le télécharger |
 | `APOAPSIS_TUTORIEL=orbite` | démarre un tutoriel (`orbite`, `amarrage`, `lune`, `alunissage`, `rover`, `rentree`) |

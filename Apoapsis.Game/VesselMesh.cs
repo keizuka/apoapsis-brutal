@@ -89,7 +89,28 @@ public static class VesselMesh
                 var drawAt = center;
                 if (wheel is { Extension: < 1.0 } && imported is not null && visual == imported)
                     drawAt -= q.Rotate(DVec3.UnitX) * ((1.0 - wheel.Extension) * wheel.Reach);
-                AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? visual, drawAt, q, Glow(part), part.Rotation);
+                // Articulations du modèle importé (tuyère orientable, antenne dépliable).
+                if (visual == imported && Models.ModelJoints.Split(part) is { } jointed)
+                {
+                    TrackFrom = vesselAbs + vessel.Attitude.Rotate(part.Position - com);
+                    var rotations = JointRotations(vessel, part, jointed.Pieces);
+                    AddModel(scene, jointed.Base, drawAt, q, Glow(part), part.Rotation);
+                    // Pièces portées par une autre (tête d'antenne sur son bras) : pivot et
+                    // rotation composés avec ceux du porteur (qui précède dans la liste).
+                    var origins = new DVec3[jointed.Pieces.Length];
+                    var turns = new DQuat[jointed.Pieces.Length];
+                    for (var j = 0; j < jointed.Pieces.Length; j++)
+                    {
+                        var piece = jointed.Pieces[j];
+                        var parent = piece.Joint.Parent;
+                        (origins[j], turns[j]) = parent >= 0 && parent < j
+                            ? (origins[parent] + turns[parent].Rotate(piece.Pivot - jointed.Pieces[parent].Pivot), turns[parent] * rotations[j])
+                            : (piece.Pivot, rotations[j]);
+                        AddModel(scene, piece.Model, drawAt + q.Rotate(origins[j]), q * turns[j], Glow(part), part.Rotation);
+                    }
+                }
+                else
+                    AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? visual, drawAt, q, Glow(part), part.Rotation);
                 if (control is not null && model.ControlSurface is not null)
                     AddProceduralControl(scene, model, center, q, control.Deflection, Glow(part), part.Rotation);
             }
@@ -136,21 +157,172 @@ public static class VesselMesh
                     : model.Nozzles.Count > 0
                         ? model.Nozzles
                         : [new PartModel.Nozzle(new DVec3(0.0, -part.Height * 0.5, 0.0), part.Radius * 0.8)];
+                // Tuyère orientable : la flamme suit le cardan du modèle.
+                var gimbal = imported is not null ? GimbalOf(part) : null;
                 foreach (var nozzle in nozzles)
                 {
                     var scale = Math.Max(nozzle.Radius, 0.1);
+                    var (exitLocal, qn) = gimbal is { } gb
+                        ? (gb.Pivot + gb.Rotation.Rotate(nozzle.Exit - gb.Pivot), q * gb.Rotation)
+                        : (nozzle.Exit, q);
                     var length = scale * (3.0 + 6.0 * power) * (1.0 + 0.8 * vacuum);
                     var spread = scale * (1.0 + 1.6 * vacuum);
-                    var exit = center + q.Rotate(nozzle.Exit);
-                    AddFrustum(scene, exit - q.Rotate(DVec3.UnitY) * (length * 0.5), q, spread * 0.2, scale * 0.95, length, flame);
+                    var exit = center + q.Rotate(exitLocal);
+                    AddFrustum(scene, exit - qn.Rotate(DVec3.UnitY) * (length * 0.5), qn, spread * 0.2, scale * 0.95, length, flame);
 
                     // Cœur blanc, court, au ras de la tuyère.
                     var core = length * 0.35;
-                    AddFrustum(scene, exit - q.Rotate(DVec3.UnitY) * (core * 0.5), q, 0.02, scale * 0.55, core,
+                    AddFrustum(scene, exit - qn.Rotate(DVec3.UnitY) * (core * 0.5), qn, 0.02, scale * 0.55, core,
                         MeshVertex.Rgba(1f, 0.97f, 0.85f, 0f));
                 }
             }
         }
+    }
+
+    /// <summary>État animé des articulations d'une pièce : cardan lissé, dépliage (0..1) par articulation.</summary>
+    private sealed class JointState
+    {
+        public double Pitch, Yaw;
+        public double[] Deploy = [];
+        public (double Yaw, double Pitch)[] Aim = [];
+        public long Ticks;
+        public DQuat[] Rotations = [];
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Part, JointState> Joints = new();
+
+    /// <summary>APOAPSIS_DEPLOIEMENT=0..1 et APOAPSIS_CARDAN=degrés : articulations forcées (captures de mise au point).</summary>
+    private static readonly double? DebugDeploy = DebugNumber("APOAPSIS_DEPLOIEMENT");
+    private static readonly double? DebugGimbal = DebugNumber("APOAPSIS_CARDAN") * (Math.PI / 180.0);
+
+    private static double? DebugNumber(string name) =>
+        double.TryParse(Environment.GetEnvironmentVariable(name), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
+
+    /// <summary>
+    /// Rotation de chaque pièce mobile (repère de la pièce, autour de son pivot), mise à jour
+    /// au fil du temps réel : la tuyère suit la commande de cardan du moteur (celle qui donne
+    /// le couple dans Vessel : tangage autour de X, lacet autour de Z du vaisseau), l'antenne
+    /// se déplie quand plus rien n'est accroché sous la pièce. Au premier dessin, les
+    /// articulations prennent directement leur position (pas d'animation au chargement).
+    /// </summary>
+    private static DQuat[] JointRotations(Vessel vessel, Part part, Models.JointPiece[] pieces)
+    {
+        var st = Joints.GetValue(part, _ => new JointState());
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var first = st.Ticks == 0;
+        var dt = first ? 0.0 : Math.Clamp((now - st.Ticks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.0, 0.1);
+        st.Ticks = now;
+        if (st.Deploy.Length != pieces.Length)
+            (st.Deploy, st.Rotations, st.Aim) = (new double[pieces.Length], new DQuat[pieces.Length], new (double, double)[pieces.Length]);
+        for (var i = 0; i < pieces.Length; i++)
+        {
+            var piece = pieces[i];
+            var joint = piece.Joint;
+            if (joint.Kind == "gimbal" && part.Module<EngineModule>() is { } engine)
+            {
+                var g = engine.Active && engine.CurrentThrust > 0.0 ? engine.Gimbal * engine.GimbalLimit : 0.0;
+                // Couple +X : poussée inclinée vers −Z, donc sortie de tuyère vers +Z (rotation
+                // négative autour de X) ; couple +Z : sortie vers −X (rotation négative autour de Z).
+                var (pitch, yaw) = DebugGimbal is { } dg ? (dg, dg) : (-vessel.Control.X * g, -vessel.Control.Z * g);
+                var k = first || DebugGimbal is not null ? 1.0 : 1.0 - Math.Exp(-dt * 12.0);
+                st.Pitch += (pitch - st.Pitch) * k;
+                st.Yaw += (yaw - st.Yaw) * k;
+                var inVessel = DQuat.FromAxisAngle(DVec3.UnitX, st.Pitch) * DQuat.FromAxisAngle(DVec3.UnitZ, st.Yaw);
+                st.Rotations[i] = part.Rotation.Conjugate() * inVessel * part.Rotation;
+            }
+            else if (joint.Kind == "deploy" && joint.Axis.LengthSquared() > 1e-12)
+            {
+                var target = DebugDeploy ?? (Covered(vessel, part) ? 0.0 : 1.0);
+                var step = dt / Math.Max(joint.Seconds, 0.1);
+                st.Deploy[i] = first || DebugDeploy is not null ? target : st.Deploy[i] + Math.Clamp(target - st.Deploy[i], -step, step);
+                var t = st.Deploy[i];
+                var eased = t * t * (3.0 - 2.0 * t);
+                st.Rotations[i] = DQuat.FromAxisAngle(joint.Axis.Normalized(), (1.0 - eased) * piece.StowAngle);
+            }
+            else if (joint.Kind == "aim")
+            {
+                // Pointage vers la Terre, seulement une fois le bras porteur déplié.
+                var parentOpen = joint.Parent is >= 0 and var pi && pi < i ? st.Deploy[pi] : 1.0;
+                var target = (0.0, 0.0);
+                if (parentOpen >= 1.0 && TrackTarget is { } track)
+                {
+                    var toTarget = vessel.Attitude.RotateInverse(track - TrackFrom);
+                    var local = part.Rotation.RotateInverse(toTarget);
+                    if (local.LengthSquared() > 1.0)
+                        target = AimAngles(joint, local.Normalized());
+                }
+                if (DebugAim is { } da)
+                    target = (da, da * 0.5);
+                var step = Math.PI * dt / Math.Max(joint.Seconds, 0.1);
+                var (yaw, pitch) = st.Aim[i];
+                st.Aim[i] = first ? target : (yaw + Math.Clamp(Wrap(target.Item1 - yaw), -step, step),
+                    pitch + Math.Clamp(target.Item2 - pitch, -step, step));
+                (yaw, pitch) = st.Aim[i];
+                var yawQ = DQuat.FromAxisAngle(joint.Axis.Normalized(), yaw);
+                st.Rotations[i] = DQuat.FromAxisAngle(yawQ.Rotate(joint.Axis2.Normalized()), pitch) * yawQ;
+            }
+            else
+                st.Rotations[i] = DQuat.Identity;
+        }
+        return st.Rotations;
+    }
+
+    /// <summary>Cible des antennes orientables (position absolue, la Terre) et position du vaisseau dessiné.</summary>
+    public static DVec3? TrackTarget;
+    private static DVec3 TrackFrom;
+
+    /// <summary>APOAPSIS_VISEE=degrés : lacet forcé de l'antenne (tangage à moitié), captures.</summary>
+    private static readonly double? DebugAim = DebugNumber("APOAPSIS_VISEE") * (Math.PI / 180.0);
+
+    private static double Wrap(double a) => Math.IEEERemainder(a, 2.0 * Math.PI);
+
+    /// <summary>
+    /// Angles de lacet (autour de Axis) puis de tangage (autour de Axis2 tourné par le lacet)
+    /// qui amènent Boresight sur <paramref name="d"/> (repère de la pose de référence).
+    /// </summary>
+    public static (double Yaw, double Pitch) AimAngles(ModelJoint joint, DVec3 d)
+    {
+        var a1 = joint.Axis.Normalized();
+        var b = joint.Boresight.Normalized();
+        var bp = b - a1 * b.Dot(a1);
+        var dp = d - a1 * d.Dot(a1);
+        if (bp.LengthSquared() < 1e-9 || dp.LengthSquared() < 1e-9)
+            return (0.0, 0.0);
+        var yaw = Math.Atan2(a1.Dot(bp.Cross(dp)), bp.Dot(dp));
+        var a2 = DQuat.FromAxisAngle(a1, yaw).Rotate(joint.Axis2.Normalized());
+        var b1 = DQuat.FromAxisAngle(a1, yaw).Rotate(b);
+        var pitch = Math.Atan2(a2.Dot(b1.Cross(d)), b1.Dot(d));
+        return (yaw, pitch);
+    }
+
+    /// <summary>Une autre pièce est accrochée sous celle-ci (dans l'axe, sous sa base) : adaptateur, étage.</summary>
+    private static bool Covered(Vessel vessel, Part part)
+    {
+        var down = part.Rotation.Rotate(-DVec3.UnitY);
+        var bottom = part.Position + down * (part.Height * 0.5);
+        foreach (var other in vessel.Parts)
+        {
+            if (other == part)
+                continue;
+            var d = other.Position - bottom;
+            var along = d.Dot(down);
+            if (along > -0.05 && (d - down * along).Length() < part.MaxRadius * 1.2)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Cardan courant du modèle de la pièce (pivot et rotation, repère de la pièce), s'il en a un.</summary>
+    private static (DVec3 Pivot, DQuat Rotation)? GimbalOf(Part part)
+    {
+        if (Models.ModelJoints.Split(part) is not { } jointed || !Joints.TryGetValue(part, out var st)
+            || st.Rotations.Length != jointed.Pieces.Length)
+            return null;
+        for (var i = 0; i < jointed.Pieces.Length; i++)
+            if (jointed.Pieces[i].Joint.Kind == "gimbal")
+                return (jointed.Pieces[i].Pivot, st.Rotations[i]);
+        return null;
     }
 
     /// <summary>

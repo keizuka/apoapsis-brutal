@@ -965,6 +965,7 @@ public sealed partial class Game
             var tVessel = global::System.Diagnostics.Stopwatch.GetTimestamp();
             VesselMesh.HidePilotOf = cockpitView ? Vessel : null;
             VesselMesh.HideHullOf = cockpitView ? Cockpit?.Part : null;
+            VesselMesh.TrackTarget = System.GetBody("earth") is { } home ? System.AbsolutePosition(home, ut) : null;
             VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
 
             // Ombres projetées : carte centrée sur le vaisseau, plus large posé (tour, pas de tir).

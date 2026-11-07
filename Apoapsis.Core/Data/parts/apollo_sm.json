@@ -24,6 +24,62 @@
 			-0.0027,
 			1.7675,
 			0.0072
+		],
+		"joints": [
+			{
+				"kind": "gimbal",
+				"pivot": "SM.SPS.Gimbal",
+				"nodes": [
+					"SM.SPS.Gimbal",
+					"SM.SPS.Chamber",
+					"SM.SPS.NozzleUpper",
+					"SM.SPS.NozzleLower"
+				]
+			},
+			{
+				"kind": "deploy",
+				"pivot": "SM.HGA.Boom",
+				"nodes": [
+					"SM.HGA.Boom"
+				],
+				"axis": [
+					0.7907,
+					0.0,
+					-0.6122
+				],
+				"stowed": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"seconds": 6.0
+			},
+			{
+				"kind": "aim",
+				"pivot": "SM.HGA.Pitch",
+				"nodes": [
+					"SM.HGA.Yaw",
+					"SM.HGA.Pitch",
+					"SM.HGA.Dishes"
+				],
+				"parent": 1,
+				"axis": [
+					0.6122,
+					0.0,
+					0.7907
+				],
+				"axis2": [
+					0.7907,
+					0.0,
+					-0.6122
+				],
+				"boresight": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"seconds": 12.0
+			}
 		]
 	},
 	"modules": [

@@ -67,6 +67,9 @@ public sealed class Part
     /// </summary>
     public (string Host, DVec3 Min, DVec3 Max, DVec3 HingeA, DVec3 HingeB)? ModelCut;
 
+    /// <summary>Articulations du modèle importé (tuyère orientable, antenne dépliable) : voir <see cref="ModelJoint"/>.</summary>
+    public List<ModelJoint> ModelJoints = [];
+
     /// <summary>Tuyères pour les flammes (repère de la pièce) : sortie et rayon ; vide = celles du modèle procédural.</summary>
     public List<(DVec3 Exit, double Radius)> Nozzles = [];
 
@@ -183,6 +186,22 @@ public sealed class Part
 }
 
 /// <summary>Comportement attaché à une pièce (réservoir, moteur, commande…).</summary>
+/// <summary>
+/// Articulation d'un modèle importé : les nœuds glTF <see cref="Nodes"/> forment une pièce
+/// mobile qui tourne autour de l'origine du nœud <see cref="Pivot"/> (le modèle est
+/// dessiné dans la pose de référence : tuyère au neutre, antenne dépliée).
+/// « gimbal » : la tuyère suit la commande de cardan du moteur de la pièce (tangage X,
+/// lacet Z du vaisseau). « deploy » : repliée tant qu'une pièce est accrochée sous celle-ci,
+/// dépliée en <see cref="Seconds"/> ensuite ; <see cref="Axis"/> est l'axe de la charnière,
+/// <see cref="Stowed"/> la direction du bras replié. « aim » : deux cardans qui orientent
+/// <see cref="Boresight"/> vers la Terre, lacet autour de <see cref="Axis"/> puis tangage
+/// autour de <see cref="Axis2"/>, en <see cref="Seconds"/> par demi-tour.
+/// Vecteurs dans le repère de la pièce, pose de référence. <see cref="Parent"/> : indice
+/// de l'articulation qui porte celle-ci (−1 : la pièce elle-même).
+/// </summary>
+public sealed record ModelJoint(string Kind, string[] Nodes, string Pivot, DVec3 Axis, DVec3 Stowed, double Seconds,
+    DVec3 Axis2 = default, DVec3 Boresight = default, int Parent = -1);
+
 public abstract class PartModule
 {
     /// <summary>Type tel qu'écrit dans le JSON (« tank », « engine »…).</summary>
