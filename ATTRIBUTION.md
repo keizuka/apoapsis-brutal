@@ -61,8 +61,10 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
   décimation et extraction ; textures découpées en atlas 1024²).
 - Coque extérieure : `apollo/cm_bloc2_propre.glb` et `apollo/cm_bloc2_rentree.glb`,
   reconstruits par le projet (dépôt `apollo_cm_mdc`, export LOD2) à partir de la même
-  numérisation CC0 : géométrie du scan nettoyée, matières de coque recuites (blanc
-  propre ou aspect après rentrée), RCS, hublots et trappe d'origine. La console
+  numérisation CC0 : géométrie du scan nettoyée, RCS, hublots et trappe d'origine.
+  La coque propre est redépliée et peinte par le projet (`tools/apollo/deplier_coque.py`
+  puis `texturer_coque.py` : joints de tôle, bouclier ablatif, bandes métalliques) ;
+  la variante après rentrée garde sa texture carbonisée d'origine. La console
   intérieure et les textures de panneaux sont générées par le projet. Distribués sous
   GNU GPL v3 ou ultérieure, comme le reste du jeu.
 
