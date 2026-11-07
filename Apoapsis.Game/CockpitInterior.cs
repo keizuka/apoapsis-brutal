@@ -115,6 +115,23 @@ public sealed class CockpitInterior
 
     // ------------------------------------------------------------------ construction
 
+    /// <summary>
+    /// Nom du poste modélisé que porterait cette cabine ("" : aucune). Les pièces
+    /// nomment leur fichier (« deck » / « interior ») ; les anciens styles le
+    /// déduisent de leur genre.
+    /// </summary>
+    public static string ModelDeckName(CockpitModule module) =>
+        module.Interior is { Length: > 0 } interior ? interior
+        : module.Deck is { Length: > 0 } deck ? deck
+        : module.Style == "navette" ? "navette/poste"
+        : "";
+
+    /// <summary>Le poste a un intérieur modélisé présent sur le disque.</summary>
+    public static bool HasModeledDeck(CockpitModule module) =>
+        ModelDeckName(module) is { Length: > 0 } name
+        && Models.ModelLibrary.PathOf(name + ".json") is not null
+        && Models.ModelLibrary.PathOf(name + ".glb") is not null;
+
     private void Build()
     {
         if (Config.Deck.Length > 0 && BuildModeledDeck(Config.Deck))

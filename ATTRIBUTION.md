@@ -51,6 +51,25 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
 - Fichier : `navette/discovery.glb`, converti par tools/navette/discovery.py (redressé,
   trains d'atterrissage retirés, texture découpée en tuiles)
 
+## Space Shuttle Atlantis (OV-104) — coque
+
+- Auteur : andersan_unknown (Sketchfab)
+- Source : https://sketchfab.com/3d-models/space-shuttle-atlantis-d737e7f897ac4327ab606265a7820151
+- Licence : Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+- Fichiers : `navette/atlantis_clean.glb` (coque éclaircie) et
+  `navette/atlantis_worn.glb` (texture d'origine), mis au repère du jeu par
+  `tools/navette/preparer_coque.py` (Blender, projet `~/Projects/shuttle_cockpit`).
+
+## Navette : cabine (panneaux du Shuttle Crew Operations Manual)
+
+- Source : NASA, *Space Shuttle Crew Operations Manual* OI-28 (SFOC-FL0884
+  Rev. B, 2000), annexe A « Panel Diagrams » (ibiblio).
+- Cabine modélisée par le projet `~/Projects/shuttle_cockpit` (panneaux
+  paramétriques relevés sur les schémas), posée dans l'intérieur du modèle
+  Atlantis ci-dessus ; exportée par `export_brutal.py`.
+- Fichiers : `navette/poste.glb` et `navette/poste.json`.
+
 ## Apollo 11 Command Module (Columbia)
 
 - Auteur : Smithsonian National Air and Space Museum, Smithsonian Digitization

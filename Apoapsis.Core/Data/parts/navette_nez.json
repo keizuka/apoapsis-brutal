@@ -2,7 +2,7 @@
 	"id": "navette_nez",
 	"name": "Cockpit de l'orbiteur",
 	"category": "Navette",
-	"description": "Orbiteur Discovery (OV-103) numérisé par le Smithsonian (domaine public) : nez, poste de pilotage (7 places), soute, ailes, dérive, moteurs.",
+	"description": "Orbiteur Atlantis (OV-104) : nez, poste de pilotage (7 places), soute, ailes, dérive, moteurs. Coque d'après le modèle Atlantis d'andersan_unknown (CC BY 4.0) ; cabine d'après le Shuttle Crew Operations Manual (NASA) dans ce même modèle.",
 	"mass": 12000,
 	"height": 7.0,
 	"radius": 2.6,
@@ -76,6 +76,6 @@
 		}
 	],
 	"model": {
-		"file": "navette/discovery.glb"
+		"file": "navette/atlantis_clean.glb"
 	}
 }

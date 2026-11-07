@@ -95,7 +95,11 @@ public static class VesselMesh
             }
 
             // Équipage assis au poste (pas le pilote dont on occupe la tête en vue intérieure).
-            if (part.Crew > 0 && part.Module<CockpitModule>() is { } seats && part.Id != "astronaute")
+            // Cabine modélisée (poste Apollo, navette) : ses sièges ne sont pas ceux du
+            // calcul générique, les figures flotteraient hors de la coque. APOAPSIS_EQUIPAGE=1
+            // les remet pour comparaison.
+            if (part.Crew > 0 && part.Module<CockpitModule>() is { } seats && part.Id != "astronaute"
+                && (Environment.GetEnvironmentVariable("APOAPSIS_EQUIPAGE") == "1" || !CockpitInterior.HasModeledDeck(seats)))
             {
                 var (eyes, frame) = CrewFigure.Seats(seats);
                 var figure = CrewFigure.Seated();
