@@ -58,9 +58,13 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
 - Source : https://3d.si.edu/object/3d/command-module-apollo-11:d8c63e8a-4ebc-11ea-b77f-2e728ce88125
 - Licence : domaine public (CC0)
 - Fichier : `apollo/poste.glb`, converti par tools/apollo/convertir.py (Blender : import,
-  décimation et extraction ; textures découpées en atlas 1024²). La coque extérieure
-  `apollo/cm_exterieur.glb` n'est plus diffusée : la coque extérieure est générée
-  par tools/parts/generer.py, et seul le poste intérieur est conservé.
+  décimation et extraction ; textures découpées en atlas 1024²).
+- Coque extérieure : `apollo/cm_bloc2_propre.glb` et `apollo/cm_bloc2_rentree.glb`,
+  reconstruits par le projet (dépôt `apollo_cm_mdc`, export LOD2) à partir de la même
+  numérisation CC0 : géométrie du scan nettoyée, matières de coque recuites (blanc
+  propre ou aspect après rentrée), RCS, hublots et trappe d'origine. La console
+  intérieure et les textures de panneaux sont générées par le projet. Distribués sous
+  GNU GPL v3 ou ultérieure, comme le reste du jeu.
 
 ## Apollo Saturn V Launch Vehicle (devPilot / Sketchfab)
 
