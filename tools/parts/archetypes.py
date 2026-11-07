@@ -11,6 +11,9 @@ from kit import (ABLATOR, BEIGE, BLACK, BLUE, COPPER, DARK, GOLD, GREY, MLI,
 
 TAU = 2.0 * math.pi
 
+# Panneau peint des radiateurs du module de service (blanc cassé, mat).
+RADIATOR = matte((0.885, 0.885, 0.870))
+
 
 def _lerp(a, b, t):
     return a + (b - a) * t
@@ -326,9 +329,16 @@ def service_module(k, p, st):
     # Bandes de réservoirs et radiateurs.
     k.band(r, y1 - 0.06, 0.08, st["metal"], grow=0.008)
     k.band(r, y0 + 0.08, 0.10, MLI, grow=0.006)
+    # Radiateurs : cadre métal, panneau peint clair et nervures horizontales.
+    # Une simple boîte de titane se lisait comme une plaque grise sans matière.
+    w, hh = r * 0.55, h * 0.55
     for q in range(4):
         a = TAU * q / 4 + 0.2
-        k.radial_box(a, r + 0.02, 0.0, 0.05, r * 0.55, h * 0.55, TITANE)
+        k.radial_box(a, r + 0.012, 0.0, 0.035, w + 0.07, hh + 0.07, TITANE)
+        k.radial_box(a, r + 0.030, 0.0, 0.030, w, hh, RADIATOR)
+        for i in range(5):
+            yb = _lerp(-hh * 0.36, hh * 0.36, i / 4.0)
+            k.radial_box(a, r + 0.046, yb, 0.012, w - 0.07, 0.024, STEEL)
     # Blocs RCS.
     for q in range(4):
         a = TAU * q / 4 + math.pi / 4

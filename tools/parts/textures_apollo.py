@@ -206,7 +206,9 @@ def service_atlas(ymin, ymax, radius, height, size=1024):
     # Panneaux-radiateurs (quatre, décalés de 0.2 rad comme la géométrie).
     for q in range(4):
         a = TAU * q / 4 + 0.2
-        uu = (a / TAU) + 0.5
+        # kit.py déplie u = 0.5 - azimut/TAU (et non l'inverse) : même convention ici,
+        # sinon les rectangles peints tombent entre les radiateurs en 3D.
+        uu = 0.5 - (a / TAU)
         for shift in (0.0, -size, size):
             cx = uu * size + shift
             w = (radius * 0.55) / px_u
@@ -229,7 +231,7 @@ def service_atlas(ymin, ymax, radius, height, size=1024):
 
     # Blocs RCS peints près du haut, et liseré sombre au bas (SPS).
     for q in range(4):
-        uu = (TAU * q / 4 + math.pi / 4) / TAU + 0.5
+        uu = 0.5 - (TAU * q / 4 + math.pi / 4) / TAU
         cx, cy = uu * size, row_of(y0 + height * 0.88)
         w, h = (0.34 / px_u) / 2, (0.30 / px_v) / 2
         draw.rounded_rectangle([cx - w, cy - h, cx + w, cy + h], radius=w * 0.12,
