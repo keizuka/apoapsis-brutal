@@ -44,6 +44,25 @@ vues=(
     "tutoriel|10|APOAPSIS_TUTORIEL=orbite"
 )
 
+# Met la fenêtre du jeu en plein écran si Hyprland est là : la taille devient
+# prévisible (1280x800 en 1920x1200 à l'échelle 1,5), indépendante du reste de
+# l'écran. Sans Hyprland, on ne fait rien.
+plein_ecran() {
+    local sig essai
+    sig="$(ls "/run/user/$(id -u)/hypr" 2>/dev/null | head -1)"
+    [[ -n "$sig" ]] || return 0
+    # La fenêtre n'apparaît qu'après l'init de Vulkan : on l'attend un peu.
+    for essai in $(seq 1 10); do
+        if HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl activewindow -j 2>/dev/null \
+                | grep -q '"class": "Apoapsis"'; then
+            HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl dispatch 'hl.dsp.window.fullscreen(0)' >/dev/null 2>&1 \
+                || HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl dispatch fullscreen 0 >/dev/null 2>&1 || true
+            return 0
+        fi
+        sleep 0.5
+    done
+}
+
 echecs=0
 for vue in "${vues[@]}"; do
     IFS='|' read -r nom delai variables <<< "$vue"
@@ -51,7 +70,14 @@ for vue in "${vues[@]}"; do
     rm -f "$image"
     # shellcheck disable=SC2086
     env $variables APOAPSIS_SON=0 APOAPSIS_CAPTURE="$image" APOAPSIS_CAPTURE_DELAY="$delai" \
-        timeout 120 "$jeu" > "$dossier/$nom.log" 2>&1
+        timeout 120 "$jeu" > "$dossier/$nom.log" 2>&1 &
+    enfant=$!
+    # Plein écran (Hyprland) : en mosaïque, la taille de la fenêtre dépend de ce
+    # qu'il y a d'autre à l'écran ; les références ne vaudraient plus d'un jour à
+    # l'autre. Ailleurs, on capture la taille demandée par le jeu.
+    sleep 1.5
+    plein_ecran
+    wait "$enfant"
     if grep -q "Unhandled exception\|Exception:" "$dossier/$nom.log"; then
         echo "✗ $nom : exception (voir $dossier/$nom.log)"
         echecs=$((echecs + 1))
