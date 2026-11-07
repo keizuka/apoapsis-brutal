@@ -177,7 +177,9 @@ def main():
     img = peindre()
     tampon = io.BytesIO()
     Image.fromarray(img).save(tampon, format="PNG")
-    ajouter_texture(glb, glb.json["materials"][0]["name"], tampon.getvalue())
+    noms = [m["name"] for m in glb.json["materials"]]
+    cible = "Exterior.CleanWhite" if "Exterior.CleanWhite" in noms else noms[0]
+    ajouter_texture(glb, cible, tampon.getvalue())
     sauvegarde = chemin + ".bak"
     if not os.path.exists(sauvegarde):
         os.replace(chemin, sauvegarde)
