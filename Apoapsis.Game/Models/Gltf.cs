@@ -16,6 +16,24 @@ public sealed class ImportedModel
 
     /// <summary>Boîte englobante (repère du fichier, mètres).</summary>
     public DVec3 Min, Max;
+
+    /// <summary>Nœuds nommés du fichier (repère du fichier, après transformations) :
+    /// les pièces d'un poste modélisé s'y accrochent par leur nom.</summary>
+    public Dictionary<string, ModelNode> Nodes { get; } = [];
+}
+
+/// <summary>
+/// Nœud nommé d'un fichier glTF : position, axes unitaires (x, y, z locaux du nœud
+/// dans le repère du fichier) et boîte englobante de son maillage.
+/// </summary>
+public sealed record ModelNode(string Name, DVec3 Position, DVec3 AxisX, DVec3 AxisY, DVec3 AxisZ, DVec3 Min, DVec3 Max,
+    int FirstVertex = 0, int VertexCount = 0)
+{
+    public DVec3 Size => Max - Min;
+
+    /// <summary>Taille du nœud selon ses propres axes (avant rotation), ou zéro sans maillage.</summary>
+    public DVec3 LocalSize => new(
+        AxisX.Dot(Size), AxisY.Dot(Size), AxisZ.Dot(Size));
 }
 
 /// <summary>
@@ -95,6 +113,10 @@ public static class Gltf
             if (json["nodes"]?[index] is not JsonObject node)
                 return;
             var world = parent * Matrix.Of(node);
+            var nodeFirst = model.Positions.Count;
+            var nodeMin = new DVec3(double.MaxValue, double.MaxValue, double.MaxValue);
+            var nodeMax = -nodeMin;
+            var hasNodeBox = false;
             if ((int?)node["mesh"] is { } meshIndex && json["meshes"]?[meshIndex] is JsonObject mesh)
             {
                 foreach (var prim in (mesh["primitives"]?.AsArray() ?? []).OfType<JsonObject>())
@@ -142,6 +164,9 @@ public static class Gltf
                         model.AddVertex(p, n, rgba, u, v, layer);
                         min = new DVec3(Math.Min(min.X, p.X), Math.Min(min.Y, p.Y), Math.Min(min.Z, p.Z));
                         max = new DVec3(Math.Max(max.X, p.X), Math.Max(max.Y, p.Y), Math.Max(max.Z, p.Z));
+                        nodeMin = new DVec3(Math.Min(nodeMin.X, p.X), Math.Min(nodeMin.Y, p.Y), Math.Min(nodeMin.Z, p.Z));
+                        nodeMax = new DVec3(Math.Max(nodeMax.X, p.X), Math.Max(nodeMax.Y, p.Y), Math.Max(nodeMax.Z, p.Z));
+                        hasNodeBox = true;
                     }
                     var flip = world.Determinant() < 0.0;
                     for (var i = 0; i + 2 < indices.Length; i += 3)
@@ -152,6 +177,19 @@ public static class Gltf
                             model.AddTriangle(first + indices[i], first + indices[i + 1], first + indices[i + 2]);
                     }
                 }
+            }
+            // Nœud nommé : on garde sa position et ses axes pour y accrocher des instruments.
+            if ((string?)node["name"] is { Length: > 0 } nodeName && !result.Nodes.ContainsKey(nodeName))
+            {
+                static DVec3 Unit(DVec3 v) => v.LengthSquared() > 1e-18 ? v.Normalized() : DVec3.Zero;
+                result.Nodes[nodeName] = new ModelNode(nodeName,
+                    world.Transform(DVec3.Zero),
+                    Unit(world.TransformVector(DVec3.UnitX)),
+                    Unit(world.TransformVector(DVec3.UnitY)),
+                    Unit(world.TransformVector(DVec3.UnitZ)),
+                    hasNodeBox ? nodeMin : DVec3.Zero,
+                    hasNodeBox ? nodeMax : DVec3.Zero,
+                    nodeFirst, model.Positions.Count - nodeFirst);
             }
             foreach (var child in (node["children"]?.AsArray() ?? []).Select(c => (int)c!))
                 Visit(child, world);

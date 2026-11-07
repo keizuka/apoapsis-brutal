@@ -428,6 +428,11 @@ public sealed class CockpitInterior
         ThrottleTravel = (double?)anchors?["throttle_travel"] ?? ThrottleTravel;
         _modeledThrottle = true;
 
+        // Instruments vivants du poste Apollo : touches et voyants du DSKY, billes FDAI,
+        // repérés par les noms de nœuds du fichier exporté (avant de copier le maillage,
+        // pour pouvoir écarter les chiffres figés du DSKY).
+        if (name == "apollo/poste")
+            AnchorApolloInstruments(model);
         AddDeckMesh(model.Mesh);
         foreach (var extra in names.Skip(1))
             if (Models.ModelLibrary.File(extra + ".glb") is { } more)
@@ -440,9 +445,173 @@ public sealed class CockpitInterior
         return true;
     }
 
+    /// <summary>
+    /// Accroche les instruments vivants sur le poste modélisé : le fichier nomme chaque
+    /// touche et chaque voyant du DSKY (P2.DSKY.Key_…, P2.DSKY.Lamp_…), ainsi que les
+    /// billes FDAI. Sans ces nœuds, le poste reste purement décoratif.
+    /// </summary>
+    private void AnchorApolloInstruments(Models.ImportedModel model)
+    {
+        var nodes = model.Nodes;
+        if (!nodes.TryGetValue("P2.DSKY.Key_5", out var key5))
+            return;
+        var ax = key5.AxisX;
+        var ay = key5.AxisY;
+        var az = key5.AxisZ;
+        _dskyAxes = (ax, ay, az);
+
+        (string Node, DskyKey Key)[] keys =
+        [
+            ("P2.DSKY.Key_0", DskyKey.D0), ("P2.DSKY.Key_1", DskyKey.D1),
+            ("P2.DSKY.Key_2", DskyKey.D2), ("P2.DSKY.Key_3", DskyKey.D3),
+            ("P2.DSKY.Key_4", DskyKey.D4), ("P2.DSKY.Key_5", DskyKey.D5),
+            ("P2.DSKY.Key_6", DskyKey.D6), ("P2.DSKY.Key_7", DskyKey.D7),
+            ("P2.DSKY.Key_8", DskyKey.D8), ("P2.DSKY.Key_9", DskyKey.D9),
+            ("P2.DSKY.Key_VERB", DskyKey.Verb), ("P2.DSKY.Key_NOUN", DskyKey.Noun),
+            ("P2.DSKY.Key_PLUS", DskyKey.Plus), ("P2.DSKY.Key_MINUS", DskyKey.Minus),
+            ("P2.DSKY.Key_CLR", DskyKey.Clear), ("P2.DSKY.Key_ENTR", DskyKey.Enter),
+            ("P2.DSKY.Key_KEY_REL", DskyKey.KeyRel), ("P2.DSKY.Key_PRO", DskyKey.Pro),
+            ("P2.DSKY.Key_RSET", DskyKey.Reset),
+        ];
+        foreach (var (node, key) in keys)
+            if (nodes.TryGetValue(node, out var n))
+                _modelDskyKeys.Add((key, n.Position + az * 0.006, 0.012));
+
+        // Chiffres du modèle : la plaque porte une lecture figée. On l'écarte du maillage
+        // et l'on redessine les segments au même endroit, directement sur la cabine.
+        if (nodes.TryGetValue("P2.Labels.ElDigits", out var el) && el.VertexCount > 0)
+            _hiddenModelVertices.Add((el.FirstVertex, el.VertexCount));
+        _dskyKeyOrigin = key5.Position;
+        _dskyCenter = key5.Position + az * 0.006;
+
+        // Voyants : une lentille par nœud, allumée selon l'état de l'AGC.
+        foreach (var (nodeName, n) in nodes)
+        {
+            if (!nodeName.StartsWith("P2.DSKY.Lamp_", StringComparison.Ordinal) || n.Size.LengthSquared() < 1e-12)
+                continue;
+            _modelDskyLamps.Add((nodeName["P2.DSKY.Lamp_".Length..], n.Position + az * 0.003,
+                Math.Abs(n.Size.Dot(ax)), Math.Abs(n.Size.Dot(ay))));
+        }
+
+        // Billes FDAI (pilote et commandant).
+        foreach (var ballName in new[] { "P1.FDAI1.Ball", "P2.FDAI2.Ball" })
+        {
+            if (!nodes.TryGetValue(ballName, out var ball))
+                continue;
+            _modelFdais.Add((ball.Position, ball.AxisX, ball.AxisY, ball.AxisZ,
+                Math.Max(Math.Max(ball.Size.X, ball.Size.Y), ball.Size.Z) * 0.5));
+            // La bille est un maillage a part : on tourne ses sommets avec l'attitude.
+            if (ball.VertexCount > 0)
+                _pendingBalls.Add((ball.FirstVertex, ball.VertexCount, ball.Position,
+                    ball.AxisX, ball.AxisY, ball.AxisZ));
+        }
+
+        _modelInstruments = _modelDskyKeys.Count > 0;
+    }
+
+    /// <summary>Afficheur et voyants du DSKY modélisé, redessinés chaque frame.</summary>
+    private void DrawModeledDsky()
+    {
+        DrawModeledDskyDigits();
+
+        var (ax, ay, az) = _dskyAxes;
+        var d = DskyState;
+        var amber = MeshVertex.Rgba(1.0f, 0.72f, 0.2f);
+        var green = MeshVertex.Rgba(0.3f, 1.0f, 0.45f);
+        foreach (var (lamp, center, w, h) in _modelDskyLamps)
+        {
+            var (on, col) = lamp switch
+            {
+                "UPLINK_ACTY" => (d?.UplinkActy ?? false, green),
+                "TRACKER" => (d?.Tracker ?? false, green),
+                "TEMP" => (d?.Temp ?? false, amber),
+                "NO_ATT" => (d?.NoAtt ?? false, amber),
+                "GIMBAL_LOCK" => (d?.GimbalLock ?? false, amber),
+                "STBY" => (d?.Stby ?? false, amber),
+                "PROG" => (d?.ProgAlarm ?? false, amber),
+                "KEY_REL" => (d?.KeyRel ?? false, amber),
+                "RESTART" => (d?.Restart ?? false, amber),
+                "OPR_ERR" => (d?.OprErr ?? false, amber),
+                _ => (false, amber),
+            };
+            if (on)
+                FlatQuad(center + az * 0.0015, ax, ay, w * 0.62, h * 0.62, col);
+        }
+    }
+
+    /// <summary>
+    /// Segments du DSKY dessinés à la place des chiffres figés du modèle (mêmes rangées,
+    /// mêmes cellules) : l'afficheur vit dans la cabine, sans écran rapporté.
+    /// Positions relevées sur la plaque ElDigits du poste MDC, dans le repère de la touche 5.
+    /// </summary>
+    private void DrawModeledDskyDigits()
+    {
+        var (ax, ay, az) = _dskyAxes;
+        var o = _dskyKeyOrigin;
+        var on = MeshVertex.Rgba(0.36f, 1.0f, 0.52f);
+        var off = MeshVertex.Rgba(0.02f, 0.055f, 0.03f);
+        const double t = 0.0012;
+
+        void Bar(double x, double y, double w, double h, bool lit) =>
+            FlatQuad(o + ax * (x + w * 0.5) + ay * (y + h * 0.5) + az * 0.0016,
+                ax, ay, w, h, lit ? on : off);
+
+        void Digit(double x, double y, char c)
+        {
+            const double w = 0.009, h = 0.0125;
+            var mask = c switch
+            {
+                '0' => 0b0111111, '1' => 0b0000110, '2' => 0b1011011, '3' => 0b1001111,
+                '4' => 0b1100110, '5' => 0b1101101, '6' => 0b1111101, '7' => 0b0000111,
+                '8' => 0b1111111, '9' => 0b1101111, _ => 0,
+            };
+            Bar(x + t, y + h - t, w - 2 * t, t, (mask & 1) != 0);
+            Bar(x + w - t, y + h * 0.5, t, h * 0.5, (mask & 2) != 0);
+            Bar(x + w - t, y, t, h * 0.5, (mask & 4) != 0);
+            Bar(x + t, y, w - 2 * t, t, (mask & 8) != 0);
+            Bar(x, y, t, h * 0.5, (mask & 16) != 0);
+            Bar(x, y + h * 0.5, t, h * 0.5, (mask & 32) != 0);
+            Bar(x + t, y + h * 0.5 - t * 0.5, w - 2 * t, t, (mask & 64) != 0);
+        }
+
+        void Pair(double x, double y, string text)
+        {
+            for (var i = 0; i < text.Length; i++)
+                Digit(x + i * 0.0105, y, text[i]);
+        }
+
+        void Register(double y, string text)
+        {
+            if (text.Length > 0 && text[0] is '+' or '-')
+            {
+                Bar(0.0215, y + 0.0059, 0.006, t, true);
+                if (text[0] == '+')
+                    Bar(0.0242, y + 0.0032, t, 0.0064, true);
+            }
+            var cx = 0.0305;
+            foreach (var c in text)
+            {
+                if (c is '+' or '-')
+                    continue;
+                Digit(cx, y, c);
+                cx += 0.0102;
+            }
+        }
+
+        var d = DskyState;
+        Pair(0.066, 0.1275, d?.Prog ?? "  ");
+        Pair(0.0158, 0.0995, d?.Verb ?? "  ");
+        Pair(0.064, 0.0995, d?.Noun ?? "  ");
+        Register(0.0830, d?.Register(0) ?? "      ");
+        Register(0.0618, d?.Register(1) ?? "      ");
+        Register(0.0406, d?.Register(2) ?? "      ");
+    }
+
     private void AddDeckMesh(PartModel mesh)
     {
         var first = _vertices.Count;
+        foreach (var (ballFirst, ballCount, center, ballAx, ballAy, ballAz) in _pendingBalls)
+            _modelFdaiBalls.Add((first + ballFirst, ballCount, center, ballAx, ballAy, ballAz));
         PadLayers();
         for (var i = 0; i < mesh.Positions.Count; i++)
         {
@@ -454,12 +623,19 @@ public sealed class CockpitInterior
         }
         // Vitres (fini « verre », alpha 0,55) : à part, dessinées en dernier avec mélange.
         static bool Glass(uint rgba) => (rgba >> 24) is >= 128 and < 153; // fini verre (0,55), pas émissif (0)
+        bool Hidden(int index)
+        {
+            foreach (var (first, count) in _hiddenModelVertices)
+                if (index >= first && index < first + count)
+                    return true;
+            return false;
+        }
         for (var i = 0; i + 2 < mesh.Indices.Count; i += 3)
         {
             int a = mesh.Indices[i], b = mesh.Indices[i + 1], c = mesh.Indices[i + 2];
             if (Glass(mesh.Colors[a]) && Glass(mesh.Colors[b]) && Glass(mesh.Colors[c]))
                 _glassTriangles.Add((mesh.Positions[a], mesh.Positions[b], mesh.Positions[c]));
-            else
+            else if (!Hidden(a) && !Hidden(b) && !Hidden(c))
                 _indices.AddRange([first + a, first + b, first + c]);
         }
     }
@@ -819,6 +995,8 @@ public sealed class CockpitInterior
     };
 
     private const double DskyScale = 0.88;
+    /// <summary>Échelle du dessin du DSKY (celle du poste procédural, ou du DSKY du poste modélisé).</summary>
+    private double _dskyScaleDraw = DskyScale;
     private DVec3 _dskyCenter;
     private DVec3 _dskyDisplay;
     private (DVec3 X, DVec3 Y, DVec3 Z) _dskyAxes;
@@ -832,6 +1010,17 @@ public sealed class CockpitInterior
     private readonly List<(double U, double V, double W, double H, GaugeKind Kind)> _bars = [];
     private double _dskyKeyPitchX = 0.0212;
     private double _dskyKeyPitchY = 0.0152;
+
+    // Instruments du poste modélisé (Apollo MDC) : touches et voyants du DSKY repérés
+    // par le nom des nœuds du fichier ; les billes FDAI suivent l'attitude du vaisseau.
+    private bool _modelInstruments;
+    private readonly List<(DskyKey Key, DVec3 Center, double Radius)> _modelDskyKeys = [];
+    private readonly List<(string Lamp, DVec3 Center, double W, double H)> _modelDskyLamps = [];
+    private readonly List<(DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az, double Radius)> _modelFdais = [];
+    private readonly List<(int First, int Count, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az)> _pendingBalls = [];
+    private readonly List<(int First, int Count, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az)> _modelFdaiBalls = [];
+    private DVec3 _dskyKeyOrigin;
+    private readonly List<(int First, int Count)> _hiddenModelVertices = [];
 
     /// <summary>Repère courbe de la planche (trois sections) : point et axes locaux.</summary>
     private Func<double, double, double, DVec3>? _panelSectionPoint;
@@ -1383,7 +1572,7 @@ public sealed class CockpitInterior
     /// <summary>DSKY 3D : voyants, afficheurs (chiffres dessinés à part) et clavier réel 3 × 7.</summary>
     private void BuildDsky(double front, double du = -0.205, double dv = 0.012)
     {
-        const double s = DskyScale;
+        var s = _dskyScaleDraw;
         var p = _panelSectionPoint!;
         _dskyAxes = _panelSectionAxes!(du);
         var axes = _dskyAxes;
@@ -1469,7 +1658,7 @@ public sealed class CockpitInterior
     {
         var d = DskyState;
         var (ax, ay, az) = _dskyAxes;
-        const double s = DskyScale;
+        var s = _dskyScaleDraw;
         var amber = MeshVertex.Rgba(0.95f, 0.82f, 0.22f, 0f);
         var green = MeshVertex.Rgba(0.25f, 1.0f, 0.45f, 0f);
         var off = Rgb(0.10, 0.12, 0.11);
@@ -1816,7 +2005,7 @@ public sealed class CockpitInterior
         var off = MeshVertex.Rgba(0.015f, 0.045f, 0.025f, 0f);
         const double t = 0.0021; // épaisseur d'un segment
         const double w = 0.011, h = 0.017;
-        const double s = DskyScale;
+        var s = _dskyScaleDraw;
         var display = _dskyDisplay;
 
         void Bar(double x, double y, double sx, double sy, bool lit) =>
@@ -2405,6 +2594,10 @@ public sealed class CockpitInterior
             DrawSwitches(vessel);
             DrawScreens(vessel);
         }
+        // Poste modélisé : l'afficheur et les voyants du DSKY sont redessinés par-dessus
+        // la lecture figée du modèle, et suivent l'AGC.
+        if (_modelInstruments)
+            DrawModeledDsky();
 
         // Vitres en dernier : le renderer les dessine à part, avec mélange.
         var glassStart = _indices.Count;
@@ -2425,9 +2618,32 @@ public sealed class CockpitInterior
         var (origin, q) = PartToWorld(vessel, vesselAbs);
         var rel = origin - camPos;
         var n = Math.Min(_vertices.Count, SceneView.MaxCockpitVertices);
+        // Billes FDAI du poste modelise : le maillage tourne avec l'attitude.
+        List<(int First, int Count, DVec3 Center, DQuat Turn)>? ballTurns = null;
+        if (_modelFdaiBalls.Count > 0)
+        {
+            var (_, pitchDeg, rollDeg) = AttitudeAngles(vessel);
+            var rad = Math.PI / 180.0;
+            ballTurns = [];
+            foreach (var (ballFirst, ballCount, center, ballAx, ballAy, ballAz) in _modelFdaiBalls)
+            {
+                var pitch = DQuat.FromAxisAngle(ballAx, pitchDeg * rad);
+                var roll = DQuat.FromAxisAngle(ballAz, rollDeg * rad);
+                ballTurns.Add((ballFirst, ballCount, center, roll * pitch));
+            }
+        }
         for (var i = 0; i < n; i++)
         {
             var (p, normal, u, v, color) = _vertices[i];
+            if (ballTurns is not null)
+                foreach (var (ballFirst, ballCount, center, turn) in ballTurns)
+                {
+                    if (i < ballFirst || i >= ballFirst + ballCount)
+                        continue;
+                    p = center + turn.Rotate(p - center);
+                    normal = turn.Rotate(normal);
+                    break;
+                }
             var w = rel + q.Rotate(p);
             var nw = q.Rotate(normal);
             scene.CockpitVertices[i] = new CockpitVertex
@@ -2637,6 +2853,22 @@ public sealed class CockpitInterior
         if (!_apolloConsole)
             return null;
         var (origin, q) = PartToWorld(vessel, vesselAbs);
+        // Poste modélisé : chaque touche est une pastille repérée par son nœud.
+        if (_modelInstruments)
+        {
+            DskyKey? best = null;
+            var nearest = double.MaxValue;
+            foreach (var (key, anchor, radius) in _modelDskyKeys)
+            {
+                var c = origin + q.Rotate(anchor);
+                var depth = (c - rayOrigin).Dot(rayDirection);
+                if (depth <= 0.0 || depth > 2.0 || depth >= nearest)
+                    continue;
+                if ((rayOrigin + rayDirection * depth - c).Length() < radius)
+                    (best, nearest) = (key, depth);
+            }
+            return best;
+        }
         var (ax, ay, az) = _dskyAxes;
         var nx = q.Rotate(ax);
         var ny = q.Rotate(ay);
@@ -2659,7 +2891,7 @@ public sealed class CockpitInterior
             return null;
         var cx = (col - 3) * _dskyKeyPitchX;
         var cy = (1 - row) * _dskyKeyPitchY;
-        if (Math.Abs(x - cx) > 0.0095 * DskyScale || Math.Abs(y - cy) > 0.0065 * DskyScale)
+        if (Math.Abs(x - cx) > 0.0095 * _dskyScaleDraw || Math.Abs(y - cy) > 0.0065 * _dskyScaleDraw)
             return null;
         return DskyLayout[row, col];
     }

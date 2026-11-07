@@ -448,6 +448,8 @@ public static class Program
     private static bool _throttleWasDown;
     private static bool _throttleDrag;
     private static bool _dskyWasDown;
+    private static bool _dskyScripted;
+    private static readonly long _dskyScriptStart = Environment.TickCount64;
 
     private static bool _switchWasDown;
 
@@ -483,6 +485,31 @@ public static class Program
     private static void ClickDsky(Renderer renderer, Apoapsis.Game.Game game, CockpitInterior cockpit,
         DVec3 camPos, DVec3 forward, DVec3 up, double tanFov, double aspect)
     {
+        // Essai automatisé : APOAPSIS_DSKY_KEYS=verb,1,6,noun,3,6,enter envoie une séquence
+        // à l'AGC quelques secondes après le lancement (captures de contrôle).
+        if (!_dskyScripted && game.Apollo is { } agcTest
+            && Environment.GetEnvironmentVariable("APOAPSIS_DSKY_KEYS") is { Length: > 0 } script
+            && Environment.TickCount64 - _dskyScriptStart > 4000)
+        {
+            _dskyScripted = true;
+            foreach (var part in script.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var name = part.ToLowerInvariant();
+                if (!Enum.TryParse<Apoapsis.Agc.DskyKey>(name switch
+                    {
+                        "verb" => "Verb", "noun" => "Noun", "enter" => "Enter",
+                        "clear" => "Clear", "pro" => "Pro", "plus" => "Plus",
+                        "minus" => "Minus", "keyrel" => "KeyRel", "reset" => "Reset",
+                        _ => "D" + name,
+                    }, out var scriptedKey))
+                    continue;
+                if (scriptedKey == Apoapsis.Agc.DskyKey.Pro)
+                    agcTest.PressPro();
+                else
+                    agcTest.Press(scriptedKey);
+            }
+        }
+
         var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
         var pressed = leftDown && !_dskyWasDown;
         _dskyWasDown = leftDown;
