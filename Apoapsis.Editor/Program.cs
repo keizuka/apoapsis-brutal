@@ -328,6 +328,7 @@ public static class Program
             {
                 GrabThrottle(renderer, game, grip, camPos, forward, up, tanFov, aspect);
                 ClickSwitches(renderer, game, grip, camPos, forward, up, tanFov, aspect);
+                ClickModelSwitches(renderer, game, grip, camPos, forward, up, tanFov, aspect);
                 ClickDsky(renderer, game, grip, camPos, forward, up, tanFov, aspect);
                 FlightUi.Boresight = ScreenPoint(game.Vessel.Attitude.Rotate(DVec3.UnitY), forward, up, tanFov, aspect);
             }
@@ -479,6 +480,32 @@ public static class Program
 
         cockpit.PressSwitch(index);
         CockpitActions.Apply(game, cockpit.ActionAt(index), cockpit.ParamAt(index), cockpit.ArgAt(index));
+    }
+
+    private static bool _modelSwitchWasDown;
+
+    /// <summary>
+    /// Commandes du poste Apollo modélisé : survol (surbrillance), clic (un levier à trois
+    /// positions monte ou descend selon la moitié visée), effets en vol, et leviers alignés
+    /// sur l'état du vaisseau.
+    /// </summary>
+    private static void ClickModelSwitches(Renderer renderer, Apoapsis.Game.Game game, CockpitInterior cockpit,
+        DVec3 camPos, DVec3 forward, DVec3 up, double tanFov, double aspect)
+    {
+        if (cockpit.ModelSwitches.Count == 0)
+            return;
+        ApolloSwitchActions.Sync(game, cockpit);
+        var hit = CursorRay(renderer, forward, up, tanFov, aspect) is { } ray
+            ? cockpit.ModelSwitchAt(game.Vessel, game.VesselPosition(), camPos, ray)
+            : null;
+        cockpit.ModelSwitchHot = hit?.Index ?? -1;
+        var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
+        var pressed = leftDown && !_modelSwitchWasDown;
+        _modelSwitchWasDown = leftDown;
+        if (!pressed || _throttleDrag || hit is not { } target)
+            return;
+        foreach (var (name, state) in cockpit.PressModelSwitch(target.Index, target.Upper))
+            ApolloSwitchActions.Apply(game, cockpit, name, state);
     }
 
     /// <summary>Les touches du DSKY 3D (poste Apollo) partent vers l'AGC émulé.</summary>

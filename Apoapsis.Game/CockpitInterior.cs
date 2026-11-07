@@ -506,6 +506,32 @@ public sealed class CockpitInterior
                     ball.AxisX, ball.AxisY, ball.AxisZ));
         }
 
+        // Leviers, caches et boutons : la table (tools/apollo/interrupteurs.py) donne leurs
+        // positions ; le modèle les montre tous en position haute.
+        var table = SwitchTable.LoadEmbedded("apollo_mdc");
+        foreach (var (nodeName, n) in nodes)
+        {
+            var dot = nodeName.LastIndexOf('.');
+            if (dot < 0 || n.VertexCount == 0)
+                continue;
+            var kind = nodeName[(dot + 1)..] switch { "Lever" => "lever", "Cover" => "cover", "Button" => "button", _ => "" };
+            if (kind.Length == 0 || !table.TryGetValue(nodeName[..dot], out var spec))
+                continue;
+            if (kind == "button" && !spec.Button)
+                continue;
+            _modelSwitches.Add(new ModelSwitch
+            {
+                Name = nodeName[..dot], Kind = kind, Spec = spec,
+                Pivot = n.Position, AxisX = n.AxisX, AxisY = n.AxisY, AxisZ = n.AxisZ,
+                Center = (n.Min + n.Max) * 0.5,
+                Radius = kind == "lever" ? 0.008 : Math.Max(n.Size.Length() * 0.4, 0.006),
+                First = n.FirstVertex, Count = n.VertexCount,
+                // Leviers sous cache : en bas (OFF) derrière leur cache fermé.
+                State = kind == "lever" ? (spec.Guard ? -1 : 1) : 0,
+            });
+        }
+        _switchOffsetPending = _modelSwitches.Count > 0;
+
         _modelInstruments = _modelDskyKeys.Count > 0;
     }
 
@@ -549,12 +575,16 @@ public sealed class CockpitInterior
         var (ax, ay, az) = _dskyAxes;
         var o = _dskyKeyOrigin;
         var on = MeshVertex.Rgba(0.36f, 1.0f, 0.52f);
-        var off = MeshVertex.Rgba(0.02f, 0.055f, 0.03f);
         const double t = 0.0012;
 
-        void Bar(double x, double y, double w, double h, bool lit) =>
-            FlatQuad(o + ax * (x + w * 0.5) + ay * (y + h * 0.5) + az * 0.0016,
-                ax, ay, w, h, lit ? on : off);
+        // Segments éteints non dessinés : sur l'afficheur électroluminescent ils se
+        // confondent avec le fond, et leur gris foncé se lisait comme une écriture
+        // posée sur la plaque.
+        void Bar(double x, double y, double w, double h, bool lit)
+        {
+            if (lit)
+                FlatQuad(o + ax * (x + w * 0.5) + ay * (y + h * 0.5) + az * 0.0016, ax, ay, w, h, on);
+        }
 
         void Digit(double x, double y, char c)
         {
@@ -612,6 +642,12 @@ public sealed class CockpitInterior
         var first = _vertices.Count;
         foreach (var (ballFirst, ballCount, center, ballAx, ballAy, ballAz) in _pendingBalls)
             _modelFdaiBalls.Add((first + ballFirst, ballCount, center, ballAx, ballAy, ballAz));
+        if (_switchOffsetPending)
+        {
+            foreach (var sw in _modelSwitches)
+                sw.First += first;
+            _switchOffsetPending = false;
+        }
         PadLayers();
         for (var i = 0; i < mesh.Positions.Count; i++)
         {
@@ -1017,6 +1053,35 @@ public sealed class CockpitInterior
     private readonly List<(DskyKey Key, DVec3 Center, double Radius)> _modelDskyKeys = [];
     private readonly List<(string Lamp, DVec3 Center, double W, double H)> _modelDskyLamps = [];
     private readonly List<(DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az, double Radius)> _modelFdais = [];
+    /// <summary>
+    /// Commande du poste modélisé : levier (état 1 haut, 0 milieu, −1 bas), cache (1 ouvert)
+    /// ou bouton (1 enfoncé). Ses sommets (plage du nœud du fichier) tournent autour du pivot.
+    /// </summary>
+    public sealed class ModelSwitch
+    {
+        public required string Name { get; init; }
+        public required string Kind { get; init; }
+        public required SwitchSpec Spec { get; init; }
+        public DVec3 Pivot, AxisX, AxisY, AxisZ, Center;
+        public double Radius;
+        public int First, Count;
+        public int State;
+        public long PressedUntil;
+    }
+
+    /// <summary>Inclinaison d'un levier par cran (rad), celle du générateur de la console.</summary>
+    private const double LeverStep = 0.45;
+
+    private readonly List<ModelSwitch> _modelSwitches = [];
+    private bool _switchOffsetPending;
+    private int[] _moverOf = [];
+
+    /// <summary>Commandes du poste modélisé (leviers, caches, boutons).</summary>
+    public IReadOnlyList<ModelSwitch> ModelSwitches => _modelSwitches;
+
+    /// <summary>Commande survolée (surbrillance), −1 sinon.</summary>
+    public int ModelSwitchHot { get; set; } = -1;
+
     private readonly List<(int First, int Count, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az)> _pendingBalls = [];
     private readonly List<(int First, int Count, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az)> _modelFdaiBalls = [];
     private DVec3 _dskyKeyOrigin;
@@ -1684,6 +1749,30 @@ public sealed class CockpitInterior
     }
 
     /// <summary>Cap, assiette et roulis (degrés), comme la boule de navigation.</summary>
+    /// <summary>
+    /// Attitude vue de l'équipage (radians) : cap et tangage du nez de la pièce sur l'horizon
+    /// local, roulis positif quand l'équipage penche à droite. Nez = +Y de la pièce, tête =
+    /// « up » des ancres du poste (−Z pour le CM Apollo), pas le +Z générique du vaisseau.
+    /// </summary>
+    public (double Heading, double Pitch, double Roll) CrewAttitude(Vessel v)
+    {
+        var up = v.Position.Normalized();
+        var east = DVec3.UnitY.Cross(up);
+        east = east.LengthSquared() > 1e-12 ? east.Normalized() : -DVec3.UnitZ;
+        var north = up.Cross(east);
+        var frame = v.Attitude * Part.Rotation;
+        var nose = frame.Rotate(DVec3.UnitY);
+        var head = frame.Rotate(Config.Up);
+        head = (head - nose * head.Dot(nose)).Normalized();
+        var right = nose.Cross(head);
+        var pitch = Math.Asin(Math.Clamp(nose.Dot(up), -1.0, 1.0));
+        var reference = Math.Abs(nose.Dot(up)) > 0.995 ? -head * Math.Sign(nose.Dot(up)) : nose;
+        var heading = Math.Atan2(reference.Dot(east), reference.Dot(north));
+        var pu = up - nose * up.Dot(nose);
+        var roll = pu.LengthSquared() > 1e-9 ? Math.Atan2(-pu.Dot(right), pu.Dot(head)) : 0.0;
+        return (heading, pitch, roll);
+    }
+
     private static (double Heading, double Pitch, double Roll) AttitudeAngles(Vessel v)
     {
         var up = v.Position.Normalized();
@@ -2618,32 +2707,51 @@ public sealed class CockpitInterior
         var (origin, q) = PartToWorld(vessel, vesselAbs);
         var rel = origin - camPos;
         var n = Math.Min(_vertices.Count, SceneView.MaxCockpitVertices);
-        // Billes FDAI du poste modelise : le maillage tourne avec l'attitude.
-        List<(int First, int Count, DVec3 Center, DQuat Turn)>? ballTurns = null;
+        // Pièces mobiles du poste modélisé : billes FDAI (attitude) et commandes (état).
+        // Chaque sommet connaît sa pièce (index calculé une fois) : pas de recherche par sommet.
+        var movers = new List<(DVec3 Center, DQuat Turn, DVec3 Shift)>();
         if (_modelFdaiBalls.Count > 0)
         {
-            var (_, pitchDeg, rollDeg) = AttitudeAngles(vessel);
-            var rad = Math.PI / 180.0;
-            ballTurns = [];
-            foreach (var (ballFirst, ballCount, center, ballAx, ballAy, ballAz) in _modelFdaiBalls)
-            {
-                var pitch = DQuat.FromAxisAngle(ballAx, pitchDeg * rad);
-                var roll = DQuat.FromAxisAngle(ballAz, rollDeg * rad);
-                ballTurns.Add((ballFirst, ballCount, center, roll * pitch));
-            }
+            // Repère de la bille (celui du panneau) : X à droite, Y vers le panneau (ligne de
+            // visée), Z vers le haut ; texture : longitude depuis −Y vers +X, latitude selon Z.
+            // Comme une navball : lacet autour de la verticale, puis tangage autour de
+            // l'horizontale, puis roulis autour de la ligne de visée (axes fixes).
+            var (heading, pitch, roll) = CrewAttitude(vessel);
+            foreach (var (_, _, center, ballAx, ballAy, ballAz) in _modelFdaiBalls)
+                movers.Add((center, DQuat.FromAxisAngle(ballAy, -roll) * DQuat.FromAxisAngle(ballAx, pitch)
+                    * DQuat.FromAxisAngle(ballAz, -heading), DVec3.Zero));
         }
+        var now = global::System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (var sw in _modelSwitches)
+        {
+            if (sw.Kind == "button" && sw.State == 1 && now > sw.PressedUntil)
+                sw.State = 0;
+            movers.Add(SwitchPose(sw));
+        }
+        if (_moverOf.Length != _vertices.Count)
+        {
+            _moverOf = new int[_vertices.Count];
+            Array.Fill(_moverOf, -1);
+            for (var b = 0; b < _modelFdaiBalls.Count; b++)
+                for (var k = _modelFdaiBalls[b].First; k < _modelFdaiBalls[b].First + _modelFdaiBalls[b].Count && k < _moverOf.Length; k++)
+                    _moverOf[k] = b;
+            for (var j = 0; j < _modelSwitches.Count; j++)
+                for (var k = _modelSwitches[j].First; k < _modelSwitches[j].First + _modelSwitches[j].Count && k < _moverOf.Length; k++)
+                    _moverOf[k] = _modelFdaiBalls.Count + j;
+        }
+        var hotMover = ModelSwitchHot >= 0 ? _modelFdaiBalls.Count + ModelSwitchHot : -1;
+        var hotColor = MeshVertex.Rgba(1.0f, 0.55f, 0.2f);
         for (var i = 0; i < n; i++)
         {
             var (p, normal, u, v, color) = _vertices[i];
-            if (ballTurns is not null)
-                foreach (var (ballFirst, ballCount, center, turn) in ballTurns)
-                {
-                    if (i < ballFirst || i >= ballFirst + ballCount)
-                        continue;
-                    p = center + turn.Rotate(p - center);
-                    normal = turn.Rotate(normal);
-                    break;
-                }
+            if (_moverOf[i] is var mover and >= 0)
+            {
+                var (center, turn, shift) = movers[mover];
+                p = center + turn.Rotate(p - center) + shift;
+                normal = turn.Rotate(normal);
+                if (mover == hotMover)
+                    color = hotColor;
+            }
             var w = rel + q.Rotate(p);
             var nw = q.Rotate(normal);
             scene.CockpitVertices[i] = new CockpitVertex
@@ -2749,6 +2857,94 @@ public sealed class CockpitInterior
         return -1;
     }
 
+    /// <summary>Pose d'une commande : pivot, rotation et décalage depuis la pose du modèle.</summary>
+    private static (DVec3 Center, DQuat Turn, DVec3 Shift) SwitchPose(ModelSwitch sw) => sw.Kind switch
+    {
+        // Modèle exporté levier en haut (état 1) : on tourne de l'écart autour de son axe X.
+        "lever" => (sw.Pivot, DQuat.FromAxisAngle(sw.AxisX, -LeverStep * (sw.State - 1)), DVec3.Zero),
+        // Cache : charnière en haut, il se relève vers l'équipage.
+        "cover" => (sw.Pivot, DQuat.FromAxisAngle(sw.AxisX, sw.State == 1 ? CoverOpen : 0.0), DVec3.Zero),
+        _ => (sw.Pivot, DQuat.Identity, sw.State == 1 ? sw.AxisY * 0.002 : DVec3.Zero),
+    };
+
+    /// <summary>Ouverture d'un cache (rad autour de son axe X).</summary>
+    private const double CoverOpen = -1.75;
+
+    /// <summary>Commande visée par un rayon (la plus proche le long du rayon) et moitié visée
+    /// (haute ou basse, pour monter ou descendre un levier à trois positions).</summary>
+    public (int Index, bool Upper)? ModelSwitchAt(Vessel vessel, DVec3 vesselAbs, DVec3 rayOrigin, DVec3 rayDirection)
+    {
+        if (_modelSwitches.Count == 0)
+            return null;
+        var (origin, q) = PartToWorld(vessel, vesselAbs);
+        var localOrigin = q.RotateInverse(rayOrigin - origin);
+        var localDir = q.RotateInverse(rayDirection);
+        (int Index, bool Upper)? best = null;
+        var bestT = double.MaxValue;
+        for (var i = 0; i < _modelSwitches.Count; i++)
+        {
+            var sw = _modelSwitches[i];
+            var (center, turn, shift) = SwitchPose(sw);
+            var c = center + turn.Rotate(sw.Center - center) + shift;
+            var t = (c - localOrigin).Dot(localDir);
+            if (t <= 0.0 || t >= bestT || (localOrigin + localDir * t - c).Length() > sw.Radius)
+                continue;
+            // Haut du panneau : axe Z du levier ramené de la pose du modèle (état 1).
+            var up = DQuat.FromAxisAngle(sw.AxisX, LeverStep).Rotate(sw.AxisZ);
+            bestT = t;
+            best = (i, (localOrigin + localDir * t - sw.Pivot).Dot(up) > 0.0);
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Actionne une commande : levier à deux positions basculé, à trois positions monté ou
+    /// descendu d'un cran selon la moitié visée ; cache ouvert ou fermé (en se fermant, il
+    /// remet son levier sur OFF) ; bouton enfoncé un instant. Rend les commandes changées
+    /// (nom, état ; un cache est nommé « &lt;nom&gt;.Cover »).
+    /// </summary>
+    public List<(string Name, int State)> PressModelSwitch(int index, bool upper)
+    {
+        var changed = new List<(string, int)>();
+        if (index < 0 || index >= _modelSwitches.Count)
+            return changed;
+        var sw = _modelSwitches[index];
+        switch (sw.Kind)
+        {
+            case "lever":
+                sw.State = sw.Spec.Positions >= 3
+                    ? Math.Clamp(sw.State + (upper ? 1 : -1), -1, 1)
+                    : sw.State == 1 ? -1 : 1;
+                break;
+            case "cover":
+                sw.State = sw.State == 1 ? 0 : 1;
+                if (sw.State == 0 && _modelSwitches.FirstOrDefault(o => o.Kind == "lever" && o.Name == sw.Name) is { State: not -1 } guarded)
+                {
+                    guarded.State = -1;
+                    changed.Add((guarded.Name, -1));
+                }
+                break;
+            default:
+                sw.State = 1;
+                sw.PressedUntil = global::System.Diagnostics.Stopwatch.GetTimestamp() + global::System.Diagnostics.Stopwatch.Frequency / 4;
+                break;
+        }
+        changed.Insert(0, (sw.Name + (sw.Kind == "cover" ? ".Cover" : ""), sw.State));
+        SaveSwitchState();
+        return changed;
+    }
+
+    /// <summary>État du levier (ou du bouton) <paramref name="name"/>, 0 s'il n'existe pas.</summary>
+    public int SwitchState(string name) =>
+        _modelSwitches.FirstOrDefault(s => s.Name == name && s.Kind != "cover")?.State ?? 0;
+
+    /// <summary>Place un levier sans action (l'état du vaisseau a changé ailleurs : clavier, AGC).</summary>
+    public void SetSwitchState(string name, int state)
+    {
+        if (_modelSwitches.FirstOrDefault(s => s.Name == name && s.Kind == "lever") is { } sw)
+            sw.State = Math.Clamp(state, -1, 1);
+    }
+
     /// <summary>Le poste modélisé porte des instruments vivants (DSKY, billes FDAI).</summary>
     public bool HasModeledInstruments => _modelInstruments;
 
@@ -2824,10 +3020,14 @@ public sealed class CockpitInterior
                 return;
             var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path));
             if (node?["basculees"] is not System.Text.Json.Nodes.JsonArray list)
-                return;
+                list = [];
             foreach (var item in list)
                 if (item is not null && (int?)item is { } index && index >= 0 && index < _switches.Count)
                     _switchLocal[index] = true;
+            if (node?["modele"] is System.Text.Json.Nodes.JsonObject states)
+                foreach (var sw in _modelSwitches)
+                    if (sw.Kind != "button" && (int?)states[sw.Name + "." + sw.Kind] is { } state)
+                        sw.State = state;
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException)
         {
@@ -2845,7 +3045,11 @@ public sealed class CockpitInterior
             foreach (var (index, on) in _switchLocal)
                 if (on)
                     list.Add(index);
-            var root = new System.Text.Json.Nodes.JsonObject { ["basculees"] = list };
+            var states = new System.Text.Json.Nodes.JsonObject();
+            foreach (var sw in _modelSwitches)
+                if (sw.Kind != "button")
+                    states[sw.Name + "." + sw.Kind] = sw.State;
+            var root = new System.Text.Json.Nodes.JsonObject { ["basculees"] = list, ["modele"] = states };
             File.WriteAllText(path, root.ToJsonString() + "\n");
         }
         catch (IOException ex)

@@ -19,6 +19,23 @@ public class CockpitTests
         return (v, new CockpitInterior(part, part.Module<CockpitModule>()!));
     }
 
+    /// <summary>Poste Apollo MDC : les leviers, caches et boutons de la console sont repérés et visables.</summary>
+    [Fact]
+    public void Apollo_Modeled_Switches_Are_Found_And_Answer_The_Ray()
+    {
+        if (Apoapsis.Game.Models.ModelLibrary.PathOf("apollo/poste.glb") is null)
+            return;
+        var entry = Craft.Catalog().First(c => c.Id == "csm_essai");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        var part = v.Parts.First(p => p.Module<CockpitModule>()?.Interior == "apollo/poste");
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+        var switches = cockpit.ModelSwitches;
+        Assert.True(switches.Count > 250, $"{switches.Count} commandes");
+        foreach (var name in new[] { "P1.SC_CONT", "P1.CMC_MODE", "P1.DV_THRUST_A", "P1.THRUST_ON", "P8.AUTO_RCS_A1" })
+            Assert.Contains(switches, s => s.Name == name);
+        Assert.Contains(switches, s => s.Name == "P1.DV_THRUST_A" && s.Kind == "cover");
+    }
+
     /// <summary>Poste Apollo MDC : chaque touche du DSKY répond au rayon qui la vise.</summary>
     [Fact]
     public void Apollo_Modeled_Dsky_Keys_Answer_The_Ray_That_Aims_At_Them()

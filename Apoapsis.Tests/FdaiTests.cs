@@ -1,0 +1,75 @@
+using Apoapsis.Core;
+using Apoapsis.Game;
+using Xunit;
+
+namespace Apoapsis.Tests;
+
+/// <summary>Bille FDAI du poste Apollo : angles vus de l'équipage et rotation de la bille.</summary>
+public class FdaiTests
+{
+    private const double Deg = Math.PI / 180.0;
+
+    /// <summary>
+    /// Équateur, x = haut local, y = nord, −z = est. Le nez de la pièce pointe au nord à
+    /// l'horizontale, la tête de l'équipage vers le haut ; puis rotation monde <paramref name="turn"/>.
+    /// </summary>
+    private static (double H, double P, double R) Angles(DQuat turn)
+    {
+        var entry = Craft.Catalog().First(c => c.Id == "csm_essai");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        var part = v.Parts.First(p => p.Module<CockpitModule>()?.Interior == "apollo/poste");
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+        v.Position = new DVec3(6.6e6, 0.0, 0.0);
+        // Repère de la pièce : nez +Y, tête −Z (Config.Up du poste Apollo) ; X = Y × Z.
+        Assert.Equal(-DVec3.UnitZ, part.Module<CockpitModule>()!.Up.Normalized());
+        var (noseW, zW) = (DVec3.UnitY, -DVec3.UnitX);
+        var bodyToWorld = DQuat.FromBasis(noseW.Cross(zW), noseW, zW);
+        v.Attitude = turn * bodyToWorld * part.Rotation.Conjugate();
+        return cockpit.CrewAttitude(v);
+    }
+
+    [Fact]
+    public void Crew_Attitude_Reads_Heading_Pitch_And_Roll()
+    {
+        if (Apoapsis.Game.Models.ModelLibrary.PathOf("apollo/poste.glb") is null)
+            return;
+        var level = Angles(DQuat.Identity);
+        Assert.InRange(level.H, -1e-6, 1e-6);
+        Assert.InRange(level.P, -1e-6, 1e-6);
+        Assert.InRange(level.R, -1e-6, 1e-6);
+
+        var up30 = Angles(DQuat.FromAxisAngle(-DVec3.UnitZ, 30 * Deg));      // nez vers le haut
+        Assert.InRange(up30.P / Deg, 29.9, 30.1);
+        Assert.InRange(up30.R / Deg, -0.1, 0.1);
+
+        var east40 = Angles(DQuat.FromAxisAngle(DVec3.UnitX, -40 * Deg));    // nez vers l'est
+        Assert.InRange(east40.H / Deg, 39.9, 40.1);
+        Assert.InRange(east40.P / Deg, -0.1, 0.1);
+
+        var right20 = Angles(DQuat.FromAxisAngle(DVec3.UnitY, 20 * Deg));    // penché à droite
+        Assert.InRange(right20.R / Deg, 19.9, 20.1);
+        Assert.InRange(right20.P / Deg, -0.1, 0.1);
+    }
+
+    /// <summary>
+    /// Bille (axes du panneau : X droite, Y ligne de visée, Z haut ; texture : longitude depuis
+    /// −Y vers +X, latitude selon Z) : le point (cap, tangage) vient face à l'équipage, et le
+    /// roulis à droite tourne l'horizon dans le sens inverse des aiguilles d'une montre.
+    /// </summary>
+    [Fact]
+    public void Fdai_Ball_Brings_Heading_And_Pitch_In_Front_And_Counter_Rotates_Roll()
+    {
+        static DQuat Ball(double h, double p, double r) =>
+            DQuat.FromAxisAngle(DVec3.UnitY, -r) * DQuat.FromAxisAngle(DVec3.UnitX, p) * DQuat.FromAxisAngle(DVec3.UnitZ, -h);
+        foreach (var (h, p) in new[] { (0.0, 0.0), (40.0, 0.0), (0.0, 30.0), (-70.0, -20.0), (130.0, 45.0) })
+        {
+            var (sh, ch) = Math.SinCos(h * Deg);
+            var (sp, cp) = Math.SinCos(p * Deg);
+            var mark = new DVec3(sh * cp, -ch * cp, sp);
+            var front = Ball(h * Deg, p * Deg, 0.0).Rotate(mark);
+            Assert.True(front.Dot(-DVec3.UnitY) > 0.9999, $"cap {h}, tangage {p} : {front}");
+        }
+        var up = Ball(0.0, 0.0, 20 * Deg).Rotate(DVec3.UnitZ);
+        Assert.True(up.X < -0.3, $"roulis à droite : le haut de la bille part à gauche ({up})");
+    }
+}

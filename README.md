@@ -763,6 +763,21 @@ poste ; un nouveau poste ajoute simplement son JSON avec un `id` unique
 (`apollo/poste`). Les types bouton, rotatif, levier et écran seront pris en
 charge par l'éditeur de poste.
 
+Le **poste Apollo modélisé** (console MDC de `apollo/poste.glb`) a ses propres
+commandes : chaque levier, cache et bouton du fichier (`<nom>.Lever`, `.Cover`,
+`.Button`) est cliquable, avec sa table de positions dans
+`Apoapsis.Core/Data/switches/apollo_mdc.json` (générée par
+`tools/apollo/interrupteurs.py` depuis le projet `apollo_cm_mdc`). Un levier à deux
+positions bascule ; à trois positions, il monte ou descend d'un cran selon la moitié
+visée ; un cache s'ouvre, et en se fermant il remet son levier sur OFF. Les états sont
+gardés dans le fichier d'interrupteurs de la pièce. Effets en vol
+(`Apoapsis.Editor/ApolloSwitchActions.cs`) : SC CONT + CMC MODE (CMC/AUTO donne la
+main à l'AGC, HOLD ou SCS maintient l'attitude, FREE libère), AUTO RCS SELECT (RCS en
+service tant qu'un jet est sélectionné), ΔV THRUST A/B (armement du SPS ; tous deux
+sur OFF, poussée coupée), THRUST ON (allume le SPS armé) et SPS GIMBAL MOTORS (cardan
+bloqué sans moteur de tangage ou de lacet). Les leviers suivent aussi le clavier et
+l'AGC. Les billes FDAI tournent en cap, tangage et roulis vus de l'équipage.
+
 L'éditeur s'ouvre avec `APOAPSIS_VUE=poste` : plan à l'échelle (1,44 × 0,86 m),
 grille de 5 cm, contrôle sélectionné au clic puis déplacé à la souris avec
 aimantation au demi-centimètre, panneau de propriétés (libellé, action, u/v) et
