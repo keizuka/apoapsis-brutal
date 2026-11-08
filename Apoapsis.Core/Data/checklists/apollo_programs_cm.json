@@ -1,0 +1,1069 @@
+{
+	"_source": "Généré par tools/apollo/programmes.py (déroulés simplifiés d'après les GSOP et checklists d'Apollo).",
+	"checklists": [
+		{
+			"id": "csm_P00",
+			"title": "P00 - Repos (CMC idle)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P00",
+			"desc": "Programme d'attente : aucune tâche de guidage, l'ordinateur répond aux verbes.",
+			"steps": [
+				{
+					"text": "Lancer P00 (repos) : VERB 37 ENTR 00 ENTR.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P01",
+			"title": "P01 - Pré-lancement : initialisation",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P01",
+			"desc": "Au sol, avant le décollage : initialise la plateforme inertielle (passe seul à P02).",
+			"steps": [
+				{
+					"text": "Lancer P01 (initialisation) : VERB 37 ENTR 01 ENTR.",
+					"dsky": "V37E01E",
+					"prog": "01"
+				},
+				{
+					"text": "Charger l'azimut de lancement si demandé (V06N29), PRO.",
+					"manual": true
+				},
+				{
+					"text": "P02 s'enchaîne : gyrocompas.",
+					"prog": "02"
+				}
+			]
+		},
+		{
+			"id": "csm_P02",
+			"title": "P02 - Pré-lancement : gyrocompas",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P02",
+			"desc": "Maintient la plateforme alignée sur la verticale locale et l'azimut jusqu'au décollage.",
+			"steps": [
+				{
+					"text": "Lancer P02 (gyrocompas) : VERB 37 ENTR 02 ENTR.",
+					"dsky": "V37E02E",
+					"prog": "02"
+				},
+				{
+					"text": "Surveiller ; au décollage, P11 démarre seul (signal du lanceur).",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P03",
+			"title": "P03 - Pré-lancement : vérification optique",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P03",
+			"desc": "Contrôle l'alignement du gyrocompas par des visées sur des cibles au sol.",
+			"steps": [
+				{
+					"text": "Lancer P03 (vérification optique) : VERB 37 ENTR 03 ENTR.",
+					"dsky": "V37E03E",
+					"prog": "03"
+				},
+				{
+					"text": "Viser les cibles avec le sextant, MARK, PRO ; retour en P02.",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P06",
+			"title": "P06 - Veille de l'ordinateur",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P06",
+			"desc": "Met le CMC en veille pour économiser l'énergie (l'horloge continue).",
+			"steps": [
+				{
+					"text": "Lancer P06 (veille) : VERB 37 ENTR 06 ENTR.",
+					"dsky": "V37E06E",
+					"prog": "06"
+				},
+				{
+					"text": "V50N25 R1 00062 clignote : PRO, le voyant STBY s'allume.",
+					"manual": true
+				},
+				{
+					"text": "Réveil : PRO (STBY s'éteint), puis réinitialiser l'état vecteur si le sol le demande.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P11",
+			"title": "P11 - Surveillance de l'insertion en orbite",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P11",
+			"desc": "Démarre au décollage : affiche vitesse inertielle, vitesse verticale et altitude pendant l'ascension.",
+			"steps": [
+				{
+					"text": "Lancer P11 (surveillance de l'ascension) : VERB 37 ENTR 11 ENTR.",
+					"dsky": "V37E11E",
+					"prog": "11"
+				},
+				{
+					"text": "Surveiller V16N62 : vitesse inertielle, vitesse verticale, altitude.",
+					"manual": true
+				},
+				{
+					"text": "Après l'insertion : V82E pour vérifier l'orbite.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P15",
+			"title": "P15 - Injection translunaire (TLI)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P15",
+			"desc": "Surveille l'allumage du troisième étage (S-IVB) qui envoie le vaisseau vers la Lune.",
+			"steps": [
+				{
+					"text": "Lancer P15 (injection translunaire) : VERB 37 ENTR 15 ENTR.",
+					"dsky": "V37E15E",
+					"prog": "15"
+				},
+				{
+					"text": "Le sol a chargé l'heure d'allumage ; surveiller le compte à rebours et la vitesse.",
+					"manual": true
+				},
+				{
+					"text": "Ouvrir le cache LV GUIDANCE.",
+					"cover": "P2.LV_GUIDANCE",
+					"state": 1
+				},
+				{
+					"text": "LV GUIDANCE sur IU (guidage du lanceur).",
+					"switch": "P2.LV_GUIDANCE",
+					"state": 1
+				},
+				{
+					"text": "Fin de poussée du S-IVB : vérifier la vitesse (~10 800 m/s).",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P20",
+			"title": "P20 - Navigation de rendez-vous",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P20",
+			"desc": "Suit l'autre vaisseau au sextant ou au VHF et met à jour son état vecteur.",
+			"steps": [
+				{
+					"text": "Lancer P20 (rendez-vous) : VERB 37 ENTR 20 ENTR.",
+					"dsky": "V37E20E",
+					"prog": "20"
+				},
+				{
+					"text": "V50N18 : PRO pour s'orienter vers la cible (ou ENTR, à la main).",
+					"manual": true
+				},
+				{
+					"text": "V16N54 : distance, vitesse de rapprochement, angle ; MARK au sextant pour chaque visée.",
+					"manual": true
+				},
+				{
+					"text": "V06N49 après une visée : PRO pour accepter la correction.",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P21",
+			"title": "P21 - Trace au sol",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P21",
+			"desc": "Calcule la latitude, la longitude et l'altitude du vaisseau à une heure donnée.",
+			"steps": [
+				{
+					"text": "Lancer P21 (trace au sol) : VERB 37 ENTR 21 ENTR.",
+					"dsky": "V37E21E",
+					"prog": "21"
+				},
+				{
+					"text": "V06N34 : charger l'heure voulue (V25E), PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N43 : latitude, longitude, altitude à cette heure ; PRO pour finir.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P22",
+			"title": "P22 - Navigation orbitale (repères)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P22",
+			"desc": "Visées de repères au sol au sextant pour corriger la position du vaisseau.",
+			"steps": [
+				{
+					"text": "Lancer P22 (navigation orbitale) : VERB 37 ENTR 22 ENTR.",
+					"dsky": "V37E22E",
+					"prog": "22"
+				},
+				{
+					"text": "V05N70 : code du repère, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Viser le repère au sextant, MARK (5 visées).",
+					"manual": true
+				},
+				{
+					"text": "V06N49 : correction de position et de vitesse, PRO pour l'accepter.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P23",
+			"title": "P23 - Navigation cislunaire",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P23",
+			"desc": "Visées étoile-horizon au sextant entre la Terre et la Lune pour corriger la trajectoire.",
+			"steps": [
+				{
+					"text": "Lancer P23 (navigation cislunaire) : VERB 37 ENTR 23 ENTR.",
+					"dsky": "V37E23E",
+					"prog": "23"
+				},
+				{
+					"text": "V05N70 : code de l'étoile et de l'horizon, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Aligner l'étoile sur l'horizon au sextant, MARK.",
+					"manual": true
+				},
+				{
+					"text": "V06N49 : correction, PRO pour l'accepter.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P27",
+			"title": "P27 - Mise à jour par le sol",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P27",
+			"desc": "Le sol envoie état vecteur, REFSMMAT ou heure dans l'ordinateur (voyant UPLINK ACTY).",
+			"steps": [
+				{
+					"text": "UP TLM CM sur ACCEPT (CM) : l'ordinateur accepte les données du sol.",
+					"switch": "P2.UP_TLM_CM",
+					"state": 1
+				},
+				{
+					"text": "Le sol envoie la mise à jour (UPLINK ACTY s'allume) ; P27 s'exécute seul.",
+					"manual": true
+				},
+				{
+					"text": "Vérifier, puis UP TLM CM sur BLOCK.",
+					"manual": true
+				},
+				{
+					"text": "UP TLM CM sur BLOCK.",
+					"switch": "P2.UP_TLM_CM",
+					"state": -1
+				}
+			]
+		},
+		{
+			"id": "csm_P30",
+			"title": "P30 - Δv externe",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P30",
+			"desc": "Charge une manœuvre calculée par le sol (PAD) : heure d'allumage et Δv en repère local.",
+			"steps": [
+				{
+					"text": "Lancer P30 (Δv externe) : VERB 37 ENTR 30 ENTR.",
+					"dsky": "V37E30E",
+					"prog": "30"
+				},
+				{
+					"text": "V06N33 clignote : heure d'allumage. Vérifier, ou charger (V25E, heures ENTR, minutes ENTR, secondes ENTR), puis PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N81 : ΔV X, Y, Z (pieds/s, repère local) ; vérifier ou charger (V25E), PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N42 : apoapse, périapse après la manœuvre, ΔV total ; PRO.",
+					"manual": true
+				},
+				{
+					"text": "La manœuvre est prête pour P40 (SPS) ou P41 (RCS).",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P31",
+			"title": "P31 - Ajustement de hauteur",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P31",
+			"desc": "Prépare une manœuvre qui fixe l'altitude atteinte à un point donné de l'orbite.",
+			"steps": [
+				{
+					"text": "Lancer P31 (ajustement de hauteur) : VERB 37 ENTR 31 ENTR.",
+					"dsky": "V37E31E",
+					"prog": "31"
+				},
+				{
+					"text": "V06N33 clignote : heure d'allumage. Vérifier, ou charger (V25E, heures ENTR, minutes ENTR, secondes ENTR), puis PRO.",
+					"manual": true
+				},
+				{
+					"text": "Charger l'altitude visée, PRO ; V06N81 : ΔV, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P32",
+			"title": "P32 - CSI (début de rendez-vous)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P32",
+			"desc": "Calcule la manœuvre qui rend les orbites coelliptiques avant le rendez-vous.",
+			"steps": [
+				{
+					"text": "Lancer P32 (CSI) : VERB 37 ENTR 32 ENTR.",
+					"dsky": "V37E32E",
+					"prog": "32"
+				},
+				{
+					"text": "V06N11 : heure de CSI, vérifier, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N55 : nombre d'apsides et angle d'élévation, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N75 : ΔH, temps CDH-CSI, PRO ; V06N81 : ΔV, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Exécuter avec P41 (RCS) ou P40.",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P33",
+			"title": "P33 - CDH (différence de hauteur constante)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P33",
+			"desc": "Calcule la manœuvre qui maintient un écart d'altitude constant avec la cible.",
+			"steps": [
+				{
+					"text": "Lancer P33 (CDH) : VERB 37 ENTR 33 ENTR.",
+					"dsky": "V37E33E",
+					"prog": "33"
+				},
+				{
+					"text": "V06N13 : heure de CDH, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N75 : ΔH, PRO ; V06N81 : ΔV, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Exécuter avec P41 ou P40.",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P34",
+			"title": "P34 - TPI (début de la phase terminale)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P34",
+			"desc": "Calcule la poussée qui met le vaisseau sur une trajectoire d'interception de la cible.",
+			"steps": [
+				{
+					"text": "Lancer P34 (TPI) : VERB 37 ENTR 34 ENTR.",
+					"dsky": "V37E34E",
+					"prog": "34"
+				},
+				{
+					"text": "V06N37 : heure de TPI, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N55 : angle d'élévation (27,5° nominal), PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N58 et V06N81 : ΔV, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Exécuter avec P41 (RCS) ; les corrections suivent en P35.",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P35",
+			"title": "P35 - TPM (correction terminale)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P35",
+			"desc": "Corrige la trajectoire d'interception en cours d'approche.",
+			"steps": [
+				{
+					"text": "Lancer P35 (TPM) : VERB 37 ENTR 35 ENTR.",
+					"dsky": "V37E35E",
+					"prog": "35"
+				},
+				{
+					"text": "V16N45 : visées au sextant (MARK), PRO quand demandé.",
+					"manual": true
+				},
+				{
+					"text": "V06N81 : ΔV de correction, PRO, exécuter au RCS.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P37",
+			"title": "P37 - Retour vers la Terre",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P37",
+			"desc": "Calcule une manœuvre de retour direct vers la Terre (abandon de mission).",
+			"steps": [
+				{
+					"text": "Lancer P37 (retour vers la Terre) : VERB 37 ENTR 37 ENTR.",
+					"dsky": "V37E37E",
+					"prog": "37"
+				},
+				{
+					"text": "V06N33 clignote : heure d'allumage. Vérifier, ou charger (V25E, heures ENTR, minutes ENTR, secondes ENTR), puis PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N60 : ΔV voulu et angle de rentrée, charger, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N81 : ΔV calculé, PRO ; exécuter en P40.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P40",
+			"title": "P40 - Poussée SPS",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P40",
+			"desc": "Poussée guidée du moteur principal du module de service sur la manœuvre préparée en P30.",
+			"steps": [
+				{
+					"text": "SC CONT sur CMC.",
+					"switch": "P1.SC_CONT",
+					"state": 1
+				},
+				{
+					"text": "CMC MODE sur AUTO : l'ordinateur pilote.",
+					"switch": "P1.CMC_MODE",
+					"state": 1
+				},
+				{
+					"text": "Lancer P40 (poussée SPS) : VERB 37 ENTR 40 ENTR.",
+					"dsky": "V37E40E",
+					"prog": "40"
+				},
+				{
+					"text": "V50N18 clignote : PRO, l'ordinateur oriente le vaisseau (V06N18 pendant la manœuvre). À la fin, V50N18 revient : ENTR pour accepter l'attitude (PRO la refait).",
+					"manual": true
+				},
+				{
+					"text": "V50N25 R1 00204 : test des moteurs de cardan du SPS, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Moteur de cardan tangage 1.",
+					"switch": "P1.SPS_GIMBAL_MOTORS_PITCH_1",
+					"state": 1
+				},
+				{
+					"text": "Moteur de cardan lacet 1.",
+					"switch": "P1.SPS_GIMBAL_MOTORS_YAW_1",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir le cache ΔV THRUST A.",
+					"cover": "P1.DV_THRUST_A",
+					"state": 1
+				},
+				{
+					"text": "ΔV THRUST A sur NORMAL : le SPS peut obéir à l'ordinateur.",
+					"switch": "P1.DV_THRUST_A",
+					"state": 1
+				},
+				{
+					"text": "V06N40 : temps avant allumage, VG, ΔV mesuré.",
+					"manual": true
+				},
+				{
+					"text": "À TIG-5 s, V99N40 clignote : PRO pour autoriser l'allumage.",
+					"dsky": "P"
+				},
+				{
+					"text": "Pendant la poussée : V16N40 ; coupure automatique au ΔV voulu.",
+					"manual": true
+				},
+				{
+					"text": "ΔV THRUST A sur OFF.",
+					"switch": "P1.DV_THRUST_A",
+					"state": -1
+				},
+				{
+					"text": "V16N85 : résidus ; les annuler au RCS, puis PRO.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P41",
+			"title": "P41 - Poussée RCS",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P41",
+			"desc": "Petite manœuvre faite avec les propulseurs d'attitude, guidée par l'affichage.",
+			"steps": [
+				{
+					"text": "Lancer P41 (poussée RCS) : VERB 37 ENTR 41 ENTR.",
+					"dsky": "V37E41E",
+					"prog": "41"
+				},
+				{
+					"text": "V50N18 clignote : PRO, l'ordinateur oriente le vaisseau (V06N18 pendant la manœuvre). À la fin, V50N18 revient : ENTR pour accepter l'attitude (PRO la refait).",
+					"manual": true
+				},
+				{
+					"text": "V16N85 : VG en repère du vaisseau ; pousser à la manette de translation jusqu'à zéro.",
+					"manual": true
+				},
+				{
+					"text": "PRO quand les composantes sont nulles.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P47",
+			"title": "P47 - Moniteur de poussée",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P47",
+			"desc": "Mesure le ΔV d'une poussée manuelle (RCS ou SPS hors guidage).",
+			"steps": [
+				{
+					"text": "Lancer P47 (moniteur de poussée) : VERB 37 ENTR 47 ENTR.",
+					"dsky": "V37E47E",
+					"prog": "47"
+				},
+				{
+					"text": "V16N83 : ΔV accumulé (repère du vaisseau) pendant la poussée.",
+					"manual": true
+				},
+				{
+					"text": "Fin : V34E.",
+					"dsky": "V34E"
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P51",
+			"title": "P51 - Orientation de l'IMU",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P51",
+			"desc": "Détermine l'orientation de la plateforme après une perte d'alignement (deux étoiles).",
+			"steps": [
+				{
+					"text": "Lancer P51 (orientation de l'IMU) : VERB 37 ENTR 51 ENTR.",
+					"dsky": "V37E51E",
+					"prog": "51"
+				},
+				{
+					"text": "V50N25 : déplacer le vaisseau pour voir des étoiles, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V01N70 : code de la première étoile, PRO ; MARK au sextant.",
+					"manual": true
+				},
+				{
+					"text": "Même chose pour la seconde étoile.",
+					"manual": true
+				},
+				{
+					"text": "V06N05 : écart angulaire entre les étoiles (< 0,01°), PRO.",
+					"manual": true
+				},
+				{
+					"text": "Enchaîner P52 pour réaligner.",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P52",
+			"title": "P52 - Réalignement de l'IMU",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P52",
+			"desc": "Réaligne la plateforme inertielle sur une orientation choisie par des visées d'étoiles.",
+			"steps": [
+				{
+					"text": "Lancer P52 (réalignement) : VERB 37 ENTR 52 ENTR.",
+					"dsky": "V37E52E",
+					"prog": "52"
+				},
+				{
+					"text": "V04N06 : R1 00001, R2 orientation (1 préférée, 2 nominale, 3 REFSMMAT) ; PRO.",
+					"manual": true
+				},
+				{
+					"text": "V50N18 : PRO pour s'orienter (ou ENTR).",
+					"manual": true
+				},
+				{
+					"text": "V01N70 : étoile proposée ; viser au sextant, MARK ; même chose pour la seconde.",
+					"manual": true
+				},
+				{
+					"text": "V06N05 : écart angulaire entre les étoiles, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N93 : angles de correction des gyros, PRO pour réaligner.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P53",
+			"title": "P53 - Orientation de l'IMU (secours)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P53",
+			"desc": "Comme P51, avec le télescope de secours (COAS) au lieu du sextant.",
+			"steps": [
+				{
+					"text": "Lancer P53 (orientation de secours) : VERB 37 ENTR 53 ENTR.",
+					"dsky": "V37E53E",
+					"prog": "53"
+				},
+				{
+					"text": "Viser deux étoiles au COAS, MARK pour chacune ; V06N05, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P54",
+			"title": "P54 - Réalignement de l'IMU (secours)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P54",
+			"desc": "Comme P52, avec le COAS.",
+			"steps": [
+				{
+					"text": "Lancer P54 (réalignement de secours) : VERB 37 ENTR 54 ENTR.",
+					"dsky": "V37E54E",
+					"prog": "54"
+				},
+				{
+					"text": "V04N06 : option, PRO ; visées COAS, MARK.",
+					"manual": true
+				},
+				{
+					"text": "V06N93 : angles de correction, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P61",
+			"title": "P61 - Préparation de la rentrée",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P61",
+			"desc": "Prépare la rentrée : point d'impact, facteur de charge maximal, vitesse à l'interface.",
+			"steps": [
+				{
+					"text": "Lancer P61 (préparation de la rentrée) : VERB 37 ENTR 61 ENTR.",
+					"dsky": "V37E61E",
+					"prog": "61"
+				},
+				{
+					"text": "V06N61 : latitude et longitude du point d'amerrissage, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N60 : g maximal, vitesse et angle à l'interface, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N63 : distance, vitesse, heure de 0,05 g, PRO.",
+					"manual": true
+				},
+				{
+					"text": "EMS MODE sur NORMAL.",
+					"switch": "P1.EMS_MODE",
+					"state": 1
+				},
+				{
+					"text": "P62 s'enchaîne.",
+					"prog": "62"
+				}
+			]
+		},
+		{
+			"id": "csm_P62",
+			"title": "P62 - Séparation CM/SM et attitude de rentrée",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P62",
+			"desc": "Demande la séparation du module de service puis oriente le CM pour la rentrée.",
+			"steps": [
+				{
+					"text": "V50N25 R1 00041 : séparer le module de service.",
+					"manual": true
+				},
+				{
+					"text": "Ouvrir le cache SECS PYRO ARM A.",
+					"cover": "P8.SECS_PYRO_ARM_A",
+					"state": 1
+				},
+				{
+					"text": "Pyrotechnie armée.",
+					"switch": "P8.SECS_PYRO_ARM_A",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir le cache CM/SM SEP 1.",
+					"cover": "P2.CM_SM_SEP_1",
+					"state": 1
+				},
+				{
+					"text": "CM/SM SEP : séparation.",
+					"switch": "P2.CM_SM_SEP_1",
+					"state": 1
+				},
+				{
+					"text": "PRO : séparation faite.",
+					"dsky": "P"
+				},
+				{
+					"text": "RCS TRNFR sur CM : les propulseurs du CM prennent le relais.",
+					"switch": "P2.RCS_TRNFR",
+					"state": 1
+				},
+				{
+					"text": "V06N22 : attitude de rentrée, l'ordinateur oriente le CM ; PRO.",
+					"manual": true
+				},
+				{
+					"text": "P63 s'enchaîne.",
+					"prog": "63"
+				}
+			]
+		},
+		{
+			"id": "csm_P63",
+			"title": "P63 - Initialisation de la rentrée",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P63",
+			"desc": "Attend 0,05 g (début du freinage atmosphérique) en tenant l'attitude.",
+			"steps": [
+				{
+					"text": "P63 en cours (après P62).",
+					"prog": "63"
+				},
+				{
+					"text": "V16N64 : g, distance restante, vitesse.",
+					"manual": true
+				},
+				{
+					"text": "EMS 0,05 G sur ON.",
+					"switch": "P1.EMS_05G_SW",
+					"state": 1
+				},
+				{
+					"text": "À 0,05 g, P64 s'enchaîne.",
+					"prog": "64"
+				}
+			]
+		},
+		{
+			"id": "csm_P64",
+			"title": "P64 - Après 0,05 g",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P64",
+			"desc": "Pilote l'angle de gîte pour viser le point d'amerrissage pendant le freinage.",
+			"steps": [
+				{
+					"text": "P64 en cours.",
+					"prog": "64"
+				},
+				{
+					"text": "V16N74 : angle de gîte commandé, g, distance.",
+					"manual": true
+				},
+				{
+					"text": "Selon la vitesse : P65 (remontée) ou P67 (phase finale).",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P65",
+			"title": "P65 - Remontée (up-control)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P65",
+			"desc": "Rentrées longues : le CM remonte un peu pour allonger la portée.",
+			"steps": [
+				{
+					"text": "P65 en cours.",
+					"prog": "65"
+				},
+				{
+					"text": "V16N69 : gîte, ΔH, vitesse ; surveiller.",
+					"manual": true
+				},
+				{
+					"text": "P66 (balistique) s'enchaîne hors de l'atmosphère dense.",
+					"prog": "66"
+				}
+			]
+		},
+		{
+			"id": "csm_P66",
+			"title": "P66 - Balistique",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P66",
+			"desc": "Phase balistique d'une rentrée longue, avant de replonger.",
+			"steps": [
+				{
+					"text": "P66 en cours.",
+					"prog": "66"
+				},
+				{
+					"text": "V16N22 : attitude tenue ; surveiller.",
+					"manual": true
+				},
+				{
+					"text": "P67 s'enchaîne au retour dans l'atmosphère.",
+					"prog": "67"
+				}
+			]
+		},
+		{
+			"id": "csm_P67",
+			"title": "P67 - Phase finale",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P67",
+			"desc": "Guidage final de la rentrée jusqu'aux parachutes.",
+			"steps": [
+				{
+					"text": "P67 en cours.",
+					"prog": "67"
+				},
+				{
+					"text": "V16N67 : distance au point visé, latitude, longitude.",
+					"manual": true
+				},
+				{
+					"text": "Ouvrir le cache ELS LOGIC.",
+					"cover": "P1.ELS_LOGIC",
+					"state": 1
+				},
+				{
+					"text": "ELS LOGIC armé.",
+					"switch": "P1.ELS_LOGIC",
+					"state": 1
+				},
+				{
+					"text": "ELS sur AUTO : parachutes automatiques.",
+					"switch": "P1.ELS_AUTO",
+					"state": 1
+				},
+				{
+					"text": "Sous 7 km : stabilisateurs, puis principaux.",
+					"manual": true
+				}
+			]
+		},
+		{
+			"id": "csm_P76",
+			"title": "P76 - Δv de l'autre véhicule",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P76",
+			"desc": "Enregistre une manœuvre faite par le LM pour tenir son état vecteur à jour.",
+			"steps": [
+				{
+					"text": "Lancer P76 (Δv de l'autre véhicule) : VERB 37 ENTR 76 ENTR.",
+					"dsky": "V37E76E",
+					"prog": "76"
+				},
+				{
+					"text": "V06N84 : ΔV du LM (repère local), charger, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N33 clignote : heure d'allumage. Vérifier, ou charger (V25E, heures ENTR, minutes ENTR, secondes ENTR), puis PRO.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "csm_P79",
+			"title": "P79 - Rendez-vous du LM (secours)",
+			"phase": "Programme",
+			"vehicle": "CSM",
+			"program": "P79",
+			"desc": "Calcule depuis le CSM les manœuvres que le LM doit faire pour rejoindre le CSM.",
+			"steps": [
+				{
+					"text": "Lancer P79 (rendez-vous du LM) : VERB 37 ENTR 79 ENTR.",
+					"dsky": "V37E79E",
+					"prog": "79"
+				},
+				{
+					"text": "Suivre les écrans de ciblage (N11, N55, N81), PRO à chacun.",
+					"manual": true
+				},
+				{
+					"text": "Transmettre les ΔV au LM par radio.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos : P00.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		}
+	]
+}

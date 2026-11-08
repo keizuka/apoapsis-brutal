@@ -25,6 +25,7 @@ public static class MissionControlUi
     private static readonly ImInputString Note = new(200);
     private static bool _execute;
     private static bool _loadAgc;
+    private static string _program = "";
     private static float _targetKm = 400f;
     private static string _lastResult = "";
     private static string _trackedForExecute = "";
@@ -45,7 +46,7 @@ public static class MissionControlUi
     }
 
     /// <summary>Texte coloré ; « % » doublé (ImGui le lit comme un format printf).</summary>
-    private static void Tc(ImColor8 c, string text) => ImGui.TextColored(F4(c), text.Replace("%", "%%"));
+    private static void Tc(ImColor8 c, string text) => ImGui.TextColored(F4(c), KneeboardUi.Latin(text));
 
     private static float4 F4(ImColor8 c) => Text4.TryGetValue(c, out var f) ? f : new float4(1f, 1f, 1f, 1f);
 
@@ -580,7 +581,22 @@ public static class MissionControlUi
                 ImGui.TextWrapped(_lastResult.Replace("%", "%%"));
             // Procédures : le sol en lance une à bord, et suit la progression de l'équipage.
             if (talks)
-                foreach (var c in ChecklistRunner.Library)
+            {
+                // Procédure d'un programme de l'AGC (P00 à P79) pour l'équipage.
+                ImGui.SetNextItemWidth(200f);
+                if (ImGui.BeginCombo("##programme"u8, _program.Length > 0 ? _program : "programme..."))
+                {
+                    foreach (var c in ChecklistRunner.Library.Where(c => c.Program.Length > 0))
+                        if (ImGui.Selectable($"{c.Vehicle} {KneeboardUi.Latin(c.Title)}", _program == c.Id))
+                            _program = c.Id;
+                    ImGui.EndCombo();
+                }
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Envoyer le programme"u8) && _program.Length > 0)
+                    _lastResult = game.Control.SendChecklist(game, v, _program);
+            }
+            if (talks)
+                foreach (var c in ChecklistRunner.Library.Where(c => c.Program.Length == 0))
                 {
                     if (ImGui.SmallButton($"Envoyer##{c.Id}"))
                         _lastResult = game.Control.SendChecklist(game, v, c.Id);

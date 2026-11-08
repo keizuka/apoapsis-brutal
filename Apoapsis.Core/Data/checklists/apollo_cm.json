@@ -55,7 +55,7 @@
 			"steps": [
 				{
 					"text": "Vérifier l'orbite avant la poussée (V82 : N44, HA et HP).",
-					"dsky": "V82E"
+					"dsky": "V82EP"
 				},
 				{
 					"text": "Contrôle du vaisseau par l'ordinateur (CMC).",
@@ -113,7 +113,7 @@
 				},
 				{
 					"text": "Vérifier la nouvelle orbite (V82).",
-					"dsky": "V82E"
+					"dsky": "V82EP"
 				}
 			],
 			"vehicle": "CSM"
@@ -228,6 +228,14 @@
 					"text": "Lancer P40.",
 					"dsky": "V37E40E",
 					"prog": "40"
+				},
+				{
+					"text": "V50N18 : PRO, l'ordinateur oriente le CSM ; à la fin, V50N18 revient : ENTR pour accepter.",
+					"manual": true
+				},
+				{
+					"text": "V50N25 R1 00204 : test des moteurs de cardan du SPS, PRO.",
+					"manual": true
 				},
 				{
 					"text": "Ordinateur aux commandes (CMC).",

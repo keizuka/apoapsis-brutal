@@ -6,7 +6,8 @@ namespace Apoapsis.Game;
 /// <summary>Étape d'une procédure : levier (Switch, State), cache (Cover), bouton, séquence DSKY (et PROG attendu) ou manuelle.</summary>
 public sealed record ChecklistStep(string Text, string? Switch, string? Cover, string? Button, int State, string? Dsky, string? Prog, bool Manual);
 
-public sealed record Checklist(string Id, string Title, string Phase, IReadOnlyList<ChecklistStep> Steps, string Vehicle = "CSM");
+public sealed record Checklist(string Id, string Title, string Phase, IReadOnlyList<ChecklistStep> Steps, string Vehicle = "CSM",
+    string Program = "", string Description = "");
 
 /// <summary>Planchette du DSKY : séquences utiles, programmes, verbes, noms (Data/checklists/agc_*.json).</summary>
 public sealed record AgcReference(string Rope, IReadOnlyList<(string Title, string Keys, string Text)> Recipes,
@@ -34,7 +35,12 @@ public sealed class ChecklistRunner
     /// <summary>Planchette du logiciel de vol chargé (Comanche055 au CSM, Luminary099 sinon).</summary>
     public static AgcReference ReferenceFor(bool commandModule) => commandModule ? Comanche : Luminary;
 
-    private static List<Checklist> LoadLibrary() => [.. LoadFile("apollo_cm"), .. LoadFile("apollo_lm")];
+    private static List<Checklist> LoadLibrary() =>
+        [.. LoadFile("apollo_cm"), .. LoadFile("apollo_lm"), .. LoadFile("apollo_programs_cm"), .. LoadFile("apollo_programs_lm")];
+
+    /// <summary>Procédure d'un programme (« P40 ») pour un véhicule (« CSM », « LM »), ou null.</summary>
+    public static Checklist? ForProgram(string program, string vehicle) =>
+        Library.FirstOrDefault(c => c.Program == program && c.Vehicle == vehicle);
 
     private static List<Checklist> LoadFile(string name)
     {
@@ -43,7 +49,8 @@ public sealed class ChecklistRunner
         return [.. doc.RootElement.GetProperty("checklists"u8).EnumerateArray().Select(c => new Checklist(S(c, "id")!, S(c, "title")!, S(c, "phase") ?? "",
             [.. c.GetProperty("steps"u8).EnumerateArray().Select(s => new ChecklistStep(S(s, "text")!, S(s, "switch"), S(s, "cover"), S(s, "button"),
                 s.TryGetProperty("state"u8, out var st) ? st.GetInt32() : 1, S(s, "dsky"), S(s, "prog"),
-                s.TryGetProperty("manual"u8, out var m) && m.GetBoolean()))], S(c, "vehicle") ?? "CSM"))];
+                s.TryGetProperty("manual"u8, out var m) && m.GetBoolean()))], S(c, "vehicle") ?? "CSM",
+            S(c, "program") ?? "", S(c, "desc") ?? ""))];
     }
 
     private static AgcReference LoadReference(string name)

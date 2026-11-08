@@ -54,6 +54,39 @@ public sealed partial class Game
     /// <summary>Ordinateur de guidage Apollo, s'il est installé (tools/setup_agc.sh).</summary>
     public AgcPilot? Apollo { get; private set; }
 
+    /// <summary>Le sol tient l'ordinateur du CSM à jour (P27 : REFSMMAT, état vecteur, V48) une fois en orbite.</summary>
+    public bool AutoNavUpdate { get; set; } = true;
+
+    /// <summary>
+    /// CSM : commutateurs SC CONT / CMC MODE vers l'AGC (défaut des leviers : CMC, AUTO), et mise
+    /// à jour de navigation par le sol en orbite, au premier passage puis après chaque accéléré.
+    /// </summary>
+    private void UpdateCmc()
+    {
+        if (Apollo is not { CommandModule: true } cmc)
+            return;
+        var deck = CockpitIfBuilt;
+        var cmcControl = deck is null || deck.SwitchState("P1.SC_CONT") != -1;
+        var mode = deck?.SwitchState("P1.CMC_MODE") ?? 1;
+        cmc.SetCmcSwitches(cmcControl, mode);
+        var dsky = cmc.Computer.Dsky;
+        var burning = dsky.Prog is "40" or "41" or "47";
+        // L'ordinateur ne prend les commandes (jets, SPS) que sur CMC + AUTO, pendant un programme
+        // qui manœuvre : poussée (P40, P41), rentrée (P61-P67), manœuvre d'attitude (N18 de R60).
+        if (deck is not null)
+            cmc.Engaged = cmcControl && mode == 1
+                && (dsky.Prog is "40" or "41" or "61" or "62" or "63" or "64" or "65" or "66" or "67" || dsky.Noun == "18");
+        // (après le démarrage à froid de l'ordinateur : des touches tapées pendant sont perdues)
+        if (AutoNavUpdate && cmc.ClockRunning && cmc.ClockCentiseconds > 600 && !cmc.Typing && !burning && !Vessel.Landed
+            && Vessel.AltitudeM > (Vessel.RefBody.Atmosphere?.Height ?? 0.0) + 20_000.0
+            && (cmc.UplinkedUt is null || cmc.ClockJumped))
+        {
+            cmc.ClockJumped = false;
+            cmc.UplinkNavigation(Vessel);
+            Log("Sol : mise à jour de l'ordinateur du CSM (P27 : REFSMMAT, état vecteur, DAP)");
+        }
+    }
+
     /// <summary>
     /// Logiciel de vol selon le vaisseau : Comanche055 avec le poste du module de commande,
     /// Luminary099 sinon. L'ordinateur n'est rechargé que si la corde change.
@@ -824,7 +857,9 @@ public sealed partial class Game
         Missions.Update(this, dt);
         Tutorial.Update(this, dt);
         // L'AGC tourne à vitesse réelle et commande le vaisseau avant l'intégration.
-        Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
+        // En accéléré, l'AGC ne tourne pas mais compte le temps sauté (horloge rattrapée au retour).
+        Apollo?.Update(Vessel, rate <= 1.0 ? dt : dt * rate, rate);
+        UpdateCmc();
         // CSM aux ordres de l'ordinateur (P40) : l'allumage passe par ΔV THRUST A/B armés.
         if (Apollo is { CommandModule: true, Engaged: true } cmc && Cockpit is { } cmDeck && ApolloSwitchActions.Sps(Vessel) is { } sps)
         {

@@ -2,41 +2,345 @@
 	"_source": "Colossus 2A (Comanche055, CSM d'Apollo 11), d'après les tables de la documentation de Virtual AGC (ibiblio.org/apollo) ; liste réduite aux entrées d'usage courant.",
 	"rope": "Comanche055",
 	"recipes": [
-		{ "title": "Test des voyants", "keys": "V35E", "text": "Tous les voyants et segments s'allument quelques secondes." },
-		{ "title": "Revenir au programme de repos (P00)", "keys": "V37E00E", "text": "V37 = changer de programme. PROG affiche 00." },
-		{ "title": "Heure de l'ordinateur", "keys": "V16N65E", "text": "Surveille l'heure de l'AGC (N65). KEY REL pour quitter." },
-		{ "title": "Paramètres d'orbite", "keys": "V82E", "text": "Affiche N44 : apoapse (HA), périapse (HP) en milles nautiques, temps de chute libre. PRO pour quitter." },
-		{ "title": "Préparer une poussée à Δv externe (P30)", "keys": "V37E30E", "text": "Charger N33 (heure d'allumage) puis N81 (ΔV en repère local, pieds/s) ; PRO après chaque chargement." },
-		{ "title": "Poussée SPS guidée (P40)", "keys": "V37E40E", "text": "Manœuvre vers l'attitude de poussée, compte à rebours, allumage à TIG (V99 : autorisation d'allumer)." },
-		{ "title": "Réaligner la plateforme inertielle (P52)", "keys": "V37E52E", "text": "Choix de l'orientation, visées d'étoiles au sextant, puis PRO." },
-		{ "title": "Manœuvre définie par l'équipage", "keys": "V49E", "text": "Charge des angles d'attitude (N22) ; l'ordinateur fait tourner le vaisseau." },
-		{ "title": "Préparer la rentrée (P61)", "keys": "V37E61E", "text": "P61 puis P62 (séparation CM/SM), P63 à P67 : guidage de la rentrée jusqu'aux parachutes." },
-		{ "title": "Effacer une erreur d'opérateur", "keys": "R", "text": "RSET éteint OPR ERR après une frappe refusée." }
+		{
+			"title": "Test des voyants",
+			"keys": "V35E",
+			"text": "Tous les voyants et segments s'allument quelques secondes."
+		},
+		{
+			"title": "Revenir au programme de repos (P00)",
+			"keys": "V37E00E",
+			"text": "V37 = changer de programme. PROG affiche 00."
+		},
+		{
+			"title": "Heure de l'ordinateur",
+			"keys": "V16N65E",
+			"text": "Surveille l'heure de l'AGC (N65). KEY REL pour quitter."
+		},
+		{
+			"title": "Paramètres d'orbite",
+			"keys": "V82EP",
+			"text": "V04N12 demande le véhicule (00001 : ce vaisseau) : PRO. Puis N44 : apoapse (HA), périapse (HP) en milles nautiques, temps de chute libre. PRO pour quitter."
+		},
+		{
+			"title": "Préparer une poussée à Δv externe (P30)",
+			"keys": "V37E30E",
+			"text": "Charger N33 (heure d'allumage) puis N81 (ΔV en repère local, pieds/s) ; PRO après chaque chargement."
+		},
+		{
+			"title": "Poussée SPS guidée (P40)",
+			"keys": "V37E40E",
+			"text": "Manœuvre vers l'attitude de poussée, compte à rebours, allumage à TIG (V99 : autorisation d'allumer)."
+		},
+		{
+			"title": "Réaligner la plateforme inertielle (P52)",
+			"keys": "V37E52E",
+			"text": "Choix de l'orientation, visées d'étoiles au sextant, puis PRO."
+		},
+		{
+			"title": "Manœuvre définie par l'équipage",
+			"keys": "V49E",
+			"text": "Charge des angles d'attitude (N22) ; l'ordinateur fait tourner le vaisseau."
+		},
+		{
+			"title": "Préparer la rentrée (P61)",
+			"keys": "V37E61E",
+			"text": "P61 puis P62 (séparation CM/SM), P63 à P67 : guidage de la rentrée jusqu'aux parachutes."
+		},
+		{
+			"title": "Effacer une erreur d'opérateur",
+			"keys": "R",
+			"text": "RSET éteint OPR ERR après une frappe refusée."
+		}
 	],
 	"programs": [
-		["P00", "Repos (CMC idle)"], ["P01", "Pré-lancement : initialisation"], ["P02", "Pré-lancement : gyrocompas"], ["P06", "Veille"],
-		["P11", "Surveillance de l'insertion en orbite terrestre"], ["P15", "Injection translunaire (TLI)"], ["P20", "Navigation de rendez-vous"],
-		["P21", "Trace au sol"], ["P22", "Navigation orbitale (repères)"], ["P23", "Navigation cislunaire (sextant)"],
-		["P27", "Mise à jour par le sol (liaison montante)"], ["P30", "Δv externe"], ["P31", "Point visé (Lambert)"],
-		["P32", "CSI"], ["P33", "CDH"], ["P34", "TPI"], ["P35", "TPM"], ["P37", "Retour vers la Terre"],
-		["P40", "Poussée SPS"], ["P41", "Poussée RCS"], ["P47", "Moniteur de poussée"], ["P51", "Orientation de l'IMU"],
-		["P52", "Réalignement de l'IMU"], ["P61", "Préparation de la rentrée"], ["P62", "Séparation CM/SM et attitude de rentrée"],
-		["P63", "Initialisation de la rentrée"], ["P64", "Après 0,05 g"], ["P65", "Remontée (up-control)"], ["P66", "Balistique"],
-		["P67", "Phase finale"]
+		[
+			"P00",
+			"Repos (CMC idle)"
+		],
+		[
+			"P01",
+			"Pré-lancement : initialisation"
+		],
+		[
+			"P02",
+			"Pré-lancement : gyrocompas"
+		],
+		[
+			"P03",
+			"Pré-lancement : vérification optique"
+		],
+		[
+			"P06",
+			"Veille de l'ordinateur"
+		],
+		[
+			"P11",
+			"Surveillance de l'insertion en orbite"
+		],
+		[
+			"P15",
+			"Injection translunaire (TLI)"
+		],
+		[
+			"P20",
+			"Navigation de rendez-vous"
+		],
+		[
+			"P21",
+			"Trace au sol"
+		],
+		[
+			"P22",
+			"Navigation orbitale (repères)"
+		],
+		[
+			"P23",
+			"Navigation cislunaire"
+		],
+		[
+			"P27",
+			"Mise à jour par le sol"
+		],
+		[
+			"P30",
+			"Δv externe"
+		],
+		[
+			"P31",
+			"Ajustement de hauteur"
+		],
+		[
+			"P32",
+			"CSI (début de rendez-vous)"
+		],
+		[
+			"P33",
+			"CDH (différence de hauteur constante)"
+		],
+		[
+			"P34",
+			"TPI (début de la phase terminale)"
+		],
+		[
+			"P35",
+			"TPM (correction terminale)"
+		],
+		[
+			"P37",
+			"Retour vers la Terre"
+		],
+		[
+			"P40",
+			"Poussée SPS"
+		],
+		[
+			"P41",
+			"Poussée RCS"
+		],
+		[
+			"P47",
+			"Moniteur de poussée"
+		],
+		[
+			"P51",
+			"Orientation de l'IMU"
+		],
+		[
+			"P52",
+			"Réalignement de l'IMU"
+		],
+		[
+			"P53",
+			"Orientation de l'IMU (secours)"
+		],
+		[
+			"P54",
+			"Réalignement de l'IMU (secours)"
+		],
+		[
+			"P61",
+			"Préparation de la rentrée"
+		],
+		[
+			"P62",
+			"Séparation CM/SM et attitude de rentrée"
+		],
+		[
+			"P63",
+			"Initialisation de la rentrée"
+		],
+		[
+			"P64",
+			"Après 0,05 g"
+		],
+		[
+			"P65",
+			"Remontée (up-control)"
+		],
+		[
+			"P66",
+			"Balistique"
+		],
+		[
+			"P67",
+			"Phase finale"
+		],
+		[
+			"P76",
+			"Δv de l'autre véhicule"
+		],
+		[
+			"P79",
+			"Rendez-vous du LM (secours)"
+		]
 	],
 	"verbs": [
-		["V06", "Afficher en décimal"], ["V16", "Surveiller en décimal"], ["V21", "Charger le registre 1"], ["V22", "Charger le registre 2"],
-		["V23", "Charger le registre 3"], ["V24", "Charger les registres 1 et 2"], ["V25", "Charger les trois registres"],
-		["V32", "Recommencer le programme"], ["V33", "Continuer sans données"], ["V34", "Abandonner la fonction"], ["V35", "Test des voyants"],
-		["V37", "Changer de programme"], ["V48", "Charger les données du DAP"], ["V49", "Manœuvre définie par l'équipage"],
-		["V50", "Merci d'effectuer"], ["V82", "Paramètres d'orbite"], ["V83", "Paramètres de rendez-vous"], ["V99", "Autoriser l'allumage"]
+		[
+			"V06",
+			"Afficher en décimal"
+		],
+		[
+			"V16",
+			"Surveiller en décimal"
+		],
+		[
+			"V21",
+			"Charger le registre 1"
+		],
+		[
+			"V22",
+			"Charger le registre 2"
+		],
+		[
+			"V23",
+			"Charger le registre 3"
+		],
+		[
+			"V24",
+			"Charger les registres 1 et 2"
+		],
+		[
+			"V25",
+			"Charger les trois registres"
+		],
+		[
+			"V32",
+			"Recommencer le programme"
+		],
+		[
+			"V33",
+			"Continuer sans données"
+		],
+		[
+			"V34",
+			"Abandonner la fonction"
+		],
+		[
+			"V35",
+			"Test des voyants"
+		],
+		[
+			"V37",
+			"Changer de programme"
+		],
+		[
+			"V48",
+			"Charger les données du DAP"
+		],
+		[
+			"V49",
+			"Manœuvre définie par l'équipage"
+		],
+		[
+			"V50",
+			"Merci d'effectuer"
+		],
+		[
+			"V82",
+			"Paramètres d'orbite"
+		],
+		[
+			"V83",
+			"Paramètres de rendez-vous"
+		],
+		[
+			"V99",
+			"Autoriser l'allumage"
+		]
 	],
 	"nouns": [
-		["N09", "Codes d'alarme"], ["N18", "Angles de manœuvre automatique"], ["N20", "Angles des cardans de l'IMU"],
-		["N22", "Nouveaux angles des cardans"], ["N33", "Heure d'allumage (TIG)"], ["N36", "Heure de l'ordinateur"],
-		["N40", "Temps avant allumage, VG, ΔV accumulé"], ["N42", "HA, HP, ΔV requis"], ["N43", "Latitude, longitude, altitude"],
-		["N44", "HA, HP, temps de chute libre"], ["N48", "Trim du cardan SPS (tangage, lacet)"], ["N60", "g maximal, vitesse, vitesse verticale (rentrée)"],
-		["N61", "Point d'impact : latitude, longitude"], ["N63", "Distance restante (rentrée)"], ["N65", "Heure échantillonnée"],
-		["N81", "ΔVX, ΔVY, ΔVZ (repère local)"], ["N84", "ΔV de l'autre véhicule"], ["N85", "VG (repère du véhicule)"]
+		[
+			"N09",
+			"Codes d'alarme"
+		],
+		[
+			"N18",
+			"Angles de manœuvre automatique"
+		],
+		[
+			"N20",
+			"Angles des cardans de l'IMU"
+		],
+		[
+			"N22",
+			"Nouveaux angles des cardans"
+		],
+		[
+			"N33",
+			"Heure d'allumage (TIG)"
+		],
+		[
+			"N36",
+			"Heure de l'ordinateur"
+		],
+		[
+			"N40",
+			"Temps avant allumage, VG, ΔV accumulé"
+		],
+		[
+			"N42",
+			"HA, HP, ΔV requis"
+		],
+		[
+			"N43",
+			"Latitude, longitude, altitude"
+		],
+		[
+			"N44",
+			"HA, HP, temps de chute libre"
+		],
+		[
+			"N48",
+			"Trim du cardan SPS (tangage, lacet)"
+		],
+		[
+			"N60",
+			"g maximal, vitesse, vitesse verticale (rentrée)"
+		],
+		[
+			"N61",
+			"Point d'impact : latitude, longitude"
+		],
+		[
+			"N63",
+			"Distance restante (rentrée)"
+		],
+		[
+			"N65",
+			"Heure échantillonnée"
+		],
+		[
+			"N81",
+			"ΔVX, ΔVY, ΔVZ (repère local)"
+		],
+		[
+			"N84",
+			"ΔV de l'autre véhicule"
+		],
+		[
+			"N85",
+			"VG (repère du véhicule)"
+		]
 	]
 }

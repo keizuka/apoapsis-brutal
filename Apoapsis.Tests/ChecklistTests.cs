@@ -25,6 +25,18 @@ public class ChecklistTests
     }
 
     [Fact]
+    public void Every_Program_Of_Both_Ropes_Has_A_Procedure()
+    {
+        foreach (var (cm, vehicle) in new[] { (true, "CSM"), (false, "LM") })
+            foreach (var (code, _) in ChecklistRunner.ReferenceFor(cm).Programs)
+            {
+                var proc = ChecklistRunner.ForProgram(code, vehicle);
+                Assert.True(proc is { Steps.Count: > 0 }, $"{vehicle} {code}");
+                Assert.False(string.IsNullOrWhiteSpace(proc!.Description), $"{vehicle} {code}");
+            }
+    }
+
+    [Fact]
     public void Steps_Advance_On_Dsky_Keys_And_Buttons()
     {
         var run = new ChecklistRunner { VerifyDelay = 0.0 };
