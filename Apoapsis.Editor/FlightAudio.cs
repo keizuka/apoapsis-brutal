@@ -8,6 +8,7 @@ namespace Apoapsis.Editor;
 /// Son du vol par OpenAL (Brutal.OpenAl) : quatre sources en boucle (moteurs,
 /// vent, plasma, cabine) relatives à l'auditeur, dont le volume et la hauteur
 /// suivent <see cref="SoundMix"/> avec un lissage d'un dixième de seconde.
+/// La musique d'ambiance passe par <see cref="MusicPlayer"/>.
 /// Sans périphérique audio (ou APOAPSIS_SON=0), tout est silencieusement désactivé.
 /// </summary>
 public sealed class FlightAudio : IDisposable
@@ -15,6 +16,7 @@ public sealed class FlightAudio : IDisposable
     private readonly Device? _device;
     private readonly Context? _context;
     private readonly (AlSource Source, AlBuffer Buffer, double Gain, double Pitch)[] _loops = [];
+    private readonly MusicPlayer? _music;
 
     public FlightAudio()
     {
@@ -41,6 +43,7 @@ public sealed class FlightAudio : IDisposable
                 source.Play();
                 _loops[(int)kind] = (source, buffer, 0.0, 1.0);
             }
+            _music = new MusicPlayer();
             Console.WriteLine($"[son] OpenAL : {_device.Specifier}");
         }
         catch (Exception e)
@@ -64,10 +67,22 @@ public sealed class FlightAudio : IDisposable
         }
     }
 
+    /// <summary>Volume de la musique (0..1).</summary>
+    public double MusicVolume
+    {
+        get => _music?.Volume ?? 0.0;
+        set
+        {
+            if (_music is not null)
+                _music.Volume = value;
+        }
+    }
+
     public void Update(Apoapsis.Game.Game game, bool cockpit, double dt)
     {
         if (_loops.Length == 0)
             return;
+        _music?.Update(Music.Track(game), dt);
 
         var flight = game.View == ViewMode.Flight || game.View == ViewMode.Map;
         var warp = game.Paused || game.System.WarpIndex > 0;
@@ -96,6 +111,7 @@ public sealed class FlightAudio : IDisposable
 
     public void Dispose()
     {
+        _music?.Dispose();
         foreach (var (source, buffer, _, _) in _loops)
         {
             source.Stop();

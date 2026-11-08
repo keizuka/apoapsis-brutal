@@ -150,3 +150,9 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
 - Poste intérieur `capsules/friendship7.glb` : généré par le projet d'après le manuel
   McDonnell SEDR 104 et le rapport NASA du vol MA-6 (domaine public) ; texture du globe :
   NASA Blue Marble (domaine public). Distribué sous GPL v3.
+
+## Musique
+
+`data/music/*.ogg` (main_music, earth_to_space, space_to_moon, deep_space, mission_control) :
+musiques générées par IA via Mammouth AI pour le projet, converties en Ogg Vorbis.
+Décodées par NVorbis (licence MIT).

@@ -95,7 +95,7 @@ rm -f "$sortie"/*.pdb
 copier_donnees() {
     local dest="$1"
     mkdir -p "$dest"
-    for dossier in spice agc; do
+    for dossier in spice agc music; do
         if [[ -d "$racine/data/$dossier" ]]; then
             cp -rL "$racine/data/$dossier" "$dest/$dossier"
         else

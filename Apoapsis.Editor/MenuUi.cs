@@ -396,6 +396,12 @@ public static class MenuUi
             audio.Volume = volume;
 
         ImGui.SetCursorPosX(left);
+        var music = (float)audio.MusicVolume;
+        ImGui.SetNextItemWidth(330f);
+        if (ImGui.SliderFloat("Musique"u8, ref music, 0f, 1f, "%.2f"u8))
+            audio.MusicVolume = music;
+
+        ImGui.SetCursorPosX(left);
         var mfd = MfdUi.Open;
         if (ImGui.Checkbox("Écrans multifonctions (F2)"u8, ref mfd))
             MfdUi.Open = mfd;
