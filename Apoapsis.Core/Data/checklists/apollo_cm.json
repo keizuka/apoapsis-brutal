@@ -6,65 +6,307 @@
 			"title": "Mise sous tension du CSM",
 			"phase": "Énergie",
 			"steps": [
-				{ "text": "Piles à combustible : ouvrir les réactifs de la pile 1.", "switch": "P3.FC_REACTANTS_1", "state": 1 },
-				{ "text": "Ouvrir les réactifs de la pile 2.", "switch": "P3.FC_REACTANTS_2", "state": 1 },
-				{ "text": "Ouvrir les réactifs de la pile 3.", "switch": "P3.FC_REACTANTS_3", "state": 1 },
-				{ "text": "Brancher la pile 1 sur le bus principal A.", "switch": "P3.FC_MAIN_BUS_A_1", "state": 1 },
-				{ "text": "Onduleur 1 sur le bus principal A.", "switch": "P3.AC_INVERTER_1", "state": 1 },
-				{ "text": "Onduleur 1 sur le bus alternatif 1.", "switch": "P3.AC_BUS_1_1", "state": 1 },
-				{ "text": "DSKY : test des voyants.", "dsky": "V35E" },
-				{ "text": "DSKY : programme de repos.", "dsky": "V37E00E", "prog": "00" }
-			]
+				{
+					"text": "Piles à combustible : ouvrir les réactifs de la pile 1.",
+					"switch": "P3.FC_REACTANTS_1",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir les réactifs de la pile 2.",
+					"switch": "P3.FC_REACTANTS_2",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir les réactifs de la pile 3.",
+					"switch": "P3.FC_REACTANTS_3",
+					"state": 1
+				},
+				{
+					"text": "Brancher la pile 1 sur le bus principal A.",
+					"switch": "P3.FC_MAIN_BUS_A_1",
+					"state": 1
+				},
+				{
+					"text": "Onduleur 1 sur le bus principal A.",
+					"switch": "P3.AC_INVERTER_1",
+					"state": 1
+				},
+				{
+					"text": "Onduleur 1 sur le bus alternatif 1.",
+					"switch": "P3.AC_BUS_1_1",
+					"state": 1
+				},
+				{
+					"text": "DSKY : test des voyants.",
+					"dsky": "V35E"
+				},
+				{
+					"text": "DSKY : programme de repos.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			],
+			"vehicle": "CSM"
 		},
 		{
 			"id": "sps_burn",
 			"title": "Poussée SPS",
 			"phase": "Propulsion",
 			"steps": [
-				{ "text": "Vérifier l'orbite avant la poussée (V82 : N44, HA et HP).", "dsky": "V82E" },
-				{ "text": "Contrôle du vaisseau par l'ordinateur (CMC).", "switch": "P1.SC_CONT", "state": 1 },
-				{ "text": "Mode de l'ordinateur sur HOLD : tenue d'attitude.", "switch": "P1.CMC_MODE", "state": 0 },
-				{ "text": "Moteur de cardan en tangage 1 en marche.", "switch": "P1.SPS_GIMBAL_MOTORS_PITCH_1", "state": 1 },
-				{ "text": "Moteur de cardan en lacet 1 en marche.", "switch": "P1.SPS_GIMBAL_MOTORS_YAW_1", "state": 1 },
-				{ "text": "Ouvrir le cache de ΔV THRUST A.", "cover": "P1.DV_THRUST_A", "state": 1 },
-				{ "text": "ΔV THRUST A sur NORMAL : SPS armé (voie A).", "switch": "P1.DV_THRUST_A", "state": 1 },
-				{ "text": "Ouvrir le cache de ΔV THRUST B.", "cover": "P1.DV_THRUST_B", "state": 1 },
-				{ "text": "ΔV THRUST B sur NORMAL (voie B).", "switch": "P1.DV_THRUST_B", "state": 1 },
-				{ "text": "À l'heure d'allumage : THRUST ON.", "button": "P1.THRUST_ON" },
-				{ "text": "Fin de poussée : ΔV THRUST A sur OFF.", "switch": "P1.DV_THRUST_A", "state": -1 },
-				{ "text": "ΔV THRUST B sur OFF.", "switch": "P1.DV_THRUST_B", "state": -1 },
-				{ "text": "Vérifier la nouvelle orbite (V82).", "dsky": "V82E" }
-			]
+				{
+					"text": "Vérifier l'orbite avant la poussée (V82 : N44, HA et HP).",
+					"dsky": "V82E"
+				},
+				{
+					"text": "Contrôle du vaisseau par l'ordinateur (CMC).",
+					"switch": "P1.SC_CONT",
+					"state": 1
+				},
+				{
+					"text": "Mode de l'ordinateur sur HOLD : tenue d'attitude.",
+					"switch": "P1.CMC_MODE",
+					"state": 0
+				},
+				{
+					"text": "Moteur de cardan en tangage 1 en marche.",
+					"switch": "P1.SPS_GIMBAL_MOTORS_PITCH_1",
+					"state": 1
+				},
+				{
+					"text": "Moteur de cardan en lacet 1 en marche.",
+					"switch": "P1.SPS_GIMBAL_MOTORS_YAW_1",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir le cache de ΔV THRUST A.",
+					"cover": "P1.DV_THRUST_A",
+					"state": 1
+				},
+				{
+					"text": "ΔV THRUST A sur NORMAL : SPS armé (voie A).",
+					"switch": "P1.DV_THRUST_A",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir le cache de ΔV THRUST B.",
+					"cover": "P1.DV_THRUST_B",
+					"state": 1
+				},
+				{
+					"text": "ΔV THRUST B sur NORMAL (voie B).",
+					"switch": "P1.DV_THRUST_B",
+					"state": 1
+				},
+				{
+					"text": "À l'heure d'allumage : THRUST ON.",
+					"button": "P1.THRUST_ON"
+				},
+				{
+					"text": "Fin de poussée : ΔV THRUST A sur OFF.",
+					"switch": "P1.DV_THRUST_A",
+					"state": -1
+				},
+				{
+					"text": "ΔV THRUST B sur OFF.",
+					"switch": "P1.DV_THRUST_B",
+					"state": -1
+				},
+				{
+					"text": "Vérifier la nouvelle orbite (V82).",
+					"dsky": "V82E"
+				}
+			],
+			"vehicle": "CSM"
 		},
 		{
 			"id": "entry",
 			"title": "Séparation CM/SM et rentrée",
 			"phase": "Rentrée",
 			"steps": [
-				{ "text": "Ouvrir le cache de SECS PYRO ARM A.", "cover": "P8.SECS_PYRO_ARM_A", "state": 1 },
-				{ "text": "Armer la pyrotechnie (voie A).", "switch": "P8.SECS_PYRO_ARM_A", "state": 1 },
-				{ "text": "Ouvrir le cache de CM/SM SEP 1.", "cover": "P2.CM_SM_SEP_1", "state": 1 },
-				{ "text": "CM/SM SEP : séparer le module de commande.", "switch": "P2.CM_SM_SEP_1", "state": 1 },
-				{ "text": "Ouvrir le cache de ELS LOGIC.", "cover": "P1.ELS_LOGIC", "state": 1 },
-				{ "text": "ELS LOGIC : logique de rentrée armée.", "switch": "P1.ELS_LOGIC", "state": 1 },
-				{ "text": "ELS sur AUTO : parachutes déployés automatiquement.", "switch": "P1.ELS_AUTO", "state": 1 },
-				{ "text": "En secours, vers 7 km : larguer la calotte avant.", "button": "P1.APEX_COVER_JETT" },
-				{ "text": "Parachutes stabilisateurs.", "button": "P1.DROGUE_DEPLOY" },
-				{ "text": "Parachutes principaux (vers 3 km).", "button": "P1.MAIN_DEPLOY" },
-				{ "text": "Après l'amerrissage : ouvrir le cache de MAIN RELEASE.", "cover": "P2.MAIN_RELEASE", "state": 1 },
-				{ "text": "MAIN RELEASE : couper les parachutes.", "switch": "P2.MAIN_RELEASE", "state": 1 }
-			]
+				{
+					"text": "Ouvrir le cache de SECS PYRO ARM A.",
+					"cover": "P8.SECS_PYRO_ARM_A",
+					"state": 1
+				},
+				{
+					"text": "Armer la pyrotechnie (voie A).",
+					"switch": "P8.SECS_PYRO_ARM_A",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir le cache de CM/SM SEP 1.",
+					"cover": "P2.CM_SM_SEP_1",
+					"state": 1
+				},
+				{
+					"text": "CM/SM SEP : séparer le module de commande.",
+					"switch": "P2.CM_SM_SEP_1",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir le cache de ELS LOGIC.",
+					"cover": "P1.ELS_LOGIC",
+					"state": 1
+				},
+				{
+					"text": "ELS LOGIC : logique de rentrée armée.",
+					"switch": "P1.ELS_LOGIC",
+					"state": 1
+				},
+				{
+					"text": "ELS sur AUTO : parachutes déployés automatiquement.",
+					"switch": "P1.ELS_AUTO",
+					"state": 1
+				},
+				{
+					"text": "En secours, vers 7 km : larguer la calotte avant.",
+					"button": "P1.APEX_COVER_JETT"
+				},
+				{
+					"text": "Parachutes stabilisateurs.",
+					"button": "P1.DROGUE_DEPLOY"
+				},
+				{
+					"text": "Parachutes principaux (vers 3 km).",
+					"button": "P1.MAIN_DEPLOY"
+				},
+				{
+					"text": "Après l'amerrissage : ouvrir le cache de MAIN RELEASE.",
+					"cover": "P2.MAIN_RELEASE",
+					"state": 1
+				},
+				{
+					"text": "MAIN RELEASE : couper les parachutes.",
+					"switch": "P2.MAIN_RELEASE",
+					"state": 1
+				}
+			],
+			"vehicle": "CSM"
 		},
 		{
 			"id": "imu_realign",
 			"title": "Réalignement de l'IMU (P52)",
 			"phase": "Navigation",
 			"steps": [
-				{ "text": "Ordinateur aux commandes (CMC).", "switch": "P1.SC_CONT", "state": 1 },
-				{ "text": "Lancer P52.", "dsky": "V37E52E", "prog": "52" },
-				{ "text": "Choisir l'orientation (1 : préférée), puis PRO ; suivre les demandes du DSKY.", "manual": true },
-				{ "text": "Retour au repos (P00).", "dsky": "V37E00E", "prog": "00" }
-			]
+				{
+					"text": "Ordinateur aux commandes (CMC).",
+					"switch": "P1.SC_CONT",
+					"state": 1
+				},
+				{
+					"text": "Lancer P52.",
+					"dsky": "V37E52E",
+					"prog": "52"
+				},
+				{
+					"text": "Choisir l'orientation (1 : préférée), puis PRO ; suivre les demandes du DSKY.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos (P00).",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			],
+			"vehicle": "CSM"
+		},
+		{
+			"id": "p40_guided",
+			"title": "Poussée SPS guidée (P30/P40)",
+			"phase": "Propulsion",
+			"steps": [
+				{
+					"text": "Charger le PAD dans P30 (le sol peut le faire : case « Charger P30 dans l'AGC »).",
+					"dsky": "V37E30E",
+					"prog": "30"
+				},
+				{
+					"text": "Vérifier N33 (heure d'allumage) et N81 (ΔV), PRO après chaque écran, puis N42.",
+					"manual": true
+				},
+				{
+					"text": "Lancer P40.",
+					"dsky": "V37E40E",
+					"prog": "40"
+				},
+				{
+					"text": "Ordinateur aux commandes (CMC).",
+					"switch": "P1.SC_CONT",
+					"state": 1
+				},
+				{
+					"text": "Mode AUTO : l'ordinateur oriente le vaisseau et allume le moteur.",
+					"switch": "P1.CMC_MODE",
+					"state": 1
+				},
+				{
+					"text": "Moteur de cardan en tangage 1.",
+					"switch": "P1.SPS_GIMBAL_MOTORS_PITCH_1",
+					"state": 1
+				},
+				{
+					"text": "Moteur de cardan en lacet 1.",
+					"switch": "P1.SPS_GIMBAL_MOTORS_YAW_1",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir le cache de ΔV THRUST A.",
+					"cover": "P1.DV_THRUST_A",
+					"state": 1
+				},
+				{
+					"text": "ΔV THRUST A sur NORMAL.",
+					"switch": "P1.DV_THRUST_A",
+					"state": 1
+				},
+				{
+					"text": "À TIG-5 s, V99 clignote : PRO pour autoriser l'allumage.",
+					"dsky": "P"
+				},
+				{
+					"text": "Fin de poussée (N40 : ΔV restant proche de 0) : ΔV THRUST A sur OFF.",
+					"switch": "P1.DV_THRUST_A",
+					"state": -1
+				},
+				{
+					"text": "Retour au repos.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			],
+			"vehicle": "CSM"
+		},
+		{
+			"id": "docking",
+			"title": "Transposition et amarrage",
+			"phase": "Rendez-vous",
+			"steps": [
+				{
+					"text": "Navigation de rendez-vous (P20).",
+					"dsky": "V37E20E",
+					"prog": "20"
+				},
+				{
+					"text": "Sortir la sonde d'amarrage.",
+					"switch": "P2.DOCKING_PROBE_EXTD_REL",
+					"state": 1
+				},
+				{
+					"text": "Approcher à moins de 0,3 m/s, cible alignée dans le COAS, jusqu'au contact.",
+					"manual": true
+				},
+				{
+					"text": "Rétracter la sonde (verrous de capture).",
+					"switch": "P2.DOCKING_PROBE_RETRACT_PRIM",
+					"state": 1
+				},
+				{
+					"text": "Retour au repos.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			],
+			"vehicle": "CSM"
 		}
 	]
 }

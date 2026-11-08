@@ -24,6 +24,7 @@ public static class MissionControlUi
     private static readonly Dictionary<ImColor8, float4> Text4 = [];
     private static readonly ImInputString Note = new(200);
     private static bool _execute;
+    private static bool _loadAgc;
     private static float _targetKm = 400f;
     private static string _lastResult = "";
     private static string _trackedForExecute = "";
@@ -64,6 +65,7 @@ public static class MissionControlUi
 
         // Ce que chaque poste affiche : le directeur et CAPCOM tout, la dynamique de vol
         // planifie, les autres surveillent.
+        _role = desk.Role;
         var all = desk.Role is "FLIGHT" or "AFLIGHT" or "MOD" or "CAPCOM";
         var planner = all || desk.Role is "FIDO" or "RETRO" or "GUIDO" or "GNC" or "FAO";
         var standUp = false;
@@ -315,8 +317,35 @@ public static class MissionControlUi
                 Row("", "", "Thermique", $"{t.MaxTempRatio * 100:0} % de la limite");
                 ImGui.EndTable();
             }
+            // Répétiteur DSKY (véhicules Apollo) : GUIDO et FLIGHT décident GO / NO GO sur une alarme.
+            if (game.Control.Dsky.TryGetValue(v.Id, out var dsky))
+            {
+                ImGui.Separator();
+                Tc(dsky.ProgAlarm ? Red : Dim, "GUIDO - DSKY (répétiteur)" + (dsky.ProgAlarm ? "   PROG ALARM" : "") + (dsky.Restart ? "   RESTART" : ""));
+                foreach (var line in dsky.Text.Split('\n'))
+                    Tc(live ? Green : Dim, "   " + line);
+                if (dsky.ProgAlarm && _role is "GUIDO" or "FLIGHT")
+                {
+                    if (ImGui.Button("GO"u8))
+                        Decide(game, v, true);
+                    ImGui.SameLine();
+                    if (ImGui.Button("NO GO"u8))
+                        Decide(game, v, false);
+                }
+            }
         }
         ImGui.End();
+    }
+
+    private static string _role = "";
+
+    /// <summary>Décision sur une alarme de programme : annoncée à l'équipage (air-sol), alarme acquittée.</summary>
+    private static void Decide(Apoapsis.Game.Game game, Vessel v, bool go)
+    {
+        game.Control.Say(game, "AIR-SOL", $"{_role} ({game.Session?.PlayerName ?? "sol"})",
+            go ? $"{v.Name}, Houston : on est GO sur cette alarme." : $"{v.Name}, Houston : NO GO, interrompez.");
+        foreach (var a in game.Control.Alarms.Where(a => a.VesselId == v.Id && a.Code == "PROG"))
+            game.Control.AcknowledgeAlarm(a);
     }
 
     // ------------------------------------------------------------------ TRAJECTOIRE
@@ -531,13 +560,15 @@ public static class MissionControlUi
             ImGui.SetNextItemWidth(-1f);
             ImGui.InputTextWithHint("##consigne"u8, "Consigne au pilote (facultatif)"u8, Note.Buffer, ImGuiInputTextFlags.None);
             ImGui.Checkbox("Exécution automatique"u8, ref _execute);
+            ImGui.SameLine();
+            ImGui.Checkbox("Charger P30 dans l'AGC"u8, ref _loadAgc);
             var canSend = talks && (live || (v == game.Vessel && crewed));
             if (!canSend)
                 ImGui.BeginDisabled();
             if (ImGui.Button("TRANSMETTRE"u8, new float2(-1f, 32f)))
             {
                 Note.EvaluateLength();
-                _lastResult = game.Control.Transmit(game, v, System.Text.Encoding.UTF8.GetString(Note.ValueSpan), _execute);
+                _lastResult = game.Control.Transmit(game, v, System.Text.Encoding.UTF8.GetString(Note.ValueSpan), _execute, _loadAgc);
                 Note.SetValue("");
             }
             if (!canSend)
@@ -554,7 +585,7 @@ public static class MissionControlUi
                     if (ImGui.SmallButton($"Envoyer##{c.Id}"))
                         _lastResult = game.Control.SendChecklist(game, v, c.Id);
                     ImGui.SameLine();
-                    Tc(Dim, c.Title);
+                    Tc(Dim, $"{c.Vehicle}  {c.Title}");
                 }
             if (game.Control.CrewProgress.TryGetValue(v.Id, out var prog))
                 Tc(Cyan, $"Équipage : {prog.Title}, étape {Math.Min(prog.Step + 1, prog.Total)}/{prog.Total}");

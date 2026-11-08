@@ -1,0 +1,96 @@
+{
+	"_source": "Procédures simplifiées du LM (Luminary099), inspirées des checklists d'Apollo 11 ; le poste du LM n'est pas modélisé : étapes DSKY et manuelles.",
+	"checklists": [
+		{
+			"id": "lm_descent",
+			"title": "Descente motorisée (P63-P66)",
+			"phase": "Alunissage",
+			"vehicle": "LM",
+			"steps": [
+				{
+					"text": "Vérifier l'orbite (périlune vers 15 km).",
+					"dsky": "V82E"
+				},
+				{
+					"text": "Lancer P63 (freinage).",
+					"dsky": "V37E63E",
+					"prog": "63"
+				},
+				{
+					"text": "Vérifier N61 / N33 (heure d'allumage), PRO.",
+					"manual": true
+				},
+				{
+					"text": "À TIG-5 s, V99 : PRO pour allumer le DPS.",
+					"dsky": "P"
+				},
+				{
+					"text": "Alarmes 1201/1202 possibles : le sol (GUIDO) dit GO ou NO GO.",
+					"manual": true
+				},
+				{
+					"text": "P64 (approche) s'enchaîne vers 2 km : surveiller N64 (point d'atterrissage).",
+					"prog": "64"
+				},
+				{
+					"text": "Pilotage final : P66 (vitesse de descente).",
+					"dsky": "V37E66E",
+					"prog": "66"
+				},
+				{
+					"text": "Contact : couper le moteur, puis repos.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "lm_ascent",
+			"title": "Remontée (P12)",
+			"phase": "Décollage lunaire",
+			"vehicle": "LM",
+			"steps": [
+				{
+					"text": "Lancer P12.",
+					"dsky": "V37E12E",
+					"prog": "12"
+				},
+				{
+					"text": "Vérifier N33 (heure de décollage) et N76, PRO à chaque écran.",
+					"manual": true
+				},
+				{
+					"text": "À TIG-5 s, V99 : PRO pour allumer l'APS.",
+					"dsky": "P"
+				},
+				{
+					"text": "Insertion en orbite (N62) : moteur coupé, repos.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		},
+		{
+			"id": "lm_p52",
+			"title": "Réalignement de l'IMU (P52)",
+			"phase": "Navigation",
+			"vehicle": "LM",
+			"steps": [
+				{
+					"text": "Lancer P52.",
+					"dsky": "V37E52E",
+					"prog": "52"
+				},
+				{
+					"text": "Choisir l'orientation, visées AOT, PRO.",
+					"manual": true
+				},
+				{
+					"text": "Retour au repos.",
+					"dsky": "V37E00E",
+					"prog": "00"
+				}
+			]
+		}
+	]
+}

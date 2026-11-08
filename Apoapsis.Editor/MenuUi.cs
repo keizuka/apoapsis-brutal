@@ -206,6 +206,11 @@ public static class MenuUi
             _page = Page.QuickFlight;
         if (Big(game.Session is null ? "Multijoueur" : $"Multijoueur ({game.Session.Players.Count} joueurs)"))
             _page = Page.Multiplayer;
+        if (Big("Centre de mission"))
+        {
+            FlightStarted = true;
+            game.View = ViewMode.MissionControl;
+        }
         if (Big("Options"))
             _page = Page.Options;
         if (Big("Quitter"))

@@ -35,7 +35,7 @@ public static class ApolloSwitchActions
         ["P1.SPS_GIMBAL_MOTORS_PITCH_1", "P1.SPS_GIMBAL_MOTORS_PITCH_2", "P1.SPS_GIMBAL_MOTORS_YAW_1", "P1.SPS_GIMBAL_MOTORS_YAW_2"];
 
     /// <summary>Moteur principal du module de service (SPS), s'il est dans le vaisseau.</summary>
-    private static EngineModule? Sps(Vessel v) =>
+    public static EngineModule? Sps(Vessel v) =>
         v.Parts.FirstOrDefault(p => p.Id == "apollo_sm")?.Module<EngineModule>();
 
     /// <summary>Le SPS est armé (ΔV THRUST A ou B sur NORMAL).</summary>

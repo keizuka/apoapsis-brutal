@@ -32,6 +32,18 @@ public static class MultiplayerUi
         Address.SetValue("127.0.0.1");
     }
 
+    private static bool _toControl;
+
+    /// <summary>Après « Rejoindre au centre de mission » : entrée dans la salle une fois accepté par l'hôte.</summary>
+    public static void EnterControlWhenWelcomed(Apoapsis.Game.Game game)
+    {
+        if (!_toControl || game.Session is not { Connected: true })
+            return;
+        _toControl = false;
+        MenuUi.FlightStarted = true;
+        game.View = Apoapsis.Game.ViewMode.MissionControl;
+    }
+
     private static string Text(ImInputString s) => System.Text.Encoding.UTF8.GetString(s.ValueSpan).Trim();
 
     /// <summary>Adresses IPv4 locales à donner aux autres joueurs (réseau local).</summary>
@@ -129,7 +141,12 @@ public static class MultiplayerUi
         if (ImGui.InputTextWithHint("##adresse"u8, "IP de l'hôte, ou CODE@relais"u8, Address.Buffer, ImGuiInputTextFlags.None))
             Address.EvaluateLength();
         ImGui.SetCursorPosX(left);
-        if (ImGui.Button("Rejoindre"u8, new float2(330f, 40f)))
+        var join = ImGui.Button("Rejoindre"u8, new float2(330f, 40f));
+        ImGui.SetCursorPosX(left);
+        // Rejoindre comme contrôleur : connexion, puis directement dans la salle de contrôle.
+        if (ImGui.Button("Rejoindre au centre de mission"u8, new float2(330f, 40f)))
+            (join, _toControl) = (true, true);
+        if (join)
         {
             try
             {

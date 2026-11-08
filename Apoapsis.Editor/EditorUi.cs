@@ -37,6 +37,7 @@ public static class EditorUi
     public static void Build(Renderer renderer, Apoapsis.Game.Game game, MapCamera mapCamera, FlightCamera flightCamera)
     {
         BuildTopBar(renderer, game);
+        MultiplayerUi.EnterControlWhenWelcomed(game);
 
         switch (game.View)
         {
@@ -57,7 +58,7 @@ public static class EditorUi
                         Room.StandUp();
                 }
                 else
-                    Room.BuildHud();
+                    Room.BuildHud(game);
                 break;
 
             case Apoapsis.Game.ViewMode.Vab:

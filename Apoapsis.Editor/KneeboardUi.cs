@@ -26,9 +26,10 @@ public static class KneeboardUi
         ImGui.SetNextWindowSize(new float2(430f, 560f), ImGuiCond.FirstUseEver);
         ImGui.PushStyleColor(ImGuiCol.WindowBg, new float4(0.93f, 0.9f, 0.8f, 0.97f));
         ImGui.PushStyleColor(ImGuiCol.Text, Ink);
+        PaperTitle();
         if (ImGui.Begin("Planchette"u8, ref Open))
         {
-            var r = ChecklistRunner.Reference;
+            var r = ChecklistRunner.ReferenceFor(game.Apollo?.CommandModule ?? false);
             if (ImGui.BeginTabBar("##planchette"u8))
             {
                 if (ImGui.BeginTabItem("DSKY"u8))
@@ -55,7 +56,8 @@ public static class KneeboardUi
                     }
                 if (ImGui.BeginTabItem("Procédures"u8))
                 {
-                    foreach (var c in ChecklistRunner.Library)
+                    var vehicle = game.Apollo?.CommandModule == true ? "CSM" : "LM";
+                    foreach (var c in ChecklistRunner.Library.Where(c => c.Vehicle == vehicle))
                     {
                         if (ImGui.Button($"Commencer##{c.Id}"))
                             game.Checklist.Start(c.Id);
@@ -68,7 +70,14 @@ public static class KneeboardUi
             }
         }
         ImGui.End();
-        ImGui.PopStyleColor(2);
+        ImGui.PopStyleColor(4);
+    }
+
+    /// <summary>Barre de titre papier kraft (texte foncé lisible).</summary>
+    private static void PaperTitle()
+    {
+        ImGui.PushStyleColor(ImGuiCol.TitleBg, new float4(0.78f, 0.7f, 0.52f, 1f));
+        ImGui.PushStyleColor(ImGuiCol.TitleBgActive, new float4(0.85f, 0.74f, 0.5f, 1f));
     }
 
     private static string Key(char c) => c switch
@@ -87,6 +96,7 @@ public static class KneeboardUi
         ImGui.SetNextWindowSize(new float2(520f, 0f), ImGuiCond.FirstUseEver);
         ImGui.PushStyleColor(ImGuiCol.WindowBg, new float4(0.93f, 0.9f, 0.8f, 0.97f));
         ImGui.PushStyleColor(ImGuiCol.Text, Ink);
+        PaperTitle();
         if (ImGui.Begin($"{c.Title}  -  étape {run.Index + 1}/{c.Steps.Count}###etape"))
         {
             if (run.From.Length > 0)
@@ -98,6 +108,8 @@ public static class KneeboardUi
                 T(Red, $"> {target}{(s.Cover is not null ? " (cache)" : "")}{(s.Button is null ? s.State switch { 1 => " : haut", 0 => " : milieu", _ => " : bas" } : " : appuyer")}");
             if (s.Dsky is { } keys)
                 T(Red, "> DSKY : " + string.Join(" ", keys.Select((k, i) => i < run.KeyIndex ? $"[{Key(k)}]" : Key(k))) + (s.Prog is { } p ? $"  (PROG {p})" : ""));
+            if (run.Verified)
+                T(new float4(0.1f, 0.45f, 0.1f, 1f), "Vérifié");
             if (ImGui.Button("Fait"u8))
                 run.Next();
             ImGui.SameLine();
@@ -108,6 +120,6 @@ public static class KneeboardUi
                 run.Abort();
         }
         ImGui.End();
-        ImGui.PopStyleColor(2);
+        ImGui.PopStyleColor(4);
     }
 }

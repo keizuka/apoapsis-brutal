@@ -55,8 +55,11 @@ public sealed class AgcPilot : IDisposable
     public static AgcPilot? TryCreate(bool commandModule = false)
     {
         var agc = GuidanceComputer.TryLoadApollo11(commandModule);
-        return agc is null ? null : new AgcPilot(agc);
+        return agc is null ? null : new AgcPilot(agc) { CommandModule = commandModule };
     }
+
+    /// <summary>Corde du module de commande (Comanche055) plutôt que du LM (Luminary099).</summary>
+    public bool CommandModule { get; private init; }
 
     public GuidanceComputer Computer => _agc;
 
@@ -109,6 +112,7 @@ public sealed class AgcPilot : IDisposable
             _agc.Run(slice);
             FeedImu(vessel, slice);
             ClockRunning = true;
+            TypeQueued(slice);
         }
         else
         {
@@ -123,7 +127,7 @@ public sealed class AgcPilot : IDisposable
         vessel.RcsOn = true;
         vessel.SasOn = false;
         vessel.UserControl = Jets;
-        vessel.Throttle = DpsDriveOn ? DpsThrottle : 0.0;
+        vessel.Throttle = CommandModule ? (SpsOn ? 1.0 : 0.0) : DpsDriveOn ? DpsThrottle : 0.0;
     }
 
     /// <summary>Décode les dernières sorties de canaux (indépendant du temps).</summary>
@@ -135,10 +139,57 @@ public sealed class AgcPilot : IDisposable
         var thrust = _outputs.GetValueOrDefault(ChannelThrust);
 
         LastThrustWord = thrust;
+        // CSM (Comanche) : canal 011 bit 13 = ordre d'allumage du SPS.
+        SpsOn = CommandModule && (_outputs.GetValueOrDefault(ChannelDsal) & 0x1000) != 0;
         DpsDriveOn = IsEngineDriven(chan14);
         DpsThrottle = ThrottleFrom(thrust);
         Jets = JetsFrom(py, roll);
     }
+
+    /// <summary>Ordre d'allumage du SPS donné par l'ordinateur du CSM (P40).</summary>
+    public bool SpsOn { get; private set; }
+
+    private readonly Queue<char> _typed = new();
+    private double _typeWait;
+
+    /// <summary>
+    /// Frappe différée (« V37E30E_V25E… ») : une touche toutes les 0,25 s d'horloge AGC, « _ »
+    /// attend une seconde (le programme change d'affichage). Sert aux chargements par le sol.
+    /// </summary>
+    public void Queue(string keys)
+    {
+        foreach (var c in keys)
+            _typed.Enqueue(c);
+    }
+
+    public bool Typing => _typed.Count > 0;
+
+    private void TypeQueued(double dt)
+    {
+        _typeWait -= dt;
+        while (_typeWait <= 0.0 && _typed.TryDequeue(out var c))
+        {
+            if (c == '_')
+            {
+                _typeWait = 1.0;
+                break;
+            }
+            DskyKey? k = c switch
+            {
+                >= '1' and <= '9' => (DskyKey)(c - '0'), '0' => DskyKey.D0, 'V' => DskyKey.Verb, 'N' => DskyKey.Noun,
+                'E' => DskyKey.Enter, 'C' => DskyKey.Clear, 'R' => DskyKey.Reset, 'K' => DskyKey.KeyRel,
+                '+' => DskyKey.Plus, '-' => DskyKey.Minus, 'P' => DskyKey.Pro, _ => null,
+            };
+            if (k == DskyKey.Pro)
+                PressPro();
+            else if (k is { } key)
+                Press(key);
+            _typeWait = 0.25;
+        }
+    }
+
+    /// <summary>Horloge de l'AGC (TIME2:TIME1, centièmes de seconde depuis le démarrage).</summary>
+    public long ClockCentiseconds => _agc.ReadErasable(0, 20) * 16384L + _agc.ReadErasable(0, 21);
 
     /// <summary>Bit 4 du canal 014 : le circuit de poussée du moteur de descente est alimenté.</summary>
     public static bool IsEngineDriven(int chan14) => (chan14 & 0x8) != 0;

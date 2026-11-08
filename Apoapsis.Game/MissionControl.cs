@@ -4,7 +4,7 @@ namespace Apoapsis.Game;
 
 /// <summary>Manœuvre transmise par le centre de mission (« PAD ») : nœuds, consigne, exécution automatique.</summary>
 public sealed record Uplink(string VesselId, string VesselName, string From, double SentUt,
-    IReadOnlyList<(double Ut, DVec3 Dv)> Nodes, string Note, bool Execute);
+    IReadOnlyList<(double Ut, DVec3 Dv)> Nodes, string Note, bool Execute, bool LoadAgc = false);
 
 /// <summary>Alarme d'un véhicule, pour un poste de la salle (Warning : rouge, sinon ambre).</summary>
 public sealed record Alarm(string VesselId, string VesselName, string Code, string Role, string Text, bool Warning)
@@ -126,6 +126,7 @@ public sealed class MissionControl
     /// </summary>
     public void Survey(Game game)
     {
+        PublishDsky(game);
         Alarms.Clear();
         foreach (var v in Trackable(game))
         {
@@ -155,6 +156,16 @@ public sealed class MissionControl
                 Add("IMPACT", "RETRO", "Trajectoire d'impact", true);
             else if (air > 0.0 && t.Periapsis < air && t.AltitudeM > air && t.Apoapsis > air)
                 Add("PE", "FIDO", $"Périapse dans l'atmosphère ({t.Periapsis / 1000:0} km)", false);
+            // Ordinateur de bord (DSKY relayé) : alarmes de programme (1201, 1202…), redémarrage, blocage de cardan.
+            if (Dsky.TryGetValue(v.Id, out var dsky))
+            {
+                if (dsky.ProgAlarm)
+                    Add("PROG", "GUIDO", "PROG ALARM (code : V05N09E)", true);
+                if (dsky.Restart)
+                    Add("RESTART", "GUIDO", "Redémarrage de l'ordinateur", false);
+                if (dsky.GimbalLock)
+                    Add("GIMBAL", "GNC", "Blocage de cardan de l'IMU", true);
+            }
             if (t.Crew > 0 && v.ProperAcceleration.Length() / 9.80665 > 6.0)
                 Add("G", "SURGEON", $"Accélération {v.ProperAcceleration.Length() / 9.80665:0.0} g", v.ProperAcceleration.Length() / 9.80665 > 9.0);
         }
@@ -177,6 +188,28 @@ public sealed class MissionControl
             return $"Procédure envoyée à {v.Owner}";
         }
         return "Pas d'équipage à bord pour la suivre";
+    }
+
+    // ------------------------------------------------------------------ DSKY au sol
+
+    /// <summary>Répétiteur DSKY par véhicule (comme les écrans de télémétrie de l'AGC à Houston).</summary>
+    public Dictionary<string, (string Text, bool ProgAlarm, bool Restart, bool GimbalLock)> Dsky { get; } = [];
+
+    private double _dskySent;
+
+    public static bool IsApollo(Vessel v) => v.Parts.Any(p => p.Id.StartsWith("apollo_", StringComparison.Ordinal));
+
+    /// <summary>État du DSKY de notre vaisseau Apollo : ici, et aux autres joueurs deux fois par seconde.</summary>
+    private void PublishDsky(Game game)
+    {
+        if (game.Apollo?.Computer.Dsky is not { } d || !IsApollo(game.Vessel))
+            return;
+        Dsky[game.Vessel.Id] = (d.ToString(), d.ProgAlarm, d.Restart, d.GimbalLock);
+        if (game.Session is { } s && game.System.Ut - _dskySent > 0.5)
+        {
+            _dskySent = game.System.Ut;
+            s.SendDsky(game.Vessel.Id, d.ToString(), d.ProgAlarm, d.Restart, d.GimbalLock);
+        }
     }
 
     // ------------------------------------------------------------------ boucles radio
@@ -267,12 +300,12 @@ public sealed class MissionControl
     /// <summary>
     /// Transmet les nœuds du plan au véhicule. Retourne le compte rendu (aussi dans <see cref="Sent"/>).
     /// </summary>
-    public string Transmit(Game game, Vessel v, string note, bool execute)
+    public string Transmit(Game game, Vessel v, string note, bool execute, bool loadAgc = false)
     {
         var plan = PlanFor(game, v);
         var nodes = plan.Nodes.Where(n => n.Ut > game.System.Ut).Select(n => (n.Ut, n.Dv)).ToList();
         var from = game.Session?.PlayerName ?? "Centre";
-        var up = new Uplink(v.Id, v.Name, from, game.System.Ut, nodes, note.Trim(), execute);
+        var up = new Uplink(v.Id, v.Name, from, game.System.Ut, nodes, note.Trim(), execute, loadAgc);
         string result;
         if (nodes.Count == 0 && up.Note.Length == 0)
             result = "Rien à transmettre (aucun noeud à venir, pas de consigne)";
@@ -306,6 +339,13 @@ public sealed class MissionControl
                 game.Maneuvers.SelectFirst();
             }
             Pad = up;
+            // Chargement de l'ordinateur Apollo (comme l'uplink P27) : P30 rempli avec le premier nœud.
+            if (up.LoadAgc && up.Nodes.Count > 0 && game.Apollo is { } agc)
+            {
+                var (ut, dv) = up.Nodes[0];
+                agc.Queue(P30Keys(agc.ClockCentiseconds, ut - game.System.Ut, dv));
+                return "PAD reçu, chargement de P30 dans l'ordinateur";
+            }
             if (up.Execute && up.Nodes.Count > 0)
             {
                 game.Maneuvers.Execute(v);
@@ -357,6 +397,24 @@ public sealed class MissionControl
             if (list.Count == 0)
                 Programs.Remove(id);
         }
+    }
+
+    /// <summary>
+    /// Frappe de P30 : V37E30E, N33 (heure d'allumage sur l'horloge de l'AGC : heures, minutes,
+    /// secondes en centièmes) puis N81 (ΔV en repère local de l'AGC, pieds/s au dixième : X vers
+    /// l'avant, Y opposé à la normale de l'orbite, Z vers le bas), PRO à chaque écran, PRO final.
+    /// </summary>
+    public static string P30Keys(long agcNowCs, double secondsToTig, DVec3 dv)
+    {
+        var cs = agcNowCs + (long)Math.Round(Math.Max(secondsToTig, 0.0) * 100.0);
+        static string F(double v)
+        {
+            var n = (long)Math.Clamp(Math.Round(Math.Abs(v)), 0, 99999);
+            return (v < 0 ? "-" : "+") + n.ToString("00000");
+        }
+        const double ft = 3.28084;
+        return $"V37E30E__V25E{F(cs / 360000)}E{F(cs / 6000 % 60)}E{F(cs % 6000)}E_P__"
+            + $"V25E{F(dv.X * ft * 10)}E{F(-dv.Y * ft * 10)}E{F(-dv.Z * ft * 10)}E_P__P";
     }
 
     /// <summary>

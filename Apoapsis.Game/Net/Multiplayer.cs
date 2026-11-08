@@ -589,6 +589,12 @@ public sealed class Multiplayer : IDisposable
                 if (IsHost)
                     Broadcast(m, except: from);
                 break;
+            case "dsky":
+                game.Control.Dsky[(string?)m["vessel"] ?? ""] = ((string?)m["text"] ?? "", (bool?)m["prog"] ?? false,
+                    (bool?)m["restart"] ?? false, (bool?)m["gimbal"] ?? false);
+                if (IsHost)
+                    Broadcast(m, except: from);
+                break;
             case "padack":
                 if ((string?)m["to"] == PlayerName)
                 {
@@ -604,7 +610,7 @@ public sealed class Multiplayer : IDisposable
                     var nodes = (m["nodes"] as JsonArray ?? []).OfType<JsonArray>()
                         .Select(n => ((double)n[0]!, new DVec3((double)n[1]!, (double)n[2]!, (double)n[3]!))).ToList();
                     var up = new Uplink((string?)m["vessel"] ?? "", (string?)m["name"] ?? "", (string?)m["from"] ?? "?",
-                        (double?)m["ut"] ?? game.System.Ut, nodes, (string?)m["note"] ?? "", (bool?)m["execute"] ?? false);
+                        (double?)m["ut"] ?? game.System.Ut, nodes, (string?)m["note"] ?? "", (bool?)m["execute"] ?? false, (bool?)m["agc"] ?? false);
                     var result = game.Control.Receive(game, up);
                     game.Log($"Centre de mission ({up.From}) > {up.VesselName} : {result}");
                     if (up.Note.Length > 0)
@@ -779,6 +785,10 @@ public sealed class Multiplayer : IDisposable
     public void SendChecklistProgress(string to, string vessel, string title, int step, int total) =>
         Broadcast(new JsonObject { ["type"] = "checkprog", ["to"] = to, ["vessel"] = vessel, ["title"] = title, ["step"] = step, ["total"] = total });
 
+    /// <summary>Répétiteur DSKY : état de l'afficheur et des voyants d'alarme de notre ordinateur Apollo.</summary>
+    public void SendDsky(string vessel, string text, bool progAlarm, bool restart, bool gimbalLock) =>
+        Broadcast(new JsonObject { ["type"] = "dsky", ["vessel"] = vessel, ["text"] = text, ["prog"] = progAlarm, ["restart"] = restart, ["gimbal"] = gimbalLock });
+
     /// <summary>Accusé de réception d'un PAD, renvoyé au centre qui l'a transmis.</summary>
     public void SendAck(Uplink pad, string crew) =>
         Broadcast(new JsonObject { ["type"] = "padack", ["to"] = pad.From, ["vessel"] = pad.VesselName, ["from"] = crew });
@@ -792,7 +802,7 @@ public sealed class Multiplayer : IDisposable
         Broadcast(new JsonObject
         {
             ["type"] = "uplink", ["to"] = v.Owner, ["vessel"] = v.Id, ["name"] = v.Name, ["from"] = PlayerName,
-            ["ut"] = up.SentUt, ["nodes"] = nodes, ["note"] = up.Note, ["execute"] = up.Execute,
+            ["ut"] = up.SentUt, ["nodes"] = nodes, ["note"] = up.Note, ["execute"] = up.Execute, ["agc"] = up.LoadAgc,
         });
     }
 

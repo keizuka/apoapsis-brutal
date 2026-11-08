@@ -52,7 +52,22 @@ public sealed partial class Game
     public bool Paused { get; set; }
 
     /// <summary>Ordinateur de guidage Apollo, s'il est installé (tools/setup_agc.sh).</summary>
-    public AgcPilot? Apollo { get; }
+    public AgcPilot? Apollo { get; private set; }
+
+    /// <summary>
+    /// Logiciel de vol selon le vaisseau : Comanche055 avec le poste du module de commande,
+    /// Luminary099 sinon. L'ordinateur n'est rechargé que si la corde change.
+    /// </summary>
+    private void SelectRope()
+    {
+        var cm = Vessel.Parts.Any(p => p.Module<CockpitModule>() is { } c && CockpitInterior.ModelDeckName(c) == "apollo/poste");
+        if (Apollo is null || Apollo.CommandModule == cm || AgcPilot.TryCreate(cm) is not { } next)
+            return;
+        Apollo.Dispose();
+        Apollo = next;
+        Apollo.KeyPressed += k => Checklist.OnKey(k);
+        Console.WriteLine($"[apoapsis] AGC : {(cm ? "Comanche055 (CSM)" : "Luminary099 (LM)")}");
+    }
 
     // Scène réutilisée d'une frame à l'autre (pas d'allocation par frame).
     private readonly SceneView _scene = new();
@@ -300,6 +315,7 @@ public sealed partial class Game
         System.WarpIndex = 0;
         if (Apollo is not null)
             Apollo.Engaged = false;
+        SelectRope();
         Log($"Aux commandes : {Vessel.Name}");
     }
 
@@ -691,6 +707,7 @@ public sealed partial class Game
         MissionStart = -1.0;
         if (Apollo is not null)
             Apollo.Engaged = false;
+        SelectRope();
         Debris.Clear();
         System.WarpIndex = 0;
         Paused = false;
@@ -808,6 +825,14 @@ public sealed partial class Game
         Tutorial.Update(this, dt);
         // L'AGC tourne à vitesse réelle et commande le vaisseau avant l'intégration.
         Apollo?.Update(Vessel, rate <= 1.0 ? dt : 0.0, rate);
+        // CSM aux ordres de l'ordinateur (P40) : l'allumage passe par ΔV THRUST A/B armés.
+        if (Apollo is { CommandModule: true, Engaged: true } cmc && Cockpit is { } cmDeck && ApolloSwitchActions.Sps(Vessel) is { } sps)
+        {
+            if (cmc.SpsOn && ApolloSwitchActions.SpsArmed(cmDeck))
+                sps.Active = true;
+            else
+                Vessel.Throttle = 0.0;
+        }
 
         // Amarrage : attraction des ports proches, capture et fusion (à ×1).
         if (rate <= 1.0 && !IsPassenger

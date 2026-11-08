@@ -69,6 +69,12 @@ public sealed class MissionControlRoom
         bool Held(int key) => Glfw.PInvoke.GetKey(window, key) == Glfw.Constants.GLFW_PRESS;
 
         var sit = !io.WantCaptureKeyboard && Edge(window, Glfw.Constants.GLFW_KEY_E);
+        if (!io.WantCaptureKeyboard && Edge(window, Glfw.Constants.GLFW_KEY_TAB))
+        {
+            var list = MissionControl.Trackable(game).ToList();
+            var i = list.IndexOf(game.Control.Tracked(game));
+            game.Control.TrackedId = list[(i + 1) % list.Count].Id;
+        }
         var escape = Edge(window, Glfw.Constants.GLFW_KEY_ESCAPE);
         if (Seat is { } seat)
         {
@@ -175,10 +181,25 @@ public sealed class MissionControlRoom
     private float _tanFov = 0.6f, _aspect = 1f;
 
     /// <summary>Invite, réticule et noms des autres joueurs quand on est debout.</summary>
-    public void BuildHud()
+    public void BuildHud(Apoapsis.Game.Game game)
     {
         if (Seat is not null)
             return;
+        // Véhicule suivi par les écrans de la salle (Tab : le suivant).
+        ImGui.SetNextWindowPos(new float2(16f, 80f), ImGuiCond.Always);
+        ImGui.SetNextWindowBgAlpha(0.75f);
+        if (ImGui.Begin("Véhicule suivi"u8, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoCollapse))
+        {
+            var tracked = game.Control.Tracked(game);
+            foreach (var v in MissionControl.Trackable(game))
+            {
+                var owner = v.Owner is { Length: > 0 } o && o != game.Session?.PlayerName ? $" [{o}]" : v == game.Vessel ? " (le mien)" : "";
+                if (ImGui.Selectable($"{v.Name}{owner}  {(MissionControl.HasSignal(game, v) ? "AOS" : "LOS")}##{v.Id}", v == tracked))
+                    game.Control.TrackedId = v.Id;
+            }
+            ImGui.TextDisabled("Tab : véhicule suivant"u8);
+        }
+        ImGui.End();
         var display = ImGui.GetIO().DisplaySize;
         var dl = ImGui.GetForegroundDrawList();
         // Noms au-dessus des têtes (projection de la caméra de la salle).

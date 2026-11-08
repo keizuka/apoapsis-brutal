@@ -13,7 +13,7 @@ public class ChecklistTests
     {
         var table = SwitchTable.LoadEmbedded("apollo_mdc");
         Assert.NotEmpty(ChecklistRunner.Library);
-        Assert.NotEmpty(ChecklistRunner.Reference.Programs);
+        Assert.NotEmpty(ChecklistRunner.ReferenceFor(true).Programs);
         foreach (var c in ChecklistRunner.Library)
             foreach (var s in c.Steps)
             {
@@ -27,7 +27,7 @@ public class ChecklistTests
     [Fact]
     public void Steps_Advance_On_Dsky_Keys_And_Buttons()
     {
-        var run = new ChecklistRunner();
+        var run = new ChecklistRunner { VerifyDelay = 0.0 };
         run.StartKeys("test", "V35E");
         foreach (var k in new[] { DskyKey.Verb, DskyKey.D3, DskyKey.D5, DskyKey.Enter })
             run.OnKey(k);

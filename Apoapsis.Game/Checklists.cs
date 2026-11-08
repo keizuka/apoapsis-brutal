@@ -6,7 +6,7 @@ namespace Apoapsis.Game;
 /// <summary>Étape d'une procédure : levier (Switch, State), cache (Cover), bouton, séquence DSKY (et PROG attendu) ou manuelle.</summary>
 public sealed record ChecklistStep(string Text, string? Switch, string? Cover, string? Button, int State, string? Dsky, string? Prog, bool Manual);
 
-public sealed record Checklist(string Id, string Title, string Phase, IReadOnlyList<ChecklistStep> Steps);
+public sealed record Checklist(string Id, string Title, string Phase, IReadOnlyList<ChecklistStep> Steps, string Vehicle = "CSM");
 
 /// <summary>Planchette du DSKY : séquences utiles, programmes, verbes, noms (Data/checklists/agc_*.json).</summary>
 public sealed record AgcReference(string Rope, IReadOnlyList<(string Title, string Keys, string Text)> Recipes,
@@ -28,21 +28,27 @@ public sealed class ChecklistRunner
     }
 
     public static readonly IReadOnlyList<Checklist> Library = LoadLibrary();
-    public static readonly AgcReference Reference = LoadReference();
+    private static readonly AgcReference Luminary = LoadReference("agc_luminary099");
+    private static readonly AgcReference Comanche = LoadReference("agc_comanche055");
 
-    private static List<Checklist> LoadLibrary()
+    /// <summary>Planchette du logiciel de vol chargé (Comanche055 au CSM, Luminary099 sinon).</summary>
+    public static AgcReference ReferenceFor(bool commandModule) => commandModule ? Comanche : Luminary;
+
+    private static List<Checklist> LoadLibrary() => [.. LoadFile("apollo_cm"), .. LoadFile("apollo_lm")];
+
+    private static List<Checklist> LoadFile(string name)
     {
-        using var doc = Load("apollo_cm");
+        using var doc = Load(name);
         static string? S(JsonElement e, string k) => e.TryGetProperty(k, out var v) ? v.GetString() : null;
         return [.. doc.RootElement.GetProperty("checklists"u8).EnumerateArray().Select(c => new Checklist(S(c, "id")!, S(c, "title")!, S(c, "phase") ?? "",
             [.. c.GetProperty("steps"u8).EnumerateArray().Select(s => new ChecklistStep(S(s, "text")!, S(s, "switch"), S(s, "cover"), S(s, "button"),
                 s.TryGetProperty("state"u8, out var st) ? st.GetInt32() : 1, S(s, "dsky"), S(s, "prog"),
-                s.TryGetProperty("manual"u8, out var m) && m.GetBoolean()))]))];
+                s.TryGetProperty("manual"u8, out var m) && m.GetBoolean()))], S(c, "vehicle") ?? "CSM"))];
     }
 
-    private static AgcReference LoadReference()
+    private static AgcReference LoadReference(string name)
     {
-        using var doc = Load("agc_luminary099");
+        using var doc = Load(name);
         var r = doc.RootElement;
         List<(string, string)> Pairs(string k) => [.. r.GetProperty(k).EnumerateArray().Select(a => (a[0].GetString()!, a[1].GetString()!))];
         return new AgcReference(r.GetProperty("rope"u8).GetString()!,
@@ -92,7 +98,7 @@ public sealed class ChecklistRunner
     {
         if (Active is null)
             return;
-        (Index, KeyIndex, _pressed) = (Index + 1, 0, false);
+        (Index, KeyIndex, _pressed, _verifiedAt) = (Index + 1, 0, false, null);
         Progress?.Invoke(this);
         if (Index >= Active.Steps.Count)
             Active = null;
@@ -124,9 +130,26 @@ public sealed class ChecklistRunner
             { Cover: { } cv } => c?.CoverState(cv) == s.State,
             { Button: not null } => _pressed,
             { Dsky: { } k } => KeyIndex >= Parse(k).Length && (s.Prog is null || dsky?.Prog == s.Prog),
+            { Prog: { } p } => dsky?.Prog == p,
             _ => false,
         };
-        if (done)
+        // Étape validée : affichée « vérifié » 0,8 s, puis la suivante (rien ne passe en silence).
+        var now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+        if (!done)
+            _verifiedAt = null;
+        else if (_verifiedAt is null)
+            _verifiedAt = now;
+        if (_verifiedAt is { } at && now - at >= VerifyDelay)
             Next();
     }
+
+    private double? _verifiedAt;
+
+    /// <summary>Durée d'affichage d'une étape vérifiée avant la suivante (s).</summary>
+    public double VerifyDelay { get; set; } = 0.8;
+
+    /// <summary>L'étape en cours est faite (affichage « vérifié » avant de passer).</summary>
+    public bool Verified => _verifiedAt is not null;
+
+
 }
