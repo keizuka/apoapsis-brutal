@@ -136,3 +136,17 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
   externe, d'après l'Apollo Operations Handbook SM2A-03-BLOCK II-(1) (NASA, 1969, domaine
   public) et une photo NASA du CSM d'Apollo 15 pour le marquage. Distribué sous GPL v3.
 - Fichier : `apollo/sm_bloc2.glb` (pièce `apollo_sm`).
+
+## Capsule Mercury Friendship 7 (MA-6)
+
+- Coque : « Mercury Redstone mr-1a Capsule », auteur TomasLA (https://sketchfab.com/TomasLA)
+- Source : https://sketchfab.com/3d-models/mercury-redstone-mr-1a-capsule-2cfd6fe9f30646d9897a53b86dfc1c54
+- Licence : Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+- Modifications (projet `~/Projects/mercury_cockpit`) : mise à l'échelle réelle et recalage
+  sur les cotes NASA (SEDR 104), hublot de MA-6 percé, carénage d'antennes, logo
+  « Friendship 7 », découpe en pièces du jeu.
+- Fichiers : `mercury/friendship7_capsule.glb`, `_compartiment.glb`, `_nez.glb`.
+- Poste intérieur `capsules/friendship7.glb` : généré par le projet d'après le manuel
+  McDonnell SEDR 104 et le rapport NASA du vol MA-6 (domaine public) ; texture du globe :
+  NASA Blue Marble (domaine public). Distribué sous GPL v3.

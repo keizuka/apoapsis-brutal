@@ -15,7 +15,7 @@
 	"max_temp": 1600,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "proc/mercury_compartiment.glb",
+		"file": "mercury/friendship7_compartiment.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

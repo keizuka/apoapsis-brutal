@@ -2,7 +2,7 @@
   "id": "mercury_capsule",
   "name": "Capsule Mercury",
   "category": "Mercury",
-  "description": "Capsule monoplace Mercury d'après le scan Sketchfab MR-1A (TomasLA, CC BY 4.0) : tuiles ablatif, United States, hublot ; cockpit d'origine conservé.",
+  "description": "Capsule Mercury Friendship 7 (MA-6, John Glenn) : poste et habitacle d'après le manuel McDonnell SEDR 104 et le rapport NASA du vol ; coque « Mercury Redstone mr-1a Capsule » de TomasLA (CC BY 4.0).",
   "mass": 700,
   "height": 1.468,
   "radius": 0.945,
@@ -19,7 +19,7 @@
   "crash_tolerance": 12,
   "crew_capacity": 1,
   "model": {
-    "file": "mercury_capsule_mr1a.glb",
+    "file": "mercury/friendship7_capsule.glb",
     "scale": 1.0,
     "axes": [
       "X",
@@ -40,23 +40,23 @@
     {
       "type": "cockpit",
       "seats": 1,
-      "deck": "capsules/mercury_poste",
+      "deck": "capsules/friendship7",
       "eye": [
-        0.0,
-        -0.28,
-        0.06
+        -0.02,
+        -0.4419,
+        -0.24
       ],
       "look": [
         0.0,
-        0.94386,
-        -0.33035
+        0.99875,
+        -0.04994
       ],
       "up": [
         0.0,
         0.0,
         -1.0
       ],
-      "interior": "capsules/mercury_poste"
+      "interior": "capsules/friendship7"
     },
     {
       "type": "rcs",
