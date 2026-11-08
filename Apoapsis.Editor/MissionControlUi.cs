@@ -547,6 +547,19 @@ public static class MissionControlUi
             }
             if (_lastResult.Length > 0)
                 ImGui.TextWrapped(_lastResult.Replace("%", "%%"));
+            // Procédures : le sol en lance une à bord, et suit la progression de l'équipage.
+            if (talks)
+                foreach (var c in ChecklistRunner.Library)
+                {
+                    if (ImGui.SmallButton($"Envoyer##{c.Id}"))
+                        _lastResult = game.Control.SendChecklist(game, v, c.Id);
+                    ImGui.SameLine();
+                    Tc(Dim, c.Title);
+                }
+            if (game.Control.CrewProgress.TryGetValue(v.Id, out var prog))
+                Tc(Cyan, $"Équipage : {prog.Title}, étape {Math.Min(prog.Step + 1, prog.Total)}/{prog.Total}");
+            else if (v == game.Vessel && game.Checklist.Active is { } run)
+                Tc(Cyan, $"À bord : {run.Title}, étape {game.Checklist.Index + 1}/{run.Steps.Count}");
             ImGui.Separator();
             foreach (var (vessel, crew, at) in game.Control.Acks.AsEnumerable().Reverse().Take(3))
                 Tc(Green, $"{crew} ({vessel}) : PAD reçu, lu  il y a {Hms(game.System.Ut - at)}");

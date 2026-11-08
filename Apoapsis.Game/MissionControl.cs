@@ -162,6 +162,23 @@ public sealed class MissionControl
         _acknowledged.RemoveWhere(k => Alarms.All(a => a.Key != k));
     }
 
+    /// <summary>Progression des procédures envoyées aux équipages : véhicule → (titre, étape, total).</summary>
+    public Dictionary<string, (string Title, int Step, int Total)> CrewProgress { get; } = [];
+
+    /// <summary>Le sol lance une procédure à bord (vaisseau piloté ici, ou celui d'un autre joueur).</summary>
+    public string SendChecklist(Game game, Vessel v, string id)
+    {
+        var from = $"CAPCOM ({game.Session?.PlayerName ?? "sol"})";
+        if (v == game.Vessel)
+            return game.Checklist.Start(id, from) ? "Procédure affichée à bord" : "Procédure inconnue";
+        if (game.Remote.Contains(v) && game.Session is { } s)
+        {
+            s.SendChecklist(v, id);
+            return $"Procédure envoyée à {v.Owner}";
+        }
+        return "Pas d'équipage à bord pour la suivre";
+    }
+
     // ------------------------------------------------------------------ boucles radio
 
     /// <summary>Boucles radio entendues (les plus récentes à la fin).</summary>

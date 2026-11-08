@@ -540,12 +540,15 @@ public static class Program
         if (!pressed || _throttleDrag || hit is not { } target)
             return;
         foreach (var (name, state) in cockpit.PressModelSwitch(target.Index, target.Upper))
+        {
+            game.Checklist.OnSwitch(name);
             if (mercury)
                 MercurySwitchActions.Apply(game, cockpit, name, state);
             else if (shuttle)
                 ShuttleSwitchActions.Apply(game, cockpit, name, state);
             else
                 ApolloSwitchActions.Apply(game, cockpit, name, state);
+        }
     }
 
     /// <summary>Les touches du DSKY 3D (poste Apollo) partent vers l'AGC émulé.</summary>
@@ -735,6 +738,8 @@ public static class Program
                 game.View = game.View == ViewMode.Map ? ViewMode.Flight : ViewMode.Map;
             if (Controls.Edge(window, Command.MissionControl) && game.View is ViewMode.Flight or ViewMode.Map or ViewMode.MissionControl)
                 game.View = game.View == ViewMode.MissionControl ? ViewMode.Flight : ViewMode.MissionControl;
+            if (Controls.Edge(window, Command.Kneeboard))
+                KneeboardUi.Open = !KneeboardUi.Open;
             if (Controls.Edge(window, Command.CommNet) && game.View == ViewMode.Map)
                 game.ShowCommNet = !game.ShowCommNet;
 

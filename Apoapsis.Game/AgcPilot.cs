@@ -78,10 +78,14 @@ public sealed class AgcPilot : IDisposable
     /// <summary>Vrai si l'horloge de l'AGC tourne (warp ×1).</summary>
     public bool ClockRunning { get; private set; }
 
+    /// <summary>Touche du DSKY pressée (clavier 3D, fenêtre DSKY) : suivi des procédures.</summary>
+    public event Action<DskyKey>? KeyPressed;
+
     public void Press(DskyKey key)
     {
         _agc.Press(key);
         _agc.Run(0.05);
+        KeyPressed?.Invoke(key);
     }
 
     /// <summary>PRO est un contact momentané : appui, un court instant, relâchement.</summary>
@@ -90,6 +94,7 @@ public sealed class AgcPilot : IDisposable
         _agc.Press(DskyKey.Pro);
         _agc.Run(0.05);
         _agc.ReleasePro();
+        KeyPressed?.Invoke(DskyKey.Pro);
     }
 
     /// <summary>Tape une séquence (« V16N65E ») comme au clavier du DSKY.</summary>

@@ -1,0 +1,132 @@
+using System.Text.Json;
+using Apoapsis.Agc;
+
+namespace Apoapsis.Game;
+
+/// <summary>Étape d'une procédure : levier (Switch, State), cache (Cover), bouton, séquence DSKY (et PROG attendu) ou manuelle.</summary>
+public sealed record ChecklistStep(string Text, string? Switch, string? Cover, string? Button, int State, string? Dsky, string? Prog, bool Manual);
+
+public sealed record Checklist(string Id, string Title, string Phase, IReadOnlyList<ChecklistStep> Steps);
+
+/// <summary>Planchette du DSKY : séquences utiles, programmes, verbes, noms (Data/checklists/agc_*.json).</summary>
+public sealed record AgcReference(string Rope, IReadOnlyList<(string Title, string Keys, string Text)> Recipes,
+    IReadOnlyList<(string Code, string Name)> Programs, IReadOnlyList<(string Code, string Name)> Verbs, IReadOnlyList<(string Code, string Name)> Nouns);
+
+/// <summary>
+/// Procédures interactives (Data/checklists/apollo_cm.json) : l'étape en cours désigne la commande
+/// à manœuvrer (surbrillance dans le poste) et se valide d'elle-même quand la commande est dans la
+/// bonne position, la séquence DSKY tapée (et PROG affiché), ou par « Fait ». Une procédure peut être
+/// lancée par l'équipage (planchette) ou par le sol (CAPCOM, réseau).
+/// </summary>
+public sealed class ChecklistRunner
+{
+    private static JsonDocument Load(string name)
+    {
+        var asm = typeof(Apoapsis.Core.SwitchTable).Assembly;
+        var res = asm.GetManifestResourceNames().First(n => n.EndsWith(".checklists." + name + ".json", StringComparison.Ordinal));
+        return JsonDocument.Parse(asm.GetManifestResourceStream(res)!);
+    }
+
+    public static readonly IReadOnlyList<Checklist> Library = LoadLibrary();
+    public static readonly AgcReference Reference = LoadReference();
+
+    private static List<Checklist> LoadLibrary()
+    {
+        using var doc = Load("apollo_cm");
+        static string? S(JsonElement e, string k) => e.TryGetProperty(k, out var v) ? v.GetString() : null;
+        return [.. doc.RootElement.GetProperty("checklists"u8).EnumerateArray().Select(c => new Checklist(S(c, "id")!, S(c, "title")!, S(c, "phase") ?? "",
+            [.. c.GetProperty("steps"u8).EnumerateArray().Select(s => new ChecklistStep(S(s, "text")!, S(s, "switch"), S(s, "cover"), S(s, "button"),
+                s.TryGetProperty("state"u8, out var st) ? st.GetInt32() : 1, S(s, "dsky"), S(s, "prog"),
+                s.TryGetProperty("manual"u8, out var m) && m.GetBoolean()))]))];
+    }
+
+    private static AgcReference LoadReference()
+    {
+        using var doc = Load("agc_luminary099");
+        var r = doc.RootElement;
+        List<(string, string)> Pairs(string k) => [.. r.GetProperty(k).EnumerateArray().Select(a => (a[0].GetString()!, a[1].GetString()!))];
+        return new AgcReference(r.GetProperty("rope"u8).GetString()!,
+            [.. r.GetProperty("recipes"u8).EnumerateArray().Select(e => (e.GetProperty("title"u8).GetString()!, e.GetProperty("keys"u8).GetString()!, e.GetProperty("text"u8).GetString()!))],
+            Pairs("programs"), Pairs("verbs"), Pairs("nouns"));
+    }
+
+    /// <summary>« V37E00E » → touches (V, N, E, P=PRO, C=CLR, R=RSET, K=KEY REL, + -, chiffres).</summary>
+    public static DskyKey[] Parse(string keys) => [.. keys.Select(c => c switch
+    {
+        'V' => DskyKey.Verb, 'N' => DskyKey.Noun, 'E' => DskyKey.Enter, 'P' => DskyKey.Pro, 'C' => DskyKey.Clear,
+        'R' => DskyKey.Reset, 'K' => DskyKey.KeyRel, '+' => DskyKey.Plus, '-' => DskyKey.Minus,
+        '0' => DskyKey.D0, _ => (DskyKey)(c - '0'),
+    })];
+
+    public Checklist? Active { get; private set; }
+    public int Index { get; private set; }
+    public string From { get; private set; } = "";
+    public ChecklistStep? Step => Active is { } a && Index < a.Steps.Count ? a.Steps[Index] : null;
+
+    /// <summary>Progression de la séquence DSKY de l'étape (touches justes tapées).</summary>
+    public int KeyIndex { get; private set; }
+    private bool _pressed;
+
+    /// <summary>Appelé à chaque changement d'étape (compte rendu au sol).</summary>
+    public event Action<ChecklistRunner>? Progress;
+
+    public bool Start(string id, string from = "")
+    {
+        if (Library.FirstOrDefault(c => c.Id == id) is not { } c)
+            return false;
+        (Active, Index, From, KeyIndex, _pressed) = (c, 0, from, 0, false);
+        Progress?.Invoke(this);
+        return true;
+    }
+
+    /// <summary>Séquence DSKY de la planchette (« Montrer ») : procédure d'une étape.</summary>
+    public void StartKeys(string title, string keys)
+    {
+        var c = new Checklist("dsky", title, "DSKY", [new ChecklistStep(title, null, null, null, 1, keys, null, false)]);
+        (Active, Index, From, KeyIndex, _pressed) = (c, 0, "", 0, false);
+    }
+
+    public void Abort() => (Active, Index) = (null, 0);
+
+    public void Next()
+    {
+        if (Active is null)
+            return;
+        (Index, KeyIndex, _pressed) = (Index + 1, 0, false);
+        Progress?.Invoke(this);
+        if (Index >= Active.Steps.Count)
+            Active = null;
+    }
+
+    public void Back() => (Index, KeyIndex, _pressed) = (Math.Max(Index - 1, 0), 0, false);
+
+    /// <summary>Prochaine touche DSKY à presser (surbrillance), ou null.</summary>
+    public DskyKey? NextKey => Step?.Dsky is { } k && KeyIndex < k.Length ? Parse(k)[KeyIndex] : null;
+
+    public void OnKey(DskyKey key)
+    {
+        if (Step?.Dsky is not { } keys)
+            return;
+        var seq = Parse(keys);
+        KeyIndex = KeyIndex < seq.Length && seq[KeyIndex] == key ? KeyIndex + 1 : key == seq[0] ? 1 : 0;
+    }
+
+    public void OnSwitch(string name) => _pressed |= Step?.Button == name;
+
+    /// <summary>Valide l'étape si la commande est en place (ou la séquence tapée et PROG affiché).</summary>
+    public void Update(CockpitInterior? c, Dsky? dsky)
+    {
+        if (Step is not { } s || s.Manual)
+            return;
+        var done = s switch
+        {
+            { Switch: { } sw } => c?.SwitchState(sw) == s.State,
+            { Cover: { } cv } => c?.CoverState(cv) == s.State,
+            { Button: not null } => _pressed,
+            { Dsky: { } k } => KeyIndex >= Parse(k).Length && (s.Prog is null || dsky?.Prog == s.Prog),
+            _ => false,
+        };
+        if (done)
+            Next();
+    }
+}

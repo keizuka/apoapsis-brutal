@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Data\crafts\*.json" />
     <EmbeddedResource Include="Data\cockpit\*.json" />
     <EmbeddedResource Include="Data\switches\*.json" />
+    <EmbeddedResource Include="Data\checklists\*.json" />
   </ItemGroup>
 
 </Project>

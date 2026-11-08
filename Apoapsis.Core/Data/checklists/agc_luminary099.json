@@ -1,0 +1,45 @@
+{
+	"_source": "Luminary 1A (Luminary099, Apollo 11), d'après les tables de la documentation de Virtual AGC (ibiblio.org/apollo) ; liste réduite aux entrées d'usage courant.",
+	"rope": "Luminary099",
+	"recipes": [
+		{ "title": "Test des voyants", "keys": "V35E", "text": "Tous les voyants et segments s'allument quelques secondes, puis le DSKY revient à son affichage." },
+		{ "title": "Revenir au programme de repos (P00)", "keys": "V37E00E", "text": "V37 = changer de programme. PROG affiche 00." },
+		{ "title": "Heure de l'ordinateur", "keys": "V16N65E", "text": "Surveille (V16) l'heure de l'AGC (N65) : heures, minutes, centièmes de seconde. KEY REL pour quitter." },
+		{ "title": "Paramètres d'orbite", "keys": "V82E", "text": "Affiche N44 : apoapse (HA), périapse (HP) en milles nautiques, temps de chute libre. PRO pour quitter." },
+		{ "title": "Position : latitude, longitude, altitude", "keys": "V16N43E", "text": "Surveille N43 : latitude, longitude (degrés), altitude." },
+		{ "title": "Préparer une poussée à Δv externe (P30)", "keys": "V37E30E", "text": "P30 demande N33 (heure d'allumage, h/min/s) puis N81 (ΔV en repère local, pieds/s). Charger chaque registre puis PRO." },
+		{ "title": "Réaligner la plateforme inertielle (P52)", "keys": "V37E52E", "text": "Choix de l'orientation (1 préférée, 3 REFSMMAT), visées d'étoiles, puis PRO." },
+		{ "title": "Surveiller une poussée (P47)", "keys": "V37E47E", "text": "Affiche le ΔV accumulé (N83) pendant une poussée manuelle." },
+		{ "title": "Effacer une erreur d'opérateur", "keys": "R", "text": "RSET éteint OPR ERR après une frappe refusée ; recommencer la séquence." },
+		{ "title": "Libérer le clavier", "keys": "K", "text": "KEY REL rend l'affichage au programme quand le voyant KEY REL clignote." }
+	],
+	"programs": [
+		["P00", "Repos (LGC idle)"], ["P06", "Veille"], ["P12", "Remontée motorisée"],
+		["P20", "Navigation de rendez-vous"], ["P21", "Détermination de la trace au sol"], ["P22", "Navigation à la surface lunaire"],
+		["P25", "Attitude de poursuite préférée"], ["P27", "Mise à jour par le sol (liaison montante)"], ["P30", "Δv externe"],
+		["P32", "CSI (début de rendez-vous)"], ["P33", "CDH (différence de hauteur constante)"], ["P34", "TPI (début de la phase terminale)"],
+		["P35", "TPM (correction terminale)"], ["P40", "Poussée du DPS"], ["P41", "Poussée RCS"], ["P42", "Poussée de l'APS"],
+		["P47", "Moniteur de poussée"], ["P51", "Détermination de l'orientation de l'IMU"], ["P52", "Réalignement de l'IMU"],
+		["P57", "Alignement à la surface lunaire"], ["P63", "Freinage (descente)"], ["P64", "Approche"], ["P66", "Vitesse de descente (ROD)"],
+		["P68", "Confirmation d'alunissage"], ["P70", "Abandon au DPS"], ["P71", "Abandon à l'APS"]
+	],
+	"verbs": [
+		["V05", "Afficher les registres (octal)"], ["V06", "Afficher en décimal"], ["V16", "Surveiller en décimal"],
+		["V21", "Charger le registre 1"], ["V22", "Charger le registre 2"], ["V23", "Charger le registre 3"],
+		["V24", "Charger les registres 1 et 2"], ["V25", "Charger les trois registres"], ["V32", "Recommencer le programme"],
+		["V33", "Continuer sans données"], ["V34", "Abandonner la fonction"], ["V35", "Test des voyants"],
+		["V36", "Redémarrage à froid"], ["V37", "Changer de programme"], ["V48", "Charger les données du DAP (R03)"],
+		["V50", "Merci d'effectuer (demande à l'équipage)"], ["V57", "Autoriser les mesures du radar d'atterrissage"],
+		["V82", "Paramètres d'orbite (R30)"], ["V83", "Paramètres de rendez-vous (R31)"]
+	],
+	"nouns": [
+		["N09", "Codes d'alarme"], ["N18", "Angles de manœuvre automatique (FDAI)"], ["N20", "Angles des cardans de l'IMU"],
+		["N22", "Nouveaux angles des cardans"], ["N33", "Heure d'allumage (TIG)"], ["N34", "Heure de l'événement"],
+		["N36", "Heure de l'ordinateur"], ["N40", "Temps avant allumage, VG, ΔV accumulé"], ["N42", "HA, HP, ΔV requis"],
+		["N43", "Latitude, longitude, altitude"], ["N44", "HA, HP, temps de chute libre"], ["N54", "Distance, vitesse radiale, angle"],
+		["N60", "Vitesse horizontale, vitesse verticale, altitude"], ["N62", "Vitesse, temps depuis l'allumage, ΔV"],
+		["N63", "Écart d'altitude, vitesse verticale, altitude"], ["N64", "Temps et angle du point d'atterrissage (LPD)"],
+		["N65", "Heure échantillonnée de l'ordinateur"], ["N68", "Distance oblique, temps restant, écart d'altitude"],
+		["N81", "ΔVX, ΔVY, ΔVZ (repère local)"], ["N83", "ΔV accumulé (repère du véhicule)"], ["N92", "Commande de gaz, accélération verticale"]
+	]
+}

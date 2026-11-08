@@ -85,6 +85,8 @@ public static class EditorUi
         }
 
         DskyUi.Build(game);
+        if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
+            KneeboardUi.Build(game);
         MfdUi.Build(game);
         if (game.View == Apoapsis.Game.ViewMode.MissionControl)
             MultiplayerUi.Build(game);   // chat entre le centre et les équipages

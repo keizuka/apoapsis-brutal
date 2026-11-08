@@ -3063,6 +3063,7 @@ public sealed class CockpitInterior
             DrawModeledDsky();
         if (_counterFaces.Count > 0)
             DrawCounters(InstrumentsPowered && Electric.Powered(vessel));
+        DrawHighlight();
         if (_talkbacks.Count > 0)
             DrawTalkbacks(vessel, InstrumentsPowered && Electric.Powered(vessel));
 
@@ -3413,6 +3414,35 @@ public sealed class CockpitInterior
     /// <summary>État du levier (ou du bouton) <paramref name="name"/>, 0 s'il n'existe pas.</summary>
     public int SwitchState(string name) =>
         _modelSwitches.FirstOrDefault(s => s.Name == name && s.Kind != "cover")?.State ?? 0;
+
+    /// <summary>État du cache de la commande <paramref name="name"/> (1 ouvert, 0 fermé).</summary>
+    public int CoverState(string name) => _modelSwitches.FirstOrDefault(s => s.Name == name && s.Kind == "cover")?.State ?? 0;
+
+    /// <summary>Procédure : commande (et cache) ou touche DSKY à mettre en évidence.</summary>
+    public string? HighlightSwitch { get; set; }
+    public bool HighlightCover { get; set; }
+    public DskyKey? HighlightKey { get; set; }
+
+    /// <summary>Cadre lumineux pulsé autour de la commande ou de la touche désignée par la procédure.</summary>
+    private void DrawHighlight()
+    {
+        DVec3 center, ax, ay, az;
+        double r;
+        if (HighlightSwitch is { } name && _modelSwitches.FirstOrDefault(s => s.Name == name && (s.Kind == "cover") == HighlightCover) is { } sw)
+            (center, ax, ay, az, r) = (sw.Center, sw.AxisX, sw.AxisY, sw.AxisZ, Math.Max(sw.Radius * 1.8, 0.014));
+        else if (HighlightKey is { } key && _modelDskyKeys.FirstOrDefault(k => k.Key == key) is { Radius: > 0 } dk)
+            (center, ax, ay, az, r) = (dk.Center, _dskyAxes.X, _dskyAxes.Y, _dskyAxes.Z, dk.Radius * 1.3);
+        else
+            return;
+        var pulse = 0.55 + 0.45 * Math.Sin(System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency * 8.0);
+        var color = MeshVertex.Rgba(1f, (float)(0.75 * pulse + 0.2), 0.1f, 0f);
+        var c = center + az * 0.008;
+        var t = r * 0.12;
+        FlatQuad(c + ay * r, ax, ay, 2 * r + t, t, color);
+        FlatQuad(c - ay * r, ax, ay, 2 * r + t, t, color);
+        FlatQuad(c + ax * r, ax, ay, t, 2 * r, color);
+        FlatQuad(c - ax * r, ax, ay, t, 2 * r, color);
+    }
 
     /// <summary>Le poste a une commande de ce nom (levier, bouton, poignée, glissière).</summary>
     public bool HasSwitch(string name) => _modelSwitches.Any(s => s.Name == name && s.Kind != "cover");

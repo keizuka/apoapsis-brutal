@@ -202,6 +202,9 @@ public sealed partial class Game
     /// <summary>Centre de mission : suivi, télémétrie, plans et liaisons montantes.</summary>
     public MissionControl Control { get; } = new();
 
+    /// <summary>Procédure en cours (planchette, ou envoyée par le sol).</summary>
+    public ChecklistRunner Checklist { get; } = new();
+
     /// <summary>Cible (page AMR) : un débris ou un autre vaisseau, ou rien.</summary>
     public Vessel? Target { get; private set; }
 
@@ -484,6 +487,14 @@ public sealed partial class Game
         try
         {
             Apollo = AgcPilot.TryCreate();
+            if (Apollo is not null)
+                Apollo.KeyPressed += k => Checklist.OnKey(k);
+            // Procédure lancée par un autre joueur au sol : il suit la progression.
+            Checklist.Progress += r =>
+            {
+                if (r.Active is { } a && Session is { } s && r.From.StartsWith("CAPCOM (", StringComparison.Ordinal) && r.From.EndsWith(')'))
+                    s.SendChecklistProgress(r.From[8..^1], Vessel.Id, a.Title, r.Index, a.Steps.Count);
+            };
         }
         catch (Exception ex)
         {
@@ -506,6 +517,9 @@ public sealed partial class Game
         }
         else if (string.IsNullOrWhiteSpace(craft) || !Launch(craft))
             Launch("aurore");
+        // APOAPSIS_PROCEDURE=sps_burn : procédure lancée au départ (captures).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_PROCEDURE") is { Length: > 0 } procedure)
+            Checklist.Start(procedure);
         if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_STATION"),
                 global::System.Globalization.CultureInfo.InvariantCulture, out var stationDistance))
             SpawnStation(distance: stationDistance);
@@ -776,6 +790,14 @@ public sealed partial class Game
         // Manœuvre automatique et transferts (temps réel, à ×1 seulement pour la poussée).
         Maneuvers.Update(Vessel, rate <= 1.0 ? dt : 0.0);
         Control.Update(this);
+        Checklist.Update(Cockpit, Apollo?.Computer.Dsky);
+        if (Cockpit is { } deck)
+        {
+            var s = Checklist.Step;
+            deck.HighlightSwitch = s?.Switch ?? s?.Cover ?? s?.Button;
+            deck.HighlightCover = s?.Cover is not null;
+            deck.HighlightKey = Checklist.NextKey;
+        }
         for (var i = Transfers.Count - 1; i >= 0; i--)
             if (!ResourceTransfer.Step(Vessel, Transfers[i], delta))
                 Transfers.RemoveAt(i);

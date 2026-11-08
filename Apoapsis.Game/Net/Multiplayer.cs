@@ -578,6 +578,17 @@ public sealed class Multiplayer : IDisposable
                 if (IsHost)
                     Broadcast(m, except: from);
                 break;
+            case "checklist" when (string?)m["to"] == PlayerName:
+                if ((string?)m["vessel"] == game.Vessel.Id && game.Checklist.Start((string?)m["id"] ?? "", (string?)m["from"] ?? ""))
+                    game.Log($"Procédure reçue du sol ({(string?)m["from"]}) : {game.Checklist.Active?.Title}");
+                break;
+            case "checkprog" when (string?)m["to"] == PlayerName:
+                game.Control.CrewProgress[(string?)m["vessel"] ?? ""] = ((string?)m["title"] ?? "", (int?)m["step"] ?? 0, (int?)m["total"] ?? 0);
+                break;
+            case "checklist" or "checkprog":
+                if (IsHost)
+                    Broadcast(m, except: from);
+                break;
             case "padack":
                 if ((string?)m["to"] == PlayerName)
                 {
@@ -760,6 +771,13 @@ public sealed class Multiplayer : IDisposable
     /// <summary>Ligne d'une boucle radio (FLIGHT, AIR-SOL), pour tous les joueurs.</summary>
     public void SendLoop(LoopLine line) =>
         Broadcast(new JsonObject { ["type"] = "loop", ["channel"] = line.Channel, ["from"] = line.From, ["text"] = line.Text });
+
+    /// <summary>Procédure lancée par le sol sur le vaisseau d'un autre joueur ; progression renvoyée.</summary>
+    public void SendChecklist(Vessel v, string id) =>
+        Broadcast(new JsonObject { ["type"] = "checklist", ["to"] = v.Owner, ["vessel"] = v.Id, ["id"] = id, ["from"] = PlayerName });
+
+    public void SendChecklistProgress(string to, string vessel, string title, int step, int total) =>
+        Broadcast(new JsonObject { ["type"] = "checkprog", ["to"] = to, ["vessel"] = vessel, ["title"] = title, ["step"] = step, ["total"] = total });
 
     /// <summary>Accusé de réception d'un PAD, renvoyé au centre qui l'a transmis.</summary>
     public void SendAck(Uplink pad, string crew) =>
