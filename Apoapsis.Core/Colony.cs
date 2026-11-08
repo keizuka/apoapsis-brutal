@@ -345,6 +345,10 @@ public sealed class SolarModule : PartModule
     /// <summary>Source constante (réacteur à fission) : ni orientation ni ombre.</summary>
     public bool Constant;
 
+    /// <summary>Part de la source en service (0..1) : piles à combustible déconnectées par le
+    /// poste. Non sauvegardée : le poste la recalcule.</summary>
+    public double Scale = 1.0;
+
     public override string Status() => $"{Output:0} W";
 
     public override PartModule Clone() => (SolarModule)MemberwiseClone();
@@ -382,6 +386,8 @@ public static class Electric
                 w += ConverterDraw;
             if (p.Module<RecyclerModule>() is { } r && v.IsCrewed)
                 w += r.Power;
+            if (p.Module<CockpitModule>() is { Draw: > 0.0 } c && v.IsCrewed)
+                w += c.Draw * Math.Clamp(c.DrawFactor, 0.0, 1.0);
         }
         return w;
     }
@@ -401,7 +407,7 @@ public static class Electric
             if (p.Module<SolarModule>() is not { } s)
                 continue;
             var n = (v.Attitude * p.Rotation).Rotate(DVec3.UnitZ);
-            s.Output = s.Constant ? s.Power : s.Power * flux * Math.Abs(n.Dot(toSun));
+            s.Output = (s.Constant ? s.Power : s.Power * flux * Math.Abs(n.Dot(toSun))) * Math.Clamp(s.Scale, 0.0, 1.0);
             produced += s.Output;
         }
         var net = (produced - Demand(v)) * dt / 3600.0; // Wh

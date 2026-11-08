@@ -254,9 +254,12 @@ public static class VesselMesh
                 }
                 if (DebugAim is { } da)
                     target = (da, da * 0.5);
+                // Butées du cardan : hors de portée, l'antenne s'arrête en butée.
+                target = (Math.Clamp(Wrap(target.Item1), joint.YawMin, joint.YawMax),
+                    Math.Clamp(target.Item2, joint.PitchMin, joint.PitchMax));
                 var step = Math.PI * dt / Math.Max(joint.Seconds, 0.1);
                 var (yaw, pitch) = st.Aim[i];
-                st.Aim[i] = first ? target : (yaw + Math.Clamp(Wrap(target.Item1 - yaw), -step, step),
+                st.Aim[i] = first ? target : (yaw + Math.Clamp(target.Item1 - yaw, -step, step),
                     pitch + Math.Clamp(target.Item2 - pitch, -step, step));
                 (yaw, pitch) = st.Aim[i];
                 var yawQ = DQuat.FromAxisAngle(joint.Axis.Normalized(), yaw);

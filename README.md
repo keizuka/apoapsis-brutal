@@ -775,8 +775,14 @@ gardés dans le fichier d'interrupteurs de la pièce. Effets en vol
 main à l'AGC, HOLD ou SCS maintient l'attitude, FREE libère), AUTO RCS SELECT (RCS en
 service tant qu'un jet est sélectionné), ΔV THRUST A/B (armement du SPS ; tous deux
 sur OFF, poussée coupée), THRUST ON (allume le SPS armé) et SPS GIMBAL MOTORS (cardan
-bloqué sans moteur de tangage ou de lacet). Les leviers suivent aussi le clavier et
-l'AGC. Les billes FDAI tournent en cap, tangage et roulis vus de l'équipage.
+bloqué sans moteur de tangage ou de lacet). Séparations, pyrotechnie armée (SECS PYRO
+ARM A ou B) : TWR JETT et LES MOTOR FIRE (tour), CM/SM SEP, CSM/LV SEP, CSM/LM FINAL SEP
+(désamarrage), APEX COVER JETT (calotte), DROGUE et MAIN DEPLOY (calotte larguée), MAIN
+RELEASE, ELS AUTO + ELS LOGIC (séquence automatique armée). Énergie : FC REACTANTS et
+FC MAIN BUS branchent les 3 piles du SM (production au prorata) ; AC INVERTER et AC BUS
+alimentent les instruments — sans eux le DSKY s'éteint, les billes FDAI se figent et le
+poste (`draw` : 1 200 W dans `apollo_cm.json`) ne consomme plus que 35 %. Les leviers
+suivent aussi le clavier et l'AGC. Les billes FDAI tournent en cap, tangage et roulis vus de l'équipage.
 
 L'éditeur s'ouvre avec `APOAPSIS_VUE=poste` : plan à l'échelle (1,44 × 0,86 m),
 grille de 5 cm, contrôle sélectionné au clic puis déplacé à la souris avec

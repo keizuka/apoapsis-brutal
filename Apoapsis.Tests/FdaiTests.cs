@@ -73,3 +73,28 @@ public class FdaiTests
         Assert.True(up.X < -0.3, $"roulis à droite : le haut de la bille part à gauche ({up})");
     }
 }
+
+/// <summary>Énergie du CSM : consommation du poste et piles à combustible du SM.</summary>
+public class ApolloPowerTests
+{
+    [Fact]
+    public void Cockpit_Draw_And_Fuel_Cells_Follow_The_Switch_Factors()
+    {
+        var entry = Craft.Catalog().First(c => c.Id == "csm_essai");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        foreach (var p in v.Parts.Where(p => p.CrewCapacity > 0))
+            p.Crew = p.CrewCapacity;
+        var seat = v.Parts.Select(p => p.Module<CockpitModule>()).First(m => m is not null)!;
+        var cells = v.Parts.Select(p => p.Module<SolarModule>()).First(m => m is { Constant: true })!;
+        Assert.Equal(1200.0, seat.Draw);
+
+        var full = Electric.Demand(v);
+        seat.DrawFactor = 0.35;
+        Assert.Equal(full - 1200.0 * 0.65, Electric.Demand(v), 6);
+
+        var produced = Electric.Step(v, 1.0, DVec3.UnitX, 1.5e11, true);
+        cells.Scale = 1.0 / 3.0;
+        var oneCell = Electric.Step(v, 1.0, DVec3.UnitX, 1.5e11, true);
+        Assert.Equal(produced / 3.0, oneCell, 6);
+    }
+}

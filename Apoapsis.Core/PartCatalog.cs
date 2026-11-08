@@ -158,6 +158,11 @@ public sealed class PartCatalog
                 if (model.TryGetProperty("joints", out var joints) && joints.ValueKind == JsonValueKind.Array)
                     foreach (var j in joints.EnumerateArray())
                     {
+                        // Butées en degrés [min, max] ; absentes : tour complet.
+                        static double Limit(JsonElement o, string key, int i) =>
+                            o.TryGetProperty(key, out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 2
+                                ? a[i].GetDouble() * Math.PI / 180.0
+                                : i == 0 ? -Math.PI : Math.PI;
                         static DVec3 Vec(JsonElement o, string key) =>
                             o.TryGetProperty(key, out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() >= 3
                                 ? new DVec3(a[0].GetDouble(), a[1].GetDouble(), a[2].GetDouble())
@@ -168,7 +173,9 @@ public sealed class PartCatalog
                         if (nodes.Length > 0)
                             part.ModelJoints.Add(new ModelJoint(Str(j, "kind", "gimbal"), nodes, Str(j, "pivot", nodes[0]),
                                 Vec(j, "axis"), Vec(j, "stowed"), Num(j, "seconds", 5.0),
-                                Vec(j, "axis2"), Vec(j, "boresight"), (int)Num(j, "parent", -1.0)));
+                                Vec(j, "axis2"), Vec(j, "boresight"), (int)Num(j, "parent", -1.0),
+                                Limit(j, "yaw_limits", 0), Limit(j, "yaw_limits", 1),
+                                Limit(j, "pitch_limits", 0), Limit(j, "pitch_limits", 1)));
                     }
             }
             if (r.TryGetProperty("model_cut", out var cut) && cut.ValueKind == JsonValueKind.Object
@@ -356,6 +363,7 @@ public sealed class PartCatalog
                     Style = Str(m, "style", ""),
                     Deck = Str(m, "deck", ""),
                     Interior = Str(m, "interior", ""),
+                    Draw = Num(m, "draw", 0.0),
                 };
                 if (Vec(m, "eye") is { } eye)
                 {

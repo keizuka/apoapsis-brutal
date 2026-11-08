@@ -197,10 +197,12 @@ public sealed class Part
 /// <see cref="Boresight"/> vers la Terre, lacet autour de <see cref="Axis"/> puis tangage
 /// autour de <see cref="Axis2"/>, en <see cref="Seconds"/> par demi-tour.
 /// Vecteurs dans le repère de la pièce, pose de référence. <see cref="Parent"/> : indice
-/// de l'articulation qui porte celle-ci (−1 : la pièce elle-même).
+/// de l'articulation qui porte celle-ci (−1 : la pièce elle-même). Butées du pointage
+/// (rad) : hors d'elles, l'antenne reste en butée.
 /// </summary>
 public sealed record ModelJoint(string Kind, string[] Nodes, string Pivot, DVec3 Axis, DVec3 Stowed, double Seconds,
-    DVec3 Axis2 = default, DVec3 Boresight = default, int Parent = -1);
+    DVec3 Axis2 = default, DVec3 Boresight = default, int Parent = -1,
+    double YawMin = -Math.PI, double YawMax = Math.PI, double PitchMin = -Math.PI, double PitchMax = Math.PI);
 
 public abstract class PartModule
 {
@@ -617,6 +619,13 @@ public sealed class CockpitModule : PartModule
     /// <summary>Intérieur modélisé, quand il diffère de la planche : la cabine ne change plus
     /// si l'on rattache une autre planche à la pièce (vide : c'est <see cref="Deck"/>).</summary>
     public string Interior = "";
+
+    /// <summary>Consommation électrique du poste habité (W, JSON « draw ») ; 0 : rien.</summary>
+    public double Draw;
+
+    /// <summary>Part de cette consommation en service (0..1), réglée par les commandes du poste
+    /// (bus alternatifs coupés : instruments éteints). Non sauvegardée : le poste la recalcule.</summary>
+    public double DrawFactor = 1.0;
 
     public override PartModule Clone() => (CockpitModule)MemberwiseClone();
 }

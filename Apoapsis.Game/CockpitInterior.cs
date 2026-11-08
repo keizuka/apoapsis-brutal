@@ -538,6 +538,8 @@ public sealed class CockpitInterior
     /// <summary>Afficheur et voyants du DSKY modélisé, redessinés chaque frame.</summary>
     private void DrawModeledDsky()
     {
+        if (!InstrumentsPowered)
+            return;
         DrawModeledDskyDigits();
 
         var (ax, ay, az) = _dskyAxes;
@@ -1081,6 +1083,11 @@ public sealed class CockpitInterior
 
     /// <summary>Commande survolée (surbrillance), −1 sinon.</summary>
     public int ModelSwitchHot { get; set; } = -1;
+
+    /// <summary>Instruments alimentés (bus alternatifs) : sinon le DSKY s'éteint et les billes FDAI se figent.</summary>
+    public bool InstrumentsPowered { get; set; } = true;
+
+    private DQuat[] _frozenBalls = [];
 
     private readonly List<(int First, int Count, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az)> _pendingBalls = [];
     private readonly List<(int First, int Count, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az)> _modelFdaiBalls = [];
@@ -2716,10 +2723,18 @@ public sealed class CockpitInterior
             // visée), Z vers le haut ; texture : longitude depuis −Y vers +X, latitude selon Z.
             // Comme une navball : lacet autour de la verticale, puis tangage autour de
             // l'horizontale, puis roulis autour de la ligne de visée (axes fixes).
+            // Sans courant, la bille reste où elle était.
             var (heading, pitch, roll) = CrewAttitude(vessel);
-            foreach (var (_, _, center, ballAx, ballAy, ballAz) in _modelFdaiBalls)
-                movers.Add((center, DQuat.FromAxisAngle(ballAy, -roll) * DQuat.FromAxisAngle(ballAx, pitch)
-                    * DQuat.FromAxisAngle(ballAz, -heading), DVec3.Zero));
+            if (_frozenBalls.Length != _modelFdaiBalls.Count)
+                _frozenBalls = [.. _modelFdaiBalls.Select(_ => DQuat.Identity)];
+            for (var b = 0; b < _modelFdaiBalls.Count; b++)
+            {
+                var (_, _, center, ballAx, ballAy, ballAz) = _modelFdaiBalls[b];
+                if (InstrumentsPowered)
+                    _frozenBalls[b] = DQuat.FromAxisAngle(ballAy, -roll) * DQuat.FromAxisAngle(ballAx, pitch)
+                        * DQuat.FromAxisAngle(ballAz, -heading);
+                movers.Add((center, _frozenBalls[b], DVec3.Zero));
+            }
         }
         var now = global::System.Diagnostics.Stopwatch.GetTimestamp();
         foreach (var sw in _modelSwitches)
