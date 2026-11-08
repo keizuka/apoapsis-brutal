@@ -485,7 +485,7 @@ public static class Program
     private static bool _modelSwitchWasDown;
 
     /// <summary>
-    /// Commandes du poste Apollo modélisé : survol (surbrillance), clic (un levier à trois
+    /// Commandes des postes modélisés (Apollo, Friendship 7) : survol (surbrillance), clic (un levier à trois
     /// positions monte ou descend selon la moitié visée), effets en vol, et leviers alignés
     /// sur l'état du vaisseau.
     /// </summary>
@@ -494,7 +494,11 @@ public static class Program
     {
         if (cockpit.ModelSwitches.Count == 0)
             return;
-        ApolloSwitchActions.Sync(game, cockpit);
+        var mercury = cockpit.SwitchTableId == "mercury_ma6";
+        if (mercury)
+            MercurySwitchActions.Sync(game, cockpit);
+        else
+            ApolloSwitchActions.Sync(game, cockpit);
         var hit = CursorRay(renderer, forward, up, tanFov, aspect) is { } ray
             ? cockpit.ModelSwitchAt(game.Vessel, game.VesselPosition(), camPos, ray)
             : null;
@@ -505,7 +509,10 @@ public static class Program
         if (!pressed || _throttleDrag || hit is not { } target)
             return;
         foreach (var (name, state) in cockpit.PressModelSwitch(target.Index, target.Upper))
-            ApolloSwitchActions.Apply(game, cockpit, name, state);
+            if (mercury)
+                MercurySwitchActions.Apply(game, cockpit, name, state);
+            else
+                ApolloSwitchActions.Apply(game, cockpit, name, state);
     }
 
     /// <summary>Les touches du DSKY 3D (poste Apollo) partent vers l'AGC émulé.</summary>

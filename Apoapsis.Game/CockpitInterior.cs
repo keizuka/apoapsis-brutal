@@ -433,6 +433,8 @@ public sealed class CockpitInterior
         // pour pouvoir écarter les chiffres figés du DSKY).
         if (name == "apollo/poste")
             AnchorApolloInstruments(model);
+        else if (name == "capsules/friendship7")
+            AnchorModelSwitches(model, "mercury_ma6");
         AddDeckMesh(model.Mesh);
         foreach (var extra in names.Skip(1))
             if (Models.ModelLibrary.File(extra + ".glb") is { } more)
@@ -506,18 +508,37 @@ public sealed class CockpitInterior
                     ball.AxisX, ball.AxisY, ball.AxisZ));
         }
 
-        // Leviers, caches et boutons : la table (tools/apollo/interrupteurs.py) donne leurs
-        // positions ; le modèle les montre tous en position haute.
-        var table = SwitchTable.LoadEmbedded("apollo_mdc");
+        AnchorModelSwitches(model, "apollo_mdc");
+
+        _modelInstruments = _modelDskyKeys.Count > 0;
+    }
+
+    /// <summary>Table de commandes du poste modélisé (Data/switches/&lt;table&gt;.json), vide sans commandes.</summary>
+    public string SwitchTableId { get; private set; } = "";
+
+    /// <summary>
+    /// Leviers, caches, boutons, poignées en T et glissières du poste modélisé : la table
+    /// (tools/apollo/interrupteurs.py) donne leurs positions ; le fichier les nomme
+    /// &lt;commande&gt;.Lever / .Cover / .Button / .Handle / .Slider, levier en haut, glissière
+    /// dans sa position de départ.
+    /// </summary>
+    private void AnchorModelSwitches(Models.ImportedModel model, string tableId)
+    {
+        var nodes = model.Nodes;
+        var table = SwitchTable.LoadEmbedded(tableId);
         foreach (var (nodeName, n) in nodes)
         {
             var dot = nodeName.LastIndexOf('.');
             if (dot < 0 || n.VertexCount == 0)
                 continue;
-            var kind = nodeName[(dot + 1)..] switch { "Lever" => "lever", "Cover" => "cover", "Button" => "button", _ => "" };
+            var kind = nodeName[(dot + 1)..] switch
+            {
+                "Lever" => "lever", "Cover" => "cover", "Button" => "button",
+                "Handle" => "handle", "Slider" => "slide", _ => "",
+            };
             if (kind.Length == 0 || !table.TryGetValue(nodeName[..dot], out var spec))
                 continue;
-            if (kind == "button" && !spec.Button)
+            if (kind == "button" && !spec.Button || kind is "handle" or "slide" && spec.Kind != kind)
                 continue;
             _modelSwitches.Add(new ModelSwitch
             {
@@ -526,13 +547,13 @@ public sealed class CockpitInterior
                 Center = (n.Min + n.Max) * 0.5,
                 Radius = kind == "lever" ? 0.008 : Math.Max(n.Size.Length() * 0.4, 0.006),
                 First = n.FirstVertex, Count = n.VertexCount,
-                // Leviers sous cache : en bas (OFF) derrière leur cache fermé.
-                State = kind == "lever" ? (spec.Guard ? -1 : 1) : 0,
+                // Leviers sous cache : en bas (OFF) derrière leur cache fermé ; glissière à son départ.
+                State = kind switch { "lever" => spec.Guard ? -1 : 1, "slide" => spec.Initial, _ => 0 },
             });
         }
         _switchOffsetPending = _modelSwitches.Count > 0;
-
-        _modelInstruments = _modelDskyKeys.Count > 0;
+        if (_modelSwitches.Count > 0)
+            SwitchTableId = tableId;
     }
 
     /// <summary>Afficheur et voyants du DSKY modélisé, redessinés chaque frame.</summary>
@@ -2879,6 +2900,10 @@ public sealed class CockpitInterior
         "lever" => (sw.Pivot, DQuat.FromAxisAngle(sw.AxisX, -LeverStep * (sw.State - 1)), DVec3.Zero),
         // Cache : charnière en haut, il se relève vers l'équipage.
         "cover" => (sw.Pivot, DQuat.FromAxisAngle(sw.AxisX, sw.State == 1 ? CoverOpen : 0.0), DVec3.Zero),
+        // Poignée en T : tirée vers l'équipage (-Y du nœud).
+        "handle" => (sw.Pivot, DQuat.Identity, sw.State == 1 ? -sw.AxisY * 0.022 : DVec3.Zero),
+        // Glissière : un cran = Travel le long de X, depuis la position de départ du modèle.
+        "slide" => (sw.Pivot, DQuat.Identity, sw.AxisX * ((sw.State - sw.Spec.Initial) * sw.Spec.Travel)),
         _ => (sw.Pivot, DQuat.Identity, sw.State == 1 ? sw.AxisY * 0.002 : DVec3.Zero),
     };
 
@@ -2907,7 +2932,9 @@ public sealed class CockpitInterior
             // Haut du panneau : axe Z du levier ramené de la pose du modèle (état 1).
             var up = DQuat.FromAxisAngle(sw.AxisX, LeverStep).Rotate(sw.AxisZ);
             bestT = t;
-            best = (i, (localOrigin + localDir * t - sw.Pivot).Dot(up) > 0.0);
+            var hitOff = localOrigin + localDir * t - c;
+            // glissière : moitié droite (+X) = un cran vers la droite
+            best = (i, sw.Kind == "slide" ? hitOff.Dot(sw.AxisX) > 0.0 : (localOrigin + localDir * t - sw.Pivot).Dot(up) > 0.0);
         }
         return best;
     }
@@ -2931,6 +2958,12 @@ public sealed class CockpitInterior
                     ? Math.Clamp(sw.State + (upper ? 1 : -1), -1, 1)
                     : sw.State == 1 ? -1 : 1;
                 break;
+            case "handle":
+                sw.State = sw.State == 1 ? 0 : 1;          // tirée / repoussée
+                break;
+            case "slide":
+                sw.State = Math.Clamp(sw.State + (upper ? 1 : -1), 0, Math.Max(sw.Spec.Positions - 1, 0));
+                break;
             case "cover":
                 sw.State = sw.State == 1 ? 0 : 1;
                 if (sw.State == 0 && _modelSwitches.FirstOrDefault(o => o.Kind == "lever" && o.Name == sw.Name) is { State: not -1 } guarded)
@@ -2952,6 +2985,9 @@ public sealed class CockpitInterior
     /// <summary>État du levier (ou du bouton) <paramref name="name"/>, 0 s'il n'existe pas.</summary>
     public int SwitchState(string name) =>
         _modelSwitches.FirstOrDefault(s => s.Name == name && s.Kind != "cover")?.State ?? 0;
+
+    /// <summary>Le poste a une commande de ce nom (levier, bouton, poignée, glissière).</summary>
+    public bool HasSwitch(string name) => _modelSwitches.Any(s => s.Name == name && s.Kind != "cover");
 
     /// <summary>Place un levier sans action (l'état du vaisseau a changé ailleurs : clavier, AGC).</summary>
     public void SetSwitchState(string name, int state)

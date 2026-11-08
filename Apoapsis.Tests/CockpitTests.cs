@@ -36,6 +36,51 @@ public class CockpitTests
         Assert.Contains(switches, s => s.Name == "P1.DV_THRUST_A" && s.Kind == "cover");
     }
 
+    /// <summary>Poste de Friendship 7 : commandes repérées ; poignée en T et glissière changent d'état.</summary>
+    [Fact]
+    public void Friendship7_Switches_Are_Found_And_Move()
+    {
+        if (Apoapsis.Game.Models.ModelLibrary.PathOf("capsules/friendship7.glb") is null)
+            return;
+        // États des commandes enregistrés dans un dossier jetable, pas dans celui du joueur.
+        var dir = Path.Combine(Path.GetTempPath(), $"apoapsis-poste-{Guid.NewGuid():N}");
+        var previous = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", dir);
+        try
+        {
+            Friendship7_Switches_Move();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME", previous);
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static void Friendship7_Switches_Move()
+    {
+        var entry = Craft.Catalog().First(c => c.Id == "mercury");
+        var v = Vessel.FromCraft(entry.Craft, PartCatalog.LoadEmbedded())!;
+        var part = v.Parts.First(p => p.Module<CockpitModule>()?.Interior == "capsules/friendship7");
+        var cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!);
+        Assert.Equal("mercury_ma6", cockpit.SwitchTableId);
+        var switches = cockpit.ModelSwitches;
+        Assert.True(switches.Count > 60, $"{switches.Count} commandes");
+        foreach (var (name, kind) in new[] { ("LEFT.ABORT", "button"), ("LEFT.SQUIB", "lever"),
+                     ("LEFT.T_HANDLE_1", "handle"), ("LEFT.LANDING_BAG_MODE", "slide"), ("MAIN.SUIT_FAN", "lever") })
+            Assert.Contains(switches, s => s.Name == name && s.Kind == kind);
+
+        var handle = switches.ToList().FindIndex(s => s.Name == "LEFT.T_HANDLE_1");
+        Assert.Equal(1, cockpit.PressModelSwitch(handle, true)[0].State);
+        Assert.Equal(0, cockpit.PressModelSwitch(handle, true)[0].State);
+        var slide = switches.ToList().FindIndex(s => s.Name == "LEFT.LANDING_BAG_MODE");
+        Assert.Equal(1, cockpit.PressModelSwitch(slide, true)[0].State);
+        Assert.Equal(2, cockpit.PressModelSwitch(slide, true)[0].State);
+        Assert.Equal(2, cockpit.PressModelSwitch(slide, true)[0].State);     // butée
+        Assert.Equal(1, cockpit.PressModelSwitch(slide, false)[0].State);
+    }
+
     /// <summary>Poste Apollo MDC : chaque touche du DSKY répond au rayon qui la vise.</summary>
     [Fact]
     public void Apollo_Modeled_Dsky_Keys_Answer_The_Ray_That_Aims_At_Them()

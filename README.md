@@ -784,6 +784,15 @@ alimentent les instruments — sans eux le DSKY s'éteint, les billes FDAI se fi
 poste (`draw` : 1 200 W dans `apollo_cm.json`) ne consomme plus que 35 %. Les leviers
 suivent aussi le clavier et l'AGC. Les billes FDAI tournent en cap, tangage et roulis vus de l'équipage.
 
+Le **poste de Friendship 7** (`capsules/friendship7.glb`, projet `mercury_cockpit`) utilise
+le même mécanisme avec la table `Data/switches/mercury_ma6.json`
+(`tools/apollo/interrupteurs.py ~/Projects/mercury_cockpit mercury_ma6 "*.json"`), qui
+ajoute les poignées en T (`.Handle`, tirées) et les glissières (`.Slider`, un cran par clic
+selon la moitié visée). Effets (`Apoapsis.Editor/MercurySwitchActions.cs`) : ABORT, JETT
+TOWER, SEP CAPSULE, RETRO SEQ / RETRO ATT (SAS rétrograde), FIRE RETRO, JETT RETRO,
+DROGUE / MAIN / RESERVE (squibs armés par SQUIB), poignées en T de secours qui doublent la
+colonne, ASCS MODE SELECT (AUTO ou AUX DAMP : maintien d'attitude) et poignée MANUAL (RCS).
+
 L'éditeur s'ouvre avec `APOAPSIS_VUE=poste` : plan à l'échelle (1,44 × 0,86 m),
 grille de 5 cm, contrôle sélectionné au clic puis déplacé à la souris avec
 aimantation au demi-centimètre, panneau de propriétés (libellé, action, u/v) et

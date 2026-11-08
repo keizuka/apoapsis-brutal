@@ -2,8 +2,13 @@ using System.Text.Json;
 
 namespace Apoapsis.Core;
 
-/// <summary>Commande d'un poste modélisé : positions du levier (2 ou 3), libellés, cache, bouton.</summary>
-public sealed record SwitchSpec(int Positions, string Up, string Down, bool Guard, bool Button);
+/// <summary>
+/// Commande d'un poste modélisé : positions (levier 2 ou 3, glissière), libellés, cache,
+/// type (« toggle », « button », « handle » : poignée en T à tirer, « slide » : glissière),
+/// position de départ et course par cran d'une glissière (m).
+/// </summary>
+public sealed record SwitchSpec(int Positions, string Up, string Down, bool Guard, bool Button,
+    string Kind = "toggle", int Initial = 0, double Travel = 0.0);
 
 /// <summary>
 /// Table des commandes d'un poste modélisé (Data/switches/&lt;id&gt;.json, générée par
@@ -25,11 +30,15 @@ public static class SwitchTable
         {
             var e = item.Value;
             string Text(string key) => e.TryGetProperty(key, out var v) ? v.GetString() ?? "" : "";
+            var kind = Text("kind");
             table[item.Name] = new SwitchSpec(
                 e.TryGetProperty("pos", out var pos) ? pos.GetInt32() : 2,
                 Text("up"), Text("down"),
                 e.TryGetProperty("guard", out var guard) && guard.GetBoolean(),
-                Text("kind") == "button");
+                kind == "button",
+                kind.Length > 0 ? kind : "toggle",
+                e.TryGetProperty("state", out var state) ? state.GetInt32() : 0,
+                e.TryGetProperty("travel", out var travel) ? travel.GetDouble() : 0.0);
         }
         return table;
     }

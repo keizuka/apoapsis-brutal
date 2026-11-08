@@ -1,0 +1,293 @@
+{
+ "LEFT.05G": {
+  "kind": "button"
+ },
+ "LEFT.ABORT": {
+  "kind": "button"
+ },
+ "LEFT.ASCS_MODE_AUTO": {
+  "down": "AUTO",
+  "pos": 3,
+  "up": "RATE COMD"
+ },
+ "LEFT.ASCS_MODE_AUX_DAMP": {
+  "down": "AUX DAMP",
+  "pos": 3,
+  "up": "FLY BY WIRE"
+ },
+ "LEFT.ASCS_MODE_GYRO": {
+  "down": "FREE",
+  "pos": 3,
+  "up": "GYRO NORM"
+ },
+ "LEFT.AUTO_RETRO_JETT": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ARM"
+ },
+ "LEFT.CABIN_LIGHTS": {
+  "down": "OFF",
+  "pos": 3,
+  "up": "BOTH"
+ },
+ "LEFT.CAMERA_PWR": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ON"
+ },
+ "LEFT.DECOMPRESS": {
+  "kind": "handle"
+ },
+ "LEFT.DROGUE": {
+  "kind": "button"
+ },
+ "LEFT.FIRE_RETRO": {
+  "kind": "button"
+ },
+ "LEFT.JETT_RETRO": {
+  "kind": "button"
+ },
+ "LEFT.JETT_TOWER": {
+  "kind": "button"
+ },
+ "LEFT.LANDING_BAG": {
+  "kind": "button"
+ },
+ "LEFT.LANDING_BAG_MODE": {
+  "kind": "slide",
+  "pos": 3,
+  "state": 0,
+  "travel": 0.01301
+ },
+ "LEFT.LAUNCH_CONTL": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "READY"
+ },
+ "LEFT.MAIN": {
+  "kind": "button"
+ },
+ "LEFT.MANUAL_FUEL": {
+  "kind": "handle"
+ },
+ "LEFT.MANUAL_PITCH": {
+  "kind": "handle"
+ },
+ "LEFT.MANUAL_ROLL": {
+  "kind": "handle"
+ },
+ "LEFT.MANUAL_YAW": {
+  "kind": "handle"
+ },
+ "LEFT.PHOTO_LIGHTS": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ON"
+ },
+ "LEFT.REPRESS": {
+  "kind": "handle"
+ },
+ "LEFT.RESCUE": {
+  "kind": "button"
+ },
+ "LEFT.RESCUE_MODE": {
+  "kind": "slide",
+  "pos": 2,
+  "state": 0,
+  "travel": 0.02402
+ },
+ "LEFT.RESERVE": {
+  "kind": "button"
+ },
+ "LEFT.RETRACT_SCOPE": {
+  "kind": "button"
+ },
+ "LEFT.RETRO_ATT": {
+  "kind": "button"
+ },
+ "LEFT.RETRO_DELAY": {
+  "down": "NORM",
+  "pos": 2,
+  "up": "INST"
+ },
+ "LEFT.RETRO_JETT_MODE": {
+  "down": "BYPASS",
+  "pos": 2,
+  "up": "AUTO"
+ },
+ "LEFT.RETRO_RKT_ARM": {
+  "down": "MAN",
+  "pos": 2,
+  "up": "AUTO"
+ },
+ "LEFT.RETRO_SEQ": {
+  "kind": "button"
+ },
+ "LEFT.SEP_CAPSULE": {
+  "kind": "button"
+ },
+ "LEFT.SNORKEL": {
+  "kind": "button"
+ },
+ "LEFT.SQUIB": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ARM"
+ },
+ "LEFT.T_HANDLE_1": {
+  "kind": "handle"
+ },
+ "LEFT.T_HANDLE_2": {
+  "kind": "handle"
+ },
+ "LEFT.T_HANDLE_3": {
+  "kind": "handle"
+ },
+ "LEFT.T_HANDLE_4": {
+  "kind": "handle"
+ },
+ "LEFT.T_HANDLE_5": {
+  "kind": "handle"
+ },
+ "LEFT.T_HANDLE_6": {
+  "kind": "handle"
+ },
+ "LEFT.T_HANDLE_7": {
+  "kind": "handle"
+ },
+ "LEFT.UMBILICAL": {
+  "kind": "button"
+ },
+ "MAIN.AMMETER": {
+  "down": "BYPASS",
+  "pos": 3,
+  "up": "NORM"
+ },
+ "MAIN.ASCS_AC_BUS": {
+  "down": "STBY",
+  "pos": 3,
+  "up": "NORM"
+ },
+ "MAIN.AUDIO_BUS": {
+  "down": "EMER",
+  "pos": 2,
+  "up": "NORM"
+ },
+ "MAIN.AUDIO_CO2_PRESS": {
+  "pos": 2
+ },
+ "MAIN.AUDIO_EXCESS_H2O": {
+  "pos": 2
+ },
+ "MAIN.AUDIO_FUEL_QUAN": {
+  "pos": 2
+ },
+ "MAIN.AUDIO_O2_EMER": {
+  "pos": 2
+ },
+ "MAIN.AUDIO_O2_QUAN": {
+  "pos": 2
+ },
+ "MAIN.AUDIO_RETRO_RESET": {
+  "pos": 2
+ },
+ "MAIN.AUDIO_RETRO_WARN": {
+  "pos": 2
+ },
+ "MAIN.AUDIO_STBY_AC_AUTO": {
+  "pos": 2
+ },
+ "MAIN.BEACON_C_BAND": {
+  "down": "GRND COMD",
+  "pos": 3,
+  "up": "CONT"
+ },
+ "MAIN.BEACON_S_BAND": {
+  "down": "GRND COMD",
+  "pos": 3,
+  "up": "CONT"
+ },
+ "MAIN.CABIN_FAN": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "NORM"
+ },
+ "MAIN.FANS_AC_BUS": {
+  "down": "STBY",
+  "pos": 3,
+  "up": "NORM"
+ },
+ "MAIN.FUSE_SELECT_1": {
+  "down": "#2",
+  "pos": 3,
+  "up": "#1"
+ },
+ "MAIN.FUSE_SELECT_2": {
+  "down": "#2",
+  "pos": 3,
+  "up": "#1"
+ },
+ "MAIN.INLET_VALVE_PWR": {
+  "kind": "slide",
+  "pos": 2,
+  "state": 1,
+  "travel": 0.01726
+ },
+ "MAIN.ISOL_BTRY": {
+  "down": "STBY",
+  "pos": 2,
+  "up": "NORM"
+ },
+ "MAIN.KEY": {
+  "kind": "button"
+ },
+ "MAIN.LIGHT_TEST": {
+  "pos": 2,
+  "up": "LIGHT|TEST"
+ },
+ "MAIN.RATE_IND": {
+  "down": "AUTO",
+  "pos": 2,
+  "up": "RATE IND"
+ },
+ "MAIN.SPONGE": {
+  "down": "MAN",
+  "pos": 3,
+  "up": "AUTO"
+ },
+ "MAIN.STBY_BTRY": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ON"
+ },
+ "MAIN.SUIT_FAN": {
+  "down": "NO 2",
+  "pos": 3,
+  "up": "NORM"
+ },
+ "MAIN.TRANSMIT": {
+  "down": "HF",
+  "pos": 3,
+  "up": "UHF"
+ },
+ "MAIN.UHF_DF": {
+  "down": "NORM",
+  "pos": 2,
+  "up": "R/T"
+ },
+ "MAIN.VOX_PWR": {
+  "down": "RECORD",
+  "pos": 3,
+  "up": "TRANS"
+ },
+ "MAIN.WARN_LIGHTS": {
+  "down": "DIM",
+  "pos": 2,
+  "up": "BRIGHT"
+ },
+ "RIGHT.EMER_O2": {
+  "down": "NORM",
+  "pos": 2,
+  "up": "EMER O2"
+ }
+}
