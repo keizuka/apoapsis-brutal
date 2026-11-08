@@ -15,7 +15,7 @@
 	"max_temp": 1500,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "proc/mercury_decoupleur.glb",
+		"file": "mercury/friendship7_decoupleur.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

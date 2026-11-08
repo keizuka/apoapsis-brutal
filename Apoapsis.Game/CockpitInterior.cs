@@ -2740,9 +2740,10 @@ public sealed class CockpitInterior
         var movers = new List<(DVec3 Center, DQuat Turn, DVec3 Shift)>();
         if (_modelFdaiBalls.Count > 0)
         {
-            // Repère de la bille (celui du panneau) : X à droite, Y vers le panneau (ligne de
-            // visée), Z vers le haut ; texture : longitude depuis −Y vers +X, latitude selon Z.
-            // Comme une navball : lacet autour de la verticale, puis tangage autour de
+            // Repère de la bille (celui du panneau, exporté en glTF Y-haut) : X à droite,
+            // Y vers le haut du panneau, Z hors du panneau vers l'équipage ; la ligne de visée
+            // est donc −Z. Texture : longitude depuis +Z (face à l'équipage) vers +X, latitude
+            // selon Y. Comme une navball : lacet autour de la verticale, puis tangage autour de
             // l'horizontale, puis roulis autour de la ligne de visée (axes fixes).
             // Sans courant, la bille reste où elle était.
             var (heading, pitch, roll) = CrewAttitude(vessel);
@@ -2752,8 +2753,8 @@ public sealed class CockpitInterior
             {
                 var (_, _, center, ballAx, ballAy, ballAz) = _modelFdaiBalls[b];
                 if (InstrumentsPowered)
-                    _frozenBalls[b] = DQuat.FromAxisAngle(ballAy, -roll) * DQuat.FromAxisAngle(ballAx, pitch)
-                        * DQuat.FromAxisAngle(ballAz, -heading);
+                    _frozenBalls[b] = DQuat.FromAxisAngle(-ballAz, -roll) * DQuat.FromAxisAngle(ballAx, pitch)
+                        * DQuat.FromAxisAngle(ballAy, -heading);
                 movers.Add((center, _frozenBalls[b], DVec3.Zero));
             }
         }
@@ -2900,11 +2901,12 @@ public sealed class CockpitInterior
         "lever" => (sw.Pivot, DQuat.FromAxisAngle(sw.AxisX, -LeverStep * (sw.State - 1)), DVec3.Zero),
         // Cache : charnière en haut, il se relève vers l'équipage.
         "cover" => (sw.Pivot, DQuat.FromAxisAngle(sw.AxisX, sw.State == 1 ? CoverOpen : 0.0), DVec3.Zero),
-        // Poignée en T : tirée vers l'équipage (-Y du nœud).
-        "handle" => (sw.Pivot, DQuat.Identity, sw.State == 1 ? -sw.AxisY * 0.022 : DVec3.Zero),
+        // Poignée en T : tirée vers l'équipage (+Z du nœud, hors du panneau).
+        "handle" => (sw.Pivot, DQuat.Identity, sw.State == 1 ? sw.AxisZ * 0.022 : DVec3.Zero),
         // Glissière : un cran = Travel le long de X, depuis la position de départ du modèle.
         "slide" => (sw.Pivot, DQuat.Identity, sw.AxisX * ((sw.State - sw.Spec.Initial) * sw.Spec.Travel)),
-        _ => (sw.Pivot, DQuat.Identity, sw.State == 1 ? sw.AxisY * 0.002 : DVec3.Zero),
+        // Bouton : enfoncé dans le panneau (−Z du nœud).
+        _ => (sw.Pivot, DQuat.Identity, sw.State == 1 ? -sw.AxisZ * 0.002 : DVec3.Zero),
     };
 
     /// <summary>Ouverture d'un cache (rad autour de son axe X).</summary>
@@ -2929,8 +2931,9 @@ public sealed class CockpitInterior
             var t = (c - localOrigin).Dot(localDir);
             if (t <= 0.0 || t >= bestT || (localOrigin + localDir * t - c).Length() > sw.Radius)
                 continue;
-            // Haut du panneau : axe Z du levier ramené de la pose du modèle (état 1).
-            var up = DQuat.FromAxisAngle(sw.AxisX, LeverStep).Rotate(sw.AxisZ);
+            // Haut du panneau : axe Y du levier (glTF Y-haut) ramené de son inclinaison de
+            // la pose du modèle (état 1, levier en haut).
+            var up = DQuat.FromAxisAngle(sw.AxisX, LeverStep).Rotate(sw.AxisY);
             bestT = t;
             var hitOff = localOrigin + localDir * t - c;
             // glissière : moitié droite (+X) = un cran vers la droite

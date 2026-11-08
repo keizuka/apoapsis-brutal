@@ -15,7 +15,7 @@
 	"max_temp": 2600,
 	"crash_tolerance": 6,
 	"model": {
-		"file": "proc/mercury_tour.glb",
+		"file": "mercury/friendship7_tour.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
@@ -46,5 +46,25 @@
 			"impulse": 3000,
 			"jettison": true
 		}
+	],
+	"nozzles": [
+		[
+			-0.1,
+			-0.6201,
+			0.1732,
+			0.085
+		],
+		[
+			0.2,
+			-0.6201,
+			0.0,
+			0.085
+		],
+		[
+			-0.1,
+			-0.6201,
+			-0.1732,
+			0.085
+		]
 	]
 }

@@ -15,7 +15,7 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "proc/mercury_retro.glb",
+		"file": "mercury/friendship7_retro.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
@@ -41,5 +41,25 @@
 			"isp_sl": 215,
 			"gimbal": 0
 		}
+	],
+	"nozzles": [
+		[
+			-0.1732,
+			-0.1439,
+			0.1,
+			0.13
+		],
+		[
+			0.1732,
+			-0.1439,
+			0.1,
+			0.13
+		],
+		[
+			0.0,
+			-0.1439,
+			-0.2,
+			0.13
+		]
 	]
 }

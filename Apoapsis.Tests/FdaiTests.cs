@@ -52,6 +52,8 @@ public class FdaiTests
     }
 
     /// <summary>
+    /// Calcul dans le repère du générateur (Blender) ; dans le jeu le nœud est en glTF Y-haut :
+    /// ligne de visée = −AxisZ, haut = AxisY (CockpitInterior).
     /// Bille (axes du panneau : X droite, Y ligne de visée, Z haut ; texture : longitude depuis
     /// −Y vers +X, latitude selon Z) : le point (cap, tangage) vient face à l'équipage, et le
     /// roulis à droite tourne l'horizon dans le sens inverse des aiguilles d'une montre.
@@ -96,5 +98,29 @@ public class ApolloPowerTests
         cells.Scale = 1.0 / 3.0;
         var oneCell = Electric.Step(v, 1.0, DVec3.UnitX, 1.5e11, true);
         Assert.Equal(produced / 3.0, oneCell, 6);
+    }
+}
+
+/// <summary>Repère des nœuds du poste Apollo (glTF Y-haut) tel que le jeu le lit.</summary>
+public class ApolloDeckAxesTests
+{
+    /// <summary>
+    /// Bille FDAI : AxisY = haut du panneau (côté de la tête de l'équipage), −AxisZ = ligne de
+    /// visée (de l'œil vers la bille). Les confondre permutait lacet et roulis.
+    /// </summary>
+    [Fact]
+    public void Fdai_Ball_Node_Up_Is_Y_And_Line_Of_Sight_Is_Minus_Z()
+    {
+        if (Apoapsis.Game.Models.ModelLibrary.File("apollo/poste.glb") is not { } model)
+            return;
+        var part = PartCatalog.LoadEmbedded().Create("apollo_cm")!;
+        var cockpit = part.Module<CockpitModule>()!;
+        foreach (var name in new[] { "P1.FDAI1.Ball", "P2.FDAI2.Ball" })
+        {
+            var ball = model.Nodes[name];
+            var sight = (ball.Position - cockpit.Eye).Normalized();
+            Assert.True((-ball.AxisZ).Dot(sight) > 0.5, $"{name} : ligne de visée {-ball.AxisZ}, œil→bille {sight}");
+            Assert.True(ball.AxisY.Dot(cockpit.Up.Normalized()) > 0.5, $"{name} : haut {ball.AxisY}, tête {cockpit.Up}");
+        }
     }
 }
