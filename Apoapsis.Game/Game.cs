@@ -1019,6 +1019,7 @@ public sealed partial class Game
             {
                 cockpit.DskyState = Apollo?.Computer.Dsky;
                 cockpit.AutopilotOn = Autopilot.Mode != AutopilotMode.Off;
+                cockpit.MissionElapsed = MissionStart >= 0.0 ? System.Ut - MissionStart : 0.0;
                 cockpit.Fill(scene, Vessel, VesselPosition(), camPos);
             }
         }

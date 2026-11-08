@@ -51,10 +51,11 @@ plein_ecran() {
     local sig essai
     sig="$(ls "/run/user/$(id -u)/hypr" 2>/dev/null | head -1)"
     [[ -n "$sig" ]] || return 0
-    # La fenêtre n'apparaît qu'après l'init de Vulkan : on l'attend un peu.
-    for essai in $(seq 1 10); do
+    # La fenêtre n'apparaît qu'après l'init de Vulkan : on l'attend un peu. Selon la version de
+    # GLFW, elle a la classe « Apoapsis » ou seulement ce titre.
+    for essai in $(seq 1 30); do
         if HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl activewindow -j 2>/dev/null \
-                | grep -q '"class": "Apoapsis"'; then
+                | grep -qE '"(class|title)": "Apoapsis"'; then
             HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl dispatch 'hl.dsp.window.fullscreen(0)' >/dev/null 2>&1 \
                 || HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl dispatch fullscreen 0 >/dev/null 2>&1 || true
             return 0

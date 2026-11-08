@@ -771,7 +771,7 @@ commandes : chaque levier, cache et bouton du fichier (`<nom>.Lever`, `.Cover`,
 positions bascule ; à trois positions, il monte ou descend d'un cran selon la moitié
 visée ; un cache s'ouvre, et en se fermant il remet son levier sur OFF. Les états sont
 gardés dans le fichier d'interrupteurs de la pièce. Effets en vol
-(`Apoapsis.Editor/ApolloSwitchActions.cs`) : SC CONT + CMC MODE (CMC/AUTO donne la
+(`Apoapsis.Game/ApolloSwitchActions.cs`) : SC CONT + CMC MODE (CMC/AUTO donne la
 main à l'AGC, HOLD ou SCS maintient l'attitude, FREE libère), AUTO RCS SELECT (RCS en
 service tant qu'un jet est sélectionné), ΔV THRUST A/B (armement du SPS ; tous deux
 sur OFF, poussée coupée), THRUST ON (allume le SPS armé) et SPS GIMBAL MOTORS (cardan
@@ -788,10 +788,16 @@ Le **poste de Friendship 7** (`capsules/friendship7.glb`, projet `mercury_cockpi
 le même mécanisme avec la table `Data/switches/mercury_ma6.json`
 (`tools/apollo/interrupteurs.py ~/Projects/mercury_cockpit mercury_ma6 "*.json"`), qui
 ajoute les poignées en T (`.Handle`, tirées) et les glissières (`.Slider`, un cran par clic
-selon la moitié visée). Effets (`Apoapsis.Editor/MercurySwitchActions.cs`) : ABORT, JETT
+selon la moitié visée). Effets (`Apoapsis.Game/MercurySwitchActions.cs`) : ABORT, JETT
 TOWER, SEP CAPSULE, RETRO SEQ / RETRO ATT (SAS rétrograde), FIRE RETRO, JETT RETRO,
 DROGUE / MAIN / RESERVE (squibs armés par SQUIB), poignées en T de secours qui doublent la
 colonne, ASCS MODE SELECT (AUTO ou AUX DAMP : maintien d'attitude) et poignée MANUAL (RCS).
+Instruments vivants (`CockpitInterior` : aiguilles `.Needle` / `.Needle2`, attitude
+`.NeedleRoll/Pitch/Yaw`, horloge `.HandHour/Min/Sec`, globe `.Globe`) : accéléromètre,
+variomètre, altimètre, tensions et intensité d'après le vaisseau (environnement : valeurs
+nominales), globe tourné vers le point survolé, voyants de séquence verts une fois l'étape
+faite. Les postes sont exportés en glTF Y-haut : axe Y d'un nœud = haut du panneau,
+−Z = ligne de visée.
 
 L'éditeur s'ouvre avec `APOAPSIS_VUE=poste` : plan à l'échelle (1,44 × 0,86 m),
 grille de 5 cm, contrôle sélectionné au clic puis déplacé à la souris avec
@@ -851,6 +857,7 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_HEBERGER=1` / `APOAPSIS_REJOINDRE=ip[:port]` | session multijoueur dès le lancement (`APOAPSIS_JOUEUR=nom`) |
 | `APOAPSIS_COLONIE=1` | ouvre la fenêtre Colonie au lancement |
 | `APOAPSIS_PROFIL=1` | temps moyens par image (scène, interface, rendu, physique) dans la console |
+| `APOAPSIS_CAMERA_LOCAL=x,y,z` | caméra à ce décalage (m, repère du vaisseau) de la pièce `APOAPSIS_CAMERA_PIECE`, tournée vers elle (captures d'une face) |
 | `APOAPSIS_CAPTURE=chemin.png` | capture PNG de l'image rendue après `APOAPSIS_CAPTURE_DELAY` s (15 par défaut), puis quitte |
 | `APOAPSIS_DEPLOIEMENT=0..1` / `APOAPSIS_CARDAN=degrés` / `APOAPSIS_VISEE=degrés` | articulations des modèles forcées (antenne du module de service Apollo dépliée, tuyère braquée, lacet de l'antenne) pour les captures |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |

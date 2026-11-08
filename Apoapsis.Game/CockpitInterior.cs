@@ -434,7 +434,10 @@ public sealed class CockpitInterior
         if (name == "apollo/poste")
             AnchorApolloInstruments(model);
         else if (name == "capsules/friendship7")
+        {
             AnchorModelSwitches(model, "mercury_ma6");
+            AnchorModelGauges(model);
+        }
         AddDeckMesh(model.Mesh);
         foreach (var extra in names.Skip(1))
             if (Models.ModelLibrary.File(extra + ".glb") is { } more)
@@ -556,6 +559,173 @@ public sealed class CockpitInterior
             SwitchTableId = tableId;
     }
 
+    /// <summary>
+    /// Instruments du poste de Friendship 7 : aiguilles des cadrans (&lt;cadran&gt;.Needle,
+    /// .Needle2), de l'indicateur d'attitude (.NeedleRoll/Pitch/Yaw), de l'horloge
+    /// (.HandHour/Min/Sec) et globe de navigation (.Globe).
+    /// </summary>
+    private void AnchorModelGauges(Models.ImportedModel model)
+    {
+        string[] kinds = ["Needle", "Needle2", "NeedleRoll", "NeedlePitch", "NeedleYaw", "HandHour", "HandMin", "HandSec", "Globe", "Stick"];
+        foreach (var (nodeName, n) in model.Nodes)
+        {
+            var dot = nodeName.LastIndexOf('.');
+            if (dot < 0 || n.VertexCount == 0 || nodeName.StartsWith("MAIN.Static.", StringComparison.Ordinal)
+                || !kinds.Contains(nodeName[(dot + 1)..]))
+                continue;
+            _modelGauges.Add(new ModelGauge
+            {
+                Name = nodeName, Pivot = n.Position, AxisX = n.AxisX, AxisY = n.AxisY, AxisZ = n.AxisZ,
+                First = n.FirstVertex, Count = n.VertexCount,
+            });
+        }
+        _switchOffsetPending |= _modelGauges.Count > 0;
+
+        // Compteurs de l'horloge : le texte figé du modèle est écarté, les chiffres sont
+        // redessinés sur la face de chaque compteur (<compteur>.Face).
+        if (model.Nodes.TryGetValue("MAIN.Labels.Digits", out var digits) && digits.VertexCount > 0)
+            _hiddenModelVertices.Add((digits.FirstVertex, digits.VertexCount));
+        foreach (var (nodeName, n) in model.Nodes)
+            if (nodeName.EndsWith(".Face", StringComparison.Ordinal) && n.VertexCount > 0)
+                _counterFaces.Add((nodeName[..^5], n.Position + n.AxisZ * 0.0028, n.AxisX, n.AxisY, n.AxisZ,
+                    Math.Abs(n.Size.Dot(n.AxisX)), Math.Abs(n.Size.Dot(n.AxisY))));
+    }
+
+    /// <summary>Chiffres à 7 segments (« 00:00:00 ») centrés en <paramref name="center"/>.</summary>
+    private void DrawSevenSegments(DVec3 center, DVec3 ax, DVec3 ay, DVec3 az, string text, double h, uint color)
+    {
+        var w = h * 0.6;
+        var t = h * 0.11;
+        var gap = h * 0.25;
+        var total = 0.0;
+        foreach (var c in text)
+            total += c == ':' ? gap : w + h * 0.18;
+        var x = -total / 2;
+        void Bar(double bx, double by, double bw, double bh) =>
+            FlatQuad(center + ax * (bx + bw / 2) + ay * (by + bh / 2) + az * 0.0005, ax, ay, bw, bh, color);
+        foreach (var c in text)
+        {
+            if (c == ':')
+            {
+                Bar(x + gap / 2 - t / 2, h * 0.15, t, t);
+                Bar(x + gap / 2 - t / 2, -h * 0.25, t, t);
+                x += gap;
+                continue;
+            }
+            var mask = c switch
+            {
+                '0' => 0b0111111, '1' => 0b0000110, '2' => 0b1011011, '3' => 0b1001111, '4' => 0b1100110,
+                '5' => 0b1101101, '6' => 0b1111101, '7' => 0b0000111, '8' => 0b1111111, '9' => 0b1101111, _ => 0,
+            };
+            double y0 = -h / 2, y1 = h / 2;
+            if ((mask & 1) != 0) Bar(x + t, y1 - t, w - 2 * t, t);
+            if ((mask & 2) != 0) Bar(x + w - t, 0, t, h / 2);
+            if ((mask & 4) != 0) Bar(x + w - t, y0, t, h / 2);
+            if ((mask & 8) != 0) Bar(x + t, y0, w - 2 * t, t);
+            if ((mask & 16) != 0) Bar(x, y0, t, h / 2);
+            if ((mask & 32) != 0) Bar(x, 0, t, h / 2);
+            if ((mask & 64) != 0) Bar(x + t, -t / 2, w - 2 * t, t);
+            x += w + h * 0.18;
+        }
+    }
+
+    /// <summary>Compteurs de l'horloge de Friendship 7 : temps depuis le lancement, heure de
+    /// rétrofusée réglée, temps restant avant la rétrofusée.</summary>
+    private void DrawCounters(bool powered)
+    {
+        static string Hms(double s)
+        {
+            var t = (long)Math.Max(0.0, Math.Floor(s));
+            return $"{t / 3600 % 100:00}:{t / 60 % 60:00}:{t % 60:00}";
+        }
+        var green = MeshVertex.Rgba(0.85f, 0.95f, 0.85f);
+        foreach (var (name, center, ax, ay, az, w, h) in _counterFaces)
+        {
+            if (!powered)
+                continue;
+            var text = name switch
+            {
+                "MAIN.TIME_FROM_LAUNCH" => Hms(MissionElapsed),
+                "MAIN.TIME_TO_RETRO" => Hms(MercuryRetroTime - MissionElapsed),
+                "MAIN.RETRO_TIME" => Hms(MercuryRetroTime),
+                _ => "",
+            };
+            // chiffres dans le bas de la face (le titre gravé occupe le haut)
+            var digitH = Math.Min(h * 0.42, w / 6.5);
+            DrawSevenSegments(center - ay * (h * 0.12), ax, ay, az, text, digitH, green);
+        }
+    }
+
+    /// <summary>Cadrans de Friendship 7 : (min, max, angle min, angle max en degrés, horaire depuis le haut).</summary>
+    private static readonly Dictionary<string, (double Min, double Max, double A0, double A1)> MercuryDials = new()
+    {
+        ["ACCELEROMETER"] = (-9, 21, -150, 150), ["RATE_OF_DESCENT"] = (0, 50, -135, 135),
+        ["ALTIMETER"] = (0, 100, -150, 150), ["CABIN_PRESSURE"] = (0, 15, -135, 135),
+        ["CABIN_AIR_TEMP"] = (0, 250, -135, 135), ["DC_VOLTS"] = (0, 30, -135, 135),
+        ["DC_AMPS"] = (0, 50, -135, 135), ["AC_VOLTS"] = (0, 150, -135, 135),
+    };
+
+    /// <summary>
+    /// Angle (rad, horaire depuis le haut, vu de l'équipage) d'une aiguille de Friendship 7
+    /// d'après l'état du vaisseau. Cadrans doubles : aiguille 1 sur l'arc gauche, 2 sur le droit.
+    /// Valeurs d'environnement non simulées par le jeu : nominales (ESTIMÉES).
+    /// </summary>
+    private double MercuryNeedle(string gauge, bool second, Vessel v, bool powered)
+    {
+        double Map(double x, double min, double max, double a0, double a1) =>
+            (a0 + (a1 - a0) * Math.Clamp((x - min) / (max - min), 0.0, 1.0)) * Math.PI / 180.0;
+        var up = v.Position.LengthSquared() > 1.0 ? v.Position.Normalized() : DVec3.UnitY;
+        var vz = v.Velocity.Dot(up);
+        var body = v.Attitude.RotateInverse(v.AngularVelocity) * (180.0 / Math.PI);
+        var twinLeft = (-150.0, -30.0);
+        var twinRight = (150.0, 30.0);
+        double Twin(double x, double min, double max) =>
+            second ? Map(x, min, max, twinRight.Item1, twinRight.Item2) : Map(x, min, max, twinLeft.Item1, twinLeft.Item2);
+        var value = gauge switch
+        {
+            "ACCELEROMETER" => v.ProperAcceleration.Length() / 9.80665,
+            "RATE_OF_DESCENT" => Math.Max(-vz, 0.0) * 3.2808 / 10.0,          // dizaines de ft/s (ESTIMÉ)
+            "ALTIMETER" => v.AltitudeM * 3.2808 / 1000.0,                      // milliers de pieds
+            "CABIN_PRESSURE" => Math.Max(5.1, 14.7 * Math.Min(v.PressureAtm, 1.0)),
+            "CABIN_AIR_TEMP" => 85.0,
+            "DC_VOLTS" => powered ? 26.0 : 0.0,
+            "DC_AMPS" => powered ? 22.0 : 0.0,
+            "AC_VOLTS" => powered ? 115.0 : 0.0,
+            _ => double.NaN,
+        };
+        if (MercuryDials.TryGetValue(gauge, out var d))
+            return Map(value, d.Min, d.Max, d.A0, d.A1);
+        return gauge switch
+        {
+            "RATE_INDICATOR" => Twin(second ? body.Z : body.X, -10, 10),         // tangage / lacet (°/s)
+            "SUIT_ENVIRONMENT" => second ? Twin(5.0, 0, 10) : Twin(70.0, 40, 100),
+            "COOLANT_QUANTITY" => Twin(second ? 75.0 : 80.0, 0, 100),
+            "OXYGEN" => Twin(second ? 100.0 : 95.0, 0, 100),
+            "STEAM_VENT_TEMP" => Twin(second ? 55.0 : 60.0, 0, 100),
+            _ => 0.0,
+        };
+    }
+
+    /// <summary>Voyant de séquence de Friendship 7 allumé (vert : étape faite), ou null.</summary>
+    private static uint? MercuryLamp(string name, Vessel v)
+    {
+        bool Has(string id) => v.Parts.Any(p => p.Id == id);
+        var chute = v.Parts.Select(p => p.Module<ParachuteModule>()).FirstOrDefault(m => m is not null);
+        var retroOn = v.Parts.FirstOrDefault(p => p.Id == "mercury_retro")?.Module<EngineModule>() is { Active: true };
+        var done = name switch
+        {
+            "LEFT.JETT_TOWER" => !Has("mercury_tour"),
+            "LEFT.SEP_CAPSULE" => !Has("mercury_adaptateur"),
+            "LEFT.RETRO_SEQ" or "LEFT.RETRO_ATT" => v.SasOn && v.SasMode == SasMode.Retrograde,
+            "LEFT.FIRE_RETRO" => retroOn,
+            "LEFT.JETT_RETRO" => !Has("mercury_retro") && !Has("mercury_tour"),
+            "LEFT.DROGUE" => chute is { State: ParachuteState.Drogue or ParachuteState.Deployed },
+            "LEFT.MAIN" => chute is { State: ParachuteState.Deployed },
+            _ => false,
+        };
+        return done ? MeshVertex.Rgba(0.25f, 0.95f, 0.35f) : null;
+    }
+
     /// <summary>Afficheur et voyants du DSKY modélisé, redessinés chaque frame.</summary>
     private void DrawModeledDsky()
     {
@@ -669,6 +839,8 @@ public sealed class CockpitInterior
         {
             foreach (var sw in _modelSwitches)
                 sw.First += first;
+            foreach (var g in _modelGauges)
+                g.First += first;
             _switchOffsetPending = false;
         }
         PadLayers();
@@ -1096,6 +1268,26 @@ public sealed class CockpitInterior
     private const double LeverStep = 0.45;
 
     private readonly List<ModelSwitch> _modelSwitches = [];
+
+    /// <summary>Instrument mobile du poste modélisé (aiguille, aiguille d'horloge, globe).</summary>
+    private sealed class ModelGauge
+    {
+        public required string Name { get; init; }
+        public DVec3 Pivot, AxisX, AxisY, AxisZ;
+        public int First, Count;
+    }
+
+    private readonly List<ModelGauge> _modelGauges = [];
+
+    /// <summary>Compteurs numériques du poste (face, axes, taille), redessinés chaque frame.</summary>
+    private readonly List<(string Name, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az, double W, double H)> _counterFaces = [];
+
+    /// <summary>Temps écoulé depuis le lancement (s), fourni par le jeu (horloge de bord).</summary>
+    public double MissionElapsed { get; set; }
+
+    /// <summary>Heure de rétrofusée réglée sur l'horloge de Friendship 7 (MA-6 : 4 h 33 après le lancement, ESTIMÉ).</summary>
+    public const double MercuryRetroTime = 4 * 3600 + 33 * 60;
+    private uint?[] _switchLit = [];
     private bool _switchOffsetPending;
     private int[] _moverOf = [];
 
@@ -2715,6 +2907,8 @@ public sealed class CockpitInterior
         // la lecture figée du modèle, et suivent l'AGC.
         if (_modelInstruments)
             DrawModeledDsky();
+        if (_counterFaces.Count > 0)
+            DrawCounters(InstrumentsPowered && Electric.Powered(vessel));
 
         // Vitres en dernier : le renderer les dessine à part, avec mélange.
         var glassStart = _indices.Count;
@@ -2759,11 +2953,81 @@ public sealed class CockpitInterior
             }
         }
         var now = global::System.Diagnostics.Stopwatch.GetTimestamp();
-        foreach (var sw in _modelSwitches)
+        if (_switchLit.Length != _modelSwitches.Count)
+            _switchLit = new uint?[_modelSwitches.Count];
+        var mercury = SwitchTableId == "mercury_ma6";
+        for (var j = 0; j < _modelSwitches.Count; j++)
         {
+            var sw = _modelSwitches[j];
             if (sw.Kind == "button" && sw.State == 1 && now > sw.PressedUntil)
                 sw.State = 0;
             movers.Add(SwitchPose(sw));
+            _switchLit[j] = mercury && sw.Kind == "button" ? MercuryLamp(sw.Name, vessel) : null;
+        }
+        // Instruments : aiguilles autour de la ligne de visée (−Z du nœud) depuis leur pose
+        // exportée, aiguilles d'horloge, globe tourné vers le point survolé.
+        var instrumentsOn = InstrumentsPowered && Electric.Powered(vessel);
+        foreach (var g in _modelGauges)
+        {
+            var dot = g.Name.LastIndexOf('.');
+            var kind = g.Name[(dot + 1)..];
+            var gauge = g.Name.IndexOf('.') < dot ? g.Name[(g.Name.IndexOf('.') + 1)..dot] : "";
+            var sight = -g.AxisZ;
+            DQuat turn;
+            switch (kind)
+            {
+                case "Needle" or "Needle2":
+                    var rest = kind == "Needle" ? 0.3 : -0.3;
+                    turn = DQuat.FromAxisAngle(sight, MercuryNeedle(gauge, kind == "Needle2", vessel, instrumentsOn) - rest);
+                    break;
+                case "NeedleRoll" or "NeedlePitch" or "NeedleYaw":
+                {
+                    var (heading, pitch, roll) = CrewAttitude(vessel);
+                    var a = kind switch
+                    {
+                        "NeedleRoll" => Math.Clamp(roll, -1.6, 1.6),
+                        "NeedlePitch" => Math.Clamp(pitch, -1.4, 1.4),
+                        _ => Math.Clamp(Math.IEEERemainder(heading - Math.PI / 2, 2 * Math.PI), -1.2, 1.2),
+                    };
+                    turn = DQuat.FromAxisAngle(sight, instrumentsOn ? a : 0.0);
+                    break;
+                }
+                case "HandHour" or "HandMin" or "HandSec":
+                {
+                    var t = vessel.Ut;
+                    var (rest2, angle) = kind switch
+                    {
+                        "HandHour" => (1.0, t / 43200.0 * 2 * Math.PI),
+                        "HandMin" => (2.4, t / 3600.0 * 2 * Math.PI),
+                        _ => (4.0, Math.Floor(t) / 60.0 * 2 * Math.PI),
+                    };
+                    turn = DQuat.FromAxisAngle(sight, angle - rest2);
+                    break;
+                }
+                case "Stick":
+                {
+                    // Manche 3 axes : tangage (avant/arrière, autour de X), roulis (gauche/droite,
+                    // autour de l'axe avant-arrière Z), lacet (rotation du manche autour de son fût Y).
+                    var c = vessel.UserControl;
+                    const double tilt = 0.30, twist = 0.40;
+                    turn = DQuat.FromAxisAngle(g.AxisX, -c.X * tilt) * DQuat.FromAxisAngle(g.AxisZ, c.Y * tilt)
+                        * DQuat.FromAxisAngle(g.AxisY, -c.Z * twist);
+                    break;
+                }
+                default:                                            // globe
+                {
+                    var frame = BodyFrame.At(vessel.RefBody, vessel.Ut).ToBody(vessel.Position);
+                    var d = frame.LengthSquared() > 1.0 ? frame.Normalized() : DVec3.UnitX;
+                    var lon = Math.Atan2(-d.Z, d.X);
+                    var lat = Math.Asin(Math.Clamp(d.Y, -1.0, 1.0));
+                    // Sphère du globe : u = 0,5 + θ/2π (mesuré sous Blender) et texture Blue Marble
+                    // u = (L + 180)/360, donc la longitude L est à l'angle θ = L autour du pôle (Y du
+                    // nœud) ; face à l'équipage : θ = −90°.
+                    turn = DQuat.FromAxisAngle(g.AxisX, lat) * DQuat.FromAxisAngle(g.AxisY, -Math.PI / 2 - lon);
+                    break;
+                }
+            }
+            movers.Add((g.Pivot, turn, DVec3.Zero));
         }
         if (_moverOf.Length != _vertices.Count)
         {
@@ -2775,6 +3039,9 @@ public sealed class CockpitInterior
             for (var j = 0; j < _modelSwitches.Count; j++)
                 for (var k = _modelSwitches[j].First; k < _modelSwitches[j].First + _modelSwitches[j].Count && k < _moverOf.Length; k++)
                     _moverOf[k] = _modelFdaiBalls.Count + j;
+            for (var j = 0; j < _modelGauges.Count; j++)
+                for (var k = _modelGauges[j].First; k < _modelGauges[j].First + _modelGauges[j].Count && k < _moverOf.Length; k++)
+                    _moverOf[k] = _modelFdaiBalls.Count + _modelSwitches.Count + j;
         }
         var hotMover = ModelSwitchHot >= 0 ? _modelFdaiBalls.Count + ModelSwitchHot : -1;
         var hotColor = MeshVertex.Rgba(1.0f, 0.55f, 0.2f);
@@ -2788,6 +3055,8 @@ public sealed class CockpitInterior
                 normal = turn.Rotate(normal);
                 if (mover == hotMover)
                     color = hotColor;
+                else if (mover - _modelFdaiBalls.Count is var si && si >= 0 && si < _switchLit.Length && _switchLit[si] is { } lit)
+                    color = lit;
             }
             var w = rel + q.Rotate(p);
             var nw = q.Rotate(normal);

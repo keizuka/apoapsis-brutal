@@ -1,7 +1,6 @@
 using Apoapsis.Core;
-using Apoapsis.Game;
 
-namespace Apoapsis.Editor;
+namespace Apoapsis.Game;
 
 /// <summary>
 /// Effets en vol des commandes du poste de Friendship 7 (table Data/switches/mercury_ma6.json,

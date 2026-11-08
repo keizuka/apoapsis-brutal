@@ -266,6 +266,16 @@ public static class Program
                 if (FocusPart is { Length: > 0 } fp && game.Vessel.Parts.FirstOrDefault(p => p.Id == fp) is { } fpart)
                     focus += game.Vessel.Attitude.Rotate(fpart.Position - game.Vessel.CenterOfMassLocal);
                 flightCamera.GetBasis(game.Vessel, focus, out camPos, out forward, out up, localUp);
+                // APOAPSIS_CAMERA_LOCAL=x,y,z (m, repère du vaisseau) : caméra posée à ce décalage de
+                // la pièce visée, tournée vers elle, haut = +Y du vaisseau (captures d'une face précise).
+                if (CameraLocal is { } offset)
+                {
+                    camPos = focus + game.Vessel.Attitude.Rotate(offset);
+                    forward = (focus - camPos).Normalized();
+                    up = game.Vessel.Attitude.Rotate(DVec3.UnitY);
+                    up -= forward * up.Dot(forward);
+                    up = up.LengthSquared() > 1e-12 ? up.Normalized() : game.Vessel.Attitude.Rotate(DVec3.UnitZ);
+                }
 
                 // Caméra poursuite sous le relief : on la remonte et on revise le vaisseau.
                 var lifted = game.KeepAboveGround(camPos);
@@ -579,6 +589,12 @@ public static class Program
 
     /// <summary>Rayon (repère racine) sous le curseur de la souris.</summary>
     private static readonly string? FocusPart = Environment.GetEnvironmentVariable("APOAPSIS_CAMERA_PIECE");
+    private static readonly DVec3? CameraLocal =
+        Environment.GetEnvironmentVariable("APOAPSIS_CAMERA_LOCAL")?.Split(',') is [var cx, var cy, var cz]
+        && double.TryParse(cx, System.Globalization.CultureInfo.InvariantCulture, out var lx)
+        && double.TryParse(cy, System.Globalization.CultureInfo.InvariantCulture, out var ly)
+        && double.TryParse(cz, System.Globalization.CultureInfo.InvariantCulture, out var lz)
+            ? new DVec3(lx, ly, lz) : null;
     private static bool _parkingBrake;
     private static bool _rightWasDown;
     private static double _rightPressX, _rightPressY;

@@ -1,7 +1,6 @@
 using Apoapsis.Core;
-using Apoapsis.Game;
 
-namespace Apoapsis.Editor;
+namespace Apoapsis.Game;
 
 /// <summary>
 /// Effets en vol des commandes du poste Apollo modélisé (noms des nœuds de la console MDC).
