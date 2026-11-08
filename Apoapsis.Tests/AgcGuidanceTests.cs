@@ -7,8 +7,22 @@ using Xunit.Abstractions;
 namespace Apoapsis.Tests;
 
 /// <summary>Navigation et poussée guidée du CSM par Comanche055 émulé (sauté si l'AGC manque).</summary>
-public class AgcGuidanceTests(ITestOutputHelper log)
+public class AgcGuidanceTests : IDisposable
 {
+    private readonly ITestOutputHelper log;
+    private readonly string? previousDataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+
+    public AgcGuidanceTests(ITestOutputHelper log)
+    {
+        this.log = log;
+        // États des commandes lus et écrits dans un dossier jetable : ceux du joueur
+        // (CMC MODE, ΔV THRUST…) changeraient le déroulé de la poussée.
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME",
+            Path.Combine(Path.GetTempPath(), $"apoapsis-agc-{Guid.NewGuid():N}"));
+    }
+
+    public void Dispose() => Environment.SetEnvironmentVariable("XDG_DATA_HOME", previousDataHome);
+
     private static void Run(Apoapsis.Game.Game game, double seconds, Func<bool>? until = null)
     {
         for (var t = 0.0; t < seconds; t += 0.05)

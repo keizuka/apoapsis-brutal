@@ -5,8 +5,8 @@ image). Le dépliage d'origine (photogrammétrie) est fait d'îlots qui se cheva
 le script suppose donc le dépliage cylindrique de tools/apollo/deplier_coque.py
 (u = azimut, v = hauteur, 0 au nez, 1 au bouclier) et peint l'image texel par texel :
 
-- flanc : peinture blanc cassé, joints de tôle tous les 0,9 m et tous les 20°,
-  légères coulures ;
+- flanc : ruban d'aluminium Mylar (aspect d'un CM Bloc II en vol), posé en bandes
+  de ≈ 25 cm aux reflets inégaux, froissé, joints de tôle tous les 0,9 m et 20° ;
 - bouclier (v au-delà de la jonction) : ablatif gris sombre, sillons tous les 7 cm ;
 - jonction bouclier/flanc et collier du tunnel : bandes métalliques.
 
@@ -92,12 +92,15 @@ def peindre(entete_v=0.0):
     marbrure = _bruit(U, V, 0.08, 7)
     salissure = _bruit(U, V, 0.2, 11)
 
-    # Peinture blanc cassé, variation par panneau (18 secteurs x 0,9 m).
-    panneau = _hash01(np.floor(U * 18), np.floor((z + 3.17) / 0.9), 5)
-    blanc = np.stack([
-        0.845 + 0.025 * (panneau - 0.5) + 0.015 * (grain - 0.5),
-        0.842 + 0.025 * (panneau - 0.5) + 0.015 * (grain - 0.5),
-        0.820 + 0.022 * (panneau - 0.5) + 0.015 * (grain - 0.5)], -1)
+    # Mylar aluminisé : bandes de ruban (72 sur le tour, coupées tous les 0,9 m), chacune
+    # d'un reflet un peu différent, froissures fines et bord de recouvrement plus sombre.
+    bande = _hash01(np.floor(U * 72), np.floor((z + 3.17) / 0.9), 5)
+    froisse = _bruit(U, V, 0.004, 13) - 0.5
+    pli = np.abs(_bruit(U, V, 0.03, 17) - 0.5) * 2.0
+    recouvre = np.clip(1.0 - (U * 72 - np.floor(U * 72)) / 0.08, 0, 1)
+    eclat = (0.70 + 0.14 * (bande - 0.5) + 0.10 * froisse - 0.08 * pli
+             - 0.06 * recouvre + 0.03 * (marbrure - 0.5))
+    blanc = np.stack([eclat * 1.00, eclat * 1.005, eclat * 1.02], -1)
 
     # Joints de tôle : un anneau tous les 0,9 m, une génératrice tous les 20°.
     anneaux = np.abs((z + 3.17) / 0.9 - np.round((z + 3.17) / 0.9)) * 0.9
@@ -147,9 +150,18 @@ def ajouter_texture(glb, nom_materiau, png, nom_image="Coque.png"):
     racine.setdefault("textures", []).append(
         {"sampler": 0, "source": len(racine["images"]) - 1})
     pbr = racine["materials"][idx]["pbrMetallicRoughness"]
-    pbr["baseColorTexture"] = {"index": len(racine["textures"]) - 1}
+    ancienne = racine["images"][racine["textures"][pbr["baseColorTexture"]["index"]]["source"]] \
+        if "baseColorTexture" in pbr else None
+    if ancienne is not None and ancienne.get("name") == nom_image:
+        ancienne["bufferView"] = len(racine["bufferViews"]) - 1
+        racine["images"].pop()
+        racine["textures"].pop()
+    else:
+        pbr["baseColorTexture"] = {"index": len(racine["textures"]) - 1}
     pbr["baseColorFactor"] = [1, 1, 1, 1]
-    pbr["roughnessFactor"] = 0.6
+    pbr["roughnessFactor"] = 0.35
+    pbr["metallicFactor"] = 1.0
+    racine["materials"][idx].setdefault("extras", {})["finish"] = "metal"
 
 
 CABINE = ("straps_mat", "quad_front_sm_parts", "divider_", "cloth_", "cables_mat",
