@@ -29,6 +29,9 @@ public static class EditorUi
 
     public static void ToggleDebug() => _showDebug = !_showDebug;
 
+    /// <summary>Le joueur dans la salle de contrôle de mission.</summary>
+    public static MissionControlRoom Room { get; } = new();
+
     public static void ToggleDsky() => DskyUi.Open = !DskyUi.Open;
 
     public static void Build(Renderer renderer, Apoapsis.Game.Game game, MapCamera mapCamera, FlightCamera flightCamera)
@@ -45,6 +48,16 @@ public static class EditorUi
                 BuildMapPanel(game, mapCamera);
                 DrawMapLabels(game);
                 TransferUi.Build(game);
+                break;
+
+            case Apoapsis.Game.ViewMode.MissionControl:
+                if (Room.Seat is { } seat)
+                {
+                    if (MissionControlUi.Build(game, seat))
+                        Room.StandUp();
+                }
+                else
+                    Room.BuildHud();
                 break;
 
             case Apoapsis.Game.ViewMode.Vab:
@@ -73,9 +86,12 @@ public static class EditorUi
 
         DskyUi.Build(game);
         MfdUi.Build(game);
+        if (game.View == Apoapsis.Game.ViewMode.MissionControl)
+            MultiplayerUi.Build(game);   // chat entre le centre et les équipages
         if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
         {
             ColonyUi.Build(game);
+            MissionControlUi.Pad(game);
             MultiplayerUi.Build(game);
             AutopilotUi.Build(game);
             MissionsUi.Build(game);
@@ -106,6 +122,8 @@ public static class EditorUi
             ModeButton(game, "Vol"u8, Apoapsis.Game.ViewMode.Flight);
             ImGui.SameLine();
             ModeButton(game, "Carte"u8, Apoapsis.Game.ViewMode.Map);
+            ImGui.SameLine();
+            ModeButton(game, "Centre"u8, Apoapsis.Game.ViewMode.MissionControl);
             ImGui.SameLine();
             ModeButton(game, "Atelier"u8, Apoapsis.Game.ViewMode.Vab);
             ImGui.SameLine();

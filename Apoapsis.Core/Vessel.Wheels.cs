@@ -15,6 +15,45 @@ public sealed partial class Vessel
     /// <summary>Train sorti (G).</summary>
     public bool GearDown { get; set; } = true;
 
+    /// <summary>Portes de soute commandées ouvertes (orbiteur).</summary>
+    public bool BayDoorsOpen { get; set; }
+
+    /// <summary>Portes de soute arrêtées en cours de course (R13L PL BAY DOOR sur STOP).</summary>
+    public bool BayDoorsStopped { get; set; }
+
+    /// <summary>Ouverture des portes de soute (0 fermées, 1 ouvertes ; gauche puis droite).</summary>
+    public double BayDoors { get; set; }
+
+    /// <summary>Aérofrein commandé (0..1) et ouverture courante des volets.</summary>
+    public double SpeedBrakeCommand { get; set; }
+    public double SpeedBrake { get; set; }
+
+    /// <summary>
+    /// Mécanismes à chaque pas, au sol comme en vol : sortie ou rentrée des jambes (2,5 s),
+    /// portes de soute (20 s pour les deux), volets d'aérofrein (2 s pour la course).
+    /// </summary>
+    private void UpdateMechanisms(double h)
+    {
+        var target = GearDown ? 1.0 : 0.0;
+        foreach (var wheel in Wheels)
+            wheel.Extension += Math.Clamp(target - wheel.Extension, -h / 2.5, h / 2.5);
+        if (!BayDoorsStopped)
+            BayDoors += Math.Clamp((BayDoorsOpen ? 1.0 : 0.0) - BayDoors, -h / 20.0, h / 20.0);
+        SpeedBrake += Math.Clamp(Math.Clamp(SpeedBrakeCommand, 0.0, 1.0) - SpeedBrake, -h / 2.0, h / 2.0);
+    }
+
+    /// <summary>Sortie moyenne du train (0 rentré, 1 sorti) : trappes et jambes dessinées.</summary>
+    public double GearExtension
+    {
+        get
+        {
+            var (sum, n) = (0.0, 0);
+            foreach (var w in Wheels)
+                (sum, n) = (sum + w.Extension, n + 1);
+            return n > 0 ? sum / n : 0.0;
+        }
+    }
+
     /// <summary>Freins des roues (F maintenu).</summary>
     public bool Brakes { get; set; }
 
@@ -43,9 +82,6 @@ public sealed partial class Vessel
 
         foreach (var wheel in wheels)
         {
-            // Sortie ou rentrée de la jambe (2,5 s).
-            var target = GearDown ? 1.0 : 0.0;
-            wheel.Extension += Math.Clamp(target - wheel.Extension, -h / 2.5, h / 2.5);
             wheel.Grounded = false;
             wheel.Compression = 0.0;
             wheel.Load = 0.0;

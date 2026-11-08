@@ -188,6 +188,18 @@ public sealed partial class Vessel
             torque += arm.Cross(fAx + fN);
         }
 
+        // Aérofrein : les deux volets de la gouverne écartés (≈ 2 × 4 m² à 50°, Cd ≈ 1).
+        if (SpeedBrake > 0.0)
+            foreach (var p in Parts)
+                if (p.SpeedBrake)
+                {
+                    var arm = Attitude.Rotate(p.Position - CenterOfMassLocal);
+                    var wind = -AirVelocityAt(arm, wWorld);
+                    var f = wind * (wind.Length() * k * 1.0 * 8.0 * Math.Sin(SpeedBrake * 0.86));
+                    force += f;
+                    torque += arm.Cross(f);
+                }
+
         DragForce = force.Length();
         return (force, Attitude.RotateInverse(torque));
     }

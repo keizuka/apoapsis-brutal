@@ -566,6 +566,27 @@ public sealed class Multiplayer : IDisposable
                 if (IsHost)
                     Broadcast(m, except: from);
                 break;
+            case "room":
+                if ((string?)m["from"] is { } walker && walker != PlayerName && m["pos"] is JsonArray rp)
+                    _room[walker] = (new DVec3((double)rp[0]!, (double)rp[1]!, (double)rp[2]!), (double?)m["yaw"] ?? 0.0, DateTime.UtcNow);
+                if (IsHost)
+                    Broadcast(m, except: from);
+                break;
+            case "uplink":
+                if ((string?)m["to"] == PlayerName)
+                {
+                    var nodes = (m["nodes"] as JsonArray ?? []).OfType<JsonArray>()
+                        .Select(n => ((double)n[0]!, new DVec3((double)n[1]!, (double)n[2]!, (double)n[3]!))).ToList();
+                    var up = new Uplink((string?)m["vessel"] ?? "", (string?)m["name"] ?? "", (string?)m["from"] ?? "?",
+                        (double?)m["ut"] ?? game.System.Ut, nodes, (string?)m["note"] ?? "", (bool?)m["execute"] ?? false);
+                    var result = game.Control.Receive(game, up);
+                    game.Log($"Centre de mission ({up.From}) > {up.VesselName} : {result}");
+                    if (up.Note.Length > 0)
+                        AddChat(game, up.From + " (CAPCOM)", up.Note);
+                }
+                else if (IsHost)
+                    Broadcast(m, except: from);
+                break;
             case "chat":
                 AddChat(game, (string?)m["from"] ?? "?", (string?)m["text"] ?? "");
                 if (IsHost)
@@ -702,6 +723,35 @@ public sealed class Multiplayer : IDisposable
             Chat.RemoveAt(0);
         if (from.Length == 0)
             game.Log(text);
+    }
+
+    private readonly Dictionary<string, (DVec3 Position, double Yaw, DateTime At)> _room = [];
+    private DateTime _roomSent;
+
+    /// <summary>Notre position dans la salle de contrôle, 5 fois par seconde (les autres nous y voient).</summary>
+    public void SendRoom(DVec3 position, double yaw)
+    {
+        if ((DateTime.UtcNow - _roomSent).TotalSeconds < 0.2)
+            return;
+        _roomSent = DateTime.UtcNow;
+        Broadcast(new JsonObject { ["type"] = "room", ["from"] = PlayerName, ["pos"] = VesselSnapshot.Vec(position), ["yaw"] = yaw });
+    }
+
+    /// <summary>Joueurs présents dans la salle de contrôle (vus depuis moins de 2 s).</summary>
+    public IReadOnlyList<(DVec3 Position, double Yaw)> RoomWalkers(Game game) =>
+        [.. _room.Where(kv => (DateTime.UtcNow - kv.Value.At).TotalSeconds < 2.0).Select(kv => (kv.Value.Position, kv.Value.Yaw))];
+
+    /// <summary>Liaison montante du centre de mission vers le vaisseau d'un autre joueur (relayée par l'hôte).</summary>
+    public void SendUplink(Game game, Vessel v, Uplink up)
+    {
+        var nodes = new JsonArray();
+        foreach (var (ut, dv) in up.Nodes)
+            nodes.Add(new JsonArray(ut, dv.X, dv.Y, dv.Z));
+        Broadcast(new JsonObject
+        {
+            ["type"] = "uplink", ["to"] = v.Owner, ["vessel"] = v.Id, ["name"] = v.Name, ["from"] = PlayerName,
+            ["ut"] = up.SentUt, ["nodes"] = nodes, ["note"] = up.Note, ["execute"] = up.Execute,
+        });
     }
 
     public void SendChat(Game game, string text)

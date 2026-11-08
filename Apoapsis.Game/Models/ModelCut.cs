@@ -2,8 +2,11 @@ using Apoapsis.Core;
 
 namespace Apoapsis.Game.Models;
 
-/// <summary>Gouverne détachée : maillage relatif à la charnière (repère de la gouverne) et axe de braquage.</summary>
-public sealed record CutPiece(PartModel Model, DVec3 Hinge, DVec3 Axis);
+/// <summary>
+/// Gouverne détachée : maillage relatif à la charnière (repère de la gouverne) et axe de
+/// braquage ; pour un aérofrein, ses deux volets (côtés +Z et −Z de la gouverne).
+/// </summary>
+public sealed record CutPiece(PartModel Model, DVec3 Hinge, DVec3 Axis, PartModel? PlusZ = null, PartModel? MinusZ = null);
 
 /// <summary>
 /// Découpe des gouvernes (élevons, gouverne de direction) dans un modèle glTF d'un seul
@@ -18,7 +21,8 @@ public static class ModelCuts
     /// <summary>Modèle de l'hôte sans les gouvernes, et une pièce par gouverne (même ordre).</summary>
     public static (PartModel Base, CutPiece[] Pieces)? Split(Part host, IReadOnlyList<Part> cuts)
     {
-        if (ModelLibrary.ForPart(host) is not { } source)
+        // Modèle de l'hôte sans ses pièces articulées (trappes, portes) s'il en a.
+        if ((ModelJoints.Split(host)?.Base ?? ModelLibrary.ForPart(host)) is not { } source)
             return null;
         var key = host.Id + string.Concat(cuts.Select(c =>
             FormattableString.Invariant($"|{c.Id}:{c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0},{c.Rotation.X:0.00},{c.Rotation.Y:0.00},{c.Rotation.Z:0.00},{c.Rotation.W:0.00}")));
@@ -91,7 +95,16 @@ public static class ModelCuts
             }
             for (var t = 0; t + 2 < m.Indices.Count; t += 3)
                 placed.AddTriangle(m.Indices[t], m.Indices[t + 1], m.Indices[t + 2]);
-            return new CutPiece(placed, f.Cut.HingeA, f.Axis);
+            if (!f.Part.SpeedBrake)
+                return new CutPiece(placed, f.Cut.HingeA, f.Axis);
+            // Aérofrein : chaque triangle va au volet du côté de son centre (épaisseur selon Z).
+            var plus = new Emitter(placed);
+            var minus = new Emitter(placed);
+            var pi = placed.Indices;
+            for (var t = 0; t + 2 < pi.Count; t += 3)
+                (placed.Positions[pi[t]].Z + placed.Positions[pi[t + 1]].Z + placed.Positions[pi[t + 2]].Z >= 0.0 ? plus : minus)
+                    .Triangle(pi[t], pi[t + 1], pi[t + 2]);
+            return new CutPiece(placed, f.Cut.HingeA, f.Axis, plus.Model, minus.Model);
         }).ToArray());
         Console.WriteLine($"[apoapsis] gouvernes découpées dans {host.Id} : {string.Join(", ", result.Item2.Select(p => p.Model.Indices.Count / 3))} triangles");
         lock (Lock)

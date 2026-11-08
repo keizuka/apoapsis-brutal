@@ -116,6 +116,9 @@ public sealed partial class ManeuverPlanner
         Executing = false;
     }
 
+    /// <summary>Sélectionne le premier nœud (le plus proche).</summary>
+    public void SelectFirst() => Selected = 0;
+
     public void SelectNext() => Selected = Nodes.Count == 0 ? 0 : (Selected + 1) % Nodes.Count;
 
     /// <summary>Durée de combustion (s) pour <paramref name="dv"/> à poussée pleine (équation de Tsiolkovski).</summary>

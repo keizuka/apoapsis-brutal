@@ -438,6 +438,12 @@ public sealed class CockpitInterior
             AnchorModelSwitches(model, "mercury_ma6");
             AnchorModelGauges(model);
         }
+        else if (name == "navette/poste")
+        {
+            AnchorModelSwitches(model, "navette_ov104");
+            AnchorMdus(model);
+            AnchorTalkbacks(model);
+        }
         AddDeckMesh(model.Mesh);
         foreach (var extra in names.Skip(1))
             if (Models.ModelLibrary.File(extra + ".glb") is { } more)
@@ -525,6 +531,120 @@ public sealed class CockpitInterior
     /// &lt;commande&gt;.Lever / .Cover / .Button / .Handle / .Slider, levier en haut, glissière
     /// dans sa position de départ.
     /// </summary>
+    private static readonly SwitchSpec KeySpec = new(1, "", "", false, true, "button");
+
+    /// <summary>
+    /// Écrans MEDS de la navette (&lt;panneau&gt;.&lt;MDU&gt;.Screen, UV 0..1 sur la face) : chacun
+    /// reçoit une tuile carrée de la toile, où Apoapsis.Editor/ShuttleMedsUi dessine son format.
+    /// </summary>
+    private void AnchorMdus(Models.ImportedModel model)
+    {
+        var screens = model.Nodes.Where(kv => kv.Key.EndsWith(".Screen", StringComparison.Ordinal) && kv.Value.VertexCount > 0)
+            .OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList();
+        for (var i = 0; i < screens.Count && i < 15; i++)
+            _mdus.Add(new Mdu(screens[i].Key[..^".Screen".Length], screens[i].Value.FirstVertex, screens[i].Value.VertexCount, i));
+        _mduOffsetPending = _mdus.Count > 0;
+    }
+
+    /// <summary>
+    /// Voyants à drapeau (talkbacks) suivis par le jeu : train (F6/F8 GEAR_NOSE, _LEFT, _RIGHT)
+    /// et portes de soute (R13L). Le drapeau gris du modèle est recouvert chaque frame.
+    /// </summary>
+    private void AnchorTalkbacks(Models.ImportedModel model)
+    {
+        foreach (var (nodeName, n) in model.Nodes)
+        {
+            if (!nodeName.EndsWith(".Flag", StringComparison.Ordinal) || n.VertexCount == 0)
+                continue;
+            var name = nodeName[..^5];
+            if (!(name.EndsWith(".GEAR_NOSE", StringComparison.Ordinal) || name.EndsWith(".GEAR_LEFT", StringComparison.Ordinal)
+                  || name.EndsWith(".GEAR_RIGHT", StringComparison.Ordinal) || name == "R13L.PL_BAY_DOOR_TB"))
+                continue;
+            var depth = Math.Abs(n.Size.Dot(n.AxisZ));
+            _talkbacks.Add((name, (n.Min + n.Max) * 0.5 + n.AxisZ * (depth * 0.5 + 0.0008), n.AxisX, n.AxisY, n.AxisZ,
+                Math.Abs(n.Size.Dot(n.AxisX))));
+        }
+    }
+
+    private readonly List<(string Name, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az, double Size)> _talkbacks = [];
+
+    /// <summary>
+    /// Talkbacks : « UP »/« DN » (train), « CL »/« OP » (soute) sur fond gris, bandes noires et
+    /// blanches pendant la course ou sans courant, comme à bord.
+    /// </summary>
+    private void DrawTalkbacks(Vessel v, bool powered)
+    {
+        var gray = MeshVertex.Rgba(0.62f, 0.62f, 0.60f);
+        var black = MeshVertex.Rgba(0.03f, 0.03f, 0.03f);
+        var white = MeshVertex.Rgba(0.92f, 0.92f, 0.90f);
+        foreach (var (name, center, ax, ay, az, size) in _talkbacks)
+        {
+            string? text;
+            if (name == "R13L.PL_BAY_DOOR_TB")
+                text = v.BayDoors >= 0.999 ? "OP" : v.BayDoors <= 0.001 ? "CL" : null;
+            else
+                text = v.GearExtension >= 0.99 ? "DN" : v.GearExtension <= 0.01 ? "UP" : null;
+            if (!powered)
+                text = null;
+            if (text is null)
+            {
+                FlatQuad(center, ax, ay, size, size, black);
+                var d = (ax + ay).Normalized();
+                var e = (ax - ay).Normalized();
+                var a = size * 0.5 * Math.Sqrt(2.0);
+                var w = size * 0.13;
+                for (var k = -3; k <= 3; k++)
+                {
+                    var o = k * size * 0.22;
+                    var len = 2.0 * (a - Math.Abs(o)) - w;
+                    if (len > w)
+                        FlatQuad(center + e * o + az * 0.0003, d, e, len, w, white);
+                }
+                continue;
+            }
+            FlatQuad(center, ax, ay, size, size, gray);
+            FlatText(center + az * 0.0003, ax, ay, size * 0.42, text, black);
+        }
+    }
+
+    /// <summary>Texte en police 5×7 centré en <paramref name="center"/>, dans le plan (ax, ay).</summary>
+    private void FlatText(DVec3 center, DVec3 ax, DVec3 ay, double height, string text, uint color)
+    {
+        var px = height / 7.0;
+        var advance = px * 6.0;
+        var x0 = -(text.Length * advance - px) * 0.5;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!Font5x7.TryGetValue(char.ToUpperInvariant(text[i]), out var rows))
+                continue;
+            for (var row = 0; row < 7; row++)
+                for (var col = 0; col < 5; col++)
+                    if (rows[row][col] == '#')
+                        FlatQuad(center + ax * (x0 + i * advance + (col + 0.5) * px) + ay * ((3 - row) * px),
+                            ax, ay, px * 0.92, px * 0.92, color);
+        }
+    }
+
+    /// <summary>Écran MEDS : nom (F7.CRT1), sommets de sa face dans le maillage du poste, tuile de la toile.</summary>
+    public sealed record Mdu(string Name, int First, int Count, int Tile);
+
+    private readonly List<Mdu> _mdus = [];
+    private bool _mduOffsetPending;
+
+    public IReadOnlyList<Mdu> Mdus => _mdus;
+
+    public bool HasMdus => _mdus.Count > 0;
+
+    /// <summary>Pages des écrans et claviers DPS (navette).</summary>
+    public ShuttleMeds Meds { get; } = new();
+
+    /// <summary>Tuile carrée de la toile pour l'écran MEDS <paramref name="index"/> (5 par rangée).</summary>
+    public static (int X, int Y, int W, int H) MduTile(int index)
+    {
+        const int size = 340, pad = 16;
+        return (pad + index % 5 * (size + pad), pad + index / 5 * (size + pad), size, size);
+    }
+
     private void AnchorModelSwitches(Models.ImportedModel model, string tableId)
     {
         var nodes = model.Nodes;
@@ -534,6 +654,19 @@ public sealed class CockpitInterior
             var dot = nodeName.LastIndexOf('.');
             if (dot < 0 || n.VertexCount == 0)
                 continue;
+            // Touches des écrans MEDS et des claviers DPS de la navette : poussoirs hors table,
+            // nommés par le nœud entier (F7.CRT1.Key3, C2.KEYBOARD_CDR.Key_PRO, F6.CDR1.Power).
+            if (tableId == "navette_ov104" && (nodeName.Contains(".Key", StringComparison.Ordinal) || nodeName.EndsWith(".Power", StringComparison.Ordinal)))
+            {
+                _modelSwitches.Add(new ModelSwitch
+                {
+                    Name = nodeName, Kind = "button", Spec = KeySpec,
+                    Pivot = n.Position, AxisX = n.AxisX, AxisY = n.AxisY, AxisZ = n.AxisZ,
+                    Center = (n.Min + n.Max) * 0.5, Radius = Math.Max(n.Size.Length() * 0.4, 0.006),
+                    First = n.FirstVertex, Count = n.VertexCount,
+                });
+                continue;
+            }
             var kind = nodeName[(dot + 1)..] switch
             {
                 "Lever" => "lever", "Cover" => "cover", "Button" => "button",
@@ -844,10 +977,31 @@ public sealed class CockpitInterior
             _switchOffsetPending = false;
         }
         PadLayers();
+        // Faces des écrans MEDS : leurs UV désignent leur tuile de la toile (couche −1).
+        int[]? tileOf = null;
+        if (_mduOffsetPending)
+        {
+            tileOf = new int[mesh.Positions.Count];
+            Array.Fill(tileOf, -1);
+            for (var m = 0; m < _mdus.Count; m++)
+            {
+                var mdu = _mdus[m];
+                for (var k = mdu.First; k < mdu.First + mdu.Count && k < tileOf.Length; k++)
+                    tileOf[k] = mdu.Tile;
+                _mdus[m] = mdu with { First = mdu.First + first };
+            }
+            _mduOffsetPending = false;
+        }
         for (var i = 0; i < mesh.Positions.Count; i++)
         {
             var (u, v, layer) = mesh.Tex[i];
-            if (layer < 0f)
+            if (tileOf is not null && tileOf[i] >= 0)
+            {
+                var (tx, ty, tw, th) = MduTile(tileOf[i]);
+                (u, v, layer) = ((tx + Math.Clamp(u, 0f, 1f) * tw) / SceneView.CanvasWidth,
+                    (ty + Math.Clamp(v, 0f, 1f) * th) / SceneView.CanvasHeight, -1f);
+            }
+            else if (layer < 0f)
                 (u, v) = (-1f, -1f); // sans texture : couleur seule (des UV ≥ 0 désigneraient la toile)
             _vertices.Add((mesh.Positions[i], mesh.Normals[i], u, v, mesh.Colors[i]));
             _layers.Add(layer);
@@ -2909,6 +3063,8 @@ public sealed class CockpitInterior
             DrawModeledDsky();
         if (_counterFaces.Count > 0)
             DrawCounters(InstrumentsPowered && Electric.Powered(vessel));
+        if (_talkbacks.Count > 0)
+            DrawTalkbacks(vessel, InstrumentsPowered && Electric.Powered(vessel));
 
         // Vitres en dernier : le renderer les dessine à part, avec mélange.
         var glassStart = _indices.Count;

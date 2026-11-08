@@ -61,6 +61,9 @@ public static class Program
         var mapCamera = new MapCamera();
         var flightCamera = new FlightCamera();
         // APOAPSIS_VUE=carte : démarre sur la carte (mise au point).
+        // APOAPSIS_VUE=centre : salle du centre de mission (captures).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "centre")
+            game.View = ViewMode.MissionControl;
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "carte")
         {
             game.View = ViewMode.Map;
@@ -344,7 +347,16 @@ public static class Program
             }
 
             var t0 = Stopwatch.GetTimestamp();
-            if (game.View == ViewMode.Vab)
+            if (game.View == ViewMode.MissionControl)
+            {
+                // Salle de contrôle : le joueur y marche, s'assoit aux pupitres.
+                var room = EditorUi.Room;
+                room.Update(renderer, game, dt);
+                if (room.Seat is null)
+                    game.Session?.SendRoom(room.Position, room.Yaw);
+                renderer.SetScene(room.BuildScene(renderer, game));
+            }
+            else if (game.View == ViewMode.Vab)
             {
                 // VAB / hangar : bâtiment et vaisseau en cours d'assemblage, sa propre caméra.
                 var vab = EditorUi.Vab(game);
@@ -364,7 +376,14 @@ public static class Program
             // Cockpit : la planche se dessine dans le contexte ImGui de la toile, avec
             // pour souris le curseur projeté sur la planche 3D. Le poste Apollo a une
             // planche en vraie 3D : pas de toile.
-            if (inCockpit && game.Cockpit is { HasScreens: true } screens)
+            if (inCockpit && game.Cockpit is { HasMdus: true } meds)
+            {
+                // Navette : les 11 écrans MEDS, chacun dans sa tuile de la toile.
+                renderer.BeginCanvasFrame(null, false, (float)dt);
+                ShuttleMedsUi.Build(game, meds);
+                renderer.EndCanvasFrame();
+            }
+            else if (inCockpit && game.Cockpit is { HasScreens: true } screens)
             {
                 renderer.BeginCanvasFrame(null, false, (float)dt);
                 CockpitScreenUi.Build(game);
@@ -505,8 +524,11 @@ public static class Program
         if (cockpit.ModelSwitches.Count == 0)
             return;
         var mercury = cockpit.SwitchTableId == "mercury_ma6";
+        var shuttle = cockpit.SwitchTableId == "navette_ov104";
         if (mercury)
             MercurySwitchActions.Sync(game, cockpit);
+        else if (shuttle)
+            ShuttleSwitchActions.Sync(game, cockpit);
         else
             ApolloSwitchActions.Sync(game, cockpit);
         var hit = CursorRay(renderer, forward, up, tanFov, aspect) is { } ray
@@ -521,6 +543,8 @@ public static class Program
         foreach (var (name, state) in cockpit.PressModelSwitch(target.Index, target.Upper))
             if (mercury)
                 MercurySwitchActions.Apply(game, cockpit, name, state);
+            else if (shuttle)
+                ShuttleSwitchActions.Apply(game, cockpit, name, state);
             else
                 ApolloSwitchActions.Apply(game, cockpit, name, state);
     }
@@ -710,6 +734,8 @@ public static class Program
         {
             if (Controls.Edge(window, Command.Map))
                 game.View = game.View == ViewMode.Map ? ViewMode.Flight : ViewMode.Map;
+            if (Controls.Edge(window, Command.MissionControl) && game.View is ViewMode.Flight or ViewMode.Map or ViewMode.MissionControl)
+                game.View = game.View == ViewMode.MissionControl ? ViewMode.Flight : ViewMode.MissionControl;
             if (Controls.Edge(window, Command.CommNet) && game.View == ViewMode.Map)
                 game.ShowCommNet = !game.ShowCommNet;
 
@@ -732,7 +758,7 @@ public static class Program
                 game.System.WarpIndex = Math.Min(game.System.WarpIndex + 1, SolarSystem.WarpRails.Length - 1);
         }
 
-        if (game.View == ViewMode.Vab)
+        if (game.View is ViewMode.Vab or ViewMode.MissionControl)
         {
             game.Vessel.UserControl = DVec3.Zero;
             game.Vessel.Translate = DVec3.Zero;
@@ -827,6 +853,11 @@ public static class Program
         // Train (G), freins maintenus (F), roues motrices aux flèches quand le RCS est coupé.
         if (Controls.Edge(window, Command.Gear))
             v.GearDown = !v.GearDown;
+        // Orbiteur : portes de soute (O) et aérofrein (L), en bascule.
+        if (Controls.Edge(window, Command.BayDoors))
+            (v.BayDoorsOpen, v.BayDoorsStopped) = (!v.BayDoorsOpen, false);
+        if (Controls.Edge(window, Command.SpeedBrake))
+            v.SpeedBrakeCommand = v.SpeedBrakeCommand > 0.0 ? 0.0 : 1.0;
         // Freins : B ou F maintenus ; Alt+B serre ou desserre le frein de parc.
         if (Held(window, Glfw.Constants.GLFW_KEY_LEFT_ALT) && Edge(window, Glfw.Constants.GLFW_KEY_B))
             _parkingBrake = !_parkingBrake;

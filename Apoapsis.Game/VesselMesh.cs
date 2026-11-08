@@ -51,8 +51,16 @@ public static class VesselMesh
             {
                 var piece = sp.Pieces[ci];
                 var deflection = (part.Module<AeroSurfaceModule>()?.Deflection ?? 0.0) + DebugDeflection;
-                var qp = vessel.Attitude * part.Rotation * DQuat.FromAxisAngle(piece.Axis, deflection);
                 var hinge = origin + vessel.Attitude.Rotate(part.Position + part.Rotation.Rotate(piece.Hinge) - com);
+                if (piece.PlusZ is { } plus && piece.MinusZ is { } minus)
+                {
+                    // Aérofrein : les deux volets s'écartent symétriquement (49° chacun au plus).
+                    var spread = (DebugSpeedBrake ?? vessel.SpeedBrake) * 49.3 * Math.PI / 180.0;
+                    AddModel(scene, plus, hinge, vessel.Attitude * part.Rotation * DQuat.FromAxisAngle(piece.Axis, deflection + spread), Glow(part), part.Rotation);
+                    AddModel(scene, minus, hinge, vessel.Attitude * part.Rotation * DQuat.FromAxisAngle(piece.Axis, deflection - spread), Glow(part), part.Rotation);
+                    continue;
+                }
+                var qp = vessel.Attitude * part.Rotation * DQuat.FromAxisAngle(piece.Axis, deflection);
                 AddModel(scene, piece.Model, hinge, qp, Glow(part), part.Rotation);
                 continue;
             }
@@ -83,18 +91,20 @@ public static class VesselMesh
                 // Un train importé forme déjà la jambe et ses roues : le modèle procédural
                 // resterait superposé. Une fois complètement rentré on garde seulement le
                 // petit logement de la pièce.
-                var visual = wheel is { Extension: <= 0.02 } ? model : imported ?? model;
+                var jointedModel = part.ModelJoints.Count > 0;
+                var visual = wheel is { Extension: <= 0.02 } && !jointedModel ? model : imported ?? model;
                 // Train importé : il coulisse dans son puits pendant la sortie et la rentrée
                 // (la jambe sort selon +X de la pièce).
                 var drawAt = center;
-                if (wheel is { Extension: < 1.0 } && imported is not null && visual == imported)
+                if (wheel is { Extension: < 1.0 } && imported is not null && visual == imported && !jointedModel)
                     drawAt -= q.Rotate(DVec3.UnitX) * ((1.0 - wheel.Extension) * wheel.Reach);
                 // Articulations du modèle importé (tuyère orientable, antenne dépliable).
                 if (visual == imported && Models.ModelJoints.Split(part) is { } jointed)
                 {
                     TrackFrom = vesselAbs + vessel.Attitude.Rotate(part.Position - com);
                     var rotations = JointRotations(vessel, part, jointed.Pieces);
-                    AddModel(scene, jointed.Base, drawAt, q, Glow(part), part.Rotation);
+                    // Hôte de gouvernes découpées : sa base articulée a déjà perdu les gouvernes.
+                    AddModel(scene, (split is { } hs && part == host ? hs.Base : null) ?? jointed.Base, drawAt, q, Glow(part), part.Rotation);
                     // Pièces portées par une autre (tête d'antenne sur son bras) : pivot et
                     // rotation composés avec ceux du porteur (qui précède dans la liste).
                     var origins = new DVec3[jointed.Pieces.Length];
@@ -240,6 +250,28 @@ public static class VesselMesh
                 var eased = t * t * (3.0 - 2.0 * t);
                 st.Rotations[i] = DQuat.FromAxisAngle(joint.Axis.Normalized(), (1.0 - eased) * piece.StowAngle);
             }
+            else if (joint.Kind == "hinge" && joint.Axis.LengthSquared() > 1e-12)
+            {
+                // Charnière menée par un état du vaisseau : trappes et jambes de train, portes
+                // de soute (plage du signal → 0..1, adouci), volet de corps (−1..1, direct).
+                double t;
+                if (joint.Signal == "body_flap")
+                    t = BodyFlap(vessel);
+                else
+                {
+                    var s = joint.Signal switch
+                    {
+                        "gear" => DebugGear ?? vessel.GearExtension,
+                        "bay" => DebugBay ?? vessel.BayDoors,
+                        "speedbrake" => DebugSpeedBrake ?? vessel.SpeedBrake,
+                        _ => 0.0,
+                    };
+                    var span = joint.RangeHi - joint.RangeLo;
+                    t = Math.Clamp(span > 1e-9 ? (s - joint.RangeLo) / span : s >= joint.RangeHi ? 1.0 : 0.0, 0.0, 1.0);
+                    t = t * t * (3.0 - 2.0 * t);
+                }
+                st.Rotations[i] = DQuat.FromAxisAngle(joint.Axis.Normalized(), joint.Angle * (joint.Reverse ? 1.0 - t : t));
+            }
             else if (joint.Kind == "aim")
             {
                 // Pointage vers la Terre, seulement une fois le bras porteur déplié.
@@ -269,6 +301,25 @@ public static class VesselMesh
                 st.Rotations[i] = DQuat.Identity;
         }
         return st.Rotations;
+    }
+
+    /// <summary>APOAPSIS_TRAIN, APOAPSIS_SOUTE, APOAPSIS_AEROFREIN = 0..1 : mécanismes forcés (captures).</summary>
+    private static readonly double? DebugGear = DebugNumber("APOAPSIS_TRAIN");
+    private static readonly double? DebugBay = DebugNumber("APOAPSIS_SOUTE");
+    private static readonly double? DebugSpeedBrake = DebugNumber("APOAPSIS_AEROFREIN");
+
+    /// <summary>
+    /// Volet de corps (−1..1) : suit la part de tangage des élevons (moyenne de leurs braquages
+    /// ramenés au repère du vaisseau ; le roulis, opposé d'un côté à l'autre, s'annule).
+    /// </summary>
+    private static double BodyFlap(Vessel vessel)
+    {
+        var (sum, n) = (0.0, 0);
+        foreach (var p in vessel.Parts)
+            if (p.ModelCut is not null && !p.SpeedBrake && p.Module<AeroSurfaceModule>() is { IsControl: true } a
+                && p.Rotation.Rotate(DVec3.UnitX) is var x && Math.Abs(x.X) > 0.9)
+                (sum, n) = (sum + a.Deflection / a.MaxDeflection * Math.Sign(x.X), n + 1);
+        return n > 0 ? Math.Clamp(sum / n, -1.0, 1.0) : 0.0;
     }
 
     /// <summary>Cible des antennes orientables (position absolue, la Terre) et position du vaisseau dessiné.</summary>

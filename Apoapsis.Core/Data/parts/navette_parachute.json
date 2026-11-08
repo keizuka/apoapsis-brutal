@@ -1,0 +1,31 @@
+{
+	"id": "navette_parachute",
+	"name": "Parachute de freinage de l'orbiteur",
+	"category": "Navette",
+	"description": "Voile de 12 m (40 pieds) logée au pied de la dérive : ARM puis DPY (F2/F3) au toucher des roues, ouverture réduite puis complète, larguée à l'arrêt (JETT). Arrachée au-delà de 230 nœuds.",
+	"mass": 500,
+	"shape": "box",
+	"size": [
+		0.6,
+		0.8,
+		0.6
+	],
+	"color": [
+		0.93,
+		0.93,
+		0.9
+	],
+	"max_temp": 1600,
+	"modules": [
+		{
+			"type": "parachute",
+			"area": 117.0,
+			"drogue_area": 40.0,
+			"cd": 0.6,
+			"min_pressure": 0.3,
+			"max_speed": 118.0,
+			"deploy_altitude": 1500.0
+		}
+	],
+	"hidden": true
+}

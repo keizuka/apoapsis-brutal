@@ -67,6 +67,9 @@ public sealed class Part
     /// </summary>
     public (string Host, DVec3 Min, DVec3 Max, DVec3 HingeA, DVec3 HingeB)? ModelCut;
 
+    /// <summary>Gouverne fendue en deux volets qui s'écartent en aérofrein (direction de l'orbiteur).</summary>
+    public bool SpeedBrake;
+
     /// <summary>Articulations du modèle importé (tuyère orientable, antenne dépliable) : voir <see cref="ModelJoint"/>.</summary>
     public List<ModelJoint> ModelJoints = [];
 
@@ -202,7 +205,8 @@ public sealed class Part
 /// </summary>
 public sealed record ModelJoint(string Kind, string[] Nodes, string Pivot, DVec3 Axis, DVec3 Stowed, double Seconds,
     DVec3 Axis2 = default, DVec3 Boresight = default, int Parent = -1,
-    double YawMin = -Math.PI, double YawMax = Math.PI, double PitchMin = -Math.PI, double PitchMax = Math.PI);
+    double YawMin = -Math.PI, double YawMax = Math.PI, double PitchMin = -Math.PI, double PitchMax = Math.PI,
+    string Signal = "", double RangeLo = 0.0, double RangeHi = 1.0, double Angle = 0.0, bool Reverse = false);
 
 public abstract class PartModule
 {

@@ -1,0 +1,31 @@
+{
+	"id": "navette_train_avant",
+	"name": "Train avant de l'orbiteur",
+	"category": "Navette",
+	"description": "Jambe orientable, deux pneus de 32 × 8,8 pouces ; sort vers l'arrière de son puits sous le nez. Dessinée avec la coque (trappes et jambe articulées).",
+	"mass": 340,
+	"shape": "box",
+	"size": [
+		0.5,
+		1.0,
+		0.6
+	],
+	"radial": true,
+	"color": [
+		0.6,
+		0.6,
+		0.62
+	],
+	"max_temp": 1900,
+	"crash_tolerance": 14,
+	"modules": [
+		{
+			"type": "wheel",
+			"radius": 0.406,
+			"strut": 2.2,
+			"brake": false,
+			"friction": 1.0
+		}
+	],
+	"hidden": true
+}

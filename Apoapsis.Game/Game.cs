@@ -16,6 +16,7 @@ public enum ViewMode
     Map,
     Vab,
     Menu,
+    MissionControl,
 }
 
 /// <summary>
@@ -197,6 +198,9 @@ public sealed partial class Game
 
     /// <summary>Nœuds de manœuvre (page MAN).</summary>
     public ManeuverPlanner Maneuvers { get; } = new();
+
+    /// <summary>Centre de mission : suivi, télémétrie, plans et liaisons montantes.</summary>
+    public MissionControl Control { get; } = new();
 
     /// <summary>Cible (page AMR) : un débris ou un autre vaisseau, ou rien.</summary>
     public Vessel? Target { get; private set; }
@@ -492,7 +496,15 @@ public sealed partial class Game
         // APOAPSIS_VAISSEAU=mistral_amarrage : autre plan au départ ;
         // APOAPSIS_STATION=150 : station Héliade à 150 m devant (rendez-vous).
         var craft = Environment.GetEnvironmentVariable("APOAPSIS_VAISSEAU");
-        if (string.IsNullOrWhiteSpace(craft) || !Launch(craft))
+        // APOAPSIS_TRAIN=1 : train sorti dès le départ (posé sur ses roues au pas de tir).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_TRAIN") == "1"
+            && Craft.Catalog().FirstOrDefault(c => c.Id == craft).Craft is { } geared)
+        {
+            geared.GearDown = true;
+            if (!Launch(geared))
+                Launch("aurore");
+        }
+        else if (string.IsNullOrWhiteSpace(craft) || !Launch(craft))
             Launch("aurore");
         if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_STATION"),
                 global::System.Globalization.CultureInfo.InvariantCulture, out var stationDistance))
@@ -763,6 +775,7 @@ public sealed partial class Game
 
         // Manœuvre automatique et transferts (temps réel, à ×1 seulement pour la poussée).
         Maneuvers.Update(Vessel, rate <= 1.0 ? dt : 0.0);
+        Control.Update(this);
         for (var i = Transfers.Count - 1; i >= 0; i--)
             if (!ResourceTransfer.Step(Vessel, Transfers[i], delta))
                 Transfers.RemoveAt(i);

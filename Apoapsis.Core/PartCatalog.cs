@@ -163,6 +163,11 @@ public sealed class PartCatalog
                             o.TryGetProperty(key, out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 2
                                 ? a[i].GetDouble() * Math.PI / 180.0
                                 : i == 0 ? -Math.PI : Math.PI;
+                        // Plage du signal [début, fin] qui mène la charnière de 0 à son angle.
+                        static double Range(JsonElement o, int i) =>
+                            o.TryGetProperty("range", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 2
+                                ? a[i].GetDouble()
+                                : i;
                         static DVec3 Vec(JsonElement o, string key) =>
                             o.TryGetProperty(key, out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() >= 3
                                 ? new DVec3(a[0].GetDouble(), a[1].GetDouble(), a[2].GetDouble())
@@ -175,7 +180,9 @@ public sealed class PartCatalog
                                 Vec(j, "axis"), Vec(j, "stowed"), Num(j, "seconds", 5.0),
                                 Vec(j, "axis2"), Vec(j, "boresight"), (int)Num(j, "parent", -1.0),
                                 Limit(j, "yaw_limits", 0), Limit(j, "yaw_limits", 1),
-                                Limit(j, "pitch_limits", 0), Limit(j, "pitch_limits", 1)));
+                                Limit(j, "pitch_limits", 0), Limit(j, "pitch_limits", 1),
+                                Str(j, "signal", ""), Range(j, 0), Range(j, 1),
+                                Num(j, "angle", 0.0) * Math.PI / 180.0, Bool(j, "reverse", false)));
                     }
             }
             if (r.TryGetProperty("model_cut", out var cut) && cut.ValueKind == JsonValueKind.Object
@@ -187,6 +194,7 @@ public sealed class PartCatalog
             }
             part.Hidden = Bool(r, "hidden", false);
             part.HideRetracted = Bool(r, "hide_retracted", false);
+            part.SpeedBrake = Bool(r, "speedbrake", false);
             part.Cost = Num(r, "cost", 0.0);
             if (r.TryGetProperty("nozzles", out var nozzles) && nozzles.ValueKind == JsonValueKind.Array)
                 foreach (var n in nozzles.EnumerateArray())

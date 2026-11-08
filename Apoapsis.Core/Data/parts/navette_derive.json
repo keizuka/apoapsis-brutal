@@ -2,7 +2,7 @@
 	"id": "navette_derive",
 	"name": "Dérive de l'orbiteur",
 	"category": "Navette",
-	"description": "Dérive de 8 m avec gouverne de direction.",
+	"description": "Dérive de 8 m ; sa gouverne de direction s'ouvre en deux volets pour l'aérofrein.",
 	"mass": 1500,
 	"shape": "wing",
 	"size": [
@@ -47,5 +47,6 @@
 			-2.402,
 			0.0
 		]
-	}
+	},
+	"speedbrake": true
 }

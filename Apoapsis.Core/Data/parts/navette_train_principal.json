@@ -1,0 +1,31 @@
+{
+	"id": "navette_train_principal",
+	"name": "Train principal de l'orbiteur",
+	"category": "Navette",
+	"description": "Jambe à deux pneus de 44,5 × 16 pouces et freins carbone ; sort vers l'arrière de son puits sous l'aile. Dessinée avec la coque (trappes et jambe articulées).",
+	"mass": 1100,
+	"shape": "box",
+	"size": [
+		0.5,
+		1.0,
+		0.6
+	],
+	"radial": true,
+	"color": [
+		0.6,
+		0.6,
+		0.62
+	],
+	"max_temp": 1900,
+	"crash_tolerance": 14,
+	"modules": [
+		{
+			"type": "wheel",
+			"radius": 0.565,
+			"strut": 1.85,
+			"brake": true,
+			"friction": 1.0
+		}
+	],
+	"hidden": true
+}

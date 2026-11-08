@@ -11,8 +11,8 @@ public enum Command
     ThrottleUp, ThrottleDown, ThrottleFull, ThrottleCut, Stage,
     Sas, Rcs, SasStability, SasPrograde, SasRetrograde, SasRadialOut, SasRadialIn, SasNormalPlus, SasNormalMinus,
     TranslateLeft, TranslateRight, TranslateForward, TranslateBack, TranslateUp, TranslateDown,
-    Gear, Brakes, Eva, Flag, Sample, Rover,
-    Cockpit, CameraReset, Map, CommNet, Dsky, WarpDown, WarpUp,
+    Gear, Brakes, BayDoors, SpeedBrake, Eva, Flag, Sample, Rover,
+    Cockpit, CameraReset, Map, MissionControl, CommNet, Dsky, WarpDown, WarpUp,
 }
 
 /// <summary>
@@ -54,6 +54,8 @@ public static class Controls
         (Command.TranslateDown, "RCS bas", Glfw.Constants.GLFW_KEY_PAGE_DOWN),
         (Command.Gear, "Train", Glfw.Constants.GLFW_KEY_G),
         (Command.Brakes, "Freins", Glfw.Constants.GLFW_KEY_F),
+        (Command.BayDoors, "Portes de soute", Glfw.Constants.GLFW_KEY_O),
+        (Command.SpeedBrake, "Aérofrein", Glfw.Constants.GLFW_KEY_L),
         (Command.Eva, "Sortie / retour à bord", Glfw.Constants.GLFW_KEY_H),
         (Command.Flag, "Planter un drapeau", Glfw.Constants.GLFW_KEY_P),
         (Command.Sample, "Échantillon", Glfw.Constants.GLFW_KEY_K),
@@ -61,6 +63,7 @@ public static class Controls
         (Command.Cockpit, "Vue cockpit", Glfw.Constants.GLFW_KEY_C),
         (Command.CameraReset, "Recentrer la caméra", Glfw.Constants.GLFW_KEY_V),
         (Command.Map, "Carte", Glfw.Constants.GLFW_KEY_M),
+        (Command.MissionControl, "Centre de mission", Glfw.Constants.GLFW_KEY_U),
         (Command.CommNet, "Réseau sur la carte", Glfw.Constants.GLFW_KEY_N),
         (Command.Dsky, "DSKY", Glfw.Constants.GLFW_KEY_Y),
         (Command.WarpDown, "Accéléré -", Glfw.Constants.GLFW_KEY_COMMA),

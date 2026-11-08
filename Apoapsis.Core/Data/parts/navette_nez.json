@@ -76,6 +76,189 @@
 		}
 	],
 	"model": {
-		"file": "navette/atlantis_clean.glb"
+		"file": "navette/atlantis_clean.glb",
+		"joints": [
+			{
+				"kind": "hinge",
+				"nodes": [
+					"NLG.DoorL"
+				],
+				"pivot": "NLG.DoorL",
+				"axis": [
+					0,
+					1,
+					0
+				],
+				"signal": "gear",
+				"range": [
+					0.0,
+					0.3
+				],
+				"angle": 85
+			},
+			{
+				"kind": "hinge",
+				"nodes": [
+					"NLG.DoorR"
+				],
+				"pivot": "NLG.DoorR",
+				"axis": [
+					0,
+					-1,
+					0
+				],
+				"signal": "gear",
+				"range": [
+					0.0,
+					0.3
+				],
+				"angle": 85
+			},
+			{
+				"kind": "hinge",
+				"nodes": [
+					"NLG.Strut"
+				],
+				"pivot": "NLG.Strut",
+				"axis": [
+					1,
+					0,
+					0
+				],
+				"signal": "gear",
+				"range": [
+					0.25,
+					1.0
+				],
+				"angle": 98.0,
+				"reverse": true
+			},
+			{
+				"kind": "hinge",
+				"nodes": [
+					"MLG.R.Door"
+				],
+				"pivot": "MLG.R.Door",
+				"axis": [
+					0,
+					-1,
+					0
+				],
+				"signal": "gear",
+				"range": [
+					0.0,
+					0.3
+				],
+				"angle": 95
+			},
+			{
+				"kind": "hinge",
+				"nodes": [
+					"MLG.R.Strut"
+				],
+				"pivot": "MLG.R.Strut",
+				"axis": [
+					1,
+					0,
+					0
+				],
+				"signal": "gear",
+				"range": [
+					0.25,
+					1.0
+				],
+				"angle": 88.0,
+				"reverse": true
+			},
+			{
+				"kind": "hinge",
+				"nodes": [
+					"MLG.L.Door"
+				],
+				"pivot": "MLG.L.Door",
+				"axis": [
+					0,
+					1,
+					0
+				],
+				"signal": "gear",
+				"range": [
+					0.0,
+					0.3
+				],
+				"angle": 95
+			},
+			{
+				"kind": "hinge",
+				"nodes": [
+					"MLG.L.Strut"
+				],
+				"pivot": "MLG.L.Strut",
+				"axis": [
+					1,
+					0,
+					0
+				],
+				"signal": "gear",
+				"range": [
+					0.25,
+					1.0
+				],
+				"angle": 88.0,
+				"reverse": true
+			},
+			{
+				"kind": "hinge",
+				"nodes": [
+					"PLBD.Right",
+					"PLBD.Right.Radiator"
+				],
+				"pivot": "PLBD.Right",
+				"axis": [
+					0,
+					1,
+					0
+				],
+				"signal": "bay",
+				"range": [
+					0.5,
+					1.0
+				],
+				"angle": 175
+			},
+			{
+				"kind": "hinge",
+				"nodes": [
+					"PLBD.Left",
+					"PLBD.Left.Radiator"
+				],
+				"pivot": "PLBD.Left",
+				"axis": [
+					0,
+					-1,
+					0
+				],
+				"signal": "bay",
+				"range": [
+					0.0,
+					0.5
+				],
+				"angle": 175
+			},
+			{
+				"kind": "hinge",
+				"nodes": [
+					"BodyFlap"
+				],
+				"pivot": "BodyFlap",
+				"axis": [
+					1,
+					0,
+					0
+				],
+				"signal": "body_flap",
+				"angle": 22.5
+			}
+		]
 	}
 }

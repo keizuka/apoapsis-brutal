@@ -59,4 +59,43 @@ public class ModelJointTests
             Assert.True(aimed.Dot(d) > 0.999, $"cible {d} : visée {aimed}");
         }
     }
+
+    [Fact]
+    public void Orbiter_Hull_Has_Gear_Doors_Bay_Doors_And_Body_Flap()
+    {
+        if (ModelLibrary.PathOf("navette/atlantis_clean.glb") is null)
+            return;
+        var part = PartCatalog.LoadEmbedded().Create("navette_nez")!;
+        var split = ModelJoints.Split(part);
+        Assert.NotNull(split);
+        var hinges = split.Value.Pieces;
+        Assert.All(hinges, h => Assert.Equal("hinge", h.Joint.Kind));
+        Assert.All(hinges, h => Assert.True(h.Model.Indices.Count > 0, h.Joint.Pivot));
+        Assert.Equal(7, hinges.Count(h => h.Joint.Signal == "gear"));   // 4 trappes, 3 jambes
+        Assert.Equal(2, hinges.Count(h => h.Joint.Signal == "bay"));
+
+        // Jambes : la roue sortie descend sous le ventre, celle du train avant devant le centre.
+        var nose = hinges.Single(h => h.Joint.Pivot == "NLG.Strut");
+        Assert.True(nose.Pivot.Y > 5.0 && nose.Model.Positions.Min(p => p.Z) < -2.4);
+        var main = hinges.Single(h => h.Joint.Pivot == "MLG.R.Strut");
+        Assert.True(main.Pivot.X > 3.0 && main.Pivot.Y < -14.0);
+    }
+
+    [Fact]
+    public void Orbiter_Gear_And_Bay_Doors_Move_In_Orbit()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("orbiteur"));
+        var v = game.Vessel;
+        Assert.Equal(0.0, v.GearExtension, 6);   // train rentré au départ
+        v.GearDown = true;
+        v.BayDoorsOpen = true;
+        v.SpeedBrakeCommand = 1.0;
+        for (var i = 0; i < 300; i++)
+            v.StepPhysics(0.1);                    // 30 s en orbite, loin du sol
+        Assert.Equal(1.0, v.GearExtension, 6);
+        Assert.Equal(1.0, v.BayDoors, 6);
+        Assert.Equal(1.0, v.SpeedBrake, 6);
+        Assert.Equal(3, v.Parts.Count(p => p.Id.StartsWith("navette_train")));
+    }
 }

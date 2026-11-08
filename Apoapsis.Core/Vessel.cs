@@ -527,6 +527,7 @@ public sealed partial class Vessel
         var gravity = r > 1e-6 ? Position * (-RefBody.Mu / (r * r * r)) : DVec3.Zero;
 
         UpdateSas(h);
+        UpdateMechanisms(h);
 
         UpdateControlSurfaces(h);
         var throttle = Math.Clamp(Throttle, 0.0, 1.0);
