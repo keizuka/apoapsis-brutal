@@ -272,6 +272,9 @@ public sealed class SceneView
     public float TerrainRadius;
     public bool TerrainHasSea;
 
+    /// <summary>Lignes cachées par les maillages devant elles (intérieurs) ; faux : par-dessus tout (carte).</summary>
+    public bool LinesDepthTested;
+
     /// <summary>Couche du corps survolé dans la texture globale, et texture du sol prête.</summary>
     public float TerrainLayer = -1f;
     public bool TerrainSurfaceReady;

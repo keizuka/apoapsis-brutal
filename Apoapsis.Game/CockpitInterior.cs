@@ -1335,7 +1335,7 @@ public sealed class CockpitInterior
     // ------------------------------------------------------------- Apollo (module de commande)
 
     /// <summary>Police 5 × 7 pour les étiquettes peintes sur la planche (pixels dessinés en volume).</summary>
-    private static readonly Dictionary<char, string[]> Font5x7 = new()
+    internal static readonly Dictionary<char, string[]> Font5x7 = new()
     {
         [' '] = [".....", ".....", ".....", ".....", ".....", ".....", "....."],
         ['A'] = [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],

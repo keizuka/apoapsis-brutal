@@ -568,8 +568,23 @@ public sealed class Multiplayer : IDisposable
                 break;
             case "room":
                 if ((string?)m["from"] is { } walker && walker != PlayerName && m["pos"] is JsonArray rp)
-                    _room[walker] = (new DVec3((double)rp[0]!, (double)rp[1]!, (double)rp[2]!), (double?)m["yaw"] ?? 0.0, DateTime.UtcNow);
+                    _room[walker] = (new DVec3((double)rp[0]!, (double)rp[1]!, (double)rp[2]!), (double?)m["yaw"] ?? 0.0,
+                        (string?)m["seat"], DateTime.UtcNow);
                 if (IsHost)
+                    Broadcast(m, except: from);
+                break;
+            case "loop":
+                game.Control.Hear(new LoopLine((string?)m["channel"] ?? "FLIGHT", (string?)m["from"] ?? "?", (string?)m["text"] ?? "", game.System.Ut));
+                if (IsHost)
+                    Broadcast(m, except: from);
+                break;
+            case "padack":
+                if ((string?)m["to"] == PlayerName)
+                {
+                    game.Control.Acks.Add(((string?)m["vessel"] ?? "", (string?)m["from"] ?? "?", game.System.Ut));
+                    game.Log($"{(string?)m["from"]} ({(string?)m["vessel"]}) : PAD reçu, lu");
+                }
+                else if (IsHost)
                     Broadcast(m, except: from);
                 break;
             case "uplink":
@@ -725,21 +740,30 @@ public sealed class Multiplayer : IDisposable
             game.Log(text);
     }
 
-    private readonly Dictionary<string, (DVec3 Position, double Yaw, DateTime At)> _room = [];
+    private readonly Dictionary<string, (DVec3 Position, double Yaw, string? Seat, DateTime At)> _room = [];
     private DateTime _roomSent;
 
     /// <summary>Notre position dans la salle de contrôle, 5 fois par seconde (les autres nous y voient).</summary>
-    public void SendRoom(DVec3 position, double yaw)
+    public void SendRoom(DVec3 position, double yaw, string? seat)
     {
         if ((DateTime.UtcNow - _roomSent).TotalSeconds < 0.2)
             return;
         _roomSent = DateTime.UtcNow;
-        Broadcast(new JsonObject { ["type"] = "room", ["from"] = PlayerName, ["pos"] = VesselSnapshot.Vec(position), ["yaw"] = yaw });
+        Broadcast(new JsonObject { ["type"] = "room", ["from"] = PlayerName, ["pos"] = VesselSnapshot.Vec(position), ["yaw"] = yaw, ["seat"] = seat });
     }
 
     /// <summary>Joueurs présents dans la salle de contrôle (vus depuis moins de 2 s).</summary>
-    public IReadOnlyList<(DVec3 Position, double Yaw)> RoomWalkers(Game game) =>
-        [.. _room.Where(kv => (DateTime.UtcNow - kv.Value.At).TotalSeconds < 2.0).Select(kv => (kv.Value.Position, kv.Value.Yaw))];
+    public IReadOnlyList<RoomWalker> RoomWalkers(Game game) =>
+        [.. _room.Where(kv => (DateTime.UtcNow - kv.Value.At).TotalSeconds < 2.0)
+            .Select(kv => new RoomWalker(kv.Key, kv.Value.Position, kv.Value.Yaw, kv.Value.Seat))];
+
+    /// <summary>Ligne d'une boucle radio (FLIGHT, AIR-SOL), pour tous les joueurs.</summary>
+    public void SendLoop(LoopLine line) =>
+        Broadcast(new JsonObject { ["type"] = "loop", ["channel"] = line.Channel, ["from"] = line.From, ["text"] = line.Text });
+
+    /// <summary>Accusé de réception d'un PAD, renvoyé au centre qui l'a transmis.</summary>
+    public void SendAck(Uplink pad, string crew) =>
+        Broadcast(new JsonObject { ["type"] = "padack", ["to"] = pad.From, ["vessel"] = pad.VesselName, ["from"] = crew });
 
     /// <summary>Liaison montante du centre de mission vers le vaisseau d'un autre joueur (relayée par l'hôte).</summary>
     public void SendUplink(Game game, Vessel v, Uplink up)

@@ -82,4 +82,75 @@ public class MissionControlTests
         var eye = new DVec3(fido.Center.X, fido.Center.Y + 1.65, fido.Center.Z - 1.2);
         Assert.Equal("FIDO", MissionControlScene.DeskInFront(eye, new DVec3(0.0, -0.4, 1.0).Normalized())?.Role);
     }
+
+    [Fact]
+    public void History_Is_Sampled_And_Pad_Can_Be_Acknowledged()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("orbiteur"));
+        var v = game.Vessel;
+        for (var i = 0; i < 4; i++)
+        {
+            v.PropagateRails(6.0);
+            game.Control.Read(game, v);
+        }
+        Assert.True(game.Control.History(v.Id).Count >= 3);
+
+        game.Control.PlanFor(game, v).AddAt(game.System.Ut + 600.0).Dv = new DVec3(10.0, 0.0, 0.0);
+        game.Control.Transmit(game, v, "", execute: false);
+        Assert.False(game.Control.PadAcknowledged);
+        game.Control.Acknowledge(game);
+        Assert.True(game.Control.PadAcknowledged);
+        Assert.Single(game.Control.Acks);
+    }
+
+    [Fact]
+    public void Alarms_Light_The_Right_Desk_And_Rearm_When_They_Return()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("orbiteur"));
+        var v = game.Vessel;
+        var tanks = v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>().ToList();
+        foreach (var t in tanks)
+            t.Amount = t.Capacity * 0.05;
+        game.Control.Survey(game);
+        var fuel = Assert.Single(game.Control.Alarms, a => a.Code == "FUEL");
+        Assert.Equal("BOOSTER", fuel.Role);
+        Assert.True(game.Control.MasterAlarm);
+        game.Control.AcknowledgeAlarm(fuel);
+        Assert.False(game.Control.MasterAlarm);
+
+        // Ergols refaits puis de nouveau bas : l'alarme sonne encore.
+        foreach (var t in tanks)
+            t.Amount = t.Capacity;
+        game.Control.Survey(game);
+        Assert.DoesNotContain(game.Control.Alarms, a => a.Code == "FUEL");
+        foreach (var t in tanks)
+            t.Amount = t.Capacity * 0.05;
+        game.Control.Survey(game);
+        Assert.True(game.Control.MasterAlarm);
+    }
+
+    [Fact]
+    public void Voice_Loops_Keep_Their_Channels()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("orbiteur"));
+        game.Control.Say(game, "FLIGHT", "FIDO", "Go pour le transfert");
+        game.Control.Say(game, "AIR-SOL", "CAPCOM", "Vous êtes go");
+        game.Control.Say(game, "AIR-SOL", "CAPCOM", "   ");
+        Assert.Equal(2, game.Control.Loops.Count);
+        Assert.Single(game.Control.Loops, l => l.Channel == "AIR-SOL");
+    }
+
+    [Fact]
+    public void Entrance_Hall_Connects_To_The_Control_Room()
+    {
+        // Du hall à la porte de la salle par le couloir, sans obstacle ; la table bloque.
+        var x = MissionControlScene.Entrance.X;
+        for (var z = MissionControlScene.Entrance.Z; z < MissionControlScene.Back + 1.0; z += 0.1)
+            Assert.False(MissionControlScene.Blocked(x, z), $"bloqué en z = {z:0.0}");
+        Assert.True(MissionControlScene.Blocked(0.5, -21.0));
+        Assert.True(MissionControlScene.Blocked(0.0, -12.0));          // derrière le mur du couloir
+    }
 }

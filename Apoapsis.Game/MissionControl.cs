@@ -6,6 +6,15 @@ namespace Apoapsis.Game;
 public sealed record Uplink(string VesselId, string VesselName, string From, double SentUt,
     IReadOnlyList<(double Ut, DVec3 Dv)> Nodes, string Note, bool Execute);
 
+/// <summary>Alarme d'un véhicule, pour un poste de la salle (Warning : rouge, sinon ambre).</summary>
+public sealed record Alarm(string VesselId, string VesselName, string Code, string Role, string Text, bool Warning)
+{
+    public string Key => VesselId + "/" + Code;
+}
+
+/// <summary>Ligne d'une boucle radio : canal (« FLIGHT » entre contrôleurs, « AIR-SOL » avec l'équipage).</summary>
+public sealed record LoopLine(string Channel, string From, string Text, double Ut);
+
 /// <summary>Télémétrie d'un véhicule à un instant (figée à la perte de signal).</summary>
 public sealed record Telemetry(
     double Ut, string Body, double AltitudeM, double Speed, double SurfaceSpeed, double VerticalSpeed,
@@ -44,8 +53,136 @@ public sealed class MissionControl
     /// <summary>Liaisons montantes envoyées (journal du CAPCOM, la plus récente à la fin).</summary>
     public List<(Uplink Uplink, string Result)> Sent { get; } = [];
 
+    /// <summary>Point d'historique : heure, altitude (m), vitesse orbitale, apoapse et périapse (m).</summary>
+    public readonly record struct HistoryPoint(double Ut, double Altitude, double Speed, double Apoapsis, double Periapsis);
+
+    private readonly Dictionary<string, List<HistoryPoint>> _history = [];
+
+    /// <summary>Historique de télémétrie d'un véhicule (un point toutes les 5 s de jeu tant qu'il est entendu).</summary>
+    public IReadOnlyList<HistoryPoint> History(string vesselId) => _history.GetValueOrDefault(vesselId) ?? [];
+
+    private void Record(Telemetry t, string id)
+    {
+        if (!_history.TryGetValue(id, out var list))
+            _history[id] = list = [];
+        // En accéléré, l'écart grandit avec le temps de jeu : on garde 720 points au plus.
+        var step = list.Count > 0 ? Math.Max(5.0, (t.Ut - list[0].Ut) / 600.0) : 5.0;
+        if (list.Count > 0 && t.Ut - list[^1].Ut < step)
+            return;
+        list.Add(new HistoryPoint(t.Ut, t.AltitudeM, t.Speed, t.Apoapsis, t.Periapsis));
+        if (list.Count > 720)
+            list.RemoveRange(0, list.Count - 720);
+    }
+
+    /// <summary>Accusés de réception des PAD (« Reçu, PAD lu ») : véhicule, équipage, heure.</summary>
+    public List<(string Vessel, string From, double Ut)> Acks { get; } = [];
+
+    /// <summary>Le pilote accuse réception du PAD affiché (au centre local, ou par le réseau à l'expéditeur).</summary>
+    public void Acknowledge(Game game)
+    {
+        if (Pad is not { } pad)
+            return;
+        var me = game.Session?.PlayerName ?? "Équipage";
+        if (game.Session is { } session && pad.From != session.PlayerName)
+            session.SendAck(pad, me);
+        else
+            Acks.Add((pad.VesselName, me, game.System.Ut));
+        game.Log($"PAD de {pad.From} : reçu, lu");
+        PadAcknowledged = true;
+    }
+
     /// <summary>Dernier PAD reçu pour le vaisseau piloté (affiché au pilote jusqu'à fermeture).</summary>
-    public Uplink? Pad { get; set; }
+    public Uplink? Pad
+    {
+        get => _pad;
+        set => (_pad, PadAcknowledged) = (value, false);
+    }
+
+    private Uplink? _pad;
+
+    /// <summary>Le pilote a accusé réception du PAD affiché.</summary>
+    public bool PadAcknowledged { get; private set; }
+
+    // ------------------------------------------------------------------ alarmes
+
+    /// <summary>Alarmes en cours sur tous les véhicules suivis (recalculées chaque frame).</summary>
+    public List<Alarm> Alarms { get; } = [];
+
+    private readonly HashSet<string> _acknowledged = [];
+
+    public bool IsAcknowledged(Alarm a) => _acknowledged.Contains(a.Key);
+
+    public void AcknowledgeAlarm(Alarm a) => _acknowledged.Add(a.Key);
+
+    /// <summary>Alarme générale : une alarme au moins n'est pas acquittée.</summary>
+    public bool MasterAlarm => Alarms.Any(a => !_acknowledged.Contains(a.Key));
+
+    /// <summary>
+    /// Surveillance à la manière des contrôleurs d'Apollo : chaque condition anormale allume le
+    /// pupitre du poste qui en a la charge. BOOSTER : ergols bas ; EECOM : batteries, réserves de
+    /// vie, surchauffe ; GNC : véhicule qui tourne sur lui-même ; FIDO : périapse dans
+    /// l'atmosphère ; RETRO : trajectoire d'impact ; SURGEON : accélération dure pour l'équipage ;
+    /// INCO : perte de signal. Une alarme qui disparaît redevient à acquitter si elle revient.
+    /// </summary>
+    public void Survey(Game game)
+    {
+        Alarms.Clear();
+        foreach (var v in Trackable(game))
+        {
+            void Add(string code, string role, string text, bool warning) =>
+                Alarms.Add(new Alarm(v.Id, v.Name, code, role, text, warning));
+            var (t, live) = Read(game, v);
+            if (!live)
+            {
+                if (t is not null)
+                    Add("LOS", "INCO", "Perte de signal", false);
+                continue;
+            }
+            if (t is null || t.Landed)
+                continue;
+            if (t.FuelCapacity > 0.0 && t.Fuel / t.FuelCapacity < 0.10)
+                Add("FUEL", "BOOSTER", t.Fuel <= 0.0 ? "Ergols épuisés" : $"Ergols bas ({t.Fuel / t.FuelCapacity * 100:0} %)", t.Fuel <= 0.0);
+            if (t.Charge < 0.2)
+                Add("BATT", "EECOM", $"Batteries faibles ({t.Charge * 100:0} %)", t.Charge < 0.05);
+            if (t.MaxTempRatio > 0.85)
+                Add("TEMP", "EECOM", $"Surchauffe ({t.MaxTempRatio * 100:0} % de la limite)", t.MaxTempRatio > 0.95);
+            if (t.Crew > 0 && LifeSupport.DaysLeft(v) is var days && !double.IsInfinity(days) && days < 1.0)
+                Add("LIFE", "EECOM", $"Réserves de vie : {days * 24.0:0} h", days < 0.25);
+            if (t.Rates.Length() > 20.0)
+                Add("RATES", "GNC", $"Rotation rapide ({t.Rates.Length():0} °/s)", t.Rates.Length() > 60.0);
+            var air = v.RefBody.Atmosphere?.Height ?? 0.0;
+            if (t.Periapsis < 0.0 && t.AltitudeM > 1000.0)
+                Add("IMPACT", "RETRO", "Trajectoire d'impact", true);
+            else if (air > 0.0 && t.Periapsis < air && t.AltitudeM > air && t.Apoapsis > air)
+                Add("PE", "FIDO", $"Périapse dans l'atmosphère ({t.Periapsis / 1000:0} km)", false);
+            if (t.Crew > 0 && v.ProperAcceleration.Length() / 9.80665 > 6.0)
+                Add("G", "SURGEON", $"Accélération {v.ProperAcceleration.Length() / 9.80665:0.0} g", v.ProperAcceleration.Length() / 9.80665 > 9.0);
+        }
+        // Une alarme disparue n'est plus acquittée : si elle revient, elle sonne de nouveau.
+        _acknowledged.RemoveWhere(k => Alarms.All(a => a.Key != k));
+    }
+
+    // ------------------------------------------------------------------ boucles radio
+
+    /// <summary>Boucles radio entendues (les plus récentes à la fin).</summary>
+    public List<LoopLine> Loops { get; } = [];
+
+    /// <summary>Parle sur une boucle : ici, et chez les autres joueurs par le réseau.</summary>
+    public void Say(Game game, string channel, string from, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+        var line = new LoopLine(channel, from, text.Trim(), game.System.Ut);
+        Hear(line);
+        game.Session?.SendLoop(line);
+    }
+
+    public void Hear(LoopLine line)
+    {
+        Loops.Add(line);
+        while (Loops.Count > 200)
+            Loops.RemoveAt(0);
+    }
 
     /// <summary>Véhicules qu'un centre de mission peut suivre : les nôtres (avec une case de commande) et ceux des autres.</summary>
     public static IEnumerable<Vessel> Trackable(Game game) =>
@@ -74,7 +211,10 @@ public sealed class MissionControl
         // Son propre vaisseau habité : le centre est à bord, tout est lisible.
         var live = HasSignal(game, v) || (v == game.Vessel && v.IsCrewed);
         if (live)
+        {
             _last[v.Id] = Sample(game, v);
+            Record(_last[v.Id], v.Id);
+        }
         return (_last.GetValueOrDefault(v.Id), live);
     }
 
@@ -175,6 +315,7 @@ public sealed class MissionControl
     /// </summary>
     public void Update(Game game)
     {
+        Survey(game);
         if (Programs.Remove(game.Vessel.Id, out var mine) && game.Maneuvers.Nodes.Count == 0)
         {
             foreach (var (ut, dv) in mine.Where(n => n.Ut > game.System.Ut))

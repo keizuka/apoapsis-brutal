@@ -93,8 +93,10 @@ public static class MissionControlUi
             // Écran étroit : deux colonnes (véhicules et télémétrie | trajectoire, manoeuvres, CAPCOM).
             var w = (display.X - 30f) * 0.5f;
             var x2 = 20f + w;
-            Vehicles(game, new float2(10f, top), new float2(w, h * 0.22f));
-            TelemetryPanel(game, v, data, live, new float2(10f, top + h * 0.22f + 10f), new float2(w, h * 0.78f - 10f));
+            Alarms(game, desk, new float2(10f, top), new float2(w, h * 0.13f));
+            Vehicles(game, new float2(10f, top + h * 0.13f + 6f), new float2(w, h * 0.15f));
+            TelemetryPanel(game, v, data, live, new float2(10f, top + h * 0.28f + 12f), new float2(w, h * 0.44f - 12f));
+            Loops(game, desk, new float2(10f, top + h * 0.72f + 6f), new float2(w, h * 0.28f - 6f));
             var trajH = planner ? h * 0.34f : h;
             Trajectory(game, v, plan, new float2(x2, top), new float2(w, trajH));
             if (planner)
@@ -112,7 +114,9 @@ public static class MissionControlUi
         var right = planner ? Math.Clamp(display.X * 0.30f, 290f, 460f) : 0f;
         var mid = display.X - left - right - (planner ? 40f : 30f);
 
-        Vehicles(game, new float2(10f, top), new float2(left, h));
+        Alarms(game, desk, new float2(10f, top), new float2(left, h * 0.2f));
+        Vehicles(game, new float2(10f, top + h * 0.2f + 6f), new float2(left, h * 0.3f - 6f));
+        Loops(game, desk, new float2(10f, top + h * 0.5f + 6f), new float2(left, h * 0.5f - 6f));
         TelemetryPanel(game, v, data, live, new float2(20f + left, top), new float2(mid, h * 0.52f));
         Trajectory(game, v, plan, new float2(20f + left, top + h * 0.52f + 10f), new float2(mid, h * 0.48f - 10f));
         if (planner)
@@ -142,6 +146,106 @@ public static class MissionControlUi
 
     private static string Km(double m) => double.IsInfinity(m) ? "inf" : $"{m / 1000.0:0.0} km";
 
+    // ------------------------------------------------------------------ ALARMES
+
+    /// <summary>Alarmes du poste (toutes pour FLIGHT) : rouge avertissement, ambre précaution, à acquitter.</summary>
+    private static void Alarms(Apoapsis.Game.Game game, MissionDesk desk, float2 pos, float2 size)
+    {
+        var mc = game.Control;
+        var all = desk.Role is "FLIGHT" or "AFLIGHT" or "MOD";
+        var mine = mc.Alarms.Where(a => all || a.Role == desk.Role).ToList();
+        var blink = DateTime.Now.Millisecond < 500;
+        var unacked = mine.Any(a => !mc.IsAcknowledged(a));
+        if (unacked && blink)
+            ImGui.PushStyleColor(ImGuiCol.TitleBg, new ImColor8(120, 20, 20, 255));
+        var open = Panel(unacked ? "ALARMES  (à acquitter)###alarmes" : "ALARMES###alarmes", pos, size);
+        if (unacked && blink)
+            ImGui.PopStyleColor();
+        if (open)
+        {
+            if (mine.Count == 0)
+                Tc(Dim, "Rien à signaler.");
+            foreach (var a in mine)
+            {
+                var acked = mc.IsAcknowledged(a);
+                Tc(a.Warning ? Red : Amber, $"{(acked ? " " : "!")} {a.Role,-7} {a.VesselName} : {a.Text}");
+                if (!acked)
+                {
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton($"Acquitter##{a.Key}"))
+                        mc.AcknowledgeAlarm(a);
+                }
+            }
+        }
+        ImGui.End();
+    }
+
+    // ------------------------------------------------------------------ BOUCLES RADIO
+
+    private static readonly ImInputString LoopField = new(160);
+    private static string _channel = "FLIGHT";
+
+    /// <summary>Boucles radio : FLIGHT entre contrôleurs ; AIR-SOL avec l'équipage (seuls CAPCOM et FLIGHT y parlent).</summary>
+    private static void Loops(Apoapsis.Game.Game game, MissionDesk desk, float2 pos, float2 size)
+    {
+        if (Panel("BOUCLES RADIO", pos, size))
+        {
+            foreach (var ch in new[] { "FLIGHT", "AIR-SOL" })
+            {
+                if (ImGui.RadioButton(ch, _channel == ch))
+                    _channel = ch;
+                ImGui.SameLine();
+            }
+            ImGui.NewLine();
+            var mayTalk = _channel == "FLIGHT" || desk.Role is "CAPCOM" or "FLIGHT";
+            ImGui.SetNextItemWidth(-1f);
+            if (!mayTalk)
+                ImGui.BeginDisabled();
+            if (ImGui.InputTextWithHint("##boucle"u8, mayTalk ? "Parler (Entrée)"u8 : "Air-sol : seul CAPCOM parle à l'équipage"u8,
+                    LoopField.Buffer, ImGuiInputTextFlags.EnterReturnsTrue))
+            {
+                LoopField.EvaluateLength();
+                var from = $"{desk.Role} ({game.Session?.PlayerName ?? "moi"})";
+                game.Control.Say(game, _channel, from, System.Text.Encoding.UTF8.GetString(LoopField.ValueSpan));
+                LoopField.SetValue("");
+                ImGui.SetKeyboardFocusHere(-1);
+            }
+            if (!mayTalk)
+                ImGui.EndDisabled();
+            var lines = game.Control.Loops.Where(l => l.Channel == _channel).TakeLast(14).Reverse();
+            foreach (var l in lines)
+                Tc(l.Channel == "AIR-SOL" ? Cyan : Green, $"{l.From} : {l.Text}");
+        }
+        ImGui.End();
+    }
+
+    /// <summary>Côté équipage : boucle air-sol (messages de CAPCOM, réponse au centre).</summary>
+    public static void AirGround(Apoapsis.Game.Game game)
+    {
+        var lines = game.Control.Loops.Where(l => l.Channel == "AIR-SOL").ToList();
+        // En solo, la fenêtre n'apparaît qu'une fois le centre entendu ; en multijoueur, toujours.
+        if (lines.Count == 0 && game.Session is null)
+            return;
+        ImGui.SetNextWindowPos(new float2(ImGui.GetIO().DisplaySize.X - 380f, 560f), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new float2(360f, 200f), ImGuiCond.FirstUseEver);
+        if (ImGui.Begin("AIR-SOL"u8))
+        {
+            ImGui.SetNextItemWidth(-1f);
+            if (ImGui.InputTextWithHint("##airsol"u8, "Répondre au centre (Entrée)"u8, AirField.Buffer, ImGuiInputTextFlags.EnterReturnsTrue))
+            {
+                AirField.EvaluateLength();
+                game.Control.Say(game, "AIR-SOL", $"{game.Vessel.Name} ({game.Session?.PlayerName ?? "équipage"})",
+                    System.Text.Encoding.UTF8.GetString(AirField.ValueSpan));
+                AirField.SetValue("");
+            }
+            foreach (var l in lines.TakeLast(8).AsEnumerable().Reverse())
+                Tc(Cyan, $"{l.From} : {l.Text}");
+        }
+        ImGui.End();
+    }
+
+    private static readonly ImInputString AirField = new(160);
+
     // ------------------------------------------------------------------ VÉHICULES
 
     private static void Vehicles(Apoapsis.Game.Game game, float2 pos, float2 size)
@@ -160,7 +264,7 @@ public static class MissionControlUi
                 Tc(Dim, $"   {v.RefBody.Name}  {(v.IsCrewed ? $"{v.Parts.Sum(p => p.Crew)} pers." : "sans équipage")}");
             }
             ImGui.Separator();
-            ImGui.TextWrapped("AOS : le sol entend le véhicule (CommNet). LOS : télémétrie figée, pas de liaison montante.");
+            ImGui.TextWrapped("AOS : le sol entend le véhicule (CommNet). LOS : télémétrie figée, pas de liaison montante."u8);
         }
         ImGui.End();
     }
@@ -221,6 +325,21 @@ public static class MissionControlUi
     {
         if (Panel("TRAJECTOIRE", pos, size))
         {
+            if (ImGui.BeginTabBar("##fido"u8))
+            {
+                var orbitTab = ImGui.BeginTabItem("Orbite"u8);
+                if (orbitTab)
+                    ImGui.EndTabItem();
+                if (ImGui.BeginTabItem("Historique"u8))
+                {
+                    History(game, v);
+                    ImGui.EndTabItem();
+                    ImGui.EndTabBar();
+                    ImGui.End();
+                    return;
+                }
+                ImGui.EndTabBar();
+            }
             var dl = ImGui.GetWindowDrawList();
             var origin = ImGui.GetCursorScreenPos();
             var avail = ImGui.GetContentRegionAvail();
@@ -261,9 +380,60 @@ public static class MissionControlUi
             dl.AddCircleFilled(Screen(orbit.PositionAt(ut)), 5f, Amber, 16);
             foreach (var node in plan.Nodes)
                 dl.AddCircle(Screen(orbit.PositionAt(node.Ut)), 6f, Magenta, 16, 2f);
-            dl.AddText(ImGui.GetFont(), 14f, origin, Dim, "actuelle (cyan) - après les noeuds (magenta) - véhicule (ambre)");
+            dl.AddText(ImGui.GetFont(), 14f, origin, Dim, "actuelle (cyan) - après les noeuds (magenta) - véhicule (ambre)"u8);
         }
         ImGui.End();
+    }
+
+    /// <summary>Courbes de l'historique : altitude, apoapse et périapse (km) en haut, vitesse en bas.</summary>
+    private static void History(Apoapsis.Game.Game game, Vessel v)
+    {
+        var points = game.Control.History(v.Id);
+        if (points.Count < 2)
+        {
+            Tc(Dim, "Historique en cours d'acquisition (un point toutes les 5 s, signal requis).");
+            return;
+        }
+        var dl = ImGui.GetWindowDrawList();
+        var origin = ImGui.GetCursorScreenPos();
+        var avail = ImGui.GetContentRegionAvail();
+        var t0 = points[0].Ut;
+        var t1 = Math.Max(points[^1].Ut, t0 + 1.0);
+        void Plot(float y0, float h, Func<MissionControl.HistoryPoint, double> value, ImColor8 color, double lo, double hi)
+        {
+            var pts = new List<float2>();
+            foreach (var p in points)
+            {
+                var val = value(p);
+                if (double.IsNaN(val) || double.IsInfinity(val))
+                    continue;
+                var x = (float)((p.Ut - t0) / (t1 - t0)) * (avail.X - 70f) + 60f;
+                var y = y0 + h - (float)Math.Clamp((val - lo) / Math.Max(hi - lo, 1e-9), 0.0, 1.0) * h;
+                pts.Add(origin + new float2(x, y));
+            }
+            if (pts.Count > 1)
+                dl.AddPolyline(pts.ToArray(), color, ImDrawFlags.None, 2f);
+        }
+        void Frame(float y0, float h, double lo, double hi, string unit)
+        {
+            dl.AddRect(origin + new float2(60f, y0), origin + new float2(avail.X - 10f, y0 + h), Dim, 0f, ImDrawFlags.None, 1f);
+            dl.AddText(ImGui.GetFont(), 13f, origin + new float2(0f, y0), Dim, $"{hi:0} {unit}");
+            dl.AddText(ImGui.GetFont(), 13f, origin + new float2(0f, y0 + h - 14f), Dim, $"{lo:0}");
+        }
+        var top = avail.Y * 0.62f;
+        var alt = points.Select(p => p.Altitude / 1000.0)
+            .Concat(points.Select(p => p.Apoapsis / 1000.0)).Concat(points.Select(p => p.Periapsis / 1000.0))
+            .Where(x => !double.IsInfinity(x) && !double.IsNaN(x)).ToList();
+        var (aLo, aHi) = (Math.Min(alt.Min(), 0.0), alt.Max() * 1.05 + 1.0);
+        Frame(4f, top - 24f, aLo, aHi, "km");
+        Plot(4f, top - 24f, p => p.Apoapsis / 1000.0, Cyan, aLo, aHi);
+        Plot(4f, top - 24f, p => p.Periapsis / 1000.0, Magenta, aLo, aHi);
+        Plot(4f, top - 24f, p => p.Altitude / 1000.0, Green, aLo, aHi);
+        var (sLo, sHi) = (points.Min(p => p.Speed) * 0.98, points.Max(p => p.Speed) * 1.02 + 1.0);
+        Frame(top, avail.Y - top - 24f, sLo, sHi, "m/s");
+        Plot(top, avail.Y - top - 24f, p => p.Speed, Amber, sLo, sHi);
+        dl.AddText(ImGui.GetFont(), 13f, origin + new float2(60f, avail.Y - 18f), Dim,
+            $"altitude (vert), apoapse (cyan), périapse (magenta), vitesse (ambre) - {Hms(t1 - t0)} d'historique");
     }
 
     private static (DVec3 P, DVec3 Q) Basis(Orbit o)
@@ -378,6 +548,8 @@ public static class MissionControlUi
             if (_lastResult.Length > 0)
                 ImGui.TextWrapped(_lastResult.Replace("%", "%%"));
             ImGui.Separator();
+            foreach (var (vessel, crew, at) in game.Control.Acks.AsEnumerable().Reverse().Take(3))
+                Tc(Green, $"{crew} ({vessel}) : PAD reçu, lu  il y a {Hms(game.System.Ut - at)}");
             foreach (var (up, result) in game.Control.Sent.AsEnumerable().Reverse().Take(8))
                 Tc(Dim, $"{Hms(up.SentUt - (game.MissionStart < 0 ? up.SentUt : game.MissionStart))} {up.VesselName} : {result}");
             if (game.Control.Programs.Count > 0)
@@ -411,7 +583,16 @@ public static class MissionControlUi
                 Tc(Dim, $"   P {dv.X:+0.0;-0.0}  N {dv.Y:+0.0;-0.0}  R {dv.Z:+0.0;-0.0}");
             }
             if (pad.Nodes.Count > 0 && !game.Maneuvers.Executing && ImGui.Button("Exécuter (pilote auto)"u8))
+            {
                 game.Maneuvers.Execute(game.Vessel);
+                if (!game.Control.PadAcknowledged)
+                    game.Control.Acknowledge(game);
+            }
+            ImGui.SameLine();
+            if (!game.Control.PadAcknowledged && ImGui.Button("Accuser réception"u8))
+                game.Control.Acknowledge(game);
+            else if (game.Control.PadAcknowledged)
+                Tc(Green, "Reçu, lu");
             ImGui.SameLine();
             if (ImGui.Button("Fermer"u8))
                 game.Control.Pad = null;

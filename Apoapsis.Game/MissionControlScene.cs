@@ -3,6 +3,9 @@ using Apoapsis.Render;
 
 namespace Apoapsis.Game;
 
+/// <summary>Autre joueur dans la salle : nom, position (pieds), cap, poste où il est assis (null : debout).</summary>
+public sealed record RoomWalker(string Name, DVec3 Position, double Yaw, string? Seat);
+
 /// <summary>Pupitre de la salle de contrôle : poste (FIDO, CAPCOM…), centre au sol, rangée.</summary>
 public sealed record MissionDesk(string Role, string Title, DVec3 Center, int Row);
 
@@ -57,10 +60,27 @@ public sealed class MissionControlScene
     }
 
     /// <summary>Déplacement (x, z) bloqué par les murs et les pupitres (rayon du marcheur 0,3 m).</summary>
+    // Entrée : porte au fond de la salle (côté +X), couloir, hall avec la table de briefing.
+    public const double DoorX0 = 6.6, DoorX1 = 8.6, CorridorEnd = -16.0, HallX0 = -4.0, HallEnd = -26.0;
+    public const double TableX0 = -2.5, TableX1 = 3.5, TableZ0 = -22.2, TableZ1 = -19.8;
+
+    /// <summary>Où l'on entre : dans le hall, face au couloir.</summary>
+    public static readonly DVec3 Entrance = new(7.6, 0.0, -24.6);
+
+    /// <summary>Zones où l'on peut se tenir (déjà réduites du rayon du marcheur) : salle, couloir, hall.</summary>
+    private static readonly (double X0, double X1, double Z0, double Z1)[] Walkable =
+    [
+        (-HalfX + 0.3, HalfX - 0.3, Back + 0.3, Front - 1.0),
+        (DoorX0 + 0.3, DoorX1 - 0.3, CorridorEnd - 0.4, Back + 0.5),
+        (HallX0 + 0.3, HalfX - 0.3, HallEnd + 0.3, CorridorEnd - 0.3),
+    ];
+
     public static bool Blocked(double x, double z)
     {
         const double r = 0.3;
-        if (x < -HalfX + r || x > HalfX - r || z > Front - 1.0 || z < Back + r)
+        if (!Walkable.Any(w => x >= w.X0 && x <= w.X1 && z >= w.Z0 && z <= w.Z1))
+            return true;
+        if (x > TableX0 - r - 0.3 && x < TableX1 + r + 0.3 && z > TableZ0 - r && z < TableZ1 + r)
             return true;
         foreach (var d in Desks)
             if (Math.Abs(x - d.Center.X) < DeskWidth * 0.5 + r - 0.05 && Math.Abs(z - d.Center.Z) < DeskDepth * 0.5 + r)
@@ -94,26 +114,43 @@ public sealed class MissionControlScene
         MeshIndices = new uint[SceneView.MaxMeshIndices],
         CockpitVertices = new CockpitVertex[SceneView.MaxCockpitVertices],
         CockpitIndices = new uint[SceneView.MaxCockpitIndices],
+        LinesDepthTested = true,
     };
 
     private readonly PartModel _room = BuildRoom();
     private readonly PartModel _person = BuildPerson();
+    private readonly PartModel _seated = BuildPerson(seated: true);
+
+    /// <summary>Siège du poste (le gauche des deux), au sol.</summary>
+    public static DVec3 SeatOf(MissionDesk d) => d.Center + new DVec3(-0.7, 0.0, -0.95);
+
+    /// <summary>Hauteur de la tête d'un joueur (étiquette de nom) : debout ou assis.</summary>
+    public static DVec3 HeadOf(RoomWalker w) =>
+        Desks.FirstOrDefault(d => d.Role == w.Seat) is { } desk ? SeatOf(desk) + new DVec3(0, 1.45, 0) : w.Position + new DVec3(0, 1.95, 0);
 
     /// <summary>Contrôleur debout (chemise blanche, cravate, pantalon sombre), origine aux pieds, face à +Z.</summary>
-    private static PartModel BuildPerson()
+    private static PartModel BuildPerson(bool seated = false)
     {
         var m = new PartModel();
+        // Assis : tout le haut du corps descend de 0,4 m, cuisses à l'horizontale vers le pupitre.
+        var lift = seated ? -0.4 : 0.0;
         var trousers = PartModel.Color(0.12, 0.13, 0.17, Finish.Matte);
         var shirt = PartModel.Color(0.92, 0.92, 0.9, Finish.Matte);
         var skin = PartModel.Color(0.78, 0.6, 0.48, Finish.Matte);
         foreach (var sx in new[] { -0.1, 0.1 })
-            m.Box(new DVec3(sx, 0.45, 0.0), PartModel.Axes, new DVec3(0.14, 0.9, 0.18), trousers);
-        m.Box(new DVec3(0.0, 1.2, 0.0), PartModel.Axes, new DVec3(0.42, 0.62, 0.24), shirt);
-        m.Box(new DVec3(0.0, 1.2, 0.125), PartModel.Axes, new DVec3(0.06, 0.5, 0.01), PartModel.Color(0.15, 0.2, 0.45, Finish.Matte));
+            if (seated)
+            {
+                m.Box(new DVec3(sx, 0.55, 0.2), PartModel.Axes, new DVec3(0.14, 0.14, 0.45), trousers);
+                m.Box(new DVec3(sx, 0.27, 0.42), PartModel.Axes, new DVec3(0.13, 0.5, 0.14), trousers);
+            }
+            else
+                m.Box(new DVec3(sx, 0.45, 0.0), PartModel.Axes, new DVec3(0.14, 0.9, 0.18), trousers);
+        m.Box(new DVec3(0.0, 1.2 + lift, 0.0), PartModel.Axes, new DVec3(0.42, 0.62, 0.24), shirt);
+        m.Box(new DVec3(0.0, 1.2 + lift, 0.125), PartModel.Axes, new DVec3(0.06, 0.5, 0.01), PartModel.Color(0.15, 0.2, 0.45, Finish.Matte));
         foreach (var sx in new[] { -0.26, 0.26 })
-            m.Box(new DVec3(sx, 1.15, 0.0), PartModel.Axes, new DVec3(0.1, 0.6, 0.12), shirt);
-        m.Box(new DVec3(0.0, 1.66, 0.0), PartModel.Axes, new DVec3(0.2, 0.24, 0.22), skin);
-        m.Box(new DVec3(0.0, 1.8, -0.01), PartModel.Axes, new DVec3(0.21, 0.06, 0.23), PartModel.Color(0.2, 0.14, 0.1, Finish.Matte));
+            m.Box(new DVec3(sx, 1.15 + lift, 0.0), PartModel.Axes, new DVec3(0.1, 0.6, 0.12), shirt);
+        m.Box(new DVec3(0.0, 1.66 + lift, 0.0), PartModel.Axes, new DVec3(0.2, 0.24, 0.22), skin);
+        m.Box(new DVec3(0.0, 1.8 + lift, -0.01), PartModel.Axes, new DVec3(0.21, 0.06, 0.23), PartModel.Color(0.2, 0.14, 0.1, Finish.Matte));
         return m;
     }
     private int _modelRevision;
@@ -126,7 +163,7 @@ public sealed class MissionControlScene
     private static readonly (double X0, double X1, double Y0, double Y1) RightScreen = (5.2, 9.4, 2.4, 5.6);
 
     public SceneView Build(Game game, DVec3 camPos, DVec3 forward, DVec3 up, float tanFov, float aspect, float pixelAngle,
-        IReadOnlyList<(DVec3 Position, double Yaw)> walkers)
+        IReadOnlyList<RoomWalker> walkers)
     {
         var s = _scene;
         s.Reset();
@@ -160,8 +197,13 @@ public sealed class MissionControlScene
         VesselMesh.AddModel(s, _room, -camPos, DQuat.Identity);
 
         // Autres joueurs dans la salle : silhouettes debout.
-        foreach (var (position, yaw) in walkers)
-            VesselMesh.AddModel(s, _person, position - camPos, DQuat.FromAxisAngle(DVec3.UnitY, yaw));
+        foreach (var w in walkers)
+        {
+            if (Desks.FirstOrDefault(d => d.Role == w.Seat) is { } desk)
+                VesselMesh.AddModel(s, _seated, SeatOf(desk) - camPos, DQuat.Identity);
+            else
+                VesselMesh.AddModel(s, _person, w.Position - camPos, DQuat.FromAxisAngle(DVec3.UnitY, w.Yaw));
+        }
 
         Screens(game, s, camPos);
         VesselMesh.FlushGlass(s);
@@ -194,7 +236,8 @@ public sealed class MissionControlScene
 
         // Carte du monde (projection équirectangulaire) : quadrillage, terres, stations, trace.
         var (mx0, mx1, my0, my1) = MapScreen;
-        DVec3 Map(double lat, double lon) => new(mx0 + (lon + 180.0) / 360.0 * (mx1 - mx0), my0 + (lat + 90.0) / 180.0 * (my1 - my0), z);
+        // Lu en regardant +Z : la droite du lecteur est −X (l'est est donc du côté de mx0).
+        DVec3 Map(double lat, double lon) => new(mx1 - (lon + 180.0) / 360.0 * (mx1 - mx0), my0 + (lat + 90.0) / 180.0 * (my1 - my0), z);
         for (var lon = -180; lon <= 180; lon += 30)
             Line(s, camPos, Map(-90, lon), Map(90, lon), grid);
         for (var lat = -90; lat <= 90; lat += 30)
@@ -243,6 +286,36 @@ public sealed class MissionControlScene
                 Line(s, camPos, Map(prev.Lat, prev.Lon), Map(cur.Lat, cur.Lon), track);
             prev = cur;
         }
+        // Après les manoeuvres prévues : trace de l'orbite finale (magenta) et repère de chaque allumage.
+        var planned = game.Control.PlanFor(game, v);
+        if (planned.Nodes.Count > 0)
+        {
+            var final = o;
+            foreach (var node in planned.Nodes)
+            {
+                var d = BodyFrame.At(body, node.Ut).ToBody(final.PositionAt(node.Ut)).Normalized();
+                var c = Map(Math.Asin(d.Y) * 180.0 / Math.PI, Math.Atan2(-d.Z, d.X) * 180.0 / Math.PI);
+                Line(s, camPos, c - new DVec3(0.12, 0, 0), c + new DVec3(0.12, 0, 0), magenta);
+                Line(s, camPos, c - new DVec3(0, 0.12, 0), c + new DVec3(0, 0.12, 0), magenta);
+                final = ManeuverPlanner.OrbitAfter(final, node);
+            }
+            var start = planned.Nodes[^1].Ut;
+            var fspan = final.E < 1.0 ? Math.Min(final.Period(), 6.0 * 3600.0) : 3600.0;
+            (double, double) After(double t)
+            {
+                var d = BodyFrame.At(body, t).ToBody(final.PositionAt(t)).Normalized();
+                return (Math.Asin(d.Y) * 180.0 / Math.PI, Math.Atan2(-d.Z, d.X) * 180.0 / Math.PI);
+            }
+            var p0 = After(start);
+            for (var i = 1; i <= 160; i++)
+            {
+                var p1 = After(start + fspan * i / 160.0);
+                if (Math.Abs(p1.Item2 - p0.Item2) < 180.0 && i % 2 == 0)
+                    Line(s, camPos, Map(p0.Item1, p0.Item2), Map(p1.Item1, p1.Item2), magenta);
+                p0 = p1;
+            }
+        }
+
         var here = Map(LatLon(ut).Lat, LatLon(ut).Lon);
         for (var k = 0; k < 8; k++)
         {
@@ -265,7 +338,7 @@ public sealed class MissionControlScene
         var h = r0.Cross(o.VelocityAt(ut)).Normalized();
         var px = r0.Normalized();
         var py = h.Cross(px);
-        DVec3 Plot(DVec3 r) => center + new DVec3(r.Dot(px) * k2, r.Dot(py) * k2, 0.0);
+        DVec3 Plot(DVec3 r) => center + new DVec3(-r.Dot(px) * k2, r.Dot(py) * k2, 0.0);
         for (var i = 0; i < 48; i++)
         {
             var a0 = i * Math.PI / 24.0;
@@ -295,8 +368,247 @@ public sealed class MissionControlScene
         var (rx0, rx1, ry0, ry1) = RightScreen;
         var met = game.MissionStart < 0.0 ? 0.0 : game.System.Ut - game.MissionStart;
         var t = TimeSpan.FromSeconds(Math.Max(met, 0.0));
-        SevenSegments(s, camPos, new DVec3(rx0 + 0.3, ry1 - 1.1, z), $"{(int)t.TotalHours % 1000:000}:{t.Minutes:00}:{t.Seconds:00}", 0.6, track);
-        SevenSegments(s, camPos, new DVec3(rx0 + 0.3, ry0 + 0.5, z), $"{Math.Clamp(v.AltitudeM / 1000.0, 0.0, 99999.0):00000}", 0.6, cyan);
+        // Trois horloges : temps de mission, compte à rebours du prochain allumage, altitude (km).
+        SevenSegments(s, camPos, new DVec3(rx1 - 0.3, ry1 - 0.85, z), $"{(int)t.TotalHours % 1000:000}:{t.Minutes:00}:{t.Seconds:00}", 0.55, track);
+        var next = planned.Nodes.FirstOrDefault(n => n.Ut > ut);
+        var tig = TimeSpan.FromSeconds(next is null ? 0.0 : Math.Min(next.Ut - ut, 999.0 * 3600.0));
+        SevenSegments(s, camPos, new DVec3(rx1 - 0.3, (ry0 + ry1) * 0.5 - 0.28, z),
+            next is null ? "--:--:--" : $"{(int)tig.TotalHours:000}:{tig.Minutes:00}:{tig.Seconds:00}", 0.55, magenta);
+        SevenSegments(s, camPos, new DVec3(rx1 - 0.3, ry0 + 0.3, z), $"{Math.Clamp(v.AltitudeM / 1000.0, 0.0, 99999.0):00000}", 0.55, cyan);
+
+        DeskMonitors(game, s, camPos, v, o, LatLon);
+        Signs(game, s, camPos, v, o, planned);
+        AlarmLamps(game, s, camPos);
+    }
+
+    /// <summary>
+    /// Moniteurs des pupitres : par poste, une mini-orbite ou des barres (ergols, batteries,
+    /// gaz, température), la trace au sol ou l'altitude récente, et des lignes de « texte »
+    /// dont la longueur suit les valeurs de télémétrie (elles changent avec elles).
+    /// </summary>
+    private void DeskMonitors(Game game, SceneView s, DVec3 camPos, Vessel v, Orbit o, Func<double, (double Lat, double Lon)> latLon)
+    {
+        var green = LineVertex.Rgb(80, 220, 120);
+        var dim = LineVertex.Rgb(40, 110, 70);
+        var amber = LineVertex.Rgb(240, 180, 60);
+        var cyan = LineVertex.Rgb(90, 210, 240);
+        var tilt = DQuat.FromAxisAngle(DVec3.UnitX, -0.35);
+        // Droite du lecteur (assis, regard vers +Z) : −X.
+        var (ax, ay, az) = (tilt.Rotate(-DVec3.UnitX), tilt.Rotate(DVec3.UnitY), tilt.Rotate(DVec3.UnitZ));
+        var ut = game.System.Ut;
+        var (t, live) = game.Control.Read(game, v);
+        var history = game.Control.History(v.Id);
+        var fuel = t is { FuelCapacity: > 0 } ? t.Fuel / t.FuelCapacity : 0.0;
+        var values = t is null ? [0.0] : new[] { t.AltitudeM, t.Speed, t.Apoapsis, t.Periapsis, t.Pitch, t.Heading, t.Mass, t.Fuel };
+        var r0 = o.PositionAt(ut);
+        var h = r0.Cross(o.VelocityAt(ut)).Normalized();
+        var (px, py) = (r0.Normalized(), h.Cross(r0.Normalized()));
+        var size = Math.Max(o.E < 1.0 ? o.Apoapsis() : o.Periapsis() * 3.0, v.RefBody.Radius * 1.2);
+
+        foreach (var d in Desks)
+        {
+            if ((d.Center - camPos).Length() > 18.0)
+                continue;
+            var planner = d.Role is "FIDO" or "RETRO" or "GUIDO" or "GNC" or "FAO" or "FLIGHT" or "AFLIGHT" or "MOD" or "CAPCOM";
+            for (var i = -1; i <= 1; i++)
+            {
+                var sc = d.Center + new DVec3(i * 0.78, 1.17, 0.0) - az * 0.226;
+                DVec3 P(double x, double y) => sc + ax * (x * 0.25) + ay * (y * 0.18);   // -1..1 sur la face
+                void L(double x0, double y0, double x1, double y1, uint c) => Line(s, camPos, P(x0, y0), P(x1, y1), c);
+                if (!live && i == 0)
+                {
+                    L(-0.6, 0.0, 0.6, 0.0, amber);   // LOS : un trait seul
+                    continue;
+                }
+                switch (i)
+                {
+                    case -1 when planner:
+                    {
+                        // Mini-orbite dans son plan.
+                        var k = 0.9 / size;
+                        var prev = (0.0, 0.0);
+                        for (var j = 0; j <= 48; j++)
+                        {
+                            var r = o.PositionAt(ut + (o.E < 1.0 ? o.Period() : 3600.0) * j / 48.0);
+                            var cur = (r.Dot(px) * k, r.Dot(py) * k);
+                            if (j > 0)
+                                L(prev.Item1, prev.Item2, cur.Item1, cur.Item2, cyan);
+                            prev = cur;
+                        }
+                        for (var j = 0; j < 16; j++)
+                        {
+                            var a0 = j * Math.PI / 8.0;
+                            var a1 = (j + 1) * Math.PI / 8.0;
+                            var rr = v.RefBody.Radius * k;
+                            L(Math.Cos(a0) * rr, Math.Sin(a0) * rr, Math.Cos(a1) * rr, Math.Sin(a1) * rr, dim);
+                        }
+                        break;
+                    }
+                    case -1:
+                    {
+                        // Barres : ergols, batteries, gaz, température.
+                        double[] bars = t is null ? [0, 0, 0, 0] : [fuel, t.Charge, t.Throttle, Math.Min(t.MaxTempRatio, 1.0)];
+                        for (var b = 0; b < bars.Length; b++)
+                        {
+                            var x = -0.75 + b * 0.5;
+                            L(x, -0.8, x, -0.8 + 1.6 * bars[b], b == 3 && bars[b] > 0.8 ? amber : green);
+                            L(x + 0.05, -0.8, x + 0.05, -0.8 + 1.6 * bars[b], b == 3 && bars[b] > 0.8 ? amber : green);
+                        }
+                        break;
+                    }
+                    case 0 when planner:
+                    {
+                        // Trace au sol réduite.
+                        var prev = latLon(ut);
+                        for (var j = 1; j <= 40; j++)
+                        {
+                            var cur = latLon(ut + (o.E < 1.0 ? o.Period() : 3600.0) * j / 40.0);
+                            if (Math.Abs(cur.Lon - prev.Lon) < 180.0)
+                                L(prev.Lon / 180.0 * 0.9, prev.Lat / 90.0 * 0.8, cur.Lon / 180.0 * 0.9, cur.Lat / 90.0 * 0.8, amber);
+                            prev = cur;
+                        }
+                        L(-0.9, 0.0, 0.9, 0.0, dim);
+                        break;
+                    }
+                    case 0:
+                    {
+                        // Altitude récente.
+                        if (history.Count > 1)
+                        {
+                            var lo = history.Min(p => p.Altitude);
+                            var hi = Math.Max(history.Max(p => p.Altitude), lo + 1.0);
+                            var n = Math.Min(history.Count, 60);
+                            for (var j = history.Count - n + 1; j < history.Count; j++)
+                            {
+                                double X(int q) => -0.9 + 1.8 * (q - (history.Count - n)) / (n - 1.0);
+                                double Y(int q) => -0.8 + 1.6 * (history[q].Altitude - lo) / (hi - lo);
+                                L(X(j - 1), Y(j - 1), X(j), Y(j), green);
+                            }
+                        }
+                        break;
+                    }
+                    default:
+                    {
+                        // Lignes de texte : longueur selon les chiffres des valeurs (poste et rangée décalent).
+                        for (var row = 0; row < 8; row++)
+                        {
+                            var value = values[(row + d.Row + d.Role.Length) % values.Length];
+                            var digits = (long)Math.Abs(double.IsFinite(value) ? value : 0.0);
+                            var y = 0.8 - row * 0.2;
+                            L(-0.9, y, -0.9 + 0.2 + (row * 7 + d.Role.Length) % 5 * 0.08, y, dim);
+                            L(-0.3, y, -0.3 + 0.15 + digits % 10 * 0.1, y, row % 3 == 0 ? amber : green);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Texte en police 5×7 tracé en lignes (un trait par pixel allumé), centré en
+    /// <paramref name="center"/>, lu selon <paramref name="right"/> et <paramref name="up"/>.
+    /// Accents retirés (la police n'a que A-Z, 0-9, « - . / »).
+    /// </summary>
+    private static void Text(SceneView s, DVec3 camPos, DVec3 center, DVec3 right, DVec3 up, double height, string text, uint color)
+    {
+        text = new string(text.Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            .ToArray()).ToUpperInvariant().Replace(':', '.');
+        var px = height / 7.0;
+        var advance = px * 6.0;
+        var x0 = -(text.Length * advance - px) * 0.5;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!CockpitInterior.Font5x7.TryGetValue(text[i], out var rows))
+                continue;
+            for (var row = 0; row < 7; row++)
+                for (var col = 0; col < 5; col++)
+                    if (rows[row][col] == '#')
+                    {
+                        var c = center + right * (x0 + i * advance + (col + 0.5) * px) + up * ((3 - row) * px);
+                        Line(s, camPos, c - right * (px * 0.42), c + right * (px * 0.42), color);
+                        Line(s, camPos, c - up * (px * 0.3), c + up * (px * 0.3), color);
+                    }
+        }
+    }
+
+    /// <summary>Enseignes, plaques des pupitres et écran de briefing (plan de vol du véhicule suivi).</summary>
+    private void Signs(Game game, SceneView s, DVec3 camPos, Vessel v, Orbit o, ManeuverPlanner plan)
+    {
+        var white = LineVertex.Rgb(235, 235, 225);
+        var gold = LineVertex.Rgb(230, 190, 90);
+        var green = LineVertex.Rgb(90, 230, 130);
+        var floor = Rows[^1].Floor;
+        // Lu en regardant vers +Z (vers les écrans) : la droite du lecteur est −X.
+        var (towardZ, fromZ) = (-DVec3.UnitX, DVec3.UnitX);
+
+        // Plaques des pupitres, au-dessus des moniteurs, vers les opérateurs.
+        foreach (var d in Desks)
+            if ((d.Center - camPos).Length() < 16.0)
+                Text(s, camPos, d.Center + new DVec3(0.0, 1.62, 0.05), towardZ, DVec3.UnitY, 0.07, d.Role, gold);
+
+        // Hall : enseigne au-dessus du couloir (lue depuis l'entrée) ; au-dessus de la porte de la salle.
+        var door = (DoorX0 + DoorX1) * 0.5;
+        Text(s, camPos, new DVec3(door, floor + 3.45, CorridorEnd - 0.02), towardZ, DVec3.UnitY, 0.22, "MISSION CONTROL CENTER", white);
+        Text(s, camPos, new DVec3(door, floor + 3.15, CorridorEnd - 0.02), towardZ, DVec3.UnitY, 0.12, "CENTRE DE CONTROLE DE MISSION", gold);
+        Text(s, camPos, new DVec3(door, floor + 2.55, Back - 0.52), towardZ, DVec3.UnitY, 0.09, "MOCR - SALLE DE CONTROLE", white);
+        Text(s, camPos, new DVec3(door, floor + 2.55, Back + 0.02), fromZ, DVec3.UnitY, 0.09, "SORTIE - HALL", white);
+        Text(s, camPos, new DVec3((TableX0 + TableX1) * 0.5, floor + 3.2, HallEnd + 0.02), fromZ, DVec3.UnitY, 0.16, "SALLE DE BRIEFING", gold);
+
+        // Écran de briefing (mur ouest, lu vers −X : la droite du lecteur est −Z).
+        var (right, up) = (-DVec3.UnitZ, DVec3.UnitY);
+        var sc = new DVec3(HallX0 + 0.12, floor + 2.1, (TableZ0 + TableZ1) * 0.5);
+        var body = v.RefBody;
+        var ut = game.System.Ut;
+        var next = plan.Nodes.FirstOrDefault(n => n.Ut > ut);
+        string[] lines =
+        [
+            "PLAN DE VOL",
+            v.Name,
+            $"{body.Name}  ALT {v.AltitudeM / 1000.0:0} KM",
+            o.E < 1.0 ? $"AP {(o.Apoapsis() - body.Radius) / 1000:0} KM  PE {(o.Periapsis() - body.Radius) / 1000:0} KM" : $"PE {(o.Periapsis() - body.Radius) / 1000:0} KM  HYPERBOLE",
+            $"INC {o.Inclination() * 180.0 / Math.PI:0.0} DEG",
+            next is null ? "AUCUN ALLUMAGE PREVU" : $"ALLUMAGE DANS {Clock(next.Ut - ut)}  DV {next.Total:0} M/S",
+            game.Control.Alarms.Count switch { 0 => "AUCUNE ALARME", 1 => "1 ALARME", var n => $"{n} ALARMES" },
+        ];
+        for (var i = 0; i < lines.Length; i++)
+            Text(s, camPos, sc + up * (0.68 - i * 0.2), right, up, i == 0 ? 0.13 : 0.085, lines[i], i == 0 ? gold : green);
+    }
+
+    private static string Clock(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(seconds, 0.0));
+        return $"{(int)t.TotalHours:00}.{t.Minutes:00}.{t.Seconds:00}";
+    }
+
+    /// <summary>
+    /// Voyants d'alarme : lampe clignotante sur le pupitre du poste concerné (rouge
+    /// avertissement, ambre précaution, fixe une fois acquittée) ; alarme générale sur le
+    /// pupitre FLIGHT et en bandeau au-dessus des écrans.
+    /// </summary>
+    private static void AlarmLamps(Game game, SceneView s, DVec3 camPos)
+    {
+        var mc = game.Control;
+        var blink = DateTime.Now.Millisecond < 500;
+        foreach (var d in Desks)
+        {
+            var mine = mc.Alarms.Where(a => a.Role == d.Role || (d.Role == "FLIGHT" && !mc.IsAcknowledged(a))).ToList();
+            if (mine.Count == 0)
+                continue;
+            var pending = mine.Any(a => !mc.IsAcknowledged(a));
+            if (pending && !blink)
+                continue;
+            var red = mine.Any(a => a.Warning);
+            var color = MeshVertex.Rgba(1f, red ? 0.12f : 0.6f, 0.05f, 0f);
+            foreach (var dx in new[] { -1.15, 1.15 })
+                VesselMesh.AddLight(s, d.Center + new DVec3(dx, 1.62, 0.1) - camPos, System.Numerics.Vector3.UnitX,
+                    System.Numerics.Vector3.UnitY, System.Numerics.Vector3.UnitZ, 0.07, color);
+        }
+        if (mc.MasterAlarm && blink)
+            for (var x = -4.5; x <= 4.51; x += 0.5)
+                VesselMesh.AddLight(s, new DVec3(x, 6.95, Front - 0.35) - camPos, System.Numerics.Vector3.UnitX,
+                    System.Numerics.Vector3.UnitY, System.Numerics.Vector3.UnitZ, 0.18, MeshVertex.Rgba(1f, 0.1f, 0.05f, 0f));
     }
 
     /// <summary>Chiffres à sept segments en lignes (origine : coin bas-gauche), hauteur <paramref name="h"/>.</summary>
@@ -308,8 +620,8 @@ public sealed class MissionControlScene
         {
             if (c == ':')
             {
-                Line(s, camPos, origin + new DVec3(x + 0.05, h * 0.3, 0), origin + new DVec3(x + 0.05, h * 0.34, 0), color);
-                Line(s, camPos, origin + new DVec3(x + 0.05, h * 0.66, 0), origin + new DVec3(x + 0.05, h * 0.7, 0), color);
+                Line(s, camPos, origin + new DVec3(-(x + 0.05), h * 0.3, 0), origin + new DVec3(-(x + 0.05), h * 0.34, 0), color);
+                Line(s, camPos, origin + new DVec3(-(x + 0.05), h * 0.66, 0), origin + new DVec3(-(x + 0.05), h * 0.7, 0), color);
                 x += w * 0.5;
                 continue;
             }
@@ -318,7 +630,7 @@ public sealed class MissionControlScene
                 '0' => 0b1111110, '1' => 0b0110000, '2' => 0b1101101, '3' => 0b1111001, '4' => 0b0110011,
                 '5' => 0b1011011, '6' => 0b1011111, '7' => 0b1110000, '8' => 0b1111111, '9' => 0b1111011, _ => 0,
             };
-            DVec3 P(double px, double py) => origin + new DVec3(x + px * w, py * h, 0);
+            DVec3 P(double px, double py) => origin + new DVec3(-(x + px * w), py * h, 0);   // lu vers −X
             (DVec3, DVec3)[] seg = [(P(0, 1), P(1, 1)), (P(1, 1), P(1, 0.5)), (P(1, 0.5), P(1, 0)), (P(0, 0), P(1, 0)),
                 (P(0, 0), P(0, 0.5)), (P(0, 0.5), P(0, 1)), (P(0, 0.5), P(1, 0.5))];
             for (var i = 0; i < 7; i++)
@@ -329,6 +641,59 @@ public sealed class MissionControlScene
     }
 
     // ------------------------------------------------------------------ salle
+
+    /// <summary>Couloir et hall d'entrée (table de briefing, portes vitrées), au niveau du dernier gradin.</summary>
+    private static void BuildEntrance(PartModel m, double floor, uint wall, uint carpet, uint ceiling, uint light)
+    {
+        const double h = 3.0;
+        var tile = PartModel.Color(0.55, 0.53, 0.5, Finish.Matte);
+        // Couloir.
+        var zc = (Back + CorridorEnd) * 0.5;
+        var len = Back - CorridorEnd;
+        m.Box(new DVec3((DoorX0 + DoorX1) * 0.5, floor - 0.25, zc), PartModel.Axes, new DVec3(DoorX1 - DoorX0 + 1.0, 0.5, len), tile);
+        m.Box(new DVec3((DoorX0 + DoorX1) * 0.5, floor + h + 0.25, zc), PartModel.Axes, new DVec3(DoorX1 - DoorX0 + 1.0, 0.5, len), ceiling);
+        m.Box(new DVec3(DoorX0 - 0.25, floor + h * 0.5, zc), PartModel.Axes, new DVec3(0.5, h, len), wall);
+        m.Box(new DVec3(DoorX1 + 0.25, floor + h * 0.5, zc), PartModel.Axes, new DVec3(0.5, h, len), wall);
+        for (var z = Back - 1.5; z > CorridorEnd; z -= 3.0)
+            m.Box(new DVec3((DoorX0 + DoorX1) * 0.5, floor + h - 0.03, z), PartModel.Axes, new DVec3(0.8, 0.04, 0.3), light);
+
+        // Hall : sol, plafond, murs ; ouverture du couloir dans le mur nord.
+        const double hh = 4.2;
+        var hx = (HallX0 + HalfX) * 0.5;
+        var hz = (CorridorEnd + HallEnd) * 0.5;
+        var (w, d) = (HalfX - HallX0, CorridorEnd - HallEnd);
+        m.Box(new DVec3(hx, floor - 0.25, hz), PartModel.Axes, new DVec3(w, 0.5, d), carpet);
+        m.Box(new DVec3(hx, floor + hh + 0.25, hz), PartModel.Axes, new DVec3(w, 0.5, d), ceiling);
+        m.Box(new DVec3(HallX0 - 0.25, floor + hh * 0.5, hz), PartModel.Axes, new DVec3(0.5, hh, d), wall);
+        m.Box(new DVec3(HalfX + 0.25, floor + hh * 0.5, hz), PartModel.Axes, new DVec3(0.5, hh, d), wall);
+        m.Box(new DVec3((HallX0 + DoorX0) * 0.5, floor + hh * 0.5, CorridorEnd + 0.25), PartModel.Axes, new DVec3(DoorX0 - HallX0, hh, 0.5), wall);
+        m.Box(new DVec3((DoorX1 + HalfX) * 0.5, floor + hh * 0.5, CorridorEnd + 0.25), PartModel.Axes, new DVec3(HalfX - DoorX1, hh, 0.5), wall);
+        m.Box(new DVec3((DoorX0 + DoorX1) * 0.5, floor + (h + hh) * 0.5, CorridorEnd + 0.25), PartModel.Axes, new DVec3(DoorX1 - DoorX0, hh - h, 0.5), wall);
+        m.Box(new DVec3(hx, floor + hh * 0.5, HallEnd - 0.25), PartModel.Axes, new DVec3(w, hh, 0.5), wall);
+        // Portes vitrées de l'entrée (décor) et paillasson.
+        foreach (var dx in new[] { -0.6, 0.6 })
+            m.Box(new DVec3(Entrance.X + dx, floor + 1.15, HallEnd + 0.05), PartModel.Axes, new DVec3(1.1, 2.3, 0.05), PartModel.Color(0.2, 0.3, 0.35, Finish.Glass));
+        m.Box(new DVec3(Entrance.X, floor + 0.005, HallEnd + 1.0), PartModel.Axes, new DVec3(2.4, 0.01, 1.4), PartModel.Color(0.1, 0.1, 0.12, Finish.Matte));
+        // Table de briefing, chaises, écran au mur ouest.
+        var wood = PartModel.Color(0.35, 0.22, 0.12, Finish.Paint);
+        var chair = PartModel.Color(0.2, 0.22, 0.3, Finish.Matte);
+        m.Box(new DVec3((TableX0 + TableX1) * 0.5, floor + 0.74, (TableZ0 + TableZ1) * 0.5), PartModel.Axes,
+            new DVec3(TableX1 - TableX0, 0.05, TableZ1 - TableZ0), wood);
+        foreach (var lx in new[] { TableX0 + 0.3, TableX1 - 0.3 })
+            foreach (var lz in new[] { TableZ0 + 0.3, TableZ1 - 0.3 })
+                m.Box(new DVec3(lx, floor + 0.36, lz), PartModel.Axes, new DVec3(0.08, 0.72, 0.08), wood);
+        for (var x = TableX0 + 0.6; x < TableX1 - 0.3; x += 1.2)
+            foreach (var (z, back) in new[] { (TableZ0 - 0.45, -0.22), (TableZ1 + 0.45, 0.22) })
+            {
+                m.Box(new DVec3(x, floor + 0.47, z), PartModel.Axes, new DVec3(0.5, 0.06, 0.5), chair);
+                m.Box(new DVec3(x, floor + 0.8, z + back), PartModel.Axes, new DVec3(0.5, 0.6, 0.06), chair);
+                m.Box(new DVec3(x, floor + 0.22, z), PartModel.Axes, new DVec3(0.06, 0.44, 0.06), chair);
+            }
+        m.Box(new DVec3(HallX0 + 0.06, floor + 2.1, (TableZ0 + TableZ1) * 0.5), PartModel.Axes, new DVec3(0.08, 1.8, 3.2), PartModel.Color(0.02, 0.04, 0.05, Finish.Matte));
+        for (var x = -2.0; x <= 8.1; x += 3.4)
+            for (var z = -18.0; z >= -24.1; z -= 3.0)
+                m.Box(new DVec3(x, floor + hh - 0.03, z), PartModel.Axes, new DVec3(1.2, 0.04, 0.4), light);
+    }
 
     private static PartModel BuildRoom()
     {
@@ -351,7 +716,13 @@ public sealed class MissionControlScene
         m.Box(new DVec3(HalfX + 0.25, Height * 0.5, midZ), PartModel.Axes, new DVec3(0.5, Height, 2.0 * halfZ), wall);
         m.Box(new DVec3(-HalfX - 0.25, Height * 0.5, midZ), PartModel.Axes, new DVec3(0.5, Height, 2.0 * halfZ), wall);
         m.Box(new DVec3(0.0, Height * 0.5, Front + 0.25), PartModel.Axes, new DVec3(2.0 * HalfX, Height, 0.5), PartModel.Color(0.1, 0.1, 0.11, Finish.Matte));
-        m.Box(new DVec3(0.0, Height * 0.5, Back - 0.25), PartModel.Axes, new DVec3(2.0 * HalfX, Height, 0.5), wall);
+        // Mur du fond percé de la porte du couloir (sol du dernier gradin, 2,3 m de passage).
+        var back = Rows[^1].Floor;
+        m.Box(new DVec3((-HalfX + DoorX0) * 0.5, Height * 0.5, Back - 0.25), PartModel.Axes, new DVec3(DoorX0 + HalfX, Height, 0.5), wall);
+        m.Box(new DVec3((DoorX1 + HalfX) * 0.5, Height * 0.5, Back - 0.25), PartModel.Axes, new DVec3(HalfX - DoorX1, Height, 0.5), wall);
+        m.Box(new DVec3((DoorX0 + DoorX1) * 0.5, (back + 2.3 + Height) * 0.5, Back - 0.25), PartModel.Axes,
+            new DVec3(DoorX1 - DoorX0, Height - back - 2.3, 0.5), wall);
+        BuildEntrance(m, back, wall, carpet, ceiling, light);
 
         // Gradins : un plateau par rangée, jusqu'au mur du fond.
         for (var r = 1; r < Rows.Length; r++)
@@ -399,8 +770,8 @@ public sealed class MissionControlScene
             m.Box(new DVec3((x0 + x1) * 0.5, (y0 + y1) * 0.5, Front - 0.2), PartModel.Axes,
                 new DVec3(x1 - x0 + 0.3, y1 - y0 + 0.3, 0.2), PartModel.Color(0.02, 0.04, 0.05, Finish.Matte));
 
-        // Baie vitrée de la salle des visiteurs au fond, rampes du plafond.
-        m.Box(new DVec3(0.0, 4.6, Back + 0.05), PartModel.Axes, new DVec3(14.0, 1.8, 0.05), PartModel.Color(0.1, 0.14, 0.18, Finish.Glass));
+        // Baie vitrée de la salle des visiteurs au fond (au-dessus de la porte), rampes du plafond.
+        m.Box(new DVec3(-1.5, 4.8, Back + 0.05), PartModel.Axes, new DVec3(12.0, 1.6, 0.05), PartModel.Color(0.1, 0.14, 0.18, Finish.Glass));
         for (var x = -7.5; x <= 7.6; x += 5.0)
             for (var zz = -6.0; zz <= 8.1; zz += 3.5)
                 m.Box(new DVec3(x, Height - 0.05, zz), PartModel.Axes, new DVec3(1.6, 0.05, 0.4), light);

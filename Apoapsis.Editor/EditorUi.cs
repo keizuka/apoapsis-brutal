@@ -92,6 +92,7 @@ public static class EditorUi
         {
             ColonyUi.Build(game);
             MissionControlUi.Pad(game);
+            MissionControlUi.AirGround(game);
             MultiplayerUi.Build(game);
             AutopilotUi.Build(game);
             MissionsUi.Build(game);

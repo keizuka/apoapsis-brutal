@@ -54,6 +54,7 @@ public unsafe sealed partial class Renderer : IDisposable
     private VkPipelineLayout _sceneLayout;
     private VkPipeline _scenePipeline;
     private VkPipeline _linesPipeline;
+    private VkPipeline _linesDepthPipeline;
     private VkShaderModule _vsModule;
     private VkShaderModule _fsModule;
     private VkShaderModule _linesVsModule;
@@ -813,6 +814,7 @@ public unsafe sealed partial class Renderer : IDisposable
     {
         _device.DestroyPipeline(_scenePipeline, null);
         _device.DestroyPipeline(_linesPipeline, null);
+        _device.DestroyPipeline(_linesDepthPipeline, null);
         _device.DestroyPipeline(_terrainPipeline, null);
         _device.DestroyPipeline(_meshPipeline, null);
         _device.DestroyPipeline(_meshBlendPipeline, null);
@@ -975,6 +977,36 @@ public unsafe sealed partial class Renderer : IDisposable
                 RasterizationState = &rasterization,
                 MultisampleState = &multisample,
                 DepthStencilState = &noDepth,
+                ColorBlendState = &colorBlend,
+                DynamicState = &dynamicState,
+                Layout = _sceneLayout,
+                RenderPass = _renderPass,
+                Subpass = 0,
+                BasePipelineIndex = -1,
+            },
+            null);
+
+        // Variante testée contre la profondeur des maillages (sans l'écrire) : tracés d'une
+        // salle (écrans, moniteurs) cachés par ce qui est devant eux.
+        var testDepth = new VkPipelineDepthStencilStateCreateInfo
+        {
+            DepthTestEnable = true,
+            DepthWriteEnable = false,
+            DepthCompareOp = VkCompareOp.GreaterOrEqual, // profondeur inversée
+            StencilTestEnable = false,
+        };
+        _linesDepthPipeline = _device.CreateGraphicsPipeline(
+            default,
+            new VkGraphicsPipelineCreateInfo
+            {
+                StageCount = 2,
+                Stages = stages,
+                VertexInputState = &vertexInput,
+                InputAssemblyState = &inputAssembly,
+                ViewportState = &viewportState,
+                RasterizationState = &rasterization,
+                MultisampleState = &multisample,
+                DepthStencilState = &testDepth,
                 ColorBlendState = &colorBlend,
                 DynamicState = &dynamicState,
                 Layout = _sceneLayout,
@@ -1204,7 +1236,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.FlushMappedMemoryRanges(
             [new VkMappedMemoryRange { Memory = _linesMemory[slot], Size = VK.WHOLE_SIZE }]);
 
-        cb.BindPipeline(VkPipelineBindPoint.Graphics, _linesPipeline);
+        cb.BindPipeline(VkPipelineBindPoint.Graphics, scene.LinesDepthTested ? _linesDepthPipeline : _linesPipeline);
         VkBuffer lineBuffer = _linesBuffers[slot];
         cb.BindVertexBuffers(0, [lineBuffer], [(ByteSize64)0]);
 

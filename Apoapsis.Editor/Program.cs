@@ -352,8 +352,7 @@ public static class Program
                 // Salle de contrôle : le joueur y marche, s'assoit aux pupitres.
                 var room = EditorUi.Room;
                 room.Update(renderer, game, dt);
-                if (room.Seat is null)
-                    game.Session?.SendRoom(room.Position, room.Yaw);
+                game.Session?.SendRoom(room.Position, room.Yaw, room.Seat?.Role);
                 renderer.SetScene(room.BuildScene(renderer, game));
             }
             else if (game.View == ViewMode.Vab)

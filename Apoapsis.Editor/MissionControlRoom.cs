@@ -16,7 +16,7 @@ namespace Apoapsis.Editor;
 public sealed class MissionControlRoom
 {
     private readonly MissionControlScene _scene = new();
-    private double _x, _z = -7.0, _yaw, _pitch = -0.08;
+    private double _x = MissionControlScene.Entrance.X, _z = MissionControlScene.Entrance.Z, _yaw, _pitch = -0.08;
     private double _bob;
     private bool _looking;
     private double _lastX, _lastY;
@@ -44,10 +44,21 @@ public sealed class MissionControlRoom
     }
 
     // APOAPSIS_PUPITRE=FIDO : assis à ce poste dès l'entrée (captures).
+    private bool _posRead;
     private bool _debugSeat = Environment.GetEnvironmentVariable("APOAPSIS_PUPITRE") is { Length: > 0 };
 
     public void Update(Renderer renderer, Apoapsis.Game.Game game, double dt)
     {
+        // APOAPSIS_SALLE_POS=x,z,cap(°) : point de vue de départ (captures).
+        if (!_posRead)
+        {
+            _posRead = true;
+            if (Environment.GetEnvironmentVariable("APOAPSIS_SALLE_POS")?.Split(',') is [var px, var pz, var py]
+                && double.TryParse(px, System.Globalization.CultureInfo.InvariantCulture, out var vx)
+                && double.TryParse(pz, System.Globalization.CultureInfo.InvariantCulture, out var vz)
+                && double.TryParse(py, System.Globalization.CultureInfo.InvariantCulture, out var vy))
+                (_x, _z, _yaw) = (vx, vz, vy * Math.PI / 180.0);
+        }
         if (_debugSeat)
         {
             _debugSeat = false;
@@ -137,17 +148,56 @@ public sealed class MissionControlRoom
     {
         var tanFov = (float)Math.Tan(65.0 * Math.PI / 360.0);
         var aspect = (float)renderer.Width / renderer.Height;
-        var walkers = game.Session?.RoomWalkers(game) ?? [];
-        return _scene.Build(game, _camPos, _forward, _up, tanFov, aspect, 2f * tanFov / renderer.Height, walkers);
+        _walkers = game.Session?.RoomWalkers(game) ?? [];
+        // APOAPSIS_DEMO_CENTRE=1 : deux collègues fantômes et un transfert planifié (captures).
+        if (Demo)
+        {
+            if (!_demoPlanned)
+            {
+                _demoPlanned = true;
+                var tracked = game.Control.Tracked(game);
+                MissionControl.Hohmann(tracked, game.Control.PlanFor(game, tracked), 600_000.0);
+                // Ergols à 5 % : alarme BOOSTER (voyants et bandeau).
+                foreach (var tank in tracked.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>())
+                    tank.Amount = tank.Capacity * 0.05;
+                game.Control.Say(game, "AIR-SOL", "CAPCOM (démo)", "Orbiteur, Houston : vous êtes GO pour le transfert.");
+            }
+            _walkers = [new RoomWalker("Alice", new DVec3(1.3, MissionControlScene.FloorAt(-1.6), -1.6), Math.PI, null),
+                new RoomWalker("Bob", DVec3.Zero, 0.0, "CAPCOM")];
+        }
+        (_tanFov, _aspect) = (tanFov, aspect);
+        return _scene.Build(game, _camPos, _forward, _up, tanFov, aspect, 2f * tanFov / renderer.Height, _walkers);
     }
 
-    /// <summary>Invite et réticule quand on est debout.</summary>
+    private IReadOnlyList<RoomWalker> _walkers = [];
+    private static readonly bool Demo = Environment.GetEnvironmentVariable("APOAPSIS_DEMO_CENTRE") == "1";
+    private bool _demoPlanned;
+    private float _tanFov = 0.6f, _aspect = 1f;
+
+    /// <summary>Invite, réticule et noms des autres joueurs quand on est debout.</summary>
     public void BuildHud()
     {
         if (Seat is not null)
             return;
         var display = ImGui.GetIO().DisplaySize;
         var dl = ImGui.GetForegroundDrawList();
+        // Noms au-dessus des têtes (projection de la caméra de la salle).
+        var right = _forward.Cross(_up).Normalized();
+        foreach (var w in _walkers)
+        {
+            // Les murs cachent les noms : seulement ceux de la même pièce (salle, ou couloir et hall).
+            if (MissionControlScene.HeadOf(w).Z < MissionControlScene.Back != _camPos.Z < MissionControlScene.Back)
+                continue;
+            var rel = MissionControlScene.HeadOf(w) - _camPos;
+            var depth = rel.Dot(_forward);
+            if (depth < 0.3 || rel.Length() > 25.0)
+                continue;
+            var sx = (float)(rel.Dot(right) / (depth * _tanFov * _aspect));
+            var sy = (float)(rel.Dot(_up) / (depth * _tanFov));
+            var p = new float2((sx * 0.5f + 0.5f) * display.X, (0.5f - sy * 0.5f) * display.Y);
+            var label = w.Seat is { } seatRole ? $"{w.Name} ({seatRole})" : w.Name;
+            dl.AddText(ImGui.GetFont(), 17f, p - new float2(label.Length * 4.2f, 0f), new ImColor8(255, 255, 255, 230), label);
+        }
         var c = display * 0.5f;
         dl.AddCircle(c, 4f, new ImColor8(220, 220, 220, 200), 12, 1.5f);
         var font = ImGui.GetFont();

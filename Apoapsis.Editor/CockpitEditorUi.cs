@@ -279,7 +279,7 @@ public static class CockpitEditorUi
         ImGui.SetNextItemWidth(160f);
         if (ImGui.BeginCombo("##calque"u8, _ghostFile.Length > 0 ? Path.GetFileNameWithoutExtension(_ghostFile) : "calque : aucun"u8))
         {
-            if (ImGui.Selectable("aucun", _ghost is null))
+            if (ImGui.Selectable("aucun"u8, _ghost is null))
             {
                 _ghost = null;
                 _ghostFile = "";
