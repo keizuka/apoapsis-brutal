@@ -86,6 +86,7 @@ public sealed unsafe class GuidanceComputer : IDisposable
             n -= chunk;
             DrainOutputs();
         }
+        Dsky.Advance(seconds);
     }
 
     private void DrainOutputs()

@@ -55,8 +55,28 @@ public sealed class Dsky
     public bool Alt { get; private set; }
     public bool Vel { get; private set; }
 
-    /// <summary>VERB et NOUN clignotent (l'AGC attend une réponse de l'équipage).</summary>
+    /// <summary>Phase du clignotement de VERB et NOUN (bit qui alterne quand l'AGC attend une réponse).</summary>
     public bool VerbNounFlash { get; private set; }
+
+    /// <summary>
+    /// VERB et NOUN clignotent : l'AGC attend une réponse de l'équipage. Contrairement à
+    /// <see cref="VerbNounFlash"/>, reste vrai pendant la phase éteinte du clignotement.
+    /// </summary>
+    public bool Flashing => _sinceFlash < FlashHold;
+
+    private const double FlashHold = 1.5;
+    private double _sinceFlash = double.MaxValue;
+
+    /// <summary>Temps simulé écoulé (s), pour <see cref="Flashing"/>.</summary>
+    public void Advance(double seconds) => _sinceFlash = VerbNounFlash ? 0.0 : _sinceFlash + seconds;
+
+    /// <summary>Nouveau verbe ou nom : le clignotement de l'affichage précédent ne vaut plus.</summary>
+    private void NewRequest(char[] pair, char left, char right)
+    {
+        if ((pair[0], pair[1]) != (left, right) && !VerbNounFlash)
+            _sinceFlash = double.MaxValue;
+        (pair[0], pair[1]) = (left, right);
+    }
 
     /// <summary>Applique une sortie de canal de l'AGC.</summary>
     public void Apply(int channel, int value)
@@ -74,6 +94,8 @@ public sealed class Dsky
             case 0x73: // 0163
                 KeyRel = (value & 0x10) != 0;
                 VerbNounFlash = (value & 0x20) != 0;
+                if (VerbNounFlash)
+                    _sinceFlash = 0.0;
                 OprErr = (value & 0x40) != 0;
                 Restart = (value & 0x80) != 0;
                 Stby = (value & 0x100) != 0;
@@ -99,8 +121,8 @@ public sealed class Dsky
                 ProgAlarm = (value & 0x100) != 0;
                 break;
             case 11: _prog[0] = left; _prog[1] = right; break;
-            case 10: _verb[0] = left; _verb[1] = right; break;
-            case 9: _noun[0] = left; _noun[1] = right; break;
+            case 10: NewRequest(_verb, left, right); break;
+            case 9: NewRequest(_noun, left, right); break;
             case 8: _reg[0][0] = right; break;
             case 7: Sign(0, 2, signBit); _reg[0][1] = left; _reg[0][2] = right; break;
             case 6: Sign(0, 1, signBit); _reg[0][3] = left; _reg[0][4] = right; break;

@@ -406,6 +406,17 @@ public sealed class MissionControl
     /// </summary>
     public static string P30Keys(long agcNowCs, double secondsToTig, DVec3 dv)
     {
+        var (tig, lv) = P30Registers(agcNowCs, secondsToTig, dv);
+        return $"V37E30E__V25E{tig[0]}E{tig[1]}E{tig[2]}E_P__V25E{lv[0]}E{lv[1]}E{lv[2]}E_P__P";
+    }
+
+    /// <summary>
+    /// Registres à charger dans P30 : N33 (heures, minutes, centisecondes de l'horloge de
+    /// l'ordinateur à l'allumage) et N81 (ΔV en dixièmes de pied/s, repère local : X vers
+    /// l'avant, Y à l'opposé de la normale, Z vers le bas), chacun « +00000 ».
+    /// </summary>
+    public static (string[] Tig, string[] Dv) P30Registers(long agcNowCs, double secondsToTig, DVec3 dv)
+    {
         var cs = agcNowCs + (long)Math.Round(Math.Max(secondsToTig, 0.0) * 100.0);
         static string F(double v)
         {
@@ -413,8 +424,8 @@ public sealed class MissionControl
             return (v < 0 ? "-" : "+") + n.ToString("00000");
         }
         const double ft = 3.28084;
-        return $"V37E30E__V25E{F(cs / 360000)}E{F(cs / 6000 % 60)}E{F(cs % 6000)}E_P__"
-            + $"V25E{F(dv.X * ft * 10)}E{F(-dv.Y * ft * 10)}E{F(-dv.Z * ft * 10)}E_P__P";
+        return ([F(cs / 360000), F(cs / 6000 % 60), F(cs % 6000)],
+            [F(dv.X * ft * 10), F(-dv.Y * ft * 10), F(-dv.Z * ft * 10)]);
     }
 
     /// <summary>

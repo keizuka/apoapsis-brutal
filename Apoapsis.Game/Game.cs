@@ -586,7 +586,15 @@ public sealed partial class Game
         else if (string.IsNullOrWhiteSpace(craft) || !Launch(craft))
             Launch("aurore");
         // APOAPSIS_PROCEDURE=sps_burn : procédure lancée au départ (captures).
-        if (Environment.GetEnvironmentVariable("APOAPSIS_PROCEDURE") is { Length: > 0 } procedure)
+        // APOAPSIS_PROCEDURE=poussee : nœud de 20 m/s prograde dans 10 min et poussée guidée.
+        if (Environment.GetEnvironmentVariable("APOAPSIS_PROCEDURE") == "poussee")
+        {
+            Maneuvers.Nodes.Clear();
+            Maneuvers.AddAt(System.Ut + 600.0).Dv = new DVec3(20.0, 0.0, 0.0);
+            if (DskyGuide.BurnProcedure(this) is { } burn)
+                Checklist.Start(burn);
+        }
+        else if (Environment.GetEnvironmentVariable("APOAPSIS_PROCEDURE") is { Length: > 0 } procedure)
             Checklist.Start(procedure);
         if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_STATION"),
                 global::System.Globalization.CultureInfo.InvariantCulture, out var stationDistance))

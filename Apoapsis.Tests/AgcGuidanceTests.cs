@@ -60,6 +60,72 @@ public class AgcGuidanceTests : IDisposable
     }
 
     [Fact]
+    public void Burn_Guide_Loads_P30_Key_By_Key_Then_Hands_Over_To_P40()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("csm_essai"));
+        if (game.Apollo is not { CommandModule: true } agc)
+            return;
+        Run(game, 10.0);                     // mise à jour par le sol (P27) d'abord
+        Run(game, 200.0, () => !agc.Typing);
+        Run(game, 3.0);
+
+        // Nœud du joueur : 15 m/s prograde, 2 m/s radial dans 10 min.
+        game.Maneuvers.Nodes.Clear();
+        game.Maneuvers.AddAt(game.System.Ut + 600.0).Dv = new DVec3(15.0, 0.0, 2.0);
+        var proc = DskyGuide.BurnProcedure(game);
+        Assert.NotNull(proc);
+        game.Checklist.VerifyDelay = 0.0;   // délai d'affichage « vérifié » en temps réel
+        game.Checklist.Start(proc);
+
+        // Le joueur appuie sur la touche en surbrillance, posément, jusqu'à la fin de P30 (6 étapes).
+        for (var guard = 0; guard < 400 && game.Checklist.Active == proc && game.Checklist.Index < 6; guard++)
+        {
+            if (game.Checklist.NextKey is DskyKey.Pro)
+                agc.PressPro();
+            else if (game.Checklist.NextKey is { } key)
+                agc.Press(key);
+            Run(game, 0.5);
+        }
+        log.WriteLine($"apres P30 guidé : étape {game.Checklist.Index}, {agc.Computer.Dsky}");
+        Assert.True(game.Checklist.Index >= 6, $"bloqué à l'étape {game.Checklist.Index + 1} : {game.Checklist.Step?.Text}");
+
+        // L'ordinateur a bien le ΔV : V06N81 relu.
+        agc.Queue("V06N81E");
+        Run(game, 10.0, () => !agc.Typing);
+        Run(game, 2.0);
+        var d = agc.Computer.Dsky;
+        log.WriteLine($"N81 : {d}");
+        var reading = DskyGuide.Read(d, true);
+        log.WriteLine(string.Join(" | ", reading.Registers));
+        Assert.Equal("81", d.Noun);
+        Assert.InRange(DskyGuide.Value(d.Register(0))! / 10.0 * 0.3048 ?? 0, 14.8, 15.2);
+        Assert.InRange(DskyGuide.Value(d.Register(2))! / 10.0 * 0.3048 ?? 0, -2.2, -1.8);   // Z vers le bas
+        Assert.Contains("prograde", reading.Registers[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Dsky_Reading_Explains_A_Flashing_Display()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("csm_essai"));
+        if (game.Apollo is not { CommandModule: true } agc)
+            return;
+        Run(game, 10.0);                     // mise à jour par le sol (P27) d'abord
+        Run(game, 200.0, () => !agc.Typing);
+        Run(game, 3.0);
+        agc.Queue("V37E30E");
+        Run(game, 20.0, () => !agc.Typing);
+        Run(game, 3.0);
+        var r = DskyGuide.Read(agc.Computer.Dsky, true);
+        log.WriteLine($"{r.Program} / {r.Display} / {string.Join(" | ", r.Registers)} / {r.Action}");
+        Assert.StartsWith("P30", r.Program, StringComparison.Ordinal);
+        Assert.Contains("NOUN 33", r.Display, StringComparison.Ordinal);
+        Assert.StartsWith("R1 heures", r.Registers[0], StringComparison.Ordinal);
+        Assert.Contains("PRO", r.Action, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void P40_Guided_Sps_Burn_Delivers_The_Planned_Delta_V()
     {
         var game = new Apoapsis.Game.Game();

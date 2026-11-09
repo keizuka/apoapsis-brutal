@@ -99,7 +99,7 @@ public static class DskyUi
         ImGui.Separator();
 
         // — clavier —
-        Keypad(agc);
+        Keypad(agc, game.Checklist.NextKey);
         ImGui.Separator();
         ImGui.TextDisabled("Cliquer sur les touches : les codes partent vers l'AGC émulé."u8);
 
@@ -189,7 +189,8 @@ public static class DskyUi
                 var held = ImGui.IsItemActive();
                 var hovered = ImGui.IsItemHovered();
                 dl.AddRectFilled(p, p + new float2(keyW - 4f, keyH - 4f),
-                    held ? new ImColor8(140, 145, 140, 255) : hovered ? new ImColor8(110, 115, 112, 255) : new ImColor8(82, 86, 84, 255), 6f);
+                    held ? new ImColor8(140, 145, 140, 255) : k == game.Checklist.NextKey ? new ImColor8(215, 150, 40, 255)
+                    : hovered ? new ImColor8(110, 115, 112, 255) : new ImColor8(82, 86, 84, 255), 6f);
                 var fontSize = text.Length > 3 ? 18f : 26f;
                 var w = text.Length * fontSize * 0.55f;
                 Text(dl, p + new float2((keyW - 4f - w) * 0.5f, (keyH - 4f - fontSize) * 0.5f), text, fontSize, ink);
@@ -352,28 +353,29 @@ public static class DskyUi
 
     // ------------------------------------------------------------------ clavier
 
-    private static void Keypad(AgcPilot agc)
+    /// <summary>Clavier ; <paramref name="next"/> = touche attendue par la procédure (surlignée).</summary>
+    private static void Keypad(AgcPilot agc, DskyKey? next)
     {
         var size = new float2(86f, 32f);
 
-        Row(agc, size,
+        Row(agc, next, size,
             ("VERB", DskyKey.Verb), ("NOUN", DskyKey.Noun), ("+", DskyKey.Plus),
             ("-", DskyKey.Minus), ("RST", DskyKey.Reset));
 
-        Row(agc, size,
+        Row(agc, next, size,
             ("7", DskyKey.D7), ("8", DskyKey.D8), ("9", DskyKey.D9),
             ("CLR", DskyKey.Clear), ("ENT", DskyKey.Enter));
 
-        Row(agc, size,
+        Row(agc, next, size,
             ("4", DskyKey.D4), ("5", DskyKey.D5), ("6", DskyKey.D6),
             ("KEY REL", DskyKey.KeyRel), ("PRO", DskyKey.Pro));
 
-        Row(agc, size,
+        Row(agc, next, size,
             ("1", DskyKey.D1), ("2", DskyKey.D2), ("3", DskyKey.D3),
             ("0", DskyKey.D0), ("", (DskyKey?)null));
     }
 
-    private static void Row(AgcPilot agc, float2 size, params (string Label, DskyKey? Key)[] keys)
+    private static void Row(AgcPilot agc, DskyKey? next, float2 size, params (string Label, DskyKey? Key)[] keys)
     {
         for (var i = 0; i < keys.Length; i++)
         {
@@ -387,7 +389,13 @@ public static class DskyUi
                 continue;
             }
 
-            if (!ImGui.Button($"{label}##k{i}", size))
+            var expected = key == next;
+            if (expected)
+                ImGui.PushStyleColor(ImGuiCol.Button, new float4(0.85f, 0.6f, 0.15f, 1f));
+            var clicked = ImGui.Button($"{label}##k{i}", size);
+            if (expected)
+                ImGui.PopStyleColor();
+            if (!clicked)
                 continue;
 
             if (key == DskyKey.Pro)

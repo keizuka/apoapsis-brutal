@@ -87,9 +87,15 @@ public sealed class ChecklistRunner
     {
         if (Library.FirstOrDefault(c => c.Id == id) is not { } c)
             return false;
+        Start(c, from);
+        return true;
+    }
+
+    /// <summary>Lance une procédure construite à la volée (poussée guidée, par exemple).</summary>
+    public void Start(Checklist c, string from = "")
+    {
         (Active, Index, From, KeyIndex, _pressed) = (c, 0, from, 0, false);
         Progress?.Invoke(this);
-        return true;
     }
 
     /// <summary>Séquence DSKY de la planchette (« Montrer ») : procédure d'une étape.</summary>

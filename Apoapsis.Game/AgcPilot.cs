@@ -89,24 +89,37 @@ public sealed class AgcPilot : IDisposable
     /// <summary>Vrai si l'horloge de l'AGC tourne (warp ×1).</summary>
     public bool ClockRunning { get; private set; }
 
-    /// <summary>Touche du DSKY pressée (clavier 3D, fenêtre DSKY) : suivi des procédures.</summary>
+    /// <summary>
+    /// Touche du DSKY pressée par l'équipage (clavier 3D, fenêtre DSKY) : suivi des procédures.
+    /// Les touches tapées par le sol (<see cref="Queue"/>) ne le déclenchent pas.
+    /// </summary>
     public event Action<DskyKey>? KeyPressed;
 
     public void Press(DskyKey key)
     {
+        PressKey(key);
+        KeyPressed?.Invoke(key);
+    }
+
+    private void PressKey(DskyKey key)
+    {
         _agc.Press(key);
         _agc.Run(0.05);
-        KeyPressed?.Invoke(key);
     }
 
     /// <summary>PRO est un contact momentané : appui, un court instant, relâchement.</summary>
     public void PressPro()
     {
+        PressProKey();
+        KeyPressed?.Invoke(DskyKey.Pro);
+    }
+
+    private void PressProKey()
+    {
         // L'AGC lit le contact PRO toutes les ~120 ms (T4RUPT) : appui tenu 0,3 s.
         _agc.Press(DskyKey.Pro);
         _agc.Run(0.3);
         _agc.ReleasePro();
-        KeyPressed?.Invoke(DskyKey.Pro);
     }
 
     /// <summary>Tape une séquence (« V16N65E ») comme au clavier du DSKY.</summary>
@@ -439,9 +452,9 @@ public sealed class AgcPilot : IDisposable
                 '+' => DskyKey.Plus, '-' => DskyKey.Minus, 'P' => DskyKey.Pro, _ => null,
             };
             if (k == DskyKey.Pro)
-                PressPro();
+                PressProKey();
             else if (k is { } key)
-                Press(key);
+                PressKey(key);
             _typeWait = 0.25;
         }
     }

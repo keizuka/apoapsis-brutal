@@ -23,9 +23,14 @@ public static class KneeboardUi
     public static string Latin(string s) =>
         s.Replace("Δ", "D").Replace("œ", "oe").Replace("Œ", "OE").Replace("→", "->").Replace("’", "'").Replace("%", "%%");
 
-    public static void Build(Apoapsis.Game.Game game)
+    /// <summary>Fenêtre « Lecture du DSKY » (affichage en clair et touche attendue).</summary>
+    public static bool Help = Environment.GetEnvironmentVariable("APOAPSIS_AIDE_DSKY") != "0";
+
+    public static void Build(Apoapsis.Game.Game game, bool cockpit = false)
     {
         Step(game);
+        if (Help && game.Apollo is not null && (cockpit || Open || DskyUi.Open || game.Checklist.Active is not null))
+            Reading(game);
         if (!Open)
             return;
         ImGui.SetNextWindowSize(new float2(430f, 560f), ImGuiCond.FirstUseEver);
@@ -35,8 +40,14 @@ public static class KneeboardUi
         if (ImGui.Begin("Planchette"u8, ref Open))
         {
             var r = ChecklistRunner.ReferenceFor(game.Apollo?.CommandModule ?? false);
+            ImGui.Checkbox("Lecture du DSKY en clair"u8, ref Help);
             if (ImGui.BeginTabBar("##planchette"u8))
             {
+                if (ImGui.BeginTabItem("Poussée"u8))
+                {
+                    Burn(game);
+                    ImGui.EndTabItem();
+                }
                 if (ImGui.BeginTabItem("DSKY"u8))
                 {
                     T(Red, $"Logiciel de vol : {r.Rope}");
@@ -100,6 +111,83 @@ public static class KneeboardUi
         ImGui.PopStyleColor(4);
     }
 
+    /// <summary>
+    /// Onglet « Poussée » : le prochain nœud de manœuvre en clair, et deux façons de le faire
+    /// exécuter par l'ordinateur (pas à pas, valeurs calculées ; ou P30 chargé par le sol).
+    /// </summary>
+    private static void Burn(Apoapsis.Game.Game game)
+    {
+        ImGui.TextWrapped(Latin("Une poussée se fait en deux programmes : P30 met la manœuvre en mémoire "
+            + "(heure d'allumage et ΔV), P40 oriente le vaisseau et allume le moteur au bon moment."));
+        ImGui.Separator();
+        if (game.Apollo is not { } agc)
+        {
+            T(Red, "Pas d'ordinateur Apollo à bord.");
+            return;
+        }
+        if (DskyGuide.NextNode(game) is not { } node)
+        {
+            T(Red, "Aucun nœud de manœuvre à venir.");
+            ImGui.TextWrapped(Latin("1. Ouvrir la carte (M) ou la page MAN du MFD.\n2. Poser un nœud (apoapse, périapse, "
+                + "ou à une heure donnée) et régler son ΔV.\n3. Revenir ici : les chiffres à taper seront calculés."));
+            return;
+        }
+        var lead = node.Ut - game.System.Ut;
+        T(Ink, $"Prochain nœud dans {lead / 60.0:0.0} min");
+        T(Ink, $"ΔV total {node.Total:0.0} m/s");
+        T(Ink, $"   prograde {node.Dv.X:0.0}   normale {node.Dv.Y:0.0}   radiale {node.Dv.Z:0.0} m/s");
+        var (tig, lv) = MissionControl.P30Registers(agc.ClockCentiseconds, lead, node.Dv);
+        ImGui.Separator();
+        T(Ink, "À charger dans P30 :");
+        T(Red, $"   N33 heure  {string.Join(" ", tig)}");
+        T(Red, $"   N81 ΔV     {string.Join(" ", lv)}");
+        if (lead < 300.0)
+            T(Red, "Moins de 5 min : trop juste pour orienter le vaisseau. Décaler le nœud.");
+        ImGui.Spacing();
+        if (ImGui.Button("Guide pas à pas (P30 puis P40)"u8) && DskyGuide.BurnProcedure(game) is { } proc)
+            game.Checklist.Start(proc);
+        ImGui.TextWrapped(Latin("Chaque touche à taper s'allume sur le DSKY ; l'étape se valide d'elle-même."));
+        ImGui.Spacing();
+        if (ImGui.Button("Laisser le sol charger P30, puis guider P40"u8))
+        {
+            agc.Queue(MissionControl.P30Keys(agc.ClockCentiseconds, lead, node.Dv));
+            if (ChecklistRunner.ForProgram("P40", agc.CommandModule ? "CSM" : "LM") is { } p40)
+                game.Checklist.Start(p40.Id, "CAPCOM");
+        }
+    }
+
+    /// <summary>
+    /// Lecture du DSKY en clair : programme, verbe et nom, registres décodés avec leurs unités,
+    /// voyants allumés et ce que l'ordinateur attend du joueur.
+    /// </summary>
+    private static void Reading(Apoapsis.Game.Game game)
+    {
+        var agc = game.Apollo!;
+        var r = DskyGuide.Read(agc.Computer.Dsky, agc.CommandModule);
+        var display = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowPos(new float2(display.X - 20f, 80f), ImGuiCond.FirstUseEver, new float2(1f, 0f));
+        ImGui.SetNextWindowSize(new float2(430f, 0f), ImGuiCond.FirstUseEver);
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, new float4(0.93f, 0.9f, 0.8f, 0.94f));
+        ImGui.PushStyleColor(ImGuiCol.Text, Ink);
+        PaperTitle();
+        if (ImGui.Begin("Lecture du DSKY"u8, ref Help))
+        {
+            T(Ink, r.Program);
+            if (r.Display.Length > 0)
+                ImGui.TextWrapped(Latin(r.Display));
+            foreach (var line in r.Registers)
+                T(Ink, "   " + line);
+            ImGui.Separator();
+            ImGui.TextColored(agc.Computer.Dsky.Flashing ? Red : Ink, "> "u8);
+            ImGui.SameLine();
+            ImGui.TextWrapped(Latin(r.Action));
+            foreach (var lamp in r.Lamps)
+                ImGui.TextWrapped(Latin("! " + lamp));
+        }
+        ImGui.End();
+        ImGui.PopStyleColor(4);
+    }
+
     /// <summary>Barre de titre papier kraft (texte foncé lisible).</summary>
     private static void PaperTitle()
     {
@@ -133,8 +221,10 @@ public static class KneeboardUi
             var target = s.Switch ?? s.Cover ?? s.Button;
             if (target is not null)
                 T(Red, $"> {target}{(s.Cover is not null ? " (cache)" : "")}{(s.Button is null ? s.State switch { 1 => " : haut", 0 => " : milieu", _ => " : bas" } : " : appuyer")}");
-            if (s.Dsky is { } keys)
-                T(Red, "> DSKY : " + string.Join(" ", keys.Select((k, i) => i < run.KeyIndex ? $"[{Key(k)}]" : Key(k))) + (s.Prog is { } p ? $"  (PROG {p})" : ""));
+            if (s.Dsky is not null && game.Apollo is { Typing: true })
+                T(Red, "Attendre : le sol écrit dans l'ordinateur, ne rien taper.");
+            else if (s.Dsky is { } keys)
+                T(Red,"> DSKY : " + string.Join(" ", keys.Select((k, i) => i < run.KeyIndex ? $"[{Key(k)}]" : Key(k))) + (s.Prog is { } p ? $"  (PROG {p})" : ""));
             if (run.Verified)
                 T(new float4(0.1f, 0.45f, 0.1f, 1f), "Vérifié");
             if (ImGui.Button("Fait"u8))
