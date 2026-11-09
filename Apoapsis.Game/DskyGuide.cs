@@ -10,8 +10,7 @@ public sealed record DskyReading(string Program, string Display, IReadOnlyList<s
 
 /// <summary>
 /// Guide du DSKY pour le joueur : traduit l'affichage (verbe, nom, registres aux unités et
-/// virgules implicites du logiciel de vol) et dit quelle touche l'ordinateur attend ; prépare
-/// aussi une poussée guidée P30 + P40 à partir du nœud de manœuvre du joueur.
+/// virgules implicites du logiciel de vol) et dit quelle touche l'ordinateur attend.
 /// </summary>
 public static class DskyGuide
 {
@@ -165,43 +164,8 @@ public static class DskyGuide
         };
     }
 
-    /// <summary>
-    /// Poussée guidée pour le prochain nœud de manœuvre : P30 (heure et ΔV chargés touche par
-    /// touche, valeurs calculées pour le joueur) puis la procédure P40 du véhicule. Null sans
-    /// ordinateur Apollo ou sans nœud à venir.
-    /// </summary>
-    public static Checklist? BurnProcedure(Game game)
-    {
-        if (game.Apollo is not { } agc || NextNode(game) is not { } node)
-            return null;
-        var (tig, lv) = MissionControl.P30Registers(agc.ClockCentiseconds, node.Ut - game.System.Ut, node.Dv);
-        var vehicle = agc.CommandModule ? "CSM" : "LM";
-        var lead = node.Ut - game.System.Ut;
-        static string R(string[] v) => string.Join(" ", v);
-
-        List<ChecklistStep> steps =
-        [
-            Keys($"Lancer P30 (préparer une poussée) : VERB 37 ENTR 30 ENTR. Le DSKY affiche alors V06N33 qui clignote : "
-                + $"l'heure d'allumage.", "V37E30E", "30"),
-            Keys($"Charger l'heure d'allumage (horloge de l'ordinateur) : VERB 25 ENTR, puis heures, minutes, secondes x100, "
-                + $"chacun suivi d'ENTR. Ici {R(tig)} = {Value(tig[0])} h {Value(tig[1])} min "
-                + $"{Num((Value(tig[2]) ?? 0) / 100.0, "0.00")} s, soit dans {Num(lead / 60.0, "0.0")} min.",
-                $"V25E{tig[0]}E{tig[1]}E{tig[2]}E", "30"),
-            Keys("Heure vérifiée : PRO. Le DSKY passe à V06N81 : le ΔV.", "P", "30"),
-            Keys($"Charger le ΔV en dixièmes de pied/s (repère local) : VERB 25 ENTR, puis X (vers l'avant), Y (hors plan), "
-                + $"Z (vers le bas), chacun suivi d'ENTR. Ici {R(lv)} : {Num(node.Dv.X, "0.0")} m/s prograde, "
-                + $"{Num(node.Dv.Y, "0.0")} m/s normale, {Num(node.Dv.Z, "0.0")} m/s radiale.",
-                $"V25E{lv[0]}E{lv[1]}E{lv[2]}E", "30"),
-            Keys("ΔV vérifié : PRO. V06N42 montre l'apoapse et le périapse après la poussée (en milles nautiques).", "P", "30"),
-            Keys("Orbite prévue vérifiée : PRO. P30 est terminé, la poussée est en mémoire.", "P", null),
-        ];
-        if (ChecklistRunner.ForProgram("P40", vehicle) is { } p40)
-            steps.AddRange(p40.Steps);
-        return new Checklist("poussee", $"Poussée guidée : {Num(node.Total, "0.0")} m/s (P30 + P40)", "Programme", steps, vehicle,
-            "", "Charge le nœud de manœuvre dans l'ordinateur (P30) puis exécute la poussée guidée (P40).");
-
-        static ChecklistStep Keys(string text, string keys, string? prog) => new(text, null, null, null, 1, keys, prog, false);
-    }
+    /// <summary>Poussée guidée pour les nœuds à venir (voir <see cref="ManeuverGuide.Procedure"/>).</summary>
+    public static Checklist? BurnProcedure(Game game) => ManeuverGuide.Procedure(game);
 
     /// <summary>Premier nœud de manœuvre encore à venir.</summary>
     public static ManeuverNode? NextNode(Game game) =>

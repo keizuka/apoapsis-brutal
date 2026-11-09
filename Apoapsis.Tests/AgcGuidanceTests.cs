@@ -105,6 +105,96 @@ public class AgcGuidanceTests : IDisposable
     }
 
     [Fact]
+    public void Maneuver_Menu_Plans_Orbit_Changes_And_A_Lunar_Injection()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("csm_essai"));
+        string Plan(string id, double value)
+        {
+            var k = ManeuverGuide.All.Single(m => m.Id == id);
+            Assert.True(k.Available(game), id);
+            var msg = k.Plan(game, value);
+            log.WriteLine($"{id} : {msg}");
+            return msg;
+        }
+
+        // Hohmann vers 400 km : deux poussées prograde, la première assez tard pour s'orienter.
+        Plan("hohmann", 400);
+        var nodes = ManeuverGuide.Upcoming(game);
+        Assert.Equal(2, nodes.Count);
+        Assert.True(nodes[0].Ut - game.System.Ut >= ManeuverGuide.MinLead);
+        Assert.All(nodes, n => Assert.True(n.Dv.X > 50.0));
+        var after = ManeuverPlanner.OrbitAfter(ManeuverPlanner.OrbitAfter(game.Vessel.OsculatingOrbit, nodes[0]), nodes[1]);
+        Assert.InRange((after.Periapsis() - game.Vessel.RefBody.Radius) / 1000.0, 390.0, 410.0);
+        Assert.InRange((after.Apoapsis() - game.Vessel.RefBody.Radius) / 1000.0, 390.0, 410.0);
+        if (game.Apollo is { CommandModule: true })
+        {
+            var proc = ManeuverGuide.Procedure(game);
+            Assert.NotNull(proc);
+            Assert.Equal(2, proc.Steps.Count(s => s.Dsky == "V37E30E"));      // P30 pour chaque poussée
+            Assert.Equal(2, proc.Steps.Count(s => s.Dsky == "V37E40E"));      // puis P40 (SPS)
+            Assert.Equal(2, proc.Steps.Count(s => s.Dsky == "V82E"));         // et l'orbite relue
+        }
+
+        // Désorbitation : périapse dans l'atmosphère.
+        Plan("desorbitation", 40);
+        var deorbit = ManeuverGuide.Upcoming(game).Single();
+        Assert.True(deorbit.Dv.X < 0.0);
+        Assert.InRange((ManeuverPlanner.OrbitAfter(game.Vessel.OsculatingOrbit, deorbit).Periapsis() - game.Vessel.RefBody.Radius) / 1000.0, 35.0, 45.0);
+
+        // TLI : rencontre de la Lune avec un périsélène proche de 110 km.
+        Plan("tli", 110);
+        var tli = ManeuverGuide.Upcoming(game).Single();
+        Assert.InRange(tli.Total, 2900.0, 3400.0);
+        var e = Navigation.NextEncounter(game.System, game.Vessel.RefBody, ManeuverPlanner.OrbitAfter(game.Vessel.OsculatingOrbit, tli), tli.Ut);
+        Assert.NotNull(e);
+        Assert.Equal("moon", e.Value.Body.Id);
+        Assert.InRange(e.Value.PeriapsisAltitude / 1000.0, 60.0, 160.0);
+    }
+
+    [Fact]
+    public void Maneuver_Menu_Plans_A_Return_From_Lunar_Orbit()
+    {
+        var game = new Apoapsis.Game.Game();
+        (game.LaunchBody, game.LaunchHeight) = (game.System.GetBody("moon"), 110_000.0);
+        Assert.True(game.Launch("csm_essai"));
+        Assert.Equal("moon", game.Vessel.RefBody.Id);
+        var k = ManeuverGuide.All.Single(m => m.Id == "tei");
+        Assert.True(k.Available(game));
+        log.WriteLine(k.Plan(game, 40));
+        var tei = ManeuverGuide.Upcoming(game).Single();
+        log.WriteLine($"TEI {tei.Total:0.0} m/s");
+        Assert.InRange(tei.Total, 700.0, 1500.0);
+        Assert.Contains("Périgée prévu à", k.Plan(game, 40), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Orbit_Check_After_A_Burn_Reads_N44()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("csm_essai"));
+        if (game.Apollo is not { CommandModule: true } agc)
+            return;
+        Run(game, 10.0);
+        Run(game, 200.0, () => !agc.Typing);
+        Run(game, 3.0);
+        // Les trois dernières étapes de la procédure : V82E, PRO (ce vaisseau), PRO (fin).
+        game.Maneuvers.Nodes.Clear();
+        game.Maneuvers.AddAt(game.System.Ut + 600.0).Dv = new DVec3(10.0, 0.0, 0.0);
+        var steps = ManeuverGuide.Procedure(game)!.Steps.TakeLast(3).ToList();
+        agc.Queue(steps[0].Dsky + "_" + steps[1].Dsky);
+        Run(game, 15.0, () => !agc.Typing);
+        Run(game, 3.0);
+        log.WriteLine($"V82 : {agc.Computer.Dsky}");
+        Assert.Equal("44", agc.Computer.Dsky.Noun);
+        agc.Queue(steps[2].Dsky!);
+        Run(game, 10.0, () => !agc.Typing);
+        Run(game, 3.0);
+        log.WriteLine($"apres PRO : {agc.Computer.Dsky}");
+        Assert.NotEqual("44", agc.Computer.Dsky.Noun);
+    }
+
+    [Fact]
     public void Dsky_Reading_Explains_A_Flashing_Display()
     {
         var game = new Apoapsis.Game.Game();

@@ -432,7 +432,10 @@ public sealed class CockpitInterior
         // repérés par les noms de nœuds du fichier exporté (avant de copier le maillage,
         // pour pouvoir écarter les chiffres figés du DSKY).
         if (name == "apollo/poste")
+        {
             AnchorApolloInstruments(model);
+            DressApolloHatch(model);
+        }
         else if (name == "capsules/friendship7")
         {
             AnchorModelSwitches(model, "mercury_ma6");
@@ -495,11 +498,18 @@ public sealed class CockpitInterior
         _dskyKeyOrigin = key5.Position;
         _dskyCenter = key5.Position + az * 0.006;
 
-        // Voyants : une lentille par nœud, allumée selon l'état de l'AGC.
+        // Voyants : une lentille par nœud, allumée selon l'état de l'AGC. Le modèle a la
+        // lentille PROG peinte allumée (LensAmber) : toutes reprennent la teinte éteinte,
+        // seul l'éclairage dessiné par-dessus dit si un voyant est allumé.
+        var lensOff = nodes.Values.FirstOrDefault(n => n.Name == "P2.DSKY.Lamp_KEY_REL" && n.VertexCount > 0) is { } off
+            ? model.Mesh.Colors[off.FirstVertex] : (uint?)null;
         foreach (var (nodeName, n) in nodes)
         {
             if (!nodeName.StartsWith("P2.DSKY.Lamp_", StringComparison.Ordinal) || n.Size.LengthSquared() < 1e-12)
                 continue;
+            if (lensOff is { } offColor)
+                for (var v = n.FirstVertex; v < n.FirstVertex + n.VertexCount; v++)
+                    model.Mesh.Colors[v] = offColor;
             _modelDskyLamps.Add((nodeName["P2.DSKY.Lamp_".Length..], n.Position + az * 0.003,
                 Math.Abs(n.Size.Dot(ax)), Math.Abs(n.Size.Dot(ay))));
         }
@@ -1034,9 +1044,10 @@ public sealed class CockpitInterior
             int a = mesh.Indices[i], b = mesh.Indices[i + 1], c = mesh.Indices[i + 2];
             if (Glass(mesh.Colors[a]) && Glass(mesh.Colors[b]) && Glass(mesh.Colors[c]))
                 _glassTriangles.Add((mesh.Positions[a], mesh.Positions[b], mesh.Positions[c]));
-            else if (!Hidden(a) && !Hidden(b) && !Hidden(c))
+            else if (!Hidden(a) && !Hidden(b) && !Hidden(c) && !_hiddenModelTriangles.Contains(i))
                 _indices.AddRange([first + a, first + b, first + c]);
         }
+        _hiddenModelTriangles.Clear(); // propres au premier maillage (celui du poste)
     }
 
     private void PadLayers()
@@ -1045,6 +1056,108 @@ public sealed class CockpitInterior
             _layers.Add(-1f);
     }
 
+
+    /// <summary>
+    /// Écoutille du CM : le scan n'a que son encadrement (ouverture de 78 x 69 cm) et, derrière,
+    /// la coque conique ajoutée pleine (ApexCover.ShellCompletion), dont on voyait le revers
+    /// sombre comme un grand hublot bouché. On pose la face intérieure de l'écoutille, avec son
+    /// hublot central (≈ 27 cm) et son fourreau, et l'on perce la coque derrière le hublot.
+    /// Repère du fichier poste.glb, relevé sur le cadre (metal_window_part_mat) : centre de
+    /// l'ouverture, axes du plan et normale vers la cabine ; la coque est à 16 cm derrière.
+    /// </summary>
+    private void DressApolloHatch(Models.ImportedModel model)
+    {
+        var center = new DVec3(0.003, -0.0406, -1.1768);
+        var ex = new DVec3(-0.99945, -0.01621, 0.02898).Normalized();
+        var ey = new DVec3(0.0, -0.87271, -0.48824).Normalized();
+        var inward = new DVec3(0.03321, -0.48797, 0.87223).Normalized();
+        const double hatchX = 0.425, hatchY = 0.375, hatchR = 0.07;   // un peu sous le cadre
+        const double windowHalf = 0.135, windowR = 0.04;
+        const double panelDepth = -0.04, hullDepth = -0.175;
+
+        // Coque percée : triangles de « Hull » derrière le hublot (le trou plus grand que le
+        // hublot reste caché par la face de l'écoutille).
+        if (model.Nodes.TryGetValue("Hull", out var hull) && hull.VertexCount > 0)
+        {
+            var mesh = model.Mesh;
+            var (lo, hi) = (hull.FirstVertex, hull.FirstVertex + hull.VertexCount);
+            for (var i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                int a = mesh.Indices[i], b = mesh.Indices[i + 1], c = mesh.Indices[i + 2];
+                if (a < lo || a >= hi || b < lo || b >= hi || c < lo || c >= hi)
+                    continue;
+                var pts = new[] { mesh.Positions[a], mesh.Positions[b], mesh.Positions[c] };
+                var depth = pts.Average(p => (p - center).Dot(inward));
+                if (depth is > -0.05 or < -0.40)
+                    continue;
+                var flat = pts.Select(p => ((p - center).Dot(ex), (p - center).Dot(ey))).ToArray();
+                if (TriangleOverlapsSquare(flat, windowHalf + 0.01))
+                    _hiddenModelTriangles.Add(i);
+            }
+        }
+
+        DVec3 P((double X, double Y) q, double depth) => center + ex * q.X + ey * q.Y + inward * depth;
+        void Face(DVec3 a, DVec3 b, DVec3 c, DVec3 d, uint color)
+        {
+            if ((b - a).Cross(c - a).Dot(inward) < 0.0)
+                Quad(d, c, b, a, color);
+            else
+                Quad(a, b, c, d, color);
+        }
+
+        // Face intérieure : couronne entre le contour de l'écoutille et celui du hublot.
+        var outer = RoundedRect(hatchX, hatchY, hatchR, 6);
+        var window = RoundedRect(windowHalf, windowHalf, windowR, 6);
+        var panel = Rgb(0.60, 0.60, 0.58);
+        for (var i = 0; i < outer.Count; i++)
+        {
+            var j = (i + 1) % outer.Count;
+            Face(P(outer[i], panelDepth), P(outer[j], panelDepth), P(window[j], panelDepth), P(window[i], panelDepth), panel);
+        }
+        // Joint noir au bord du hublot, fourreau sombre jusqu'à la vitre.
+        var seal = RoundedRect(windowHalf + 0.012, windowHalf + 0.012, windowR + 0.012, 6);
+        var sleeve = Rgb(0.10, 0.10, 0.11);
+        for (var i = 0; i < window.Count; i++)
+        {
+            var j = (i + 1) % window.Count;
+            Face(P(seal[i], panelDepth + 0.002), P(seal[j], panelDepth + 0.002), P(window[j], panelDepth + 0.002), P(window[i], panelDepth + 0.002), Rgb(0.04, 0.04, 0.045));
+            Face(P(window[i], panelDepth), P(window[j], panelDepth), P(window[j], hullDepth), P(window[i], hullDepth), sleeve);
+        }
+        // Vitre au fond du fourreau.
+        _glass.Add((P((-windowHalf, -windowHalf), hullDepth + 0.01), P((windowHalf, -windowHalf), hullDepth + 0.01),
+            P((windowHalf, windowHalf), hullDepth + 0.01), P((-windowHalf, windowHalf), hullDepth + 0.01)));
+    }
+
+    /// <summary>Rectangle arrondi centré (demi-largeur, demi-hauteur, rayon), <paramref name="steps"/> points par coin.</summary>
+    private static List<(double X, double Y)> RoundedRect(double hx, double hy, double r, int steps)
+    {
+        var pts = new List<(double X, double Y)>();
+        (double X, double Y, double A)[] corners = [(hx - r, hy - r, 0.0), (-hx + r, hy - r, 90.0), (-hx + r, -hy + r, 180.0), (hx - r, -hy + r, 270.0)];
+        foreach (var (cx, cy, a0) in corners)
+            for (var k = 0; k <= steps; k++)
+            {
+                var a = (a0 + 90.0 * k / steps) * Math.PI / 180.0;
+                pts.Add((cx + r * Math.Cos(a), cy + r * Math.Sin(a)));
+            }
+        return pts;
+    }
+
+    /// <summary>Le triangle (plan) chevauche-t-il le carré centré de demi-côté <paramref name="half"/> (axes séparateurs) ?</summary>
+    private static bool TriangleOverlapsSquare((double X, double Y)[] t, double half)
+    {
+        if (t.Max(p => p.X) < -half || t.Min(p => p.X) > half || t.Max(p => p.Y) < -half || t.Min(p => p.Y) > half)
+            return false;
+        for (var i = 0; i < 3; i++)
+        {
+            var (a, b) = (t[i], t[(i + 1) % 3]);
+            var (nx, ny) = (b.Y - a.Y, a.X - b.X);
+            var tri = t.Select(p => p.X * nx + p.Y * ny).ToArray();
+            var box = half * (Math.Abs(nx) + Math.Abs(ny));
+            if (tri.Max() < -box || tri.Min() > box)
+                return false;
+        }
+        return true;
+    }
 
     /// <summary>
     /// Hublots du scan Apollo : le musée a laissé les vitres nues, avec un joint
@@ -1474,6 +1587,9 @@ public sealed class CockpitInterior
     private readonly List<(int First, int Count, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az)> _modelFdaiBalls = [];
     private DVec3 _dskyKeyOrigin;
     private readonly List<(int First, int Count)> _hiddenModelVertices = [];
+
+    /// <summary>Triangles du maillage du poste écartés (position dans la liste d'indices).</summary>
+    private readonly HashSet<int> _hiddenModelTriangles = [];
 
     /// <summary>Repère courbe de la planche (trois sections) : point et axes locaux.</summary>
     private Func<double, double, double, DVec3>? _panelSectionPoint;

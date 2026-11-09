@@ -5,7 +5,7 @@ using Brutal.Numerics;
 namespace Apoapsis.Editor;
 
 /// <summary>
-/// Planchette de genou (touche I) : séquences DSKY utiles (« Montrer » met chaque touche en
+/// Planchette de genou (touche I) : menu des manœuvres guidées, séquences DSKY utiles (« Montrer » met chaque touche en
 /// évidence sur le DSKY du poste), programmes, verbes et noms du logiciel de vol, procédures à
 /// lancer ; et la fenêtre de l'étape en cours d'une procédure (aussi lancée par le sol).
 /// </summary>
@@ -43,9 +43,9 @@ public static class KneeboardUi
             ImGui.Checkbox("Lecture du DSKY en clair"u8, ref Help);
             if (ImGui.BeginTabBar("##planchette"u8))
             {
-                if (ImGui.BeginTabItem("Poussée"u8))
+                if (ImGui.BeginTabItem("Manoeuvres"u8))
                 {
-                    Burn(game);
+                    Maneuvers(game);
                     ImGui.EndTabItem();
                 }
                 if (ImGui.BeginTabItem("DSKY"u8))
@@ -111,49 +111,136 @@ public static class KneeboardUi
         ImGui.PopStyleColor(4);
     }
 
+    private static int _kind;
+    private static readonly Dictionary<string, int> _values = [];
+    private static string _planned = "";
+    private static readonly float4 Green = new(0.1f, 0.45f, 0.1f, 1f);
+
     /// <summary>
-    /// Onglet « Poussée » : le prochain nœud de manœuvre en clair, et deux façons de le faire
-    /// exécuter par l'ordinateur (pas à pas, valeurs calculées ; ou P30 chargé par le sol).
+    /// Onglet « Manœuvres » : choisir une manœuvre (quand, pourquoi, réglage), la calculer, puis
+    /// la poussée en mémoire en clair (moteur, durée, orbite après), les commandes du poste à
+    /// placer, et l'exécution guidée (P30 pas à pas ou chargé par le sol, puis P40/P41/P42).
     /// </summary>
-    private static void Burn(Apoapsis.Game.Game game)
+    private static void Maneuvers(Apoapsis.Game.Game game)
     {
-        ImGui.TextWrapped(Latin("Une poussée se fait en deux programmes : P30 met la manœuvre en mémoire "
-            + "(heure d'allumage et ΔV), P40 oriente le vaisseau et allume le moteur au bon moment."));
-        ImGui.Separator();
         if (game.Apollo is not { } agc)
         {
             T(Red, "Pas d'ordinateur Apollo à bord.");
             return;
         }
-        if (DskyGuide.NextNode(game) is not { } node)
+        var v = game.Vessel;
+        T(Ink, "Orbite actuelle");
+        ImGui.TextWrapped(Latin(ManeuverGuide.Describe(v.OsculatingOrbit, v.RefBody)));
+        ImGui.Separator();
+
+        // 1. Choisir et calculer.
+        var kinds = ManeuverGuide.All.Where(k => k.Available(game)).ToList();
+        T(Red, "1. Choisir la manœuvre");
+        if (kinds.Count == 0)
+            ImGui.TextWrapped(Latin("Aucune manœuvre possible ici (posé, ou trajectoire sans orbite)."));
+        else
         {
-            T(Red, "Aucun nœud de manœuvre à venir.");
-            ImGui.TextWrapped(Latin("1. Ouvrir la carte (M) ou la page MAN du MFD.\n2. Poser un nœud (apoapse, périapse, "
-                + "ou à une heure donnée) et régler son ΔV.\n3. Revenir ici : les chiffres à taper seront calculés."));
+            _kind = Math.Clamp(_kind, 0, kinds.Count - 1);
+            ImGui.SetNextItemWidth(-1f);
+            if (ImGui.BeginCombo("##manoeuvre"u8, Latin(kinds[_kind].Title)))
+            {
+                for (var i = 0; i < kinds.Count; i++)
+                    if (ImGui.Selectable(Latin(kinds[i].Title), i == _kind))
+                        (_kind, _planned) = (i, "");
+                ImGui.EndCombo();
+            }
+            var k = kinds[_kind];
+            ImGui.TextWrapped(Latin("Quand : " + k.When));
+            ImGui.TextWrapped(Latin("Comment : " + k.Why));
+            var value = 0.0;
+            if (k.Unit is { } unit)
+            {
+                if (!_values.TryGetValue(k.Id, out var n))
+                    n = (int)k.Default;
+                ImGui.SetNextItemWidth(130f);
+                ImGui.InputInt(Latin($"{unit}##val{k.Id}"), ref n);
+                _values[k.Id] = n;
+                value = n;
+            }
+            if (ImGui.Button("Calculer et poser le noeud"u8))
+                _planned = k.Plan(game, value);
+            if (_planned.Length > 0)
+                ImGui.TextWrapped(Latin(_planned));
+        }
+        ImGui.Separator();
+
+        // 2. Poussée(s) en mémoire.
+        T(Red, "2. Vérifier la poussée");
+        var nodes = ManeuverGuide.Upcoming(game);
+        if (nodes.Count == 0)
+        {
+            ImGui.TextWrapped(Latin("Aucun nœud à venir : en calculer un ci-dessus, ou en poser un sur la carte (M) "
+                + "ou la page MAN du MFD."));
             return;
         }
-        var lead = node.Ut - game.System.Ut;
-        T(Ink, $"Prochain nœud dans {lead / 60.0:0.0} min");
-        T(Ink, $"ΔV total {node.Total:0.0} m/s");
-        T(Ink, $"   prograde {node.Dv.X:0.0}   normale {node.Dv.Y:0.0}   radiale {node.Dv.Z:0.0} m/s");
-        var (tig, lv) = MissionControl.P30Registers(agc.ClockCentiseconds, lead, node.Dv);
-        ImGui.Separator();
-        T(Ink, "À charger dans P30 :");
-        T(Red, $"   N33 heure  {string.Join(" ", tig)}");
-        T(Red, $"   N81 ΔV     {string.Join(" ", lv)}");
-        if (lead < 300.0)
-            T(Red, "Moins de 5 min : trop juste pour orienter le vaisseau. Décaler le nœud.");
-        ImGui.Spacing();
-        if (ImGui.Button("Guide pas à pas (P30 puis P40)"u8) && DskyGuide.BurnProcedure(game) is { } proc)
-            game.Checklist.Start(proc);
-        ImGui.TextWrapped(Latin("Chaque touche à taper s'allume sur le DSKY ; l'étape se valide d'elle-même."));
-        ImGui.Spacing();
-        if (ImGui.Button("Laisser le sol charger P30, puis guider P40"u8))
+        var orbit = v.OsculatingOrbit;
+        for (var i = 0; i < nodes.Count; i++)
         {
-            agc.Queue(MissionControl.P30Keys(agc.ClockCentiseconds, lead, node.Dv));
-            if (ChecklistRunner.ForProgram("P40", agc.CommandModule ? "CSM" : "LM") is { } p40)
-                game.Checklist.Start(p40.Id, "CAPCOM");
+            var node = nodes[i];
+            var lead = node.Ut - game.System.Ut;
+            var (program, engine) = ManeuverGuide.EngineFor(game, node);
+            T(Ink, $"{(nodes.Count > 1 ? $"Poussée {i + 1} : " : "")}{node.Total:0.0} m/s dans {ManeuverGuide.Clock(lead)}");
+            T(Ink, $"   prograde {node.Dv.X:0.0}   normale {node.Dv.Y:0.0}   radiale {node.Dv.Z:0.0} m/s");
+            ImGui.TextWrapped(Latin($"   {program}, {engine}"
+                + (ManeuverGuide.BurnSeconds(game, node) is { } sec ? $", durée {sec:0} s" : "")));
+            orbit = ManeuverPlanner.OrbitAfter(orbit, node);
+            ImGui.TextWrapped(Latin("   Après : " + ManeuverGuide.Describe(orbit, v.RefBody)));
+            if (i == 0)
+            {
+                var (tig, lv) = MissionControl.P30Registers(agc.ClockCentiseconds, lead, node.Dv);
+                T(Red, $"   P30  N33 {string.Join(" ", tig)}");
+                T(Red, $"        N81 {string.Join(" ", lv)}");
+                if (lead < ManeuverGuide.MinLead)
+                    T(Red, "   Moins de 5 min : trop juste pour charger P30 et orienter le vaisseau.");
+            }
         }
+        ImGui.Separator();
+
+        // 3. Commandes du poste.
+        var controls = ManeuverGuide.Controls(game, nodes[0]);
+        if (controls.Count > 0)
+        {
+            T(Red, "3. Commandes du poste (panneau 1)");
+            foreach (var c in controls)
+            {
+                ImGui.TextColored(c.Ok ? Green : Red, c.Ok ? "  OK  "u8 : "  ->  "u8);
+                ImGui.SameLine();
+                ImGui.TextWrapped(Latin($"{c.Name} sur {c.Position} : {c.Text}"));
+            }
+            ImGui.TextWrapped(Latin("La procédure guidée met chaque commande en surbrillance au bon moment."));
+            ImGui.Separator();
+        }
+
+        // 4. Exécuter.
+        T(Red, $"{(controls.Count > 0 ? 4 : 3)}. Exécuter");
+        if (ImGui.Button("Guide pas à pas (P30 puis la poussée)"u8) && ManeuverGuide.Procedure(game) is { } proc)
+            game.Checklist.Start(proc);
+        ImGui.TextWrapped(Latin("Chaque touche à taper s'allume sur le DSKY, chaque commande dans le poste ; l'étape se valide d'elle-même."));
+        if (ImGui.Button("Laisser le sol charger P30, puis guider la poussée"u8))
+        {
+            var lead = nodes[0].Ut - game.System.Ut;
+            agc.Queue(MissionControl.P30Keys(agc.ClockCentiseconds, lead, nodes[0].Dv));
+            if (ChecklistRunner.ForProgram(ManeuverGuide.EngineFor(game, nodes[0]).Program, agc.CommandModule ? "CSM" : "LM") is { } burn)
+                game.Checklist.Start(burn.Id, "CAPCOM");
+        }
+        WarpButton(game, nodes[0]);
+        if (ImGui.Button("Effacer le plan"u8))
+            game.Maneuvers.Nodes.Clear();
+    }
+
+    /// <summary>« Accélérer jusqu'à TIG - 5 min », si l'allumage est encore loin.</summary>
+    private static void WarpButton(Apoapsis.Game.Game game, ManeuverNode node)
+    {
+        var lead = node.Ut - game.System.Ut;
+        if (lead <= ManeuverGuide.MinLead + 30.0)
+            return;
+        if (ImGui.Button(Latin($"Accélérer jusqu'à {ManeuverGuide.MinLead / 60.0:0} min avant l'allumage##warp")))
+            game.WarpTo(node.Ut - ManeuverGuide.MinLead, "allumage dans 5 min");
     }
 
     /// <summary>
@@ -183,6 +270,8 @@ public static class KneeboardUi
             ImGui.TextWrapped(Latin(r.Action));
             foreach (var lamp in r.Lamps)
                 ImGui.TextWrapped(Latin("! " + lamp));
+            if (!Open && ImGui.SmallButton("Menu des manoeuvres (planchette)"u8))
+                Open = true;
         }
         ImGui.End();
         ImGui.PopStyleColor(4);
@@ -226,7 +315,12 @@ public static class KneeboardUi
             else if (s.Dsky is { } keys)
                 T(Red,"> DSKY : " + string.Join(" ", keys.Select((k, i) => i < run.KeyIndex ? $"[{Key(k)}]" : Key(k))) + (s.Prog is { } p ? $"  (PROG {p})" : ""));
             if (run.Verified)
-                T(new float4(0.1f, 0.45f, 0.1f, 1f), "Vérifié");
+                T(Green, "Vérifié");
+            if (c.Id == "poussee" && ManeuverGuide.Upcoming(game) is [var next, ..])
+            {
+                T(Ink, $"Allumage dans {ManeuverGuide.Clock(next.Ut - game.System.Ut)}");
+                WarpButton(game, next);
+            }
             if (ImGui.Button("Fait"u8))
                 run.Next();
             ImGui.SameLine();
