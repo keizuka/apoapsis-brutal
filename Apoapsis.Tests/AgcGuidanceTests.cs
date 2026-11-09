@@ -199,15 +199,35 @@ public class AgcGuidanceTests : IDisposable
             }
             if (!agc.Typing && d.VerbNounFlash)
                 agc.Queue("P");
+            if (!sawP67 && d.Prog == "67")
+            {
+                // Procédure P67 : l'équipage arme la séquence d'atterrissage (ELS AUTO + LOGIC).
+                if (game.Cockpit is { } deck)
+                    foreach (var name in new[] { "P1.ELS_AUTO", "P1.ELS_LOGIC" })
+                    {
+                        deck.SetSwitchState(name, 1);
+                        ApolloSwitchActions.Apply(game, deck, name, 1);
+                    }
+            }
             sawP67 |= d.Prog == "67";
             if (v.AltitudeM > 20e3)
                 peakG = Math.Max(peakG, v.ProperAcceleration.Length() / 9.81);
         }
         foreach (var l in lines.Take(200))
             log.WriteLine(l);
-        log.WriteLine($"fin : posé {v.Landed} alt {v.AltitudeM / 1e3:0.0} km, pic {peakG:0.0} g");
+        var chutes = v.Parts.Select(p => p.Module<ParachuteModule>()).OfType<ParachuteModule>().Select(c => c.State.ToString());
+        var ground = (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.RelativePosition(game.System.Ut))).Length();
+        log.WriteLine($"fin : posé {v.Landed} alt {v.AltitudeM / 1e3:0.0} km, vitesse sol {ground:0.0} m/s, parachutes {string.Join(",", chutes)}, pic {peakG:0.0} g");
+        Assert.NotNull(game.EntryTarget);
+        var target = game.EntryTarget!.Value;
+        var here = BodyFrame.At(v.RefBody, game.System.Ut).ToBody(v.RelativePosition(game.System.Ut));
+        var (lat, lon) = (Math.Asin(here.Y / here.Length()) * 180 / Math.PI, Math.Atan2(-here.Z, here.X) * 180 / Math.PI);
+        var miss = Math.Acos(Math.Clamp(Math.Sin(lat * Math.PI / 180) * Math.Sin(target.Latitude * Math.PI / 180)
+            + Math.Cos(lat * Math.PI / 180) * Math.Cos(target.Latitude * Math.PI / 180) * Math.Cos((lon - target.Longitude) * Math.PI / 180), -1, 1)) * 6371.0;
+        log.WriteLine($"cible {target.Latitude:0.00}° {target.Longitude:0.00}°, arrivée {lat:0.00}° {lon:0.00}°, écart {miss:0} km");
         Assert.True(staged);
         Assert.True(sawP67);
         Assert.InRange(peakG, 2.0, 6.0);
+        Assert.Contains(v.Parts, p => p.Module<ParachuteModule>() is { IsOpen: true });
     }
 }

@@ -337,6 +337,8 @@ public sealed class AgcPilot : IDisposable
     /// </summary>
     public void UplinkNavigation(Vessel vessel)
     {
+        SetEarthModel();
+        EntryTargetUt = null;
         var moon = vessel.RefBody.Id == "moon";
         var now = ClockCentiseconds + 300; // le temps de taper la séquence
         Queue("R_V37E00E_");
@@ -359,6 +361,48 @@ public sealed class AgcPilot : IDisposable
 
     /// <summary>Heure (jeu) du dernier chargement de navigation, ou null.</summary>
     public double? UplinkedUt { get; private set; }
+
+    /// <summary>Heure (UT) du dernier envoi de la cible d'amerrissage, null s'il n'y en a pas.</summary>
+    public double? EntryTargetUt { get; private set; }
+
+    /// <summary>Jour sidéral de Comanche (1/WIE), en centisecondes.</summary>
+    public const double SiderealDayCs = 8616410.0;
+
+    /// <summary>
+    /// Modèle de la Terre chargé au pas de tir (E3 1706 et suivants) : TEPHEM = 0 et AZO = 0, la
+    /// Terre de Comanche a donc tourné de t/jour sidéral depuis l'heure 0 de l'AGC ; UNITW = axe
+    /// des pôles (+Z du BRC), qu'utilise la rentrée pour faire tourner la cible (AXO et AYO,
+    /// superposés à UNITW, restent nuls).
+    /// </summary>
+    private void SetEarthModel()
+    {
+        for (var i = 198; i <= 208; i++)
+            _agc.WriteErasable(3, i, 0);
+        _agc.WriteErasable(3, 207, 0x3FFF);
+        _agc.WriteErasable(3, 208, 0x3FFF);
+    }
+
+    /// <summary>
+    /// Cible d'amerrissage (LAT(SPL), LNG(SPL) : E7 1400, révolutions, V71 à 3400) : le point
+    /// visé (position par rapport à la Terre, repère inertiel du jeu, à l'heure AGC donnée)
+    /// converti en latitude géodésique et en longitude de la Terre de Comanche.
+    /// </summary>
+    public static string EntryTargetKeys(DVec3 target, long agcCentiseconds)
+    {
+        var r = ToBrc(target);
+        var geocentric = Math.Asin(Math.Clamp(r.Z / r.Length(), -1.0, 1.0));
+        var lat = Math.Atan(Math.Tan(geocentric) / 0.99330562) / (2.0 * Math.PI); // b²/a² (WGS)
+        var lng = Math.Atan2(r.Y, r.X) / (2.0 * Math.PI) - agcCentiseconds / SiderealDayCs;
+        lng -= Math.Floor(lng + 0.5);
+        return "V71E06E03400E" + Dp(lat) + Dp(lng) + "V33E";
+    }
+
+    /// <summary>Envoi de la cible d'amerrissage, atteinte dans <paramref name="secondsAhead"/> s.</summary>
+    public void UplinkEntryTarget(DVec3 target, double secondsAhead, double ut)
+    {
+        Queue(EntryTargetKeys(target, ClockCentiseconds + (long)(secondsAhead * 100.0)) + "_");
+        EntryTargetUt = ut;
+    }
 
     /// <summary>Ordre d'allumage du SPS donné par l'ordinateur du CSM (P40).</summary>
     public bool SpsOn { get; private set; }

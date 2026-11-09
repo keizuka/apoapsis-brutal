@@ -806,7 +806,11 @@
 					"prog": "61"
 				},
 				{
-					"text": "V06N61 : latitude et longitude du point d'amerrissage, PRO.",
+					"text": "V05N09 R1 01426 (plateforme à contrôler) : PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N61 : latitude et longitude du point d'amerrissage (chargées par le sol), PRO.",
 					"manual": true
 				},
 				{
@@ -836,6 +840,10 @@
 			"program": "P62",
 			"desc": "Demande la séparation du module de service puis oriente le CM pour la rentrée.",
 			"steps": [
+				{
+					"text": "V05N09 R1 01426 : PRO.",
+					"manual": true
+				},
 				{
 					"text": "V50N25 R1 00041 : séparer le module de service.",
 					"manual": true
@@ -870,7 +878,11 @@
 					"state": 1
 				},
 				{
-					"text": "V06N22 : attitude de rentrée, l'ordinateur oriente le CM ; PRO.",
+					"text": "V06N61 : point d'amerrissage, PRO.",
+					"manual": true
+				},
+				{
+					"text": "V06N22 : attitude de rentrée, l'ordinateur oriente le CM.",
 					"manual": true
 				},
 				{
@@ -892,7 +904,7 @@
 					"prog": "63"
 				},
 				{
-					"text": "V16N64 : g, distance restante, vitesse.",
+					"text": "V06N64 : g, vitesse, distance restante (milles nautiques).",
 					"manual": true
 				},
 				{
@@ -919,11 +931,11 @@
 					"prog": "64"
 				},
 				{
-					"text": "V16N74 : angle de gîte commandé, g, distance.",
+					"text": "V06N74 : angle de gîte commandé, vitesse, g.",
 					"manual": true
 				},
 				{
-					"text": "Selon la vitesse : P65 (remontée) ou P67 (phase finale).",
+					"text": "Rentrée courte : P67 s'enchaîne directement ; longue : P65 (remontée).",
 					"manual": true
 				}
 			]
@@ -985,7 +997,7 @@
 					"prog": "67"
 				},
 				{
-					"text": "V16N67 : distance au point visé, latitude, longitude.",
+					"text": "V06N66 : gîte commandée, écarts latéral et en portée.",
 					"manual": true
 				},
 				{

@@ -85,7 +85,26 @@ public sealed partial class Game
             cmc.UplinkNavigation(Vessel);
             Log("Sol : mise à jour de l'ordinateur du CSM (P27 : REFSMMAT, état vecteur, DAP)");
         }
+        // Trajectoire qui rentre dans l'atmosphère terrestre : le sol envoie la cible d'amerrissage,
+        // le point d'impact prédit par le jeu.
+        else if (AutoNavUpdate && cmc.UplinkedUt is not null && cmc.EntryTargetUt is null && !cmc.Typing && !burning
+                 && Vessel.RefBody.Id == "earth" && Vessel.AltitudeM > (Vessel.RefBody.Atmosphere?.Height ?? 0.0) + 20_000.0
+                 && System.Ut >= _entryCheckUt)
+        {
+            _entryCheckUt = System.Ut + 10.0;
+            if (Prediction.Predict(Vessel) is { Atmospheric: true, Impact: { } hit })
+            {
+                cmc.UplinkEntryTarget(hit.Position, hit.Ut - System.Ut, System.Ut);
+                EntryTarget = hit;
+                Log($"Sol : cible d'amerrissage envoyée ({hit.Latitude:0.0}°, {hit.Longitude:0.0}°)");
+            }
+        }
     }
+
+    private double _entryCheckUt;
+
+    /// <summary>Dernière cible d'amerrissage envoyée au CSM.</summary>
+    public ImpactPoint? EntryTarget { get; private set; }
 
     /// <summary>
     /// Logiciel de vol selon le vaisseau : Comanche055 avec le poste du module de commande,
