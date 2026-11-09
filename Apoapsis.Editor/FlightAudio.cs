@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Apoapsis.Game;
 using Brutal.OpenAlApi;
 
@@ -45,6 +47,7 @@ public sealed class FlightAudio : IDisposable
             }
             _music = new MusicPlayer();
             Console.WriteLine($"[son] OpenAL : {_device.Specifier}");
+            LoadSettings();
         }
         catch (Exception e)
         {
@@ -75,6 +78,41 @@ public sealed class FlightAudio : IDisposable
         {
             if (_music is not null)
                 _music.Volume = value;
+        }
+    }
+
+    /// <summary>Volumes enregistrés : <see cref="Apoapsis.Core.DataPaths.UserConfig"/>/apoapsis-brutal/son.json.</summary>
+    private static string SettingsPath =>
+        Path.Combine(Apoapsis.Core.DataPaths.UserConfig, "apoapsis-brutal", "son.json");
+
+    private void LoadSettings()
+    {
+        try
+        {
+            if (!File.Exists(SettingsPath) || JsonNode.Parse(File.ReadAllText(SettingsPath)) is not JsonObject json)
+                return;
+            if (json["volume"]?.GetValueKind() == JsonValueKind.Number)
+                Volume = (double)json["volume"]!;
+            if (json["musique"]?.GetValueKind() == JsonValueKind.Number)
+                MusicVolume = (double)json["musique"]!;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"[son] réglages illisibles ({e.Message}) : valeurs par défaut");
+        }
+    }
+
+    public void SaveSettings()
+    {
+        var json = new JsonObject { ["volume"] = Volume, ["musique"] = MusicVolume };
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+            File.WriteAllText(SettingsPath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"[son] réglages non enregistrés : {e.Message}");
         }
     }
 

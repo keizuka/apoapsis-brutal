@@ -394,12 +394,16 @@ public static class MenuUi
         ImGui.SetNextItemWidth(330f);
         if (ImGui.SliderFloat("Volume"u8, ref volume, 0f, 1f, "%.2f"u8))
             audio.Volume = volume;
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            audio.SaveSettings();
 
         ImGui.SetCursorPosX(left);
         var music = (float)audio.MusicVolume;
         ImGui.SetNextItemWidth(330f);
         if (ImGui.SliderFloat("Musique"u8, ref music, 0f, 1f, "%.2f"u8))
             audio.MusicVolume = music;
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            audio.SaveSettings();
 
         ImGui.SetCursorPosX(left);
         var mfd = MfdUi.Open;

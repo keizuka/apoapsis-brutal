@@ -6,7 +6,8 @@ le script suppose donc le dépliage cylindrique de tools/apollo/deplier_coque.py
 (u = azimut, v = hauteur, 0 au nez, 1 au bouclier) et peint l'image texel par texel :
 
 - flanc : ruban d'aluminium Mylar (aspect d'un CM Bloc II en vol), posé en bandes
-  de ≈ 25 cm aux reflets inégaux, froissé, joints de tôle tous les 0,9 m et 20° ;
+  de ≈ 25 cm aux reflets inégaux, froissé, joints de tôle tous les 0,9 m et 20° (fini
+  « paint » : le fini « metal » du jeu s'éclaire surtout par l'environnement, noir dans l'espace) ;
 - bouclier (v au-delà de la jonction) : ablatif gris sombre, sillons tous les 7 cm ;
 - jonction bouclier/flanc et collier du tunnel : bandes métalliques.
 
@@ -98,7 +99,7 @@ def peindre(entete_v=0.0):
     froisse = _bruit(U, V, 0.004, 13) - 0.5
     pli = np.abs(_bruit(U, V, 0.03, 17) - 0.5) * 2.0
     recouvre = np.clip(1.0 - (U * 72 - np.floor(U * 72)) / 0.08, 0, 1)
-    eclat = (0.70 + 0.14 * (bande - 0.5) + 0.10 * froisse - 0.08 * pli
+    eclat = (0.80 + 0.12 * (bande - 0.5) + 0.10 * froisse - 0.08 * pli
              - 0.06 * recouvre + 0.03 * (marbrure - 0.5))
     blanc = np.stack([eclat * 1.00, eclat * 1.005, eclat * 1.02], -1)
 
@@ -161,7 +162,7 @@ def ajouter_texture(glb, nom_materiau, png, nom_image="Coque.png"):
     pbr["baseColorFactor"] = [1, 1, 1, 1]
     pbr["roughnessFactor"] = 0.35
     pbr["metallicFactor"] = 1.0
-    racine["materials"][idx].setdefault("extras", {})["finish"] = "metal"
+    racine["materials"][idx].setdefault("extras", {})["finish"] = "paint"
 
 
 CABINE = ("straps_mat", "quad_front_sm_parts", "divider_", "cloth_", "cables_mat",

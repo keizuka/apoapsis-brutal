@@ -6,6 +6,7 @@ using Xunit;
 namespace Apoapsis.Tests;
 
 /// <summary>Multijoueur coop : un hôte et un client dans le même processus, sur la boucle locale.</summary>
+[Collection("XDG_DATA_HOME")]
 public class MultiplayerTests
 {
     private static void Pump(Apoapsis.Game.Game a, Multiplayer ma, Apoapsis.Game.Game b, Multiplayer mb, double seconds, Func<bool>? until = null)

@@ -9,6 +9,7 @@ namespace Apoapsis.Tests;
 /// énergie. Les commandes sont appliquées comme après un clic (ApolloSwitchActions,
 /// MercurySwitchActions), sans passer par la souris.
 /// </summary>
+[Collection("XDG_DATA_HOME")]
 public class SwitchActionTests
 {
     private static (Apoapsis.Game.Game Game, CockpitInterior Cockpit) Start(string craft, string interior)

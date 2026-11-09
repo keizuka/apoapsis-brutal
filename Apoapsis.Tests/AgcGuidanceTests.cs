@@ -7,6 +7,8 @@ using Xunit.Abstractions;
 namespace Apoapsis.Tests;
 
 /// <summary>Navigation et poussée guidée du CSM par Comanche055 émulé (sauté si l'AGC manque).</summary>
+// Ces tests changent XDG_DATA_HOME pour tout le processus : jamais en parallèle entre eux.
+[Collection("XDG_DATA_HOME")]
 public class AgcGuidanceTests : IDisposable
 {
     private readonly ITestOutputHelper log;

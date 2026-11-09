@@ -8,6 +8,7 @@ using Xunit;
 namespace Apoapsis.Tests;
 
 /// <summary>Cockpit IVA : intérieur construit, œil, et visée de la planche à la souris.</summary>
+[Collection("XDG_DATA_HOME")]
 public class CockpitTests
 {
     private static (Vessel Vessel, CockpitInterior Cockpit) Capsule()
