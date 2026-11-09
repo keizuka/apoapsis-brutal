@@ -1,5 +1,8 @@
 """Peint l'atlas de la coque Apollo (scan Bloc II) et l'écrit dans le GLB.
 
+Remplacé depuis la version 0.46 (données 32) par tools/apollo/coque_scan.py : la coque
+propre reprend les textures du scan, éclaircies. Gardé pour l'aspect Mylar.
+
 Le scan du Smithsonian arrive en blanc uni (matériau « Exterior.CleanWhite », sans
 image). Le dépliage d'origine (photogrammétrie) est fait d'îlots qui se chevauchent :
 le script suppose donc le dépliage cylindrique de tools/apollo/deplier_coque.py

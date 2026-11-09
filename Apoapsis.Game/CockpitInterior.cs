@@ -1061,7 +1061,7 @@ public sealed class CockpitInterior
     /// Écoutille du CM : le scan n'a que son encadrement (ouverture de 78 x 69 cm) et, derrière,
     /// la coque conique ajoutée pleine (ApexCover.ShellCompletion), dont on voyait le revers
     /// sombre comme un grand hublot bouché. On pose la face intérieure de l'écoutille, avec son
-    /// hublot central (≈ 27 cm) et son fourreau, et l'on perce la coque derrière le hublot.
+    /// hublot central (40 cm, comme sur la coque : tools/apollo/coque_scan.py) et son fourreau, et l'on perce la coque derrière le hublot.
     /// Repère du fichier poste.glb, relevé sur le cadre (metal_window_part_mat) : centre de
     /// l'ouverture, axes du plan et normale vers la cabine ; la coque est à 16 cm derrière.
     /// </summary>
@@ -1072,7 +1072,7 @@ public sealed class CockpitInterior
         var ey = new DVec3(0.0, -0.87271, -0.48824).Normalized();
         var inward = new DVec3(0.03321, -0.48797, 0.87223).Normalized();
         const double hatchX = 0.425, hatchY = 0.375, hatchR = 0.07;   // un peu sous le cadre
-        const double windowHalf = 0.135, windowR = 0.04;
+        const double windowHalf = 0.20, windowR = 0.05;
         const double panelDepth = -0.04, hullDepth = -0.175;
 
         // Coque percée : triangles de « Hull » derrière le hublot (le trou plus grand que le
