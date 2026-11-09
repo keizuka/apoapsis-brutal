@@ -142,4 +142,72 @@ public class AgcGuidanceTests : IDisposable
         Assert.True(game.System.Ut - ut0 > 20.0);
         Assert.True(agc.UplinkedUt > first);                // le sol a refait la mise à jour
     }
+
+    /// <summary>
+    /// Rentrée depuis l'orbite basse : Comanche enchaîne P61 → P67 (séparation CM/SM signalée
+    /// par le canal 030) et la portance tenue vers le haut garde la décélération sous 6 g.
+    /// </summary>
+    [Fact]
+    public void Entry_P61_To_P67_Keeps_Deceleration_Reasonable()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("csm_essai"));
+        if (game.Apollo is not { CommandModule: true } agc)
+            return;
+        var v = game.Vessel;
+        Run(game, 10.0);
+        Run(game, 200.0, () => !agc.Typing);
+        // Désorbitation : périgée vers 40 km (on freine de ~ 120 m/s), puis mise à jour du sol.
+        v.Velocity -= v.Velocity.Normalized() * 120.0;
+        agc.UplinkNavigation(v);
+        Run(game, 200.0, () => !agc.Typing);
+        Run(game, 3.0);
+        agc.Queue("V37E61E");
+        agc.Engaged = true;
+
+        var lines = new List<string>();
+        var last = "";
+        var staged = false;
+        var (peakG, sawP67) = (0.0, false);
+        for (var t = 0.0; t < 3000.0 && !v.Landed; t += 0.05)
+        {
+            game.Update(0.05);
+            var d = agc.Computer.Dsky;
+            var shown = $"P{d.Prog} V{d.Verb} N{d.Noun} {(d.VerbNounFlash ? "*" : "")}";
+            if (shown != last)
+            {
+                lines.Add($"{t,7:0.0}s alt {v.AltitudeM / 1e3,6:0.0} km v {v.Velocity.Length(),6:0} {shown} R1 {d.Register(0)} R2 {d.Register(1)} R3 {d.Register(2)}");
+                last = shown;
+            }
+            else if ((int)(t / (v.AltitudeM < 90e3 ? 5.0 : 30.0)) != (int)((t - 0.05) / (v.AltitudeM < 90e3 ? 5.0 : 30.0)))
+            {
+                // Inclinaison de la portance : angle entre l'axe de portance (−Z du vaisseau,
+                // projeté hors du vent) et la verticale locale, 0 = portance vers le haut.
+                var up = v.RelativePosition(game.System.Ut).Normalized();
+                var w = v.Velocity.Normalized();
+                var lift = v.Attitude.Rotate(-DVec3.UnitZ);
+                lift -= w * lift.Dot(w);
+                var upPerp = up - w * up.Dot(w);
+                var bank = Math.Acos(Math.Clamp(lift.Normalized().Dot(upPerp.Normalized()), -1, 1)) * 180 / Math.PI;
+                lines.Add($"{t,7:0.0}s alt {v.AltitudeM / 1e3,6:0.0} km v {v.Velocity.Length(),6:0} g {v.ProperAcceleration.Length() / 9.81:0.00} bank {bank:0} w {v.AngularVelocity} ch5 {agc.Computer.ReadChannel(5)} ch6 {agc.Computer.ReadChannel(6)} R1 {d.Register(0)}");
+            }
+            if (!staged && d.Prog == "62" && d.VerbNounFlash)
+            {
+                game.Stage();
+                staged = true;
+                lines.Add($"{t,7:0.0}s *** séparation CM/SM");
+            }
+            if (!agc.Typing && d.VerbNounFlash)
+                agc.Queue("P");
+            sawP67 |= d.Prog == "67";
+            if (v.AltitudeM > 20e3)
+                peakG = Math.Max(peakG, v.ProperAcceleration.Length() / 9.81);
+        }
+        foreach (var l in lines.Take(200))
+            log.WriteLine(l);
+        log.WriteLine($"fin : posé {v.Landed} alt {v.AltitudeM / 1e3:0.0} km, pic {peakG:0.0} g");
+        Assert.True(staged);
+        Assert.True(sawP67);
+        Assert.InRange(peakG, 2.0, 6.0);
+    }
 }

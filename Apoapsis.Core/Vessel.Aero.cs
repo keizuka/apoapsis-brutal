@@ -168,11 +168,12 @@ public sealed partial class Vessel
                 var windAtCenter = -AirVelocityAt(center, wWorld);
                 var fBlunt = windAtCenter * (windAtCenter.Length() * k * cd * area);
                 // Centre de masse décalé (Apollo, Soyouz) : la capsule vole inclinée et
-                // porte (finesse ≈ 0,3) du côté de son axe Z ; on la dirige en roulis.
+                // porte (finesse ≈ 0,3) du côté de son axe −Z (le +Z du repère de l'AGC
+                // d'Apollo, où Comanche place la portance) ; on la dirige en roulis.
                 // Au-delà de Mach 2 seulement : sous parachutes elle redescend droit.
                 if (Mach > 2.0)
                 {
-                    var liftAxis = q.Rotate(DVec3.UnitZ);
+                    var liftAxis = q.Rotate(-DVec3.UnitZ);
                     var w = windAtCenter.Normalized();
                     var dir = liftAxis - w * liftAxis.Dot(w);
                     if (dir.LengthSquared() > 1e-6)

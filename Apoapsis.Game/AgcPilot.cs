@@ -120,7 +120,13 @@ public sealed class AgcPilot : IDisposable
             var slice = Math.Min(dt, 0.1);
             _agc.Run(slice);
             if (CommandModule)
+            {
+                // Canal 030 bit 2 (actif à 0) : CM/SM SEPARATE, qui fait passer le CMC au
+                // pilote automatique de rentrée (jets du CM).
+                var separated = !vessel.Parts.Any(p => p.Id == "apollo_sm");
+                _agc.WriteInput(24, separated ? 0 : 0x0002, 0x0002);
                 FeedCsm(vessel, slice);
+            }
             else
                 FeedImu(vessel, slice);
             ClockRunning = true;
