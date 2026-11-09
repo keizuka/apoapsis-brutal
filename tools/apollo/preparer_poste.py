@@ -6,8 +6,9 @@ la cabine scannée (Cabin), les équipements intérieurs (nœuds dans Hull) et l
 console modélisée (P1..P8, DSKY compris), plus la coque extérieure et l'amarrage.
 
 Ce script :
-  1. retire la coque extérieure (primitive Exterior.CleanWhite de Hull) : vue de
-     l'intérieur, elle masquerait la cabine ;
+  1. garde la coque extérieure (primitive Exterior.CleanWhite de Hull) mais la
+     peint en gris sombre sans texture : vue de l'intérieur, elle ferme les vides
+     laissés derrière les panneaux latéraux remodelés (on y voyait l'espace) ;
   2. retire l'amarrage (nœuds Docking.*), qui est dehors ;
   3. place le tout dans le repère de la pièce (Y = axe, avant = -Z comme
      l'ancien poste.glb) : rotation de 180° autour de Y puis y' = y - 1.9446.
@@ -28,8 +29,9 @@ from deplier_coque import Glb  # noqa: E402
 # l'ancien poste.glb (et l'œil de poste.json à -0.383).
 DECALAGE_Y = -1.9446
 
-# Matériaux de la coque extérieure (primitives de Hull à retirer).
+# Matériaux de la coque extérieure (primitives de Hull peintes en fond de cabine).
 COQUE = ("Exterior.",)
+FOND = [0.18, 0.18, 0.17, 1.0]
 
 # Console scannée : le projet MDC a remodelé tous les panneaux par-dessus le scan.
 # Garder les deux surfaces à quelques millimètres l'une de l'autre fait gagner le
@@ -54,21 +56,17 @@ def retire_noeuds(json, prefixe):
     return len(morts)
 
 
-def retire_coque(json):
-    """Retire les primitives de coque extérieure du maillage Hull."""
+def peint_coque(json):
+    """Peint la coque extérieure en fond de cabine (gris sombre, sans texture ni fini).
+    À appeler après habille_materiaux, qui éclaircirait ce gris."""
     n = 0
-    for noeud in json["nodes"]:
-        if noeud.get("name") != "Hull" or "mesh" not in noeud:
-            continue
-        mesh = json["meshes"][noeud["mesh"]]
-        garde = []
-        for prim in mesh["primitives"]:
-            mat = json["materials"][prim.get("material", 0)].get("name", "")
-            if mat.startswith(COQUE):
-                n += 1
-                continue
-            garde.append(prim)
-        mesh["primitives"] = garde
+    for m in json["materials"]:
+        if m.get("name", "").startswith(COQUE):
+            pbr = m.setdefault("pbrMetallicRoughness", {})
+            pbr.pop("baseColorTexture", None)
+            pbr["baseColorFactor"] = list(FOND)
+            m.pop("extras", None)
+            n += 1
     return n
 
 
@@ -121,9 +119,9 @@ def main():
     json = glb.json
 
     noeuds = retire_noeuds(json, "Docking.")
-    prims = retire_coque(json)
     planche = retire_planche(json)
     habille_materiaux(json)
+    prims = peint_coque(json)
 
     racine = next(n for n in json["nodes"] if n.get("name") == "CAPSULE_ROOT")
     for cle in ("translation", "rotation", "scale"):
@@ -142,7 +140,7 @@ def main():
             for prim in json["meshes"][noeud["mesh"]]["primitives"]:
                 if "indices" in prim:
                     triangles += json["accessors"][prim["indices"]]["count"] // 3
-    print(f"[poste] {noeuds} nœuds d'amarrage retirés, {prims} primitive(s) de coque retirée(s), "
+    print(f"[poste] {noeuds} nœuds d'amarrage retirés, {prims} matériau(x) de coque peint(s), "
           f"{planche} de planche scannée")
     print(f"[poste] {triangles} triangles, {Path(sortie).stat().st_size / 1e6:.1f} Mo -> {sortie}")
 

@@ -886,8 +886,22 @@ public sealed class CockpitInterior
                 "OPR_ERR" => (d?.OprErr ?? false, amber),
                 _ => (false, amber),
             };
-            if (on)
-                FlatQuad(center + az * 0.0015, ax, ay, w * 0.62, h * 0.62, col);
+            if (!on)
+                continue;
+            // La lentille s'éclaire derrière son inscription : la lumière est posée devant
+            // la plaque, l'inscription est redessinée par-dessus pour rester lisible.
+            FlatQuad(center + az * 0.0015, ax, ay, w * 0.9, h * 0.8, col);
+            var lines = lamp switch
+            {
+                "UPLINK_ACTY" => ["UPLINK", "ACTY"],
+                "GIMBAL_LOCK" => ["GIMBAL", "LOCK"],
+                _ => new[] { lamp.Replace('_', ' ') },
+            };
+            const double textH = 0.085 * 0.0254;
+            var ink = MeshVertex.Rgba(0.08f, 0.07f, 0.05f);
+            for (var i = 0; i < lines.Length; i++)
+                FlatText(center + az * 0.0018 + ay * ((lines.Length - 1) * 0.5 - i) * textH * 1.35,
+                    ax, ay, textH, lines[i], ink);
         }
     }
 

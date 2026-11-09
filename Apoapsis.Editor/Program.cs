@@ -156,6 +156,10 @@ public static class Program
             flightCamera.HeadYaw = yawDeg * Math.PI / 180.0;
             flightCamera.HeadPitch = pitchDeg * Math.PI / 180.0;
         }
+        // APOAPSIS_FOV=degrés : champ de la vue intérieure (zoom de la molette).
+        if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_FOV"),
+                System.Globalization.CultureInfo.InvariantCulture, out var fovDeg))
+            flightCamera.CockpitFov = Math.Clamp(fovDeg, 20.0, 90.0);
 
         // APOAPSIS_CAMERA=distance,lacet,tangage (m, degrés) : caméra poursuite au départ.
         if (Environment.GetEnvironmentVariable("APOAPSIS_CAMERA")?.Split(',') is [var distText, var camYaw, var camPitch]
