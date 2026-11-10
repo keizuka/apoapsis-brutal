@@ -244,6 +244,14 @@ public sealed class SceneView
     public uint[] CockpitIndices = [];
     public int CockpitIndexCount;
 
+    /// <summary>
+    /// Rotation pièce → monde du poste dont les sommets sont stockés dans le repère de la
+    /// pièce (autour de l'œil) : le renderer y ramène la visée, le haut et le Soleil. Identité
+    /// pour un poste fourni en coordonnées déjà relatives à l'œil.
+    /// </summary>
+    public float CockpitSpinW = 1f, CockpitSpinX, CockpitSpinY, CockpitSpinZ;
+    public bool CockpitLocal;
+
     /// <summary>Premier indice des vitres (transparentes, dessinées en dernier avec mélange).</summary>
     public int CockpitGlassStart;
 
@@ -345,6 +353,9 @@ public sealed class SceneView
         CockpitVertexCount = 0;
         CockpitIndexCount = 0;
         CockpitGlassStart = 0;
+        CockpitSpinW = 1f;
+        CockpitSpinX = CockpitSpinY = CockpitSpinZ = 0f;
+        CockpitLocal = false;
         MeshBlendStart = -1;
         ShadowExtent = 0f;
         ShadowFrame = default;

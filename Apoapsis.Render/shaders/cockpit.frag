@@ -23,6 +23,16 @@ layout(set = 0, binding = 0, std430) readonly buffer Bodies
     BodyGpu bodies[];
 } u_scene;
 
+// Mêmes constantes que le vertex shader ; misc.xyz porte la direction du Soleil
+// dans le repère des sommets (pièce autour de l'œil, ou monde).
+layout(push_constant) uniform Scene
+{
+    vec4 forward;
+    vec4 up;
+    vec4 misc;
+    vec4 vessel;
+} u;
+
 layout(set = 1, binding = 2) uniform sampler2D u_canvas;
 layout(set = 1, binding = 3) uniform sampler2DArray u_models;
 
@@ -74,8 +84,8 @@ void main()
     float d0 = length(v_pos);
     lamp += cabin * max(dot(n, view), 0.0) * 0.55 / (1.0 + d0 * d0 * 0.6);
 
-    vec3 sunPos = u_scene.bodies[0].pos_radius.xyz;
-    vec3 toSun = length(sunPos) > 1e-6 ? normalize(sunPos) : vec3(0.0, 1.0, 0.0);
+    vec3 sunPos = u.misc.xyz;
+    vec3 toSun = length(sunPos) > 1e-6 ? normalize(sunPos) : normalize(u_scene.bodies[0].pos_radius.xyz + vec3(0.0, 1e-6, 0.0));
     float sun = max(dot(n, toSun), 0.0) * 0.25;
 
     vec3 lit = base * (0.22 + lamp + sun);

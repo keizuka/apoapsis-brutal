@@ -1592,6 +1592,11 @@ public sealed class CockpitInterior
 
     private readonly List<(int First, int Count, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az)> _pendingBalls = [];
     private readonly List<(int First, int Count, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az)> _modelFdaiBalls = [];
+
+    // Cache des sommets envoyés au renderer : repère de la pièce autour de l'œil.
+    private DVec3 _cacheEye;
+    private int _cacheCount = -1;
+    private bool _cacheReady;
     private DVec3 _dskyKeyOrigin;
     private readonly List<(int First, int Count)> _hiddenModelVertices = [];
 
@@ -3221,8 +3226,11 @@ public sealed class CockpitInterior
         }
 
         var (origin, q) = PartToWorld(vessel, vesselAbs);
-        var rel = origin - camPos;
         var n = Math.Min(_vertices.Count, SceneView.MaxCockpitVertices);
+        // Œil dans le repère de la pièce : les sommets relatifs à l'œil ne bougent plus
+        // quand le vaisseau tourne (la caméra tourne avec lui), seulement si la tête
+        // se déplace dans la cabine.
+        var eye = q.Conjugate().Rotate(camPos - origin);
         // Pièces mobiles du poste modélisé : billes FDAI (attitude) et commandes (état).
         // Chaque sommet connaît sa pièce (index calculé une fois) : pas de recherche par sommet.
         var movers = new List<(DVec3 Center, DQuat Turn, DVec3 Shift)>();
@@ -3339,7 +3347,8 @@ public sealed class CockpitInterior
         }
         var hotMover = ModelSwitchHot >= 0 ? _modelFdaiBalls.Count + ModelSwitchHot : -1;
         var hotColor = MeshVertex.Rgba(1.0f, 0.55f, 0.2f);
-        for (var i = 0; i < n; i++)
+
+        void Put(int i)
         {
             var (p, normal, u, v, color) = _vertices[i];
             if (_moverOf[i] is var mover and >= 0)
@@ -3352,18 +3361,50 @@ public sealed class CockpitInterior
                 else if (mover - _modelFdaiBalls.Count is var si && si >= 0 && si < _switchLit.Length && _switchLit[si] is { } lit)
                     color = lit;
             }
-            var w = rel + q.Rotate(p);
-            var nw = q.Rotate(normal);
+            var w = p - eye;
             scene.CockpitVertices[i] = new CockpitVertex
             {
                 X = (float)w.X, Y = (float)w.Y, Z = (float)w.Z,
-                Nx = (float)nw.X, Ny = (float)nw.Y, Nz = (float)nw.Z,
+                Nx = (float)normal.X, Ny = (float)normal.Y, Nz = (float)normal.Z,
                 U = u, V = v,
                 Color = color,
                 Layer = i < _layers.Count ? _layers[i] : -1f,
             };
         }
+
+        var full = !_cacheReady || _cacheCount != n || (_cacheEye - eye).LengthSquared() > 1e-10;
+        if (full)
+        {
+            for (var i = 0; i < n; i++)
+                Put(i);
+            _cacheEye = eye;
+            _cacheCount = n;
+            _cacheReady = true;
+        }
+        else
+        {
+            // Partie dynamique (manette, DSKY, voyants) puis pièces mobiles du modèle.
+            for (var i = Math.Min(_staticVertexCount, n); i < n; i++)
+                Put(i);
+            void Range(int first, int count)
+            {
+                for (var k = Math.Max(first, 0); k < first + count && k < n; k++)
+                    Put(k);
+            }
+            foreach (var (first, count, _, _, _, _) in _modelFdaiBalls)
+                Range(first, count);
+            foreach (var sw in _modelSwitches)
+                Range(sw.First, sw.Count);
+            foreach (var g in _modelGauges)
+                Range(g.First, g.Count);
+        }
+
         scene.CockpitVertexCount = n;
+        scene.CockpitSpinW = (float)q.W;
+        scene.CockpitSpinX = (float)q.X;
+        scene.CockpitSpinY = (float)q.Y;
+        scene.CockpitSpinZ = (float)q.Z;
+        scene.CockpitLocal = true;
 
         var m = 0;
         foreach (var index in _indices)

@@ -460,6 +460,33 @@ public unsafe sealed partial class Renderer
         cb.BindIndexBuffer(_cockpitIndexBuffers[slot], (ByteSize64)0, VkIndexType.UInt32);
 
         var push = BuildPush(scene);
+        // Poste fourni dans le repère de la pièce autour de l'œil : visée, haut et Soleil
+        // y sont ramenés (la cabine ne tourne plus côté CPU à chaque image).
+        if (scene.CockpitLocal)
+        {
+            var inv = System.Numerics.Quaternion.Normalize(new System.Numerics.Quaternion(
+                -scene.CockpitSpinX, -scene.CockpitSpinY, -scene.CockpitSpinZ, scene.CockpitSpinW));
+            var f = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(push.Fx, push.Fy, push.Fz), inv);
+            push.Fx = f.X;
+            push.Fy = f.Y;
+            push.Fz = f.Z;
+            var u = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(push.Ux, push.Uy, push.Uz), inv);
+            push.Ux = u.X;
+            push.Uy = u.Y;
+            push.Uz = u.Z;
+        }
+        // Direction du Soleil dans le même repère (lampes de cabine inchangées).
+        if (scene.Bodies is [{ } star, ..] && (star.Px != 0f || star.Py != 0f || star.Pz != 0f))
+        {
+            var len = MathF.Sqrt(star.Px * star.Px + star.Py * star.Py + star.Pz * star.Pz);
+            var sun = new System.Numerics.Vector3(star.Px / len, star.Py / len, star.Pz / len);
+            if (scene.CockpitLocal)
+                sun = System.Numerics.Vector3.Transform(sun, System.Numerics.Quaternion.Normalize(new System.Numerics.Quaternion(
+                    -scene.CockpitSpinX, -scene.CockpitSpinY, -scene.CockpitSpinZ, scene.CockpitSpinW)));
+            push.Count = sun.X;
+            push.PixelAngle = sun.Y;
+            push.Time = sun.Z;
+        }
         // Lampe de cabine : le projecteur du shader sert de lumière intérieure (position
         // relative à la caméra, en km). Chaude, juste au-dessus de la planche.
         push.Cx = 0.0f;
