@@ -58,7 +58,7 @@ public static class Program
         using var renderer = new Renderer("Apoapsis", DisplaySettings.Width, DisplaySettings.Height);
         Console.WriteLine($"[affichage] fenêtre {renderer.Width} × {renderer.Height} (demandé {DisplaySettings.Width} × {DisplaySettings.Height})");
         Controls.Load();
-        var game = new Apoapsis.Game.Game();
+        var game = new Apoapsis.Game.Game { Shadows = DisplaySettings.Shadows };
         game.Recorder.AutoKeep = true;
         var mapCamera = new MapCamera();
         var flightCamera = new FlightCamera();

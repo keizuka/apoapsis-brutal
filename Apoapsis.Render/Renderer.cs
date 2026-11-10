@@ -262,7 +262,9 @@ public unsafe sealed partial class Renderer : IDisposable
         // puis les données de la frame et la carte d'ombre vue du Soleil.
         RenderCanvas(cb);
         UploadFrame(slot);
-        RecordShadow(cb, slot);
+        // Pas de repère d'ombre cette image (ombres coupées) : la passe ne sert à rien.
+        if (_scene is null || _scene.ShadowExtent > 0f)
+            RecordShadow(cb, slot);
 
         VkClearValue* clears = stackalloc VkClearValue[2];
         clears[0].Color = new VkClearColorValue { Float32 = new float4(0.015f, 0.015f, 0.04f, 1f) };

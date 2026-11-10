@@ -112,6 +112,13 @@ public static class EditorUi
 
     // ---------------------------------------------------------------- barre
 
+    /// <summary>Infobulle sur le dernier élément dessiné (aide contextuelle du bandeau).</summary>
+    private static void Tip(ReadOnlySpan<byte> text)
+    {
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(text);
+    }
+
     private static void BuildTopBar(Renderer renderer, Apoapsis.Game.Game game)
     {
         var display = ImGui.GetIO().DisplaySize;
@@ -124,20 +131,26 @@ public static class EditorUi
         if (ImGui.Begin("##topbar"u8, flags))
         {
             ModeButton(game, "Vol"u8, Apoapsis.Game.ViewMode.Flight);
+            Tip("Vue de vol : vaisseau, HUD et cockpit (C pour entrer dans l'habitacle)."u8);
             ImGui.SameLine();
             ModeButton(game, "Carte"u8, Apoapsis.Game.ViewMode.Map);
+            Tip("Carte du système : orbites, nœuds de manœuvre, fenêtres de tir (M)."u8);
             ImGui.SameLine();
             ModeButton(game, "Centre"u8, Apoapsis.Game.ViewMode.MissionControl);
+            Tip("Centre de mission : salle de contrôle et suivi des vaisseaux."u8);
             ImGui.SameLine();
             ModeButton(game, "Atelier"u8, Apoapsis.Game.ViewMode.Vab);
+            Tip("Atelier : assembler une fusée à partir des pièces du catalogue (B)."u8);
             ImGui.SameLine();
             ModeButton(game, "Menu"u8, Apoapsis.Game.ViewMode.Menu);
+            Tip("Menu principal : sauvegardes, tutoriels, options, journal (Échap)."u8);
 
             ImGui.SameLine();
             if (game.Apollo is not null)
             {
                 if (ImGui.Button("DSKY"u8))
                     DskyUi.Open = !DskyUi.Open;
+                Tip("Ordinateur de guidage Apollo : affichage, touches et procédures en clair."u8);
                 ImGui.SameLine();
             }
 
@@ -146,6 +159,7 @@ public static class EditorUi
 
             if (ImGui.SmallButton("<"u8))
                 game.System.WarpIndex = Math.Max(game.System.WarpIndex - 1, 0);
+            Tip("Ralentir l'accélération du temps (,)."u8);
             ImGui.SameLine();
             ImGui.Text($"x{game.System.WarpRate():0}");
             ImGui.SameLine();

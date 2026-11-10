@@ -305,11 +305,17 @@ public static class FlightUi
 
             ImGui.ProgressBar((float)v.Throttle, new float2(280f, 16f), $"Poussée {v.Throttle * 100.0:0} %");
             ImGui.Text($"TWR {Twr(v):0.00}   Poussée {v.AvailableThrust() / 1000.0:0} kN");
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("TWR : poussée rapportée au poids local. Au-dessus de 1, le vaisseau décolle."u8);
             ImGui.Text($"Ergols {v.RemainingFuel / 1000.0:0.0} t   Monergol {v.RemainingMonopropellant:0} kg");
             ImGui.Text($"Delta-v restant {RemainingDv(game, v) / 1000.0:0.00} km/s ({_stageCount} étage(s))");
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Somme des Delta-v de tous les étages restants (équation de Tsiolkovski)."u8);
 
             ImGui.Separator();
             ImGui.Text($"SAS {(v.SasOn ? "ON" : "off")} [{SasLabel(v.SasMode)}]   RCS {(v.RcsOn ? "ON" : "off")}");
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("SAS : stabilisation de l'attitude (T, modes 1-9). RCS : petites poussées latérales, utiles pour s'orienter sans moteur principal (X)."u8);
             if (v.Wheels.Any())
             {
                 ImGui.Text($"Train {(v.GearDown ? "sorti" : "rentré")} (G)   ");

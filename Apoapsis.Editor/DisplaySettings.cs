@@ -18,6 +18,9 @@ public static class DisplaySettings
     public static readonly (int Width, int Height)[] Presets =
         [(1280, 720), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160)];
 
+    /// <summary>Ombres projetées par le Soleil (carte de 2048²) : à couper sur une petite carte graphique.</summary>
+    public static bool Shadows { get; set; } = true;
+
     public static int Width { get; set; } = 1600;
     public static int Height { get; set; } = 900;
 
@@ -32,6 +35,8 @@ public static class DisplaySettings
                 return;
             if (json["largeur"]?.GetValueKind() == JsonValueKind.Number)
                 Width = Math.Max(MinWidth, (int)json["largeur"]!);
+            if (json["ombres"]?.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
+                Shadows = (bool)json["ombres"]!;
             if (json["hauteur"]?.GetValueKind() == JsonValueKind.Number)
                 Height = Math.Max(MinHeight, (int)json["hauteur"]!);
 
@@ -44,7 +49,7 @@ public static class DisplaySettings
 
     public static void Save()
     {
-        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height };
+        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height, ["ombres"] = Shadows };
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(File_)!);

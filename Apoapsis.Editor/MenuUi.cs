@@ -76,7 +76,7 @@ public static class MenuUi
                 QuickFlightPage(game, left);
                 break;
             case Page.Options:
-                OptionsPage(audio, left);
+                OptionsPage(game, audio, left);
                 break;
             case Page.Tutorials:
                 if (TutorialUi.MenuPage(game, left))
@@ -481,7 +481,7 @@ public static class MenuUi
             _page = Page.Main;
     }
 
-    private static void OptionsPage(FlightAudio audio, float left)
+    private static void OptionsPage(Apoapsis.Game.Game game, FlightAudio audio, float left)
     {
         ImGui.SetCursorPosX(left);
         ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "OPTIONS"u8);
@@ -520,7 +520,16 @@ public static class MenuUi
         }
         ImGui.NewLine();
         ImGui.SetCursorPosX(left);
-        ImGui.TextDisabled("La taille s'applique au prochain démarrage ; la fenêtre reste redimensionnable."u8);
+        ImGui.TextDisabled("Taille appliquée au prochain démarrage."u8);
+        ImGui.Spacing();
+        ImGui.SetCursorPosX(left);
+        var shadows = DisplaySettings.Shadows;
+        if (ImGui.Checkbox("Ombres projetées (coûteuses sur petite carte)"u8, ref shadows))
+        {
+            DisplaySettings.Shadows = shadows;
+            game.Shadows = shadows;
+            DisplaySettings.Save();
+        }
 
         ImGui.SetCursorPosX(left);
         var mfd = MfdUi.Open;

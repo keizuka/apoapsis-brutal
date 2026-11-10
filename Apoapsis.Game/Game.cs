@@ -659,6 +659,9 @@ public sealed partial class Game
     }
 
     /// <summary>Sélectionne et lance un plan du catalogue (fourni ou joueur).</summary>
+    /// <summary>Ombres projetées par le Soleil (réglage graphique) : les couper rend des images.</summary>
+    public bool Shadows { get; set; } = true;
+
     /// <summary>Plus haute altitude (m) et plus grande vitesse (m/s) atteintes depuis le lancement.</summary>
     public double MaxAltitude { get; private set; }
     public double MaxSpeed { get; private set; }
@@ -1116,7 +1119,7 @@ public sealed partial class Game
             VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
 
             // Ombres projetées : carte centrée sur le vaisseau, plus large posé (tour, pas de tir).
-            if (System.GetBody("sun") is { } shadowSun)
+            if (Shadows && System.GetBody("sun") is { } shadowSun)
             {
                 var toSun = System.AbsolutePosition(shadowSun, ut) - VesselPosition();
                 var center = (VesselPosition() - camPos) * km;
