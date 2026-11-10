@@ -126,6 +126,9 @@ public sealed class CockpitInterior
         : module.Style == "navette" ? "navette/poste"
         : "";
 
+    /// <summary>Le poste affiché vient-il du modèle 3D (et non de l'habitacle construit ici) ?</summary>
+    public bool ModeledDeck { get; private set; }
+
     /// <summary>Le poste a un intérieur modélisé présent sur le disque.</summary>
     public static bool HasModeledDeck(CockpitModule module) =>
         ModelDeckName(module) is { Length: > 0 } name
@@ -136,6 +139,7 @@ public sealed class CockpitInterior
     {
         if (Config.Deck.Length > 0 && BuildModeledDeck(Config.Deck))
         {
+            ModeledDeck = true;
             AddCrewmates();
             _staticVertexCount = _vertices.Count;
             _staticIndexCount = _indices.Count;
@@ -224,7 +228,10 @@ public sealed class CockpitInterior
     private void BuildShuttleDeck()
     {
         if (BuildModeledDeck("navette/poste"))
+        {
+            ModeledDeck = true;
             return;
+        }
         var c = Config;
         Eye = c.Eye;
         var d = c.Look.Normalized();
