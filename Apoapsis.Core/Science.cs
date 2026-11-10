@@ -18,7 +18,8 @@ public sealed class ScienceModule : PartModule
 /// </summary>
 public static class Science
 {
-    public static readonly string[] Instruments = ["thermometre", "barometre", "magnetometre", "camera"];
+    public static readonly string[] Instruments =
+        ["thermometre", "barometre", "magnetometre", "camera", "spectrometre", "gravimetre", "sismometre"];
 
     public static string Label(string instrument) => instrument switch
     {
@@ -26,6 +27,9 @@ public static class Science
         "barometre" => "Baromètre",
         "magnetometre" => "Magnétomètre",
         "camera" => "Caméra",
+        "spectrometre" => "Spectromètre",
+        "gravimetre" => "Gravimètre",
+        "sismometre" => "Sismomètre",
         _ => instrument,
     };
 
@@ -55,6 +59,8 @@ public static class Science
     {
         "barometre" => body.HasAtmosphere && situation is "sol" or "vol",
         "magnetometre" => situation is "proche" or "loin",
+        "gravimetre" => situation is "proche" or "loin",
+        "sismometre" => situation is "sol",
         _ => true,
     };
 
@@ -69,7 +75,16 @@ public static class Science
 
     public static double Value(string instrument, CelestialBody body, string situation)
     {
-        var base_ = instrument switch { "thermometre" => 4.0, "barometre" => 6.0, "magnetometre" => 8.0, _ => 10.0 };
+        var base_ = instrument switch
+        {
+            "thermometre" => 4.0,
+            "barometre" => 6.0,
+            "magnetometre" => 8.0,
+            "spectrometre" => 7.0,
+            "gravimetre" => 9.0,
+            "sismometre" => 12.0,
+            _ => 10.0,
+        };
         var where = situation switch { "sol" => 1.5, "vol" => 1.0, "proche" => 1.2, _ => 0.8 };
         return Math.Round(base_ * where * BodyFactor(body), 1);
     }

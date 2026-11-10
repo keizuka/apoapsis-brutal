@@ -1,0 +1,26 @@
+{
+	"id": "sismometre_q1",
+	"name": "Sismomètre Q-1",
+	"category": "Science",
+	"description": "Tremblements : une fois posé au sol. Mesure à transmettre (réseau) ou à ramener sur Terre ; F8.",
+	"mass": 22,
+	"shape": "box",
+	"size": [
+		0.25,
+		0.3,
+		0.15
+	],
+	"radial": true,
+	"color": [
+		0.75,
+		0.65,
+		0.35
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "science",
+			"instrument": "sismometre"
+		}
+	]
+}
