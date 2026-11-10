@@ -405,6 +405,26 @@ public static class MenuUi
         if (ImGui.IsItemDeactivatedAfterEdit())
             audio.SaveSettings();
 
+        // Affichage : taille de la fenêtre au prochain démarrage.
+        ImGui.SetCursorPosX(left);
+        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "AFFICHAGE"u8);
+        ImGui.SetCursorPosX(left);
+        ImGui.Text($"Taille de la fenêtre : {DisplaySettings.Width} × {DisplaySettings.Height}");
+        ImGui.SetCursorPosX(left);
+        foreach (var (resX, resY) in DisplaySettings.Presets)
+        {
+            if (ImGui.Button($"{resX} × {resY}##res{resX}", new float2(150f, 0f)))
+            {
+                DisplaySettings.Width = resX;
+                DisplaySettings.Height = resY;
+                DisplaySettings.Save();
+            }
+            ImGui.SameLine();
+        }
+        ImGui.NewLine();
+        ImGui.SetCursorPosX(left);
+        ImGui.TextDisabled("La taille s'applique au prochain démarrage ; la fenêtre reste redimensionnable."u8);
+
         ImGui.SetCursorPosX(left);
         var mfd = MfdUi.Open;
         if (ImGui.Checkbox("Écrans multifonctions (F2)"u8, ref mfd))

@@ -108,7 +108,7 @@ public sealed partial class Game
         var all = Others.Concat(Debris).ToList();
         return new JsonObject
         {
-            ["version"] = 1,
+            ["version"] = SaveVersion,
             ["ut"] = System.Ut,
             ["site"] = Site?.Id,
             ["mission_start"] = MissionStart,
@@ -170,9 +170,28 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>
+    /// Version du format de sauvegarde. À incrémenter dès qu'un champ change de sens ou
+    /// disparaît ; les sauvegardes plus anciennes restent lisibles (les champs ajoutés ont
+    /// une valeur par défaut), les plus récentes sont refusées en le disant.
+    /// </summary>
+    public const int SaveVersion = 1;
+
     /// <summary>Remet la partie dans un état sauvegardé (fichier, ou état gardé au lancement).</summary>
     public bool LoadState(JsonObject o)
     {
+        // Version AVANT toute modification d'état : une sauvegarde d'un jeu plus récent
+        // ne doit pas laisser la partie à moitié chargée.
+        var version = o["version"]?.GetValueKind() == global::System.Text.Json.JsonValueKind.Number
+            ? (int)o["version"]!
+            : 1;
+        if (version > SaveVersion)
+        {
+            Log($"Sauvegarde en version {version} : ce jeu lit jusqu'à la version {SaveVersion}. Mise à jour nécessaire.");
+            return false;
+        }
+        if (version < SaveVersion)
+            Log($"Sauvegarde en version {version} : reprise avec la version {SaveVersion}.");
         Replay = null; // une partie chargée arrête la lecture d'un vol
         try
         {

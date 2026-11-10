@@ -138,4 +138,35 @@ public class SaveTests
         Assert.Equal(ViewMode.Vab, game.View);
         Assert.NotNull(game.Craft);
     }
+
+    /// <summary>Une sauvegarde d'une version plus récente est refusée sans toucher la partie.</summary>
+    [Fact]
+    public void A_Newer_Save_Format_Is_Refused()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+        game.Launch("aurore");
+        var path = Path.Combine(Path.GetTempPath(), $"apoapsis-test-{Guid.NewGuid():N}.json");
+        try
+        {
+            game.Save(path);
+            var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            json["version"] = Apoapsis.Game.Game.SaveVersion + 1;
+            File.WriteAllText(path, json.ToJsonString());
+
+            var other = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+            other.Launch("aurore");
+            var position = other.Vessel.Position;
+            Assert.False(other.Load(path));
+            Assert.Equal(position, other.Vessel.Position); // rien n'a bougé
+
+            // Sauvegarde d'avant le champ : lue comme la version 1.
+            json.Remove("version");
+            File.WriteAllText(path, json.ToJsonString());
+            Assert.True(new Apoapsis.Game.Game().Load(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

@@ -54,7 +54,9 @@ public static class Program
             Thread.Sleep(Timeout.Infinite);
             return;
         }
-        using var renderer = new Renderer("Apoapsis", 1600, 900);
+        DisplaySettings.Load();
+        using var renderer = new Renderer("Apoapsis", DisplaySettings.Width, DisplaySettings.Height);
+        Console.WriteLine($"[affichage] fenêtre {renderer.Width} × {renderer.Height} (demandé {DisplaySettings.Width} × {DisplaySettings.Height})");
         Controls.Load();
         var game = new Apoapsis.Game.Game();
         game.Recorder.AutoKeep = true;
