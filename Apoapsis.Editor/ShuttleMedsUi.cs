@@ -44,9 +44,17 @@ public static class ShuttleMedsUi
         }
     }
 
-    public static void Build(Apoapsis.Game.Game game, CockpitInterior cockpit)
+    private const double BootPower = 1.15;   // balayage d'allumage (s)
+    private const double BootPage = 0.42;    // bascule de format (s)
+
+    private static double _t;
+    private static readonly Dictionary<string, (MedsPage Page, bool On, double At, double Boot)> States = [];
+
+    public static void Build(Apoapsis.Game.Game game, CockpitInterior cockpit, float dt)
     {
+        _t += dt;
         var powered = cockpit.InstrumentsPowered && Electric.Powered(game.Vessel);
+        var caution = powered ? Caution(game.Vessel) : null;
         foreach (var mdu in cockpit.Mdus)
         {
             var (x, y, w, h) = CockpitInterior.MduTile(mdu.Tile);
@@ -62,22 +70,118 @@ public static class ShuttleMedsUi
             }
             var p = new Page(ImGui.GetWindowDrawList(), new float2(x, y));
             p.Box(0f, 0f, S, S, Black, filled: true);
-            if (powered && cockpit.Meds.Screens.TryGetValue(mdu.Name, out var screen) && screen.On)
+            var known = cockpit.Meds.Screens.TryGetValue(mdu.Name, out var screen);
+            var page = known ? screen!.Page : MedsPage.Pfd;
+            var on = powered && known && screen!.On;
+            // Allumage, page suivante : le format se réinstalle derrière un balayage.
+            var boot = BootPage;
+            if (!States.TryGetValue(mdu.Name, out var st) || st.On != on)
             {
-                switch (screen.Page)
+                boot = BootPower;
+                st = (page, on, _t, boot);
+            }
+            else if (st.Page != page)
+            {
+                st = (page, on, _t, boot);
+            }
+            States[mdu.Name] = st;
+            var since = _t - st.At;
+            if (on && since < st.Boot)
+                Sweep(p, since / st.Boot, mdu.Name, page);
+            else if (on)
+            {
+                switch (page)
                 {
                     case MedsPage.Pfd: Pfd(p, game, cockpit); break;
                     case MedsPage.OmsMps: OmsMps(p, game); break;
                     case MedsPage.HydApu: HydApu(p, game, cockpit); break;
                     case MedsPage.Spi: Spi(p, game); break;
-                    case MedsPage.Dps: Dps(p, game, cockpit, cockpit.Meds.KeyboardOf(screen)); break;
+                    case MedsPage.Dps: Dps(p, game, cockpit, cockpit.Meds.KeyboardOf(screen!)); break;
                     case MedsPage.Cctv: Cctv(p, game); break;
                 }
-                if (screen.Page != MedsPage.Cctv)
-                    Menu(p, screen);
+                if (page != MedsPage.Cctv)
+                    Menu(p, screen!);
+                if (caution is { } warn)
+                    Alarm(p, warn, page == MedsPage.Dps ? S - 78f : 250f);
+                Crt(p);
             }
             ImGui.End();
         }
+    }
+
+    private static string PageName(MedsPage page) => page switch
+    {
+        MedsPage.Pfd => "PFD",
+        MedsPage.OmsMps => "OMS/MPS",
+        MedsPage.HydApu => "HYD/APU",
+        MedsPage.Spi => "SPI",
+        MedsPage.Dps => "DPS",
+        _ => "CCTV",
+    };
+
+    /// <summary>
+    /// Allumage d'un tube : balayage vertical, rafale de lignes, puis le format s'installe.
+    /// C'est aussi la bascule d'un format à l'autre, en plus court.
+    /// </summary>
+    private static void Sweep(Page p, double k, string name, MedsPage page)
+    {
+        var y = (float)(k * S);
+        p.Box(0f, 0f, S, y, new ImColor8(4, 26, 12, 255), filled: true);
+        p.Box(0f, y - 4f, S, 7f, new ImColor8(120, 255, 150, 70), filled: true);
+        p.Box(0f, y + 1f, S, 2f, Green, filled: true);
+        for (var i = 0; i < 6; i++)
+        {
+            var ly = (float)((k * (S + 40.0) + i * 47.0) % S);
+            p.Box(0f, ly, S, 1f, new ImColor8(90, 255, 120, 40), filled: true);
+        }
+        if (k > 0.35)
+        {
+            var a = (byte)Math.Clamp((k - 0.35) / 0.4 * 255.0, 0, 255);
+            p.Text(S * 0.5f - 34f, S * 0.5f - 46f, "MEDS", 26f, new ImColor8(90, 255, 120, a));
+            p.Text(S * 0.5f - 58f, S * 0.5f - 8f, PageName(page), 13f, new ImColor8(60, 190, 90, a));
+            p.Text(S * 0.5f - 58f, S * 0.5f + 12f, name, 11f, new ImColor8(60, 190, 90, a));
+        }
+    }
+
+    /// <summary>Ligne de balayage qui descend, phosphore qui respire, saut d'image rare.</summary>
+    private static void Crt(Page p)
+    {
+        var y = (float)((_t * 57.0) % (S + 70.0)) - 35f;
+        p.Box(0f, y, S, 8f, new ImColor8(0, 0, 0, 20), filled: true);
+        p.Box(0f, y + 8f, S, 1.5f, new ImColor8(150, 255, 175, 10), filled: true);
+        if ((_t * 6.9) % 1.0 < 0.07)
+            p.Box(0f, 0f, S, S, new ImColor8(0, 0, 0, 24), filled: true);
+        var f = 5.0 + 2.5 * Math.Sin(_t * 27.0) + 1.5 * Math.Sin(_t * 63.0);
+        p.Box(0f, 0f, S, S, new ImColor8(0, 0, 0, (byte)Math.Clamp((int)f, 2, 10)), filled: true);
+    }
+
+    /// <summary>Message d'alarme qui clignote (le format affiché ne change pas, seul le bandeau).</summary>
+    private static void Alarm(Page p, string text, float y)
+    {
+        if ((_t * 1.15) % 1.0 > 0.62)
+            return;
+        var w = text.Length * 8.2f + 14f;
+        p.Box(S * 0.5f - w * 0.5f, y - 4f, w, 21f, new ImColor8(60, 0, 0, 230), filled: true);
+        p.Box(S * 0.5f - w * 0.5f, y - 4f, w, 21f, Red, filled: false);
+        p.Text(S * 0.5f - text.Length * 4.1f, y, text, 14f, Red);
+    }
+
+    /// <summary>Condition qui allume la sonnerie (et le bandeau) : train, soute, carburant, température.</summary>
+    private static string? Caution(Vessel v)
+    {
+        if (v.GearExtension > 0.001 && v.GearExtension < 0.99 && v.AltitudeM < 4000.0)
+            return "GEAR TRANSIT";
+        if (v.GearExtension <= 0.001 && v.AltitudeM < 2500.0)
+            return "GEAR UP";
+        if (v.BayDoors > 0.001 && v.BayDoors < 0.999)
+            return "PL BAY DOORS";
+        if (PropFraction(v) < 0.05)
+            return "PRPLT LOW";
+        var hottest = 0.0;
+        foreach (var part in v.Parts)
+            if (part.MaxTemp > 0.0)
+                hottest = Math.Max(hottest, part.Temperature / part.MaxTemp);
+        return hottest > 0.92 ? "TEMP HIGH" : null;
     }
 
     /// <summary>Menu des touches de bord, au pied de l'écran (six touches sous la face).</summary>
@@ -415,7 +519,9 @@ public static class ShuttleMedsUi
         }
         if (k.Message.Length > 0)
             p.Text(6f, S - 60f, k.Message, 14f, Yellow);
-        p.Text(6f, S - 42f, k.Scratch + "_", 15f, White);
+        p.Text(6f, S - 42f, k.Scratch, 15f, White);
+        if ((_t * 1.6) % 1.0 < 0.55)
+            p.Box(7f + k.Scratch.Length * 7.4f, S - 27f, 8f, 2.5f, White, filled: true);
     }
 
     private static double PropFraction(Vessel v)
@@ -433,6 +539,21 @@ public static class ShuttleMedsUi
         var v = game.Vessel;
         var shade = (byte)(40 + 80 * Math.Clamp(v.BayDoors, 0.0, 1.0));
         p.Box(0f, 0f, S, S, new ImColor8(shade, shade, shade, 255), filled: true);
+        // Neige de la caméra : grains fixes par image (24 par seconde), bande qui défile.
+        var frame = (uint)(_t * 24.0);
+        for (var i = 0; i < 54; i++)
+        {
+            var h = frame * 2654435761u + (uint)i * 2246822519u;
+            h ^= h >> 13;
+            h *= 0x5bd1e995u;
+            h ^= h >> 15;
+            var gx = (h & 0x7FF) / 2048f * S;
+            var gy = ((h >> 11) & 0x7FF) / 2048f * S;
+            var g = (byte)(70 + (h >> 22 & 0x9F));
+            p.Box(gx, gy, 2.5f, 1.8f, new ImColor8(g, g, g, 120), filled: true);
+        }
+        var band = (float)((_t * 120.0) % (S + 60.0)) - 30f;
+        p.Box(0f, band, S, 12f, new ImColor8(255, 255, 255, 8), filled: true);
         p.Line(S * 0.5f - 30f, S * 0.5f, S * 0.5f + 30f, S * 0.5f, White, 1f);
         p.Line(S * 0.5f, S * 0.5f - 30f, S * 0.5f, S * 0.5f + 30f, White, 1f);
         p.Text(8f, 8f, "CAM A   PL BAY FWD", 14f, White);

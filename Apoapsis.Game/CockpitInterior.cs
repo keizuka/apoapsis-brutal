@@ -453,6 +453,7 @@ public sealed class CockpitInterior
             AnchorModelSwitches(model, "navette_ov104");
             AnchorMdus(model);
             AnchorTalkbacks(model);
+            AnchorLamps(model);
         }
         AddDeckMesh(model.Mesh);
         foreach (var extra in names.Skip(1))
@@ -584,6 +585,73 @@ public sealed class CockpitInterior
     }
 
     private readonly List<(string Name, DVec3 Center, DVec3 Ax, DVec3 Ay, DVec3 Az, double Size)> _talkbacks = [];
+
+    /// <summary>
+    /// Lentilles des annonciateurs (&lt;panneau&gt;.&lt;nom&gt;.Lens, 110 sur la navette) : le verre
+    /// du modèle reste éteint, le jeu peint la pastille allumée par-dessus, à 0,9 mm du verre.
+    /// </summary>
+    private readonly List<(string Name, DVec3 Center, DVec3 Ax, DVec3 Ay, double W, double H)> _lamps = [];
+
+    private void AnchorLamps(Models.ImportedModel model)
+    {
+        foreach (var (nodeName, n) in model.Nodes)
+        {
+            if (!nodeName.EndsWith(".Lens", StringComparison.Ordinal) || n.VertexCount == 0)
+                continue;
+            var ax = n.AxisX.LengthSquared() > 1e-18 ? n.AxisX.Normalized() : DVec3.UnitX;
+            var ay = n.AxisY.LengthSquared() > 1e-18 ? n.AxisY.Normalized() : DVec3.UnitY;
+            var az = n.AxisZ.LengthSquared() > 1e-18 ? n.AxisZ.Normalized() : ax.Cross(ay);
+            var w = Math.Abs(n.Size.Dot(ax));
+            var h = Math.Abs(n.Size.Dot(ay));
+            if (w <= 1e-4 || h <= 1e-4)
+                continue;
+            var depth = Math.Abs(n.Size.Dot(az));
+            _lamps.Add((nodeName[..^5], (n.Min + n.Max) * 0.5 + az * (depth * 0.5 + 0.0009), ax, ay, w, h));
+        }
+    }
+
+    /// <summary>
+    /// Pastilles allumées : vert pour ce qui tourne (pilotes de vol, valves de pile,
+    /// réservoirs d'eau, GPC), ambre pour la veille, rouge clignotant pour l'alarme.
+    /// </summary>
+    private void DrawLamps(Vessel v, bool powered)
+    {
+        if (_lamps.Count == 0)
+            return;
+        var t = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+        var blink = t % 1.4 < 0.82;
+        var hot = false;
+        foreach (var part in v.Parts)
+            if (part.MaxTemp > 0.0 && part.Temperature / part.MaxTemp > 0.92)
+                hot = true;
+        var alarm = hot || (v.BayDoors > 0.001 && v.BayDoors < 0.999);
+        var off = Rgb(0.06, 0.06, 0.062);
+        var green = Rgb(0.10, 0.62, 0.22);
+        var amber = Rgb(0.42, 0.33, 0.09);
+        foreach (var (name, center, ax, ay, w, h) in _lamps)
+        {
+            uint color;
+            if (!powered)
+                color = off;
+            else if (name.StartsWith("F7.CW", StringComparison.Ordinal))
+                color = alarm && blink ? Rgb(1.0, 0.72, 0.10) : off;
+            // GPC : la ligne « en marche » des cinq calculateurs (le 5e en secours).
+            else if (name.StartsWith("O1.GPC_STATUS", StringComparison.Ordinal))
+                color = name[^2] != '1' ? off : name[^1] == '5' ? amber : green;
+            else if (name.StartsWith("L1.SMOKE_DETECTION", StringComparison.Ordinal))
+                color = hot && blink ? Rgb(1.0, 0.18, 0.10) : Rgb(0.12, 0.05, 0.05);
+            else if (name.StartsWith("F3.", StringComparison.Ordinal))
+                color = off;
+            else if (name.StartsWith("A8U.RMS", StringComparison.Ordinal) || name.StartsWith("A2.LOS_RATES", StringComparison.Ordinal))
+                color = off;
+            else if (name.StartsWith("R1.FC", StringComparison.Ordinal) || name.StartsWith("C3.FC_REACT_VLV_LAMP", StringComparison.Ordinal)
+                     || name.StartsWith("L1.H2O_TK", StringComparison.Ordinal))
+                color = green;
+            else
+                color = amber;
+            FlatQuad(center, ax, ay, w * 0.64, h * 0.64, color);
+        }
+    }
 
     /// <summary>
     /// Talkbacks : « UP »/« DN » (train), « CL »/« OP » (soute) sur fond gris, bandes noires et
@@ -3206,8 +3274,11 @@ public sealed class CockpitInterior
         if (_counterFaces.Count > 0)
             DrawCounters(InstrumentsPowered && Electric.Powered(vessel));
         DrawHighlight();
+        var poweredNow = InstrumentsPowered && Electric.Powered(vessel);
+        if (_lamps.Count > 0)
+            DrawLamps(vessel, poweredNow);
         if (_talkbacks.Count > 0)
-            DrawTalkbacks(vessel, InstrumentsPowered && Electric.Powered(vessel));
+            DrawTalkbacks(vessel, poweredNow);
 
         // Vitres en dernier : le renderer les dessine à part, avec mélange.
         var glassStart = _indices.Count;

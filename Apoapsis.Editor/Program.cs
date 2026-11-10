@@ -387,7 +387,7 @@ public static class Program
             {
                 // Navette : les 11 écrans MEDS, chacun dans sa tuile de la toile.
                 renderer.BeginCanvasFrame(null, false, (float)dt);
-                ShuttleMedsUi.Build(game, meds);
+                ShuttleMedsUi.Build(game, meds, (float)dt);
                 renderer.EndCanvasFrame();
             }
             else if (inCockpit && game.Cockpit is { HasScreens: true } screens)
