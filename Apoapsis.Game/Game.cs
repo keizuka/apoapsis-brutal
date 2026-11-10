@@ -659,6 +659,10 @@ public sealed partial class Game
     }
 
     /// <summary>Sélectionne et lance un plan du catalogue (fourni ou joueur).</summary>
+    /// <summary>Plus haute altitude (m) et plus grande vitesse (m/s) atteintes depuis le lancement.</summary>
+    public double MaxAltitude { get; private set; }
+    public double MaxSpeed { get; private set; }
+
     public bool Launch(string craftId)
     {
         var entry = Craft.Catalog().FirstOrDefault(c => c.Id == craftId);
@@ -848,12 +852,24 @@ public sealed partial class Game
         if (Paused || dt <= 0.0)
             return;
 
-        // Sauvegarde automatique : toutes les cinq minutes de jeu réel, en vol.
-        _sinceAutoSave += dt;
-        if (_sinceAutoSave >= AutoSaveInterval && CanAutoSave
+        // Journal de bord : plus haut et plus vite atteints depuis le lancement.
+        var altitude = Vessel.Position.Length() - Vessel.RefBody.Radius;
+        if (altitude > MaxAltitude)
+            MaxAltitude = altitude;
+        var speed = Vessel.Velocity.Length();
+        if (speed > MaxSpeed)
+            MaxSpeed = speed;
+
+        // Sauvegarde automatique : toutes les cinq minutes de temps réel, en vol.
+        // (Horloge murale, pas le temps simulé : ni les tests ni un warp ne l'avancent.)
+        var now = global::System.Diagnostics.Stopwatch.GetTimestamp();
+        if (_lastAutoSave < 0)
+            _lastAutoSave = now;
+        else if ((now - _lastAutoSave) / (double)global::System.Diagnostics.Stopwatch.Frequency >= AutoSaveInterval
+            && CanAutoSave
             && Environment.GetEnvironmentVariable("APOAPSIS_AUTOSAVE") != "0")
         {
-            _sinceAutoSave = 0.0;
+            _lastAutoSave = now;
             AutoSave();
         }
 

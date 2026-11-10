@@ -78,13 +78,15 @@ public static class Program
         // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
         string[] debugStart = ["APOAPSIS_SITE", "APOAPSIS_VAISSEAU", "APOAPSIS_DEPART", "APOAPSIS_COCKPIT", "APOAPSIS_VUE",
             "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE", "APOAPSIS_TUTORIEL", "APOAPSIS_VOL"];
-        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "menu" or "options" or "sauvegardes"
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "menu" or "options" or "sauvegardes" or "journal"
             || debugStart.All(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v))))
             game.View = ViewMode.Menu;
         else
             MenuUi.FlightStarted = true;
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "options")
             MenuUi.ShowOptions();
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "journal")
+            MenuUi.ShowJournal();
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "sauvegardes")
             MenuUi.ShowSaves();
 

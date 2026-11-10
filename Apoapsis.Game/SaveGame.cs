@@ -58,7 +58,9 @@ public sealed partial class Game
     /// <summary>Intervalle entre deux sauvegardes automatiques, en secondes de jeu réel.</summary>
     public const double AutoSaveInterval = 300.0;
 
-    private double _sinceAutoSave;
+    /// <summary>Horodatage (Stopwatch) de la dernière sauvegarde automatique : le rythme est
+    /// celui du joueur, pas du temps simulé — ni un test ni un warp ne doit écrire sur le disque.</summary>
+    private long _lastAutoSave = -1;
 
     /// <summary>Vrai quand la partie en cours mérite d'être gardée : en vol, hors invité multijoueur.</summary>
     public bool CanAutoSave =>
@@ -235,7 +237,7 @@ public sealed partial class Game
         if (version < SaveVersion)
             Log($"Sauvegarde en version {version} : reprise avec la version {SaveVersion}.");
         Replay = null; // une partie chargée arrête la lecture d'un vol
-        _sinceAutoSave = 0.0; // pas de sauvegarde automatique juste après un chargement
+        _lastAutoSave = global::System.Diagnostics.Stopwatch.GetTimestamp(); // pas de sauvegarde juste après un chargement
         try
         {
             if (o["vessel"] is not JsonObject activeJson

@@ -14,7 +14,7 @@ namespace Apoapsis.Editor;
 /// </summary>
 public static class MenuUi
 {
-    private enum Page { Main, QuickFlight, Options, Multiplayer, Tutorials, Saves }
+    private enum Page { Main, QuickFlight, Options, Multiplayer, Tutorials, Saves, Journal }
 
     private static Page _page = Page.Main;
 
@@ -23,6 +23,9 @@ public static class MenuUi
 
     /// <summary>Ouvre la page Sauvegardes (mise au point : APOAPSIS_VUE=sauvegardes).</summary>
     public static void ShowSaves() => _page = Page.Saves;
+
+    /// <summary>Ouvre la page Journal de bord (mise au point : APOAPSIS_VUE=journal).</summary>
+    public static void ShowJournal() => _page = Page.Journal;
     private static string _craftId = "aurore";
 
     /// <summary>Un vol est en cours (lancé ou chargé) : « Reprendre » est proposé.</summary>
@@ -86,6 +89,9 @@ public static class MenuUi
                 break;
             case Page.Saves:
                 SavesPage(game, left);
+                break;
+            case Page.Journal:
+                JournalPage(game, left);
                 break;
             case Page.Multiplayer:
                 MultiplayerUi.MenuPage(game, left);
@@ -197,6 +203,8 @@ public static class MenuUi
             game.View = ViewMode.Vab;
         }
 
+        if (Big("Journal de bord"))
+            _page = Page.Journal;
         if (Big("Sauvegardes"))
             _page = Page.Saves;
         if (Big("Tutoriels"))
@@ -215,6 +223,95 @@ public static class MenuUi
             _page = Page.Options;
         if (Big("Quitter"))
             renderer.RequestClose();
+    }
+
+    private static string? _journalSaved;
+
+    /// <summary>Journal de bord : état du vol en cours et bilan de carrière, exportable en texte.</summary>
+    private static void JournalPage(Apoapsis.Game.Game game, float left)
+    {
+        ImGui.SetCursorPosX(left);
+        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "JOURNAL DE BORD"u8);
+
+        void Line(string label, string value)
+        {
+            ImGui.SetCursorPosX(left);
+            ImGui.TextDisabled(label);
+            ImGui.SameLine(270f);
+            ImGui.Text(value);
+        }
+
+        var v = game.Vessel;
+        var elapsed = game.MissionStart >= 0.0 ? game.System.Ut - game.MissionStart : 0.0;
+        ImGui.SetCursorPosX(left);
+        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "VOL"u8);
+        Line("Vaisseau", v.Name);
+        Line("Corps", v.RefBody.Name);
+        Line("Étage", $"{Math.Max(v.CurrentStage, 0)} / {v.MaxStage}");
+        Line("Pièces", v.Parts.Count.ToString());
+        Line("Masse", $"{v.Mass / 1000.0:0.0} t");
+        Line("Équipage", $"{v.Parts.Sum(p => p.Crew)} / {v.Parts.Sum(p => p.CrewCapacity)}");
+        Line("Temps de vol", TimeSpan.FromSeconds(elapsed).ToString(@"d\.hh\:mm\:ss"));
+        Line("Altitude max", $"{game.MaxAltitude / 1000.0:0.0} km");
+        Line("Vitesse max", $"{game.MaxSpeed:0} m/s");
+
+        ImGui.SetCursorPosX(left);
+        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "CARRIÈRE"u8);
+        Line("Crédits", $"{game.Missions.Funds:N0}");
+        Line("Science", $"{game.Missions.Science:0.#} points");
+        Line("Contrats", $"{game.Missions.Done.Count} / {Apoapsis.Game.Missions.All.Length}");
+        Line("Corps visités", game.Missions.CrewedVisits.Count.ToString());
+        Line("Drapeaux plantés", game.Missions.Flags.Count.ToString());
+        Line("Échantillons", game.Missions.Samples.Count.ToString());
+        Line("Mesures faites", game.Missions.ScienceDone.Count.ToString());
+
+        ImGui.SetCursorPosX(left);
+        if (ImGui.Button("Enregistrer le journal"u8, new float2(230f, 0f)))
+        {
+            try
+            {
+                Directory.CreateDirectory(Apoapsis.Game.Game.SaveDir);
+                var path = Path.Combine(Apoapsis.Game.Game.SaveDir, $"journal-{DateTime.Now:yyyy-MM-dd-HH-mm}.txt");
+                File.WriteAllText(path, Journal(game));
+                _journalSaved = path;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _journalSaved = $"échec : {e.Message}";
+            }
+        }
+        if (_journalSaved is { } saved)
+        {
+            ImGui.SetCursorPosX(left);
+            ImGui.TextDisabled(saved);
+        }
+
+        if (Big("Retour"))
+            _page = Page.Main;
+    }
+
+    /// <summary>Texte du journal (export).</summary>
+    private static string Journal(Apoapsis.Game.Game game)
+    {
+        var v = game.Vessel;
+        var elapsed = game.MissionStart >= 0.0 ? game.System.Ut - game.MissionStart : 0.0;
+        var flight = TimeSpan.FromSeconds(elapsed).ToString(@"d\.hh\:mm\:ss");
+        var lines = new List<string>
+        {
+            "APOAPSIS — journal de bord",
+            $"Écrit le {DateTime.Now:yyyy-MM-dd HH:mm}",
+            "",
+            $"[vol] {v.Name} autour de {v.RefBody.Name}",
+            $"pièces {v.Parts.Count}, masse {v.Mass / 1000.0:0.0} t, équipage {v.Parts.Sum(p => p.Crew)}",
+            $"temps de vol {flight}",
+            $"altitude max {game.MaxAltitude / 1000.0:0.0} km, vitesse max {game.MaxSpeed:0} m/s",
+            "",
+            $"[carrière] crédits {game.Missions.Funds:N0}, science {game.Missions.Science:0.#}",
+            $"contrats {game.Missions.Done.Count}/{Apoapsis.Game.Missions.All.Length}, corps visités {game.Missions.CrewedVisits.Count}",
+            $"drapeaux {game.Missions.Flags.Count}, échantillons {game.Missions.Samples.Count}, mesures {game.Missions.ScienceDone.Count}",
+            "",
+        };
+        return string.Join(Environment.NewLine, lines);
     }
 
     private static readonly ImInputString SaveName = new(48);
