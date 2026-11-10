@@ -852,6 +852,7 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_VAISSEAU=mistral_amarrage` | autre plan au départ (identifiant du catalogue) |
 | `APOAPSIS_STATION=150` | station Héliade à 150 m devant, ciblée (rendez-vous) |
 | `APOAPSIS_SON=0` | coupe le son |
+| `APOAPSIS_AUTOSAVE=0` | coupe la sauvegarde automatique (toutes les 5 min en vol, trois générations `auto*.json`) |
 | `APOAPSIS_COCKPIT=1` | démarre en vue intérieure (cockpit IVA) |
 | `APOAPSIS_VUE=carte` | démarre sur la carte (`menu` : force le menu ; `options` / `sauvegardes` : ces pages ; `atelier` / `hangar` : l'éditeur) |
 | `APOAPSIS_VUE=poste` | ouvre l'éditeur de planche de poste (plan 2D, glisser-déposer, enregistrement dans `Data/cockpit/apollo.json`) |

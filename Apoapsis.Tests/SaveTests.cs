@@ -139,6 +139,30 @@ public class SaveTests
         Assert.NotNull(game.Craft);
     }
 
+    /// <summary>Trois générations de sauvegarde automatique, les plus anciennes effacées.</summary>
+    [Fact]
+    public void AutoSave_Keeps_Three_Generations()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("kourou") };
+        game.Launch("aurore");
+        var dir = Path.Combine(Path.GetTempPath(), $"apoapsis-auto-{Guid.NewGuid():N}");
+        try
+        {
+            for (var i = 0; i < 5; i++)
+                game.AutoSave(dir);
+            Assert.True(File.Exists(Path.Combine(dir, "auto.json")));
+            Assert.True(File.Exists(Path.Combine(dir, "auto-1.json")));
+            Assert.True(File.Exists(Path.Combine(dir, "auto-2.json")));
+            Assert.Equal(3, Directory.GetFiles(dir, "auto*.json").Length);
+            Assert.True(new Apoapsis.Game.Game().Load(Path.Combine(dir, "auto.json")));
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, true);
+        }
+    }
+
     /// <summary>Une sauvegarde d'une version plus récente est refusée sans toucher la partie.</summary>
     [Fact]
     public void A_Newer_Save_Format_Is_Refused()

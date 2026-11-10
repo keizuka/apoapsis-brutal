@@ -47,6 +47,48 @@ public sealed partial class Game
         Save(Path.Combine(dir, "rapide.json"));
     }
 
+    // ---- Sauvegarde automatique -------------------------------------------------
+
+    /// <summary>Sauvegarde automatique la plus récente (auto.json, à côté des rapides).</summary>
+    public static string AutoSavePath => Path.Combine(SaveDir, "auto.json");
+
+    /// <summary>Générations gardées : auto.json, puis auto-1.json, auto-2.json.</summary>
+    public const int AutoSaveDepth = 3;
+
+    /// <summary>Intervalle entre deux sauvegardes automatiques, en secondes de jeu réel.</summary>
+    public const double AutoSaveInterval = 300.0;
+
+    private double _sinceAutoSave;
+
+    /// <summary>Vrai quand la partie en cours mérite d'être gardée : en vol, hors invité multijoueur.</summary>
+    public bool CanAutoSave =>
+        View is ViewMode.Flight or ViewMode.Map or ViewMode.MissionControl
+        && !Paused
+        && Session is not { IsHost: false }
+        && Vessel.Parts.Count > 0;
+
+    /// <summary>Sauvegarde automatique : les générations précédentes glissent d'un cran.</summary>
+    public void AutoSave() => AutoSave(SaveDir);
+
+    public void AutoSave(string dir)
+    {
+        try
+        {
+            Directory.CreateDirectory(dir);
+            for (var i = AutoSaveDepth - 1; i >= 1; i--)
+            {
+                var from = Path.Combine(dir, i == 1 ? "auto.json" : $"auto-{i - 1}.json");
+                if (File.Exists(from))
+                    File.Move(from, Path.Combine(dir, $"auto-{i}.json"), overwrite: true);
+            }
+        }
+        catch (IOException ex)
+        {
+            Log($"Rotation des sauvegardes automatiques impossible : {ex.Message}");
+        }
+        Save(Path.Combine(dir, "auto.json"));
+    }
+
     /// <summary>Emplacement d'une sauvegarde nommée (caractères sûrs seulement).</summary>
     public static string SlotPath(string name)
     {
@@ -193,6 +235,7 @@ public sealed partial class Game
         if (version < SaveVersion)
             Log($"Sauvegarde en version {version} : reprise avec la version {SaveVersion}.");
         Replay = null; // une partie chargée arrête la lecture d'un vol
+        _sinceAutoSave = 0.0; // pas de sauvegarde automatique juste après un chargement
         try
         {
             if (o["vessel"] is not JsonObject activeJson

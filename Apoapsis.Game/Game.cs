@@ -848,6 +848,15 @@ public sealed partial class Game
         if (Paused || dt <= 0.0)
             return;
 
+        // Sauvegarde automatique : toutes les cinq minutes de jeu réel, en vol.
+        _sinceAutoSave += dt;
+        if (_sinceAutoSave >= AutoSaveInterval && CanAutoSave
+            && Environment.GetEnvironmentVariable("APOAPSIS_AUTOSAVE") != "0")
+        {
+            _sinceAutoSave = 0.0;
+            AutoSave();
+        }
+
         // Pas de rails dans l'atmosphère (comme KSP) : l'air doit pouvoir freiner.
         if (System.WarpIndex > 0 && !Vessel.Landed && !Vessel.Crashed && Vessel.ContactCount == 0 && Vessel.GroundedWheels == 0
             && Vessel.RefBody.Atmosphere is { } air && Vessel.Position.Length() - Vessel.RefBody.Radius < air.Height)
