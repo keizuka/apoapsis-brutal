@@ -78,16 +78,27 @@ void main()
     if (dot(n, view) < 0.0)
         n = -n; // faces vues des deux côtés (coque, sièges)
 
-    // Lampes de cabine : une au-dessus de la tête, une au-dessus de la planche.
+    // Lampes de cabine : deux plafonniers ponctuels (repère vue, mètres) + rebond chaud.
     vec3 lamp = vec3(0.0);
     vec3 cabin = vec3(1.0, 0.86, 0.68);
     float d0 = length(v_pos);
-    lamp += cabin * max(dot(n, view), 0.0) * 0.55 / (1.0 + d0 * d0 * 0.6);
+    lamp += cabin * max(dot(n, view), 0.0) * 0.40 / (1.0 + d0 * d0 * 0.6);
+    vec3 lampPos[2] = vec3[](vec3(0.0, 0.50, 0.05), vec3(0.0, 0.10, 0.85));
+    float lampPow[2] = float[](0.90, 0.55);
+    for (int i = 0; i < 2; i++)
+    {
+        vec3 d = lampPos[i] - v_pos;
+        float r2 = dot(d, d);
+        vec3 l = d * inversesqrt(max(r2, 1e-4));
+        lamp += cabin * lampPow[i] * max(dot(n, l), 0.0) / (1.0 + r2 * 2.0);
+    }
 
     vec3 sunPos = u.misc.xyz;
     vec3 toSun = length(sunPos) > 1e-6 ? normalize(sunPos) : normalize(u_scene.bodies[0].pos_radius.xyz + vec3(0.0, 1e-6, 0.0));
     float sun = max(dot(n, toSun), 0.0) * 0.25;
 
-    vec3 lit = base * (0.22 + lamp + sun);
+    // Rebond diffus : sans lui le dessus de cabine reste noir (aucune source ne l'atteint).
+    float bounce = 0.10 * (0.5 + 0.5 * clamp(-n.z, 0.0, 1.0)) + 0.06;
+    vec3 lit = base * (0.22 + bounce * cabin + lamp + sun);
     o_color = vec4(lit, 1.0);
 }
