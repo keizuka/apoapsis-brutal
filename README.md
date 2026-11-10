@@ -67,6 +67,8 @@ Le projet Godot d'origine reste la référence pour la logique du jeu :
 
 ## Organisation
 
+Voir [ARCHITECTURE.md](ARCHITECTURE.md) pour la carte du code et [CONTRIBUTING.md](CONTRIBUTING.md) pour construire, tester et publier.
+
 | Dossier | Rôle |
 | --- | --- |
 | `Apoapsis.Core` | Maths du vol orbital : `DVec3`, `Orbit` (port de `orbit.gd`), `CelestialBody`, `SolarSystem` (éléments J2000, SOI), `Vessel` |
