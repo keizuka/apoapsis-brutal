@@ -15,6 +15,7 @@ namespace Apoapsis.Editor;
 public static class Program
 {
     private const float FovDeg = 60f;
+    private static int _cameraLogged;
 
 
     private static readonly HashSet<int> Down = [];
@@ -222,14 +223,22 @@ public static class Program
             if (game.View == ViewMode.Map)
                 mapCamera.Update(renderer.Window);
             else if (game.View == ViewMode.Flight)
+            {
+                flightCamera.OnFoot = game.IsEva;
                 flightCamera.Update(renderer.Window);
+            }
 
             // En multijoueur l'univers ne s'arrête pas quand un joueur est au menu ou au VAB.
             game.Paused = game.Session is null && game.View is ViewMode.Vab or ViewMode.Menu;
             game.Session?.Update(game, dt);
             // APOAPSIS_EVA=1 : sortie extravéhiculaire dès que le vaisseau est posé (captures).
             if (evaDebug && game.Vessel.Landed && game.StartEva())
+            {
                 evaDebug = false;
+                FrameOnFoot(flightCamera);
+                if (Environment.GetEnvironmentVariable("APOAPSIS_COCKPIT") == "1")
+                    flightCamera.Cockpit = true;
+            }
             if (flagDebug && game.IsEva && game.PlantFlag())
                 flagDebug = false;
             if (roverDebug && game.CanDeployRover && game.DeployRover() is { } deployed)
@@ -299,11 +308,27 @@ public static class Program
                 }
             }
 
+            if (Environment.GetEnvironmentVariable("APOAPSIS_CAMERA_DEBUG") == "1" && game.IsEva && _cameraLogged < 3)
+            {
+                _cameraLogged++;
+                var rel = camPos - game.VesselPosition();
+                var vv = game.Vessel;
+                var bodyUp = vv.Position.Normalized();
+                var suitUp = vv.Attitude.Rotate(DVec3.UnitY);
+                Console.WriteLine($"[caméra] écart ({rel.X:0.00},{rel.Y:0.00},{rel.Z:0.00}) " +
+                                  $"visée ({forward.X:0.00},{forward.Y:0.00},{forward.Z:0.00}) " +
+                                  $"haut ({up.X:0.00},{up.Y:0.00},{up.Z:0.00}) cockpit={flightCamera.Cockpit} " +
+                                  $"posÉ {vv.Position.Length()/1e3:0} km, upCorps ({bodyUp.X:0.00},{bodyUp.Y:0.00},{bodyUp.Z:0.00}) " +
+                                  $"upSuit ({suitUp.X:0.00},{suitUp.Y:0.00},{suitUp.Z:0.00}) posé={vv.Landed}");
+            }
             var inCockpit = flightCamera.Cockpit && game.View == ViewMode.Flight && game.Cockpit is not null;
-            var tanFov = (float)Math.Tan((inCockpit ? flightCamera.CockpitFov : FovDeg) * Math.PI / 360.0);
+            // À pied à la première personne : même champ de vision et même son que le poste.
+            var firstPerson = inCockpit || (flightCamera.Cockpit && game.View == ViewMode.Flight && game.IsEva);
+            VesselMesh.HideSuitOf = firstPerson ? game.Vessel : null;
+            var tanFov = (float)Math.Tan((firstPerson ? flightCamera.CockpitFov : FovDeg) * Math.PI / 360.0);
             var aspect = (float)renderer.Width / renderer.Height;
             var pixelAngle = 2f * tanFov / renderer.Height;
-            audio.Update(game, inCockpit, dt);
+            audio.Update(game, firstPerson, dt);
 
             // Clic droit bref (sans glisser) sur une pièce du vaisseau : son menu de réglages.
             if (game.View == ViewMode.Flight && !inCockpit)
@@ -674,6 +699,16 @@ public static class Program
 
     // ------------------------------------------------------------------ entrées
 
+    /// <summary>Cadre la caméra derrière les épaules à la sortie extravéhiculaire.</summary>
+    private static void FrameOnFoot(FlightCamera camera)
+    {
+        camera.Distance = 4.0;
+        camera.Pitch = 0.12f;
+        camera.Yaw = 0f;
+        camera.Cockpit = false;
+        camera.HeadYaw = camera.HeadPitch = 0.0;
+    }
+
     private static void HandleInput(GlfwWindow window, Apoapsis.Game.Game game, MapCamera mapCamera, FlightCamera flightCamera, double dt)
     {
         var io = ImGui.GetIO();
@@ -849,8 +884,14 @@ public static class Program
             game.SwitchVessel(Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) ? -1 : 1);
 
         // H : sortie extravéhiculaire, ou retour à bord pour un astronaute.
-        if (Controls.Edge(window, Command.Eva) && !(game.IsEva ? game.Board() : game.StartEva()))
-            game.Log(game.IsEva ? "Aucun vaisseau habité à portée" : "Personne à bord pour sortir");
+        if (Controls.Edge(window, Command.Eva))
+        {
+            var deja = game.IsEva;
+            if (!(game.IsEva ? game.Board() : game.StartEva()))
+                game.Log(game.IsEva ? "Aucun vaisseau habité à portée" : "Personne à bord pour sortir");
+            else if (!deja)
+                FrameOnFoot(flightCamera);
+        }
 
         // J : déploie le LRV replié d'un LM posé.
         if (game.CanDeployRover && Controls.Edge(window, Command.Rover))

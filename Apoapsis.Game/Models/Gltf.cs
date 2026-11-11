@@ -20,6 +20,9 @@ public sealed class ImportedModel
     /// <summary>Nœuds nommés du fichier (repère du fichier, après transformations) :
     /// les pièces d'un poste modélisé s'y accrochent par leur nom.</summary>
     public Dictionary<string, ModelNode> Nodes { get; } = [];
+
+    /// <summary>Squelette et influences des sommets (modèle articulé), null pour un maillage figé.</summary>
+    public SkinRig? Skin { get; set; }
 }
 
 /// <summary>
@@ -73,6 +76,9 @@ public static class Gltf
         var imageOfTexture = new Dictionary<int, int>();
         var model = new PartModel();
         var result = new ImportedModel { Mesh = model, Images = images };
+        var rig = ParseSkin(json);
+        var skinJoints = new List<int>();
+        var skinWeights = new List<float>();
         var min = new DVec3(double.MaxValue, double.MaxValue, double.MaxValue);
         var max = -min;
 
@@ -113,6 +119,7 @@ public static class Gltf
             if (json["nodes"]?[index] is not JsonObject node)
                 return;
             var world = parent * Matrix.Of(node);
+            var skinned = rig is not null && (int?)node["skin"] is not null;
             var nodeFirst = model.Positions.Count;
             var nodeMin = new DVec3(double.MaxValue, double.MaxValue, double.MaxValue);
             var nodeMax = -nodeMin;
@@ -151,12 +158,26 @@ public static class Gltf
                     }
                     var rgba = PartModel.Color(color.r, color.g, color.b, finish);
 
-                    var normalMatrix = world.Normal();
+                    // Peau : les sommets sont déjà dans l'espace de liaison du squelette ;
+                    // la transformation du nœud ne s'applique pas (spécification glTF).
+                    var meshWorld = skinned ? Matrix.Identity : world;
+                    var normalMatrix = meshWorld.Normal();
                     var first = model.Positions.Count;
                     var vertexCount = positions.Length / 3;
+                    if (skinned)
+                    {
+                        var jointData = (int?)attrs["JOINTS_0"] is { } ja ? reader.Ints(ja, 4) : null;
+                        var weightData = (int?)attrs["WEIGHTS_0"] is { } wa ? reader.Floats(wa, 4) : null;
+                        for (var i = 0; i < vertexCount; i++)
+                            for (var c = 0; c < 4; c++)
+                            {
+                                skinJoints.Add(jointData is null ? 0 : jointData[i * 4 + c]);
+                                skinWeights.Add(weightData is null ? (c == 0 ? 1f : 0f) : weightData[i * 4 + c]);
+                            }
+                    }
                     for (var i = 0; i < vertexCount; i++)
                     {
-                        var p = world.Transform(new DVec3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])) * unitScale;
+                        var p = meshWorld.Transform(new DVec3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])) * unitScale;
                         var n = normals is null ? DVec3.UnitY : normalMatrix.TransformVector(new DVec3(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]));
                         n = n.LengthSquared() > 1e-12 ? n.Normalized() : DVec3.UnitY;
                         var u = uvs is null ? 0f : uvs[i * 2];
@@ -168,7 +189,7 @@ public static class Gltf
                         nodeMax = new DVec3(Math.Max(nodeMax.X, p.X), Math.Max(nodeMax.Y, p.Y), Math.Max(nodeMax.Z, p.Z));
                         hasNodeBox = true;
                     }
-                    var flip = world.Determinant() < 0.0;
+                    var flip = meshWorld.Determinant() < 0.0;
                     for (var i = 0; i + 2 < indices.Length; i += 3)
                     {
                         if (flip)
@@ -197,9 +218,89 @@ public static class Gltf
 
         foreach (var root in roots)
             Visit(root, Matrix.Identity);
+        if (rig is not null)
+        {
+            rig.VertexJoints = [.. skinJoints];
+            rig.VertexWeights = [.. skinWeights];
+            if (rig.VertexJoints.Length == model.Positions.Count * 4)
+                result.Skin = rig;
+            else
+                Console.WriteLine($"[apoapsis] peau ignorée : {rig.VertexJoints.Length / 4} sommets influencés " +
+                                  $"pour {model.Positions.Count} sommets");
+        }
         result.Min = min;
         result.Max = max;
         return result;
+    }
+
+    /// <summary>Squelette du fichier (peau n° 0) : noms, parents, matrices locales et monde au repos.</summary>
+    private static SkinRig? ParseSkin(JsonObject json)
+    {
+        if (json["skins"]?[0] is not JsonObject skin || skin["joints"] is not JsonArray joints
+            || json["nodes"] is not JsonArray nodes || joints.Count == 0)
+            return null;
+        var count = joints.Count;
+        var names = new string[count];
+        var parent = new int[count];
+        var local = new double[count][];
+        var rest = new double[count][];
+        var jointOfNode = new Dictionary<int, int>();
+        for (var k = 0; k < count; k++)
+            jointOfNode[(int)joints[k]!] = k;
+        var nodeParent = new Dictionary<int, int>();
+        for (var n = 0; n < nodes.Count; n++)
+            if (nodes[n]?["children"] is JsonArray children)
+                foreach (var child in children)
+                    nodeParent[(int)child!] = n;
+        for (var k = 0; k < count; k++)
+        {
+            var nodeIndex = (int)joints[k]!;
+            var node = (JsonObject)nodes[nodeIndex]!;
+            names[k] = (string?)node["name"] ?? $"articulation{k}";
+            local[k] = Matrix.Of(node).ToArray();
+            parent[k] = nodeParent.TryGetValue(nodeIndex, out var p) && jointOfNode.TryGetValue(p, out var pk) ? pk : -1;
+        }
+
+        // Monde de tous les nœuds (les articulations peuvent être accrochées sous des
+        // nœuds ordinaires : la racine du fichier porte l'échelle et l'orientation).
+        var world = new double[nodes.Count][];
+        double[] NodeWorld(int n)
+        {
+            if (world[n] is { } cached)
+                return cached;
+            var localNode = Matrix.Of((JsonObject)nodes[n]!).ToArray();
+            world[n] = nodeParent.TryGetValue(n, out var p) ? Multiply(NodeWorld(p), localNode) : localNode;
+            return world[n];
+        }
+
+        var prefix = new double[count][];
+        for (var k = 0; k < count; k++)
+        {
+            var nodeIndex = (int)joints[k]!;
+            rest[k] = NodeWorld(nodeIndex);
+            prefix[k] = parent[k] < 0 && nodeParent.TryGetValue(nodeIndex, out var pn)
+                ? NodeWorld(pn)
+                : Matrix.Identity.ToArray();
+        }
+        return new SkinRig
+        {
+            Names = names, Parent = parent, Local = local, RestWorld = rest, RootPrefix = prefix,
+        };
+    }
+
+    /// <summary>Produit de deux matrices 4 × 4 en colonnes (tableaux de 16 doubles).</summary>
+    private static double[] Multiply(double[] a, double[] b)
+    {
+        var m = new double[16];
+        for (var col = 0; col < 4; col++)
+            for (var row = 0; row < 4; row++)
+            {
+                var sum = 0.0;
+                for (var k = 0; k < 4; k++)
+                    sum += a[k * 4 + row] * b[col * 4 + k];
+                m[col * 4 + row] = sum;
+            }
+        return m;
     }
 
     /// <summary>Accès aux tampons, accesseurs et images du fichier.</summary>
@@ -238,6 +339,37 @@ public static class Gltf
                         5122 => BinaryPrimitives.ReadInt16LittleEndian(span[at..]) / 32767f,
                         5121 => span[at] / 255f,
                         _ => (sbyte)span[at] / 127f,
+                    };
+                }
+            return result;
+        }
+
+        /// <summary>Entiers bruts d'un accesseur (indices d'articulation, non normalisés).</summary>
+        public int[] Ints(int accessor, int components)
+        {
+            var a = json["accessors"]![accessor]!;
+            var count = (int)a["count"]!;
+            var result = new int[count * components];
+            if ((int?)a["bufferView"] is not { } viewIndex)
+                return result;
+            var span = View(viewIndex, out var stride);
+            var start = (int?)a["byteOffset"] ?? 0;
+            var type = (int)a["componentType"]!;
+            var size = type switch { 5126 => 4, 5125 => 4, 5123 or 5122 => 2, _ => 1 };
+            if (stride == 0)
+                stride = size * components;
+            for (var i = 0; i < count; i++)
+                for (var c = 0; c < components; c++)
+                {
+                    var at = start + i * stride + c * size;
+                    result[i * components + c] = type switch
+                    {
+                        5125 => (int)BinaryPrimitives.ReadUInt32LittleEndian(span[at..]),
+                        5126 => (int)BinaryPrimitives.ReadSingleLittleEndian(span[at..]),
+                        5123 => BinaryPrimitives.ReadUInt16LittleEndian(span[at..]),
+                        5122 => BinaryPrimitives.ReadInt16LittleEndian(span[at..]),
+                        5121 => span[at],
+                        _ => (sbyte)span[at],
                     };
                 }
             return result;
@@ -323,6 +455,8 @@ public static class Gltf
             _m[0] * v.X + _m[4] * v.Y + _m[8] * v.Z,
             _m[1] * v.X + _m[5] * v.Y + _m[9] * v.Z,
             _m[2] * v.X + _m[6] * v.Y + _m[10] * v.Z);
+
+        public double[] ToArray() => (double[])_m.Clone();
 
         public double Determinant() =>
             _m[0] * (_m[5] * _m[10] - _m[9] * _m[6]) - _m[4] * (_m[1] * _m[10] - _m[9] * _m[2]) + _m[8] * (_m[1] * _m[6] - _m[5] * _m[2]);

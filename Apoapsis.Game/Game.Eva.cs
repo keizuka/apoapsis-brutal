@@ -92,6 +92,9 @@ public sealed partial class Game
         var v = Vessel;
         if (!IsEva || !(v.Landed || v.GroundedWheels > 0 || v.ContactCount > 0 || RadarAltitude < 0.3))
             return;
+        // APOAPSIS_MARCHE=1 : avance tout seul (captures de la foulée).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_MARCHE") == "1")
+            v.Translate = new DVec3(0, 1, 0);
         var up = v.Position.Normalized();
         var ground = Vessel.SurfaceVelocity(v.RefBody, v.Position);
         var forward = v.Attitude.Rotate(DVec3.UnitZ);

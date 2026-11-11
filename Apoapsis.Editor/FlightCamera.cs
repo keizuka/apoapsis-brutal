@@ -14,6 +14,9 @@ public sealed class FlightCamera
     public bool Cockpit;
     public double Distance = 45.0;
 
+    /// <summary>Caméra d'un astronaute à pied : zoom et distances de poursuite courts.</summary>
+    public bool OnFoot;
+
     /// <summary>Azimut autour du vaisseau (rad, 0 = derrière).</summary>
     public float Yaw = 0.35f;
 
@@ -29,6 +32,7 @@ public sealed class FlightCamera
 
     private double _lastX, _lastY;
     private bool _dragging;
+    private static int _footLog;
 
     public void ToggleCockpit() => Cockpit = !Cockpit;
 
@@ -72,7 +76,8 @@ public sealed class FlightCamera
             if (Cockpit)
                 CockpitFov = Math.Clamp(CockpitFov * Math.Pow(1.12, -io.MouseWheel), 20.0, 90.0);
             else
-                Distance = Math.Clamp(Distance * Math.Pow(1.2, -io.MouseWheel), 8.0, 2000.0);
+                Distance = Math.Clamp(Distance * Math.Pow(1.2, -io.MouseWheel),
+                    OnFoot ? 2.0 : 8.0, OnFoot ? 30.0 : 2000.0);
         }
     }
 
@@ -85,6 +90,13 @@ public sealed class FlightCamera
     public void GetBasis(Vessel vessel, DVec3 vesselAbsolute, out DVec3 position, out DVec3 forward, out DVec3 up, DVec3? localUp = null)
     {
         var q = vessel.Attitude;
+
+        // À pied : première personne (casque) ou poursuite calée derrière l'astronaute.
+        if (vessel.Parts is [{ Id: "astronaute" }])
+        {
+            GetOnFootBasis(vessel, vesselAbsolute, q, out position, out forward, out up);
+            return;
+        }
 
         if (!Cockpit && localUp is { } vertical)
         {
@@ -119,5 +131,48 @@ public sealed class FlightCamera
         // Orthogonalise le haut par rapport à la visée.
         up -= forward * up.Dot(forward);
         up = up.LengthSquared() > 1e-12 ? up.Normalized() : DVec3.UnitY;
+    }
+
+    /// <summary>
+    /// Caméra d'un astronaute à pied : à la première personne, l'œil dans le casque et la
+    /// tête qui tourne au clic droit ; sinon une poursuite placée derrière les épaules,
+    /// orientée par le même clic (lacet autour de la verticale, tangage).
+    /// </summary>
+    private void GetOnFootBasis(Vessel vessel, DVec3 vesselAbsolute, DQuat q, out DVec3 position, out DVec3 forward, out DVec3 up)
+    {
+        // La verticale est la direction radiale du corps : vesselAbsolute est exprimé dans
+        // le repère du système solaire, sa normalisation ne donne pas le haut local.
+        var vertical = vessel.Position.LengthSquared() > 1e-9 ? vessel.Position.Normalized() : q.Rotate(DVec3.UnitY);
+        var face = q.Rotate(DVec3.UnitZ);
+        if (Environment.GetEnvironmentVariable("APOAPSIS_CAMERA_DEBUG") == "1" && _footLog++ < 3)
+            Console.WriteLine($"[pied] vertical ({vertical.X:0.00},{vertical.Y:0.00},{vertical.Z:0.00}) " +
+                              $"face ({face.X:0.00},{face.Y:0.00},{face.Z:0.00}) cockpit={Cockpit} d={Distance:0.0} " +
+                              $"pitch={Pitch:0.00} yaw={Yaw:0.00}");
+        face -= vertical * face.Dot(vertical);
+        face = face.LengthSquared() > 1e-9 ? face.Normalized() : vertical.AnyPerpendicular().Normalized();
+
+        if (Cockpit)
+        {
+            // Œil à 1,72 m au-dessus des pieds (l'origine de la pièce est au centre du corps).
+            position = vesselAbsolute + q.Rotate(new DVec3(0.0, 0.78, 0.12));
+            var yawed = DQuat.FromAxisAngle(vertical, HeadYaw).Rotate(face);
+            var right = yawed.Cross(vertical);
+            right = right.LengthSquared() > 1e-9 ? right.Normalized() : q.Rotate(DVec3.UnitX);
+            forward = DQuat.FromAxisAngle(right, -HeadPitch).Rotate(yawed);
+            forward = forward.LengthSquared() > 1e-9 ? forward.Normalized() : face;
+            up = vertical - forward * forward.Dot(vertical);
+            up = up.LengthSquared() > 1e-12 ? up.Normalized() : vertical;
+            return;
+        }
+
+        // Poursuite : derrière les épaules, un peu au-dessus.
+        var around = DQuat.FromAxisAngle(vertical, Yaw).Rotate(-face);
+        var elevation = Math.Clamp(Pitch, -0.4f, 1.2f);
+        var offset = around * Math.Cos(elevation) + vertical * Math.Sin(elevation);
+        var pivot = vesselAbsolute + vertical * 0.9;
+        position = pivot + offset * Distance;
+        forward = (pivot - position).Normalized();
+        up = vertical - forward * forward.Dot(vertical);
+        up = up.LengthSquared() > 1e-12 ? up.Normalized() : vertical;
     }
 }

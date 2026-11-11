@@ -855,6 +855,10 @@ public sealed partial class Game
         if (Paused || dt <= 0.0)
             return;
 
+        // Animation des scaphandres : marche, souffle et flottement.
+        foreach (var v in Others.Append(Vessel))
+            SuitAnimation.Step(v, dt);
+
         // Journal de bord : plus haut et plus vite atteints depuis le lancement.
         var altitude = Vessel.Position.Length() - Vessel.RefBody.Radius;
         if (altitude > MaxAltitude)

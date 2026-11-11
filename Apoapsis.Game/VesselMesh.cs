@@ -23,6 +23,9 @@ public static class VesselMesh
     /// <summary>Coque de la pièce habitée (vue intérieure) : masquée, sinon elle cache l'habitacle.</summary>
     public static Part? HideHullOf;
 
+    /// <summary>Astronaute vu à la première personne : son propre scaphandre n'est pas dessiné.</summary>
+    public static Vessel? HideSuitOf;
+
     public static void Append(Vessel vessel, DVec3 vesselAbs, DVec3 camPos, SceneView scene)
     {
         var origin = vesselAbs - camPos;
@@ -69,6 +72,7 @@ public static class VesselMesh
             var q = vessel.Attitude * part.Rotation;
             var model = PartModel.For(part);
             var imported = Models.ModelLibrary.ForPart(part);
+            var suit = part.Id == "astronaute" ? Models.SkinnedModel.For(part) : null;
             var wheel = part.Module<WheelModule>();
             var control = part.Module<AeroSurfaceModule>();
             if (control is { IsControl: true } && model.ControlSurface is null)
@@ -86,7 +90,8 @@ public static class VesselMesh
 
             // Modèle glTF de la pièce s'il existe ; une pièce cachée (couverte par le modèle
             // d'une autre) n'est pas dessinée mais garde ses flammes.
-            if (!part.Hidden && part != HideHullOf && !(part.HideRetracted && wheel is { Extension: <= 0.02 }))
+            if (!part.Hidden && part != HideHullOf && !(part.HideRetracted && wheel is { Extension: <= 0.02 })
+                && !(part.Id == "astronaute" && vessel == HideSuitOf))
             {
                 // Un train importé forme déjà la jambe et ses roues : le modèle procédural
                 // resterait superposé. Une fois complètement rentré on garde seulement le
@@ -98,8 +103,16 @@ public static class VesselMesh
                 var drawAt = center;
                 if (wheel is { Extension: < 1.0 } && imported is not null && visual == imported && !jointedModel)
                     drawAt -= q.Rotate(DVec3.UnitX) * ((1.0 - wheel.Extension) * wheel.Reach);
+                // Scaphandre articulé : maillage déformé par la pose de marche.
+                if (suit is not null)
+                {
+                    var pose = Environment.GetEnvironmentVariable("APOAPSIS_SUIT_POSE") == "0"
+                        ? []
+                        : SuitAnimation.Rotations(vessel, suit);
+                    AddSkinned(scene, suit, drawAt, q, suit.Pose(pose));
+                }
                 // Articulations du modèle importé (tuyère orientable, antenne dépliable).
-                if (visual == imported && Models.ModelJoints.Split(part) is { } jointed)
+                else if (visual == imported && Models.ModelJoints.Split(part) is { } jointed)
                 {
                     TrackFrom = vesselAbs + vessel.Attitude.Rotate(part.Position - com);
                     var rotations = JointRotations(vessel, part, jointed.Pieces);
@@ -527,6 +540,103 @@ public static class VesselMesh
                 Color = glow > 0.0 ? Heat(colors[i], glow) : colors[i],
                 Lx = x, Ly = y, Lz = z,
                 Material = material,
+                U = tex[i * 3], V = tex[i * 3 + 1], Layer = tex[i * 3 + 2],
+            };
+        }
+        scene.MeshVertexCount += count;
+
+        var indices = scene.MeshIndices;
+        var at = scene.MeshIndexCount;
+        foreach (var index in frozen.Indices)
+            indices[at++] = (uint)(start + index);
+        scene.MeshIndexCount = at;
+    }
+
+    private static bool _suitLogged;
+
+    /// <summary>Ajoute un modèle articulé : chaque sommet est déformé par ses influences.</summary>
+    public static void AddSkinned(SceneView scene, Models.SkinnedModel suit, DVec3 center, DQuat q, double[][] skin)
+    {
+        var model = suit.Mesh;
+        var count = model.Positions.Count;
+        if (scene.MeshVertexCount + count > SceneView.MaxMeshVertices
+            || scene.MeshIndexCount + model.Indices.Count > SceneView.MaxMeshIndices)
+            return;
+
+        var (ax, ay, az) = (q.Rotate(DVec3.UnitX), q.Rotate(DVec3.UnitY), q.Rotate(DVec3.UnitZ));
+        float m00 = (float)ax.X, m10 = (float)ax.Y, m20 = (float)ax.Z;
+        float m01 = (float)ay.X, m11 = (float)ay.Y, m21 = (float)ay.Z;
+        float m02 = (float)az.X, m12 = (float)az.Y, m22 = (float)az.Z;
+        const float km = 1f / 1000f;
+        float cx = (float)(center.X * 1e-3), cy = (float)(center.Y * 1e-3), cz = (float)(center.Z * 1e-3);
+
+        var frozen = model.Frozen();
+        var pos = frozen.Positions;
+        var nrm = frozen.Normals;
+        var colors = frozen.Colors;
+        var materials = frozen.Materials;
+        var tex = frozen.Tex;
+        var joints = suit.Joints;
+        var weights = suit.Weights;
+        if (Environment.GetEnvironmentVariable("APOAPSIS_SUIT_DEBUG") == "1" && !_suitLogged)
+        {
+            _suitLogged = true;
+            var m = skin[joints[0]];
+            Console.WriteLine($"[scaphandre] sommet 0 repos ({pos[0]:0.000}, {pos[1]:0.000}, {pos[2]:0.000}) " +
+                              $"articulation {joints[0]} poids {weights[0]:0.00}");
+            Console.WriteLine("[scaphandre] matrice " + string.Join(",", m.Select(v => v.ToString("0.0000"))));
+            foreach (var b in new[] { 6, 8, 9, 10, 32 })
+            {
+                var mb = skin[b];
+                Console.WriteLine($"[scaphandre] {suit.Rig.Names[b]} |x|={Math.Sqrt(mb[0]*mb[0]+mb[1]*mb[1]+mb[2]*mb[2]):0.000} " +
+                                  $"|y|={Math.Sqrt(mb[4]*mb[4]+mb[5]*mb[5]+mb[6]*mb[6]):0.000} " +
+                                  $"|z|={Math.Sqrt(mb[8]*mb[8]+mb[9]*mb[9]+mb[10]*mb[10]):0.000} " +
+                                  $"t=({mb[12]:0.00},{mb[13]:0.00},{mb[14]:0.00})");
+            }
+        }
+        var vertices = scene.MeshVertices;
+        var start = scene.MeshVertexCount;
+        for (var i = 0; i < count; i++)
+        {
+            double x0 = pos[i * 3], y0 = pos[i * 3 + 1], z0 = pos[i * 3 + 2];
+            double nx0 = nrm[i * 3], ny0 = nrm[i * 3 + 1], nz0 = nrm[i * 3 + 2];
+            double x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 0;
+            var total = 0.0;
+            for (var k = 0; k < 4; k++)
+            {
+                var w = weights[i * 4 + k];
+                if (w <= 1e-5)
+                    continue;
+                var bone = skin[joints[i * 4 + k]];
+                total += w;
+                x += w * (bone[0] * x0 + bone[4] * y0 + bone[8] * z0 + bone[12]);
+                y += w * (bone[1] * x0 + bone[5] * y0 + bone[9] * z0 + bone[13]);
+                z += w * (bone[2] * x0 + bone[6] * y0 + bone[10] * z0 + bone[14]);
+                nx += w * (bone[0] * nx0 + bone[4] * ny0 + bone[8] * nz0);
+                ny += w * (bone[1] * nx0 + bone[5] * ny0 + bone[9] * nz0);
+                nz += w * (bone[2] * nx0 + bone[6] * ny0 + bone[10] * nz0);
+            }
+            if (total < 1e-5)
+            {
+                x = x0; y = y0; z = z0;
+                nx = nx0; ny = ny0; nz = nz0;
+            }
+            var len = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            if (len > 1e-12)
+            {
+                nx /= len; ny /= len; nz /= len;
+            }
+            vertices[start + i] = new MeshVertex
+            {
+                X = cx + (float)(m00 * x + m01 * y + m02 * z) * km,
+                Y = cy + (float)(m10 * x + m11 * y + m12 * z) * km,
+                Z = cz + (float)(m20 * x + m21 * y + m22 * z) * km,
+                Nx = (float)(m00 * nx + m01 * ny + m02 * nz),
+                Ny = (float)(m10 * nx + m11 * ny + m12 * nz),
+                Nz = (float)(m20 * nx + m21 * ny + m22 * nz),
+                Color = colors[i],
+                Lx = (float)x, Ly = (float)y, Lz = (float)z,
+                Material = materials[i],
                 U = tex[i * 3], V = tex[i * 3 + 1], Layer = tex[i * 3 + 2],
             };
         }
