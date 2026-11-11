@@ -574,6 +574,11 @@ public sealed partial class Vessel
 
         // RCS : translation et appoint de couple, monergol interne.
         var rcsForceLocal = DVec3.Zero;
+        // Les jets s'éteignent quand la demande tombe à zéro : sans remise à zéro, le
+        // dernier régime restait affiché (jets figés dans le vide).
+        var rcsAll = Parts.Select(p => p.Module<RcsModule>()).OfType<RcsModule>().ToList();
+        foreach (var jet in rcsAll)
+            jet.Firing = 0.0;
         if (RcsOn)
         {
             var tr = Translate;
@@ -581,8 +586,7 @@ public sealed partial class Vessel
             if (trLen > 1.0)
                 tr /= trLen;
 
-            var rcsModules = Parts.Select(p => p.Module<RcsModule>()).OfType<RcsModule>()
-                .Where(r => r.Amount > 0.0 && r.Thrust > 0.0).ToList();
+            var rcsModules = rcsAll.Where(r => r.Amount > 0.0 && r.Thrust > 0.0).ToList();
             var perModule = rcsModules.Sum(r => r.Thrust * r.ThrustLimit);
             var demand = tr.Length() + Control.Length() * 0.5;
             if (perModule > 0.0 && demand > 0.0)

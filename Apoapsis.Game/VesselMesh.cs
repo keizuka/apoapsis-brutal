@@ -157,7 +157,8 @@ public static class VesselMesh
             if (thrusting.Contains(part) && part.Module<EngineModule>() is { } engine)
             {
                 var power = engine.Solid ? 1.0 : vessel.Throttle;
-                if (power <= 0.01)
+                // Panne sèche : plus de flamme dès que la poussée réelle tombe à zéro.
+                if (power <= 0.01 || engine.Flameout || engine.CurrentThrust <= 0.0)
                     continue;
                 // Dans le vide, le jet n'est plus contenu par l'air : il s'évase et s'allonge.
                 var vacuum = Math.Clamp(1.0 - vessel.PressureAtm, 0.0, 1.0);
@@ -185,6 +186,48 @@ public static class VesselMesh
                     AddFrustum(scene, exit - qn.Rotate(DVec3.UnitY) * (core * 0.5), qn, 0.02, scale * 0.55, core,
                         MeshVertex.Rgba(1f, 0.97f, 0.85f, 0f));
                 }
+            }
+
+            // RCS : jets de monergol aux quatre sorties, du côté qui pousse.
+            var firing = part.Module<RcsModule>() is { } rcs ? DebugRcs ?? rcs.Firing : 0.0;
+            if (firing > 0.02)
+            {
+                var k = Math.Clamp(firing, 0.0, 1.0);
+                var puff = MeshVertex.Rgba(0.90f, 0.94f, 1f, 0f);
+                var reach = 0.28 + 0.75 * k;
+                var tr = vessel.Translate.LengthSquared() > 0.04 ? vessel.Translate.Normalized() : DVec3.Zero;
+                var ctl = vessel.Control.LengthSquared() > 1e-9 ? vessel.Control.Normalized() : DVec3.Zero;
+                var lever = part.Position - com;
+                var dirs = new[] { DVec3.UnitX, -DVec3.UnitX, DVec3.UnitY, -DVec3.UnitY };
+                var lit = 0;
+                foreach (var dir in dirs)
+                {
+                    if (DebugRcs is null)
+                    {
+                        // Le jet part vers dir : la poussée va donc vers -dir.
+                        var push = -dir;
+                        var score = tr.Dot(push);
+                        var torque = lever.Cross(push);
+                        if (ctl.LengthSquared() > 1e-9 && torque.LengthSquared() > 1e-12)
+                            score = Math.Max(score, torque.Normalized().Dot(ctl));
+                        if (score <= 0.25)
+                            continue;
+                    }
+                    var extent = dir.X != 0.0 ? part.SizeX * 0.35 : part.SizeY * 0.35;
+                    var startAt = center + q.Rotate(dir * extent);
+                    var jet = q * DQuat.FromTo(DVec3.UnitY, dir);
+                    AddFrustum(scene, startAt + q.Rotate(dir) * (reach * 0.5), jet, 0.02, 0.05 + 0.12 * k, reach, puff);
+                    lit++;
+                }
+                // Aucune sortie retenue (demande hors des axes du bloc) : les quatre crachent.
+                if (lit == 0)
+                    foreach (var dir in dirs)
+                    {
+                        var extent = dir.X != 0.0 ? part.SizeX * 0.35 : part.SizeY * 0.35;
+                        var startAt = center + q.Rotate(dir * extent);
+                        var jet = q * DQuat.FromTo(DVec3.UnitY, dir);
+                        AddFrustum(scene, startAt + q.Rotate(dir) * (reach * 0.5), jet, 0.02, 0.05 + 0.12 * k, reach, puff);
+                    }
             }
         }
     }
@@ -420,6 +463,9 @@ public static class VesselMesh
     }
 
     private static bool _overflowWarned;
+
+    /// <summary>APOAPSIS_RCS=0..1 : jets RCS forcés (captures de mise au point).</summary>
+    private static readonly double? DebugRcs = DebugNumber("APOAPSIS_RCS");
 
     /// <summary>APOAPSIS_BRAQUAGE=degrés : gouvernes découpées braquées (captures de mise au point).</summary>
     private static readonly double DebugDeflection =

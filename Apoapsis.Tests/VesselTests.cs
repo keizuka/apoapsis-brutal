@@ -170,6 +170,52 @@ public class VesselTests
     }
 
     [Fact]
+    public void Engine_Cuts_Flame_When_Tanks_Are_Dry()
+    {
+        var earth = new SolarSystem().GetBody("earth")!;
+        var v = Load("aurore");
+        v.RefBody = earth;
+        v.Position = new DVec3(earth.Radius + 200e3, 0, 0);
+        v.Velocity = new DVec3(0, 7780, 0);
+        v.Attitude = DQuat.Identity;
+        v.CurrentStage = 0;
+        foreach (var e in v.Parts.Select(p => p.Module<EngineModule>()).OfType<EngineModule>())
+            e.Active = true;
+        v.Throttle = 1.0;
+        foreach (var t in v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>())
+            t.Amount = 0.0;
+        v.StepPhysics(0.02);
+        var engines = v.ActiveEngines.ToList();
+        Assert.NotEmpty(engines);
+        Assert.All(engines, e =>
+        {
+            Assert.True(e.Flameout);
+            Assert.Equal(0.0, e.CurrentThrust);
+        });
+    }
+
+    [Fact]
+    public void Rcs_Jets_Stop_When_Rcs_Is_Off()
+    {
+        var earth = new SolarSystem().GetBody("earth")!;
+        var v = Load("mistral_amarrage");
+        v.RefBody = earth;
+        v.Position = new DVec3(earth.Radius + 200e3, 0, 0);
+        v.Velocity = new DVec3(0, 7780, 0);
+        v.Attitude = DQuat.Identity;
+        var rcs = v.Parts.Select(p => p.Module<RcsModule>()).OfType<RcsModule>().ToList();
+        Assert.NotEmpty(rcs);
+        v.RcsOn = true;
+        v.Translate = new DVec3(1, 0, 0);
+        v.StepPhysics(0.02);
+        Assert.Contains(rcs, r => r.Firing > 0.0);
+        v.RcsOn = false;
+        v.Translate = DVec3.Zero;
+        v.StepPhysics(0.02);
+        Assert.All(rcs, r => Assert.Equal(0.0, r.Firing));
+    }
+
+    [Fact]
     public void SAS_PD_Stabilizes_Attitude()
     {
         var v = Load("mistral_amarrage");

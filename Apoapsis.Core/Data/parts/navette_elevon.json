@@ -1,6 +1,6 @@
 {
 	"id": "navette_elevon",
-	"name": "Élevon de l'orbiteur",
+	"name": "\u00c9levon de l'orbiteur",
 	"category": "Navette",
 	"description": "Gouverne de bord de fuite : tangage et roulis.",
 	"mass": 800,
@@ -32,24 +32,5 @@
 			"control": 25
 		}
 	],
-	"hidden": true,
-	"model_cut": {
-		"host": "navette_nez",
-		"box": [
-			-4.25,
-			-2.4,
-			-1.0,
-			4.1499999999999995,
-			0.9,
-			1.0
-		],
-		"hinge": [
-			-4.199999999999999,
-			0.4499999999999993,
-			0.0,
-			4.1000000000000005,
-			0.4499999999999993,
-			0.0
-		]
-	}
+	"hidden": true
 }
