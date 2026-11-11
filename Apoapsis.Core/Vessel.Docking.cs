@@ -79,6 +79,7 @@ public sealed partial class Vessel
                 snap = new DQuat(twist.W / norm, twist.X / norm, twist.Y / norm, twist.Z / norm) * snap;
         }
         var oldCom = CenterOfMassLocal;
+        var sameLaunch = other.LineageId == LineageId;
         foreach (var q in other.Parts)
         {
             var world = other.Position + other.Attitude.Rotate(q.Position - other.CenterOfMassLocal);
@@ -88,7 +89,10 @@ public sealed partial class Vessel
             // … puis dans le repère de nos pièces.
             q.Position = oldCom + Attitude.RotateInverse(world - Position);
             q.Rotation = (Attitude.Conjugate() * rotation).Normalized();
-            if (q.Module<EngineModule>() is not { Active: true })
+            // Un morceau du même lanceur (LM resté dans le SLA du S-IVB) garde les étages qui
+            // restent à venir chez nous : la libération du LM suit l'amarrage. Ailleurs, les
+            // numéros d'étage de l'autre vaisseau ne veulent rien dire ici.
+            if (q.Module<EngineModule>() is not { Active: true } && !(sameLaunch && q.Stage >= 0 && q.Stage < CurrentStage))
                 q.Stage = -1;
         }
 

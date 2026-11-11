@@ -1,0 +1,16 @@
+{
+	"id": "apollo_lm_adaptateur",
+	"name": "Attaches du LM dans le SLA",
+	"category": "Apollo LM",
+	"description": "Quatre attaches à boulons pyrotechniques entre l'étage de descente du LM et le SLA : une fois le CSM amarré au LM, elles libèrent le LM et des ressorts l'extraient du S-IVB.",
+	"mass": 40,
+	"height": 0.05,
+	"radius": 1.6,
+	"hidden": true,
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 4500
+		}
+	]
+}

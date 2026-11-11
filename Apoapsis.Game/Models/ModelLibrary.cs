@@ -79,11 +79,26 @@ public static class ModelLibrary
         {
             if (File(file) is not { } source)
                 continue;
-            placed = Place(source.Mesh, part.ModelScale, part.ModelAxes, part.ModelOffset, placed, part.ModelClip);
+            placed = Place(source.Mesh, part.ModelScale, part.ModelAxes, part.ModelOffset, placed, part.ModelClip,
+                NodeMask(source, part.ModelNodes));
         }
         lock (Lock)
             Parts[part.Id] = placed;
         return placed;
+    }
+
+    /// <summary>Sommets des nœuds nommés et de leurs descendants, ou null (tout le fichier).</summary>
+    private static bool[]? NodeMask(ImportedModel source, string[] nodes)
+    {
+        if (nodes.Length == 0)
+            return null;
+        var keep = new bool[source.Mesh.Positions.Count];
+        foreach (var name in nodes)
+            if (source.Subtrees.TryGetValue(name, out var range))
+                Array.Fill(keep, true, range.First, range.Count);
+            else
+                Console.WriteLine($"[apoapsis] nœud « {name} » absent du modèle");
+        return keep;
     }
 
     /// <summary>Copie mise à l'échelle (uniforme), tournée et décalée.</summary>
@@ -91,14 +106,23 @@ public static class ModelLibrary
         (double Min, double Max)? clip = null) =>
         Place(source, new DVec3(scale, scale, scale), axes, offset, into, clip);
 
-    /// <summary>Copie mise à l'échelle axe par axe, tournée et décalée.</summary>
+    /// <summary>
+    /// Copie mise à l'échelle axe par axe, tournée et décalée. Sans tranche ni nœuds, les sommets
+    /// gardent leur indice du fichier (les articulations s'en servent) ; avec, seuls les sommets
+    /// des triangles gardés sont copiés (un étage n'emporte pas tout le lanceur).
+    /// </summary>
     public static PartModel Place(PartModel source, DVec3 scale, DQuat axes, DVec3 offset, PartModel? into = null,
-        (double Min, double Max)? clip = null)
+        (double Min, double Max)? clip = null, bool[]? keep = null)
     {
         var m = into ?? new PartModel();
-        var first = m.Positions.Count;
-        for (var i = 0; i < source.Positions.Count; i++)
+        var whole = clip is null && keep is null;
+        var copied = new int[source.Positions.Count];
+        Array.Fill(copied, -1);
+
+        int Vertex(int i)
         {
+            if (copied[i] >= 0)
+                return copied[i];
             var (u, v, layer) = source.Tex[i];
             var p = source.Positions[i];
             p = new DVec3(p.X * scale.X, p.Y * scale.Y, p.Z * scale.Z);
@@ -106,12 +130,18 @@ public static class ModelLibrary
             var n = source.Normals[i];
             n = new DVec3(n.X / scale.X, n.Y / scale.Y, n.Z / scale.Z);
             n = n.LengthSquared() > 1e-12 ? n.Normalized() : DVec3.UnitY;
-            m.AddVertex(axes.Rotate(p) + offset, axes.Rotate(n), source.Colors[i], u, v, layer,
+            return copied[i] = m.AddVertex(axes.Rotate(p) + offset, axes.Rotate(n), source.Colors[i], u, v, layer,
                 source.Materials[i]);
         }
+
+        if (whole)
+            for (var i = 0; i < source.Positions.Count; i++)
+                Vertex(i);
         for (var i = 0; i + 2 < source.Indices.Count; i += 3)
         {
             int a = source.Indices[i], b = source.Indices[i + 1], c = source.Indices[i + 2];
+            if (keep is not null && !keep[a])
+                continue;
             // Tranche : le triangle appartient à la pièce si son centre y est.
             if (clip is { } k)
             {
@@ -119,7 +149,7 @@ public static class ModelLibrary
                 if (y < k.Min || y >= k.Max)
                     continue;
             }
-            m.AddTriangle(first + a, first + b, first + c);
+            m.AddTriangle(Vertex(a), Vertex(b), Vertex(c));
         }
         return m;
     }

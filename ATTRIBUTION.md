@@ -95,8 +95,11 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
   https://creativecommons.org/licenses/by/4.0/
 - Fichier : `apollo_new/saturn_v.glb`, préparé par tools/apollo/preparer.py : l'Interstage,
   le S-II_Top et l'Instrument_Unit, présentés détachés à 20 m sur le côté dans l'archive
-  Sketchfab, sont remis dans l'axe du lanceur.
-- Ajustements : échelle uniforme 1,0 ; découpe par étage (`clip`) et offset par étage.
+  Sketchfab, sont remis dans l'axe du lanceur, et les jeux de 1 m de la vue éclatée
+  (entre chaque pièce) sont refermés.
+- Ajustements : échelle uniforme 1,0 ; découpe par nœuds (`nodes` : S-IC, Interstage,
+  S-II + S-II_Top, S-IVB + Instrument_Unit) et offset par étage. L'adaptateur du LM (SLA)
+  est généré par le projet (tools/apollo/sla.py).
 
 ## Apollo Lunar Module (NINATOR / Sketchfab)
 
@@ -105,9 +108,27 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
 - Licence : Creative Commons Attribution 4.0 International (CC BY 4.0)
   https://creativecommons.org/licenses/by/4.0/
 - Fichier : `apollo_new/apollo_lm.glb`, préparé par tools/apollo/preparer.py, puis
-  tools/apollo/texturer_lm.py : Blender déplie le maillage (smart UV project) et le
-  script cuit une planche 1024² (feuille d'or de l'étage de descente, panneaux clairs,
-  pieds et porche métalliques, marquage « UNITED STATES ») dans le repère du jeu.
+  tools/apollo/texturer_lm.py : Blender range le maillage en trois groupes (remontée,
+  descente, pieds) et les déplie (smart UV project) ; le script cuit une planche par
+  groupe (feuille d'or froissée de l'étage de descente, panneaux clairs de la remontée,
+  feuilles noire et argentée, marquage « UNITED STATES ») dans le repère du jeu.
+
+## Feuilles isolantes du LM (ambientCG)
+
+- Matériaux Foil002 (feuille dorée froissée) et Foil003 (feuille argentée) d'ambientCG :
+  https://ambientcg.com/view?id=Foil002, https://ambientcg.com/view?id=Foil003
+- Licence : CC0 1.0 (domaine public, aucun crédit exigé ; cité par courtoisie)
+- Fichiers : cartes de normales réduites dans tools/apollo/feuilles/, dont
+  tools/apollo/texturer_lm.py tire l'ombrage des plis cuit dans les planches du LM.
+
+## Poste de pilotage du LM
+
+- Panneaux 1 à 4, cloison, hublots, ACA et TTCA : générés par le projet (projet
+  lm_cockpit, Blender), d'après le *LM-10 through LM-14 Vehicle Familiarization Manual*
+  (LMA790-2, Grumman/NASA, 1969, domaine public) et l'AOH LM. Le poste de NASSP (Project
+  Apollo pour Orbiter, GPL) et des photos (Grumman 1968, Smithsonian) ont servi de
+  référence de mesure seulement ; aucune image n'en est reprise.
+- Fichier : `apollo/lm_poste.glb` (+ `lm_poste.json`, ancres).
 - Ajustements : deux tranches (`clip`), étage de descente ≈ [0,848 ; 0,620 ; 0,848],
   étage de remontée ≈ [0,840 ; 0,941 ; 0,840], offset Y par étage.
 

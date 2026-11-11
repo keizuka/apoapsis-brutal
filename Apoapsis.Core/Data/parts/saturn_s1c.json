@@ -4,7 +4,7 @@
 	"category": "Saturn V",
 	"description": "Premier étage de la Saturn V : 5 moteurs F-1, 2 160 t de kérosène et d'oxygène liquide, 34 000 kN au décollage. Modèle 3D de devPilot (Sketchfab, CC BY 4.0).",
 	"mass": 131000,
-	"height": 43.911,
+	"height": 42.0,
 	"radius": 5.05,
 	"radius_top": 5.05,
 	"color": [
@@ -21,13 +21,12 @@
 			"Y",
 			"Z"
 		],
-		"clip": [
-			0.0,
-			43.911
+		"nodes": [
+			"S-IC"
 		],
 		"offset": [
 			0.0,
-			-21.9555,
+			-21.0,
 			0.0
 		]
 	},
@@ -47,31 +46,31 @@
 	"nozzles": [
 		[
 			0.0,
-			-21.9555,
+			-21.0,
 			0.0,
 			1.85
 		],
 		[
 			5.0,
-			-21.9555,
+			-21.0,
 			0.0,
 			1.85
 		],
 		[
 			-5.0,
-			-21.9555,
+			-21.0,
 			0.0,
 			1.85
 		],
 		[
 			0.0,
-			-21.9555,
+			-21.0,
 			5.0,
 			1.85
 		],
 		[
 			0.0,
-			-21.9555,
+			-21.0,
 			-5.0,
 			1.85
 		]

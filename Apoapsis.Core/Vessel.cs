@@ -43,6 +43,13 @@ public sealed partial class Vessel
     /// <summary>Multijoueur : nom du joueur qui pilote ce vaisseau ailleurs (null : à nous).</summary>
     public string? Owner { get; set; }
 
+    /// <summary>Vaisseau d'origine d'une pièce séparée (identifiant du premier de la lignée), null
+    /// pour un vaisseau lancé tel quel : deux morceaux du même lanceur partagent la même lignée.</summary>
+    public string? Lineage { get; set; }
+
+    /// <summary>Lignée du vaisseau : celle dont il est issu, ou lui-même.</summary>
+    public string LineageId => Lineage ?? Id;
+
     /// <summary>Corps dont la sphère d'influence contient le vaisseau.</summary>
     public CelestialBody RefBody { get; set; } = null!;
 
@@ -434,6 +441,7 @@ public sealed partial class Vessel
             RefBody = RefBody,
             IsDebris = true,
             CurrentStage = -1,
+            Lineage = LineageId,
             Ut = Ut,
             Attitude = Attitude,
             AngularVelocity = AngularVelocity,
@@ -449,7 +457,11 @@ public sealed partial class Vessel
         var offset = Attitude.Rotate(debris.CenterOfMassLocal - comBefore);
         debris.Position = Position + offset;
 
+        // De même pour ce qui reste : son centre de masse s'est déplacé dans le repère des pièces
+        // (35 m vers le haut quand la Saturn V lâche son S-IC). Sans ce recalage, le reste du
+        // vaisseau sautait d'autant, droit dans l'étage qu'il venait de larguer.
         Rebuild();
+        Position += Attitude.Rotate(CenterOfMassLocal - comBefore);
 
         // Impulsion de séparation : chaque moitié part à l'opposé de l'autre, le long
         // de la ligne qui joint les deux centres de masse. Le sens ne doit pas se lire

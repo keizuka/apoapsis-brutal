@@ -153,6 +153,8 @@ public sealed class PartCatalog
                     part.ModelAxes = ModelAxes([.. axes.EnumerateArray().Select(a => a.GetString() ?? "")]);
                 if (model.TryGetProperty("clip", out var clip) && clip.ValueKind == JsonValueKind.Array && clip.GetArrayLength() == 2)
                     part.ModelClip = (clip[0].GetDouble(), clip[1].GetDouble());
+                if (model.TryGetProperty("nodes", out var modelNodes) && modelNodes.ValueKind == JsonValueKind.Array)
+                    part.ModelNodes = [.. modelNodes.EnumerateArray().Select(n => n.GetString() ?? "").Where(n => n.Length > 0)];
                 if (model.TryGetProperty("offset", out var offset) && offset.ValueKind == JsonValueKind.Array && offset.GetArrayLength() >= 3)
                     part.ModelOffset = new DVec3(offset[0].GetDouble(), offset[1].GetDouble(), offset[2].GetDouble());
                 if (model.TryGetProperty("joints", out var joints) && joints.ValueKind == JsonValueKind.Array)
@@ -194,6 +196,7 @@ public sealed class PartCatalog
                     part.ModelCut = new SurfaceCut(Str(cut, "host", ""), V(box, 0), V(box, 3), V(hinge, 0), V(hinge, 3));
             }
             part.Hidden = Bool(r, "hidden", false);
+            part.Shroud = Bool(r, "shroud", false);
             part.HideRetracted = Bool(r, "hide_retracted", false);
             part.SpeedBrake = Bool(r, "speedbrake", false);
             part.Cost = Num(r, "cost", 0.0);

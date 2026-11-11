@@ -95,7 +95,7 @@ public sealed class CockpitInterior
     private readonly bool? _console3d;
 
     /// <summary>La planche a-t-elle une toile ImGui (écrans MFD) à dessiner ?</summary>
-    public bool HasCanvas => !_apolloConsole;
+    public bool HasCanvas => !_apolloConsole && !_modelInstruments;
 
     /// <summary>Afficheur de l'AGC à recopier sur le DSKY 3D (null : afficheurs éteints).</summary>
     public Dsky? DskyState { get; set; }
@@ -145,12 +145,10 @@ public sealed class CockpitInterior
             _staticIndexCount = _indices.Count;
             return;
         }
-        if (Config.Style is "navette" or "lm" or "avion")
+        if (Config.Style is "navette" or "avion")
         {
             if (Config.Style == "navette")
                 BuildShuttleDeck();
-            else if (Config.Style == "lm")
-                BuildLmCabin();
             else
                 BuildAircraftCockpit();
             AddCrewmates();
@@ -443,6 +441,13 @@ public sealed class CockpitInterior
             AnchorApolloInstruments(model);
             DressApolloHatch(model);
         }
+        else if (name == "apollo/lm_poste")
+        {
+            // Poste du LM (projet lm_cockpit) : DSKY du panneau 4, billes FDAI des panneaux
+            // 1 et 2 (mêmes noms que dans le CM), commandes des panneaux 1 à 4.
+            AnchorApolloInstruments(model, "P4");
+            AnchorModelSwitches(model, "apollo_lm");
+        }
         else if (name == "capsules/friendship7")
         {
             AnchorModelSwitches(model, "mercury_ma6");
@@ -472,10 +477,12 @@ public sealed class CockpitInterior
     /// touche et chaque voyant du DSKY (P2.DSKY.Key_…, P2.DSKY.Lamp_…), ainsi que les
     /// billes FDAI. Sans ces nœuds, le poste reste purement décoratif.
     /// </summary>
-    private void AnchorApolloInstruments(Models.ImportedModel model)
+    private void AnchorApolloInstruments(Models.ImportedModel model, string dskyPanel = "P2")
     {
         var nodes = model.Nodes;
-        if (!nodes.TryGetValue("P2.DSKY.Key_5", out var key5))
+        // Noms des nœuds du DSKY : panneau 2 de la MDC (CM), panneau 4 du LM.
+        var dsky = dskyPanel + ".DSKY.";
+        if (!nodes.TryGetValue(dsky + "Key_5", out var key5))
             return;
         var ax = key5.AxisX;
         var ay = key5.AxisY;
@@ -484,16 +491,16 @@ public sealed class CockpitInterior
 
         (string Node, DskyKey Key)[] keys =
         [
-            ("P2.DSKY.Key_0", DskyKey.D0), ("P2.DSKY.Key_1", DskyKey.D1),
-            ("P2.DSKY.Key_2", DskyKey.D2), ("P2.DSKY.Key_3", DskyKey.D3),
-            ("P2.DSKY.Key_4", DskyKey.D4), ("P2.DSKY.Key_5", DskyKey.D5),
-            ("P2.DSKY.Key_6", DskyKey.D6), ("P2.DSKY.Key_7", DskyKey.D7),
-            ("P2.DSKY.Key_8", DskyKey.D8), ("P2.DSKY.Key_9", DskyKey.D9),
-            ("P2.DSKY.Key_VERB", DskyKey.Verb), ("P2.DSKY.Key_NOUN", DskyKey.Noun),
-            ("P2.DSKY.Key_PLUS", DskyKey.Plus), ("P2.DSKY.Key_MINUS", DskyKey.Minus),
-            ("P2.DSKY.Key_CLR", DskyKey.Clear), ("P2.DSKY.Key_ENTR", DskyKey.Enter),
-            ("P2.DSKY.Key_KEY_REL", DskyKey.KeyRel), ("P2.DSKY.Key_PRO", DskyKey.Pro),
-            ("P2.DSKY.Key_RSET", DskyKey.Reset),
+            (dsky + "Key_0", DskyKey.D0), (dsky + "Key_1", DskyKey.D1),
+            (dsky + "Key_2", DskyKey.D2), (dsky + "Key_3", DskyKey.D3),
+            (dsky + "Key_4", DskyKey.D4), (dsky + "Key_5", DskyKey.D5),
+            (dsky + "Key_6", DskyKey.D6), (dsky + "Key_7", DskyKey.D7),
+            (dsky + "Key_8", DskyKey.D8), (dsky + "Key_9", DskyKey.D9),
+            (dsky + "Key_VERB", DskyKey.Verb), (dsky + "Key_NOUN", DskyKey.Noun),
+            (dsky + "Key_PLUS", DskyKey.Plus), (dsky + "Key_MINUS", DskyKey.Minus),
+            (dsky + "Key_CLR", DskyKey.Clear), (dsky + "Key_ENTR", DskyKey.Enter),
+            (dsky + "Key_KEY_REL", DskyKey.KeyRel), (dsky + "Key_PRO", DskyKey.Pro),
+            (dsky + "Key_RSET", DskyKey.Reset),
         ];
         foreach (var (node, key) in keys)
             if (nodes.TryGetValue(node, out var n))
@@ -501,7 +508,7 @@ public sealed class CockpitInterior
 
         // Chiffres du modèle : la plaque porte une lecture figée. On l'écarte du maillage
         // et l'on redessine les segments au même endroit, directement sur la cabine.
-        if (nodes.TryGetValue("P2.Labels.ElDigits", out var el) && el.VertexCount > 0)
+        if (nodes.TryGetValue(dskyPanel + ".Labels.ElDigits", out var el) && el.VertexCount > 0)
             _hiddenModelVertices.Add((el.FirstVertex, el.VertexCount));
         _dskyKeyOrigin = key5.Position;
         _dskyCenter = key5.Position + az * 0.006;
@@ -509,16 +516,16 @@ public sealed class CockpitInterior
         // Voyants : une lentille par nœud, allumée selon l'état de l'AGC. Le modèle a la
         // lentille PROG peinte allumée (LensAmber) : toutes reprennent la teinte éteinte,
         // seul l'éclairage dessiné par-dessus dit si un voyant est allumé.
-        var lensOff = nodes.Values.FirstOrDefault(n => n.Name == "P2.DSKY.Lamp_KEY_REL" && n.VertexCount > 0) is { } off
+        var lensOff = nodes.Values.FirstOrDefault(n => n.Name == dsky + "Lamp_KEY_REL" && n.VertexCount > 0) is { } off
             ? model.Mesh.Colors[off.FirstVertex] : (uint?)null;
         foreach (var (nodeName, n) in nodes)
         {
-            if (!nodeName.StartsWith("P2.DSKY.Lamp_", StringComparison.Ordinal) || n.Size.LengthSquared() < 1e-12)
+            if (!nodeName.StartsWith(dsky + "Lamp_", StringComparison.Ordinal) || n.Size.LengthSquared() < 1e-12)
                 continue;
             if (lensOff is { } offColor)
                 for (var v = n.FirstVertex; v < n.FirstVertex + n.VertexCount; v++)
                     model.Mesh.Colors[v] = offColor;
-            _modelDskyLamps.Add((nodeName["P2.DSKY.Lamp_".Length..], n.Position + az * 0.003,
+            _modelDskyLamps.Add((nodeName[(dsky + "Lamp_").Length..], n.Position + az * 0.003,
                 Math.Abs(n.Size.Dot(ax)), Math.Abs(n.Size.Dot(ay))));
         }
 
@@ -2871,135 +2878,6 @@ public sealed class CockpitInterior
         Box((a + b) * 0.5, (u, axis, axis.Cross(u)), new DVec3(width, (b - a).Length() + width * 0.5, width), color);
     }
 
-    // ------------------------------------------------------------- module lunaire
-
-    /// <summary>
-    /// Cabine de l'étage de remontée du LM (repère de la pièce : Y haut, avant = −Z) :
-    /// équipage debout, retenu par des câbles ; deux hublots triangulaires à l'avant,
-    /// hublot d'amarrage au plafond au-dessus du commandant ; panneaux 1 (commandant) et
-    /// 2 (pilote) avec leurs « boules » FDAI et indicateurs croisés autour de la toile,
-    /// DSKY dessous ; manche ACA à droite et manette TTCA (poussée) à gauche de chacun ;
-    /// capot du moteur de remontée au plancher, au fond de la cabine.
-    /// </summary>
-    private void BuildLmCabin()
-    {
-        var c = Config;
-        Eye = c.Eye;
-        var d = c.Look.Normalized();
-        var z0 = -d;
-        var x0 = c.Up.Cross(z0).Normalized();
-        Look = (x0, z0.Cross(x0), z0);
-
-        var wall = Rgb(0.6, 0.62, 0.6);
-        var panel = Rgb(0.32, 0.34, 0.35);
-        var dark = Rgb(0.08, 0.08, 0.09);
-        const double half = 1.15, floor = -1.0, ceiling = 1.0, front = -0.95, back = 0.65;
-
-        // Mur avant percé de deux hublots triangulaires : côté vertical à l'extérieur
-        // (|x| = 0,95), bord haut à y = 0,95, hypoténuse du coin haut intérieur (0,25 ; 0,95)
-        // au coin bas extérieur (0,95 ; 0,1). Le mur = bandes haute et basse, montants
-        // extérieurs et trapèze central entre les deux hypoténuses ; cadres sombres.
-        const double wLow = 0.1, wHigh = 0.95, wIn = 0.25, wOut = 0.95;
-        DVec3 F(double x, double y) => new(x, y, front);
-        Quad(F(-half, floor), F(half, floor), F(half, wLow), F(-half, wLow), wall);
-        Quad(F(-half, wHigh), F(half, wHigh), F(half, ceiling), F(-half, ceiling), wall);
-        Quad(F(-wOut, wLow), F(wOut, wLow), F(wIn, wHigh), F(-wIn, wHigh), wall);
-        foreach (var sgn in new[] { -1.0, 1.0 })
-        {
-            var (o, e) = (sgn * wOut, sgn * half);
-            Quad(F(Math.Min(o, e), wLow), F(Math.Max(o, e), wLow), F(Math.Max(o, e), wHigh), F(Math.Min(o, e), wHigh), wall);
-            // Cadre : trois baguettes sombres autour du triangle.
-            var frame = 0.035;
-            var inner = new DVec3(sgn * wIn, wHigh, front + 0.01);
-            var outerTop = new DVec3(sgn * wOut, wHigh, front + 0.01);
-            var outerBottom = new DVec3(sgn * wOut, wLow, front + 0.01);
-            Strip(inner, outerTop, frame, dark);
-            Strip(outerTop, outerBottom, frame, dark);
-            Strip(outerBottom, inner, frame, dark);
-        }
-        // Plafond percé du hublot d'amarrage (au-dessus du commandant) et du tunnel.
-        const double cell = 0.05;
-        for (var x = -half; x < half - 1e-9; x += cell)
-            for (var z = front; z < back - 1e-9; z += cell)
-            {
-                var (hx, hz) = (x + cell * 0.5, z + cell * 0.5);
-                if (Math.Abs(hx + 0.45) < 0.15 && Math.Abs(hz + 0.6) < 0.15)
-                    continue; // hublot d'amarrage
-                if (hx * hx + (hz - 0.05) * (hz - 0.05) < 0.4 * 0.4)
-                    continue; // tunnel vers le port d'amarrage
-                Quad(new DVec3(x, ceiling, z + cell), new DVec3(x + cell, ceiling, z + cell), new DVec3(x + cell, ceiling, z), new DVec3(x, ceiling, z), wall);
-            }
-        BoxAt(0.0, floor - 0.02, (front + back) * 0.5, half * 2.0, 0.04, back - front, Rgb(0.28, 0.29, 0.3), side: false);
-        foreach (var s in new[] { -1.0, 1.0 })
-            Box(new DVec3(s * half, (floor + ceiling) * 0.5, (front + back) * 0.5), (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.04, ceiling - floor, back - front), wall);
-        Box(new DVec3(0.0, (floor + ceiling) * 0.5, back), (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(half * 2.0, ceiling - floor, 0.04), wall);
-        Box(new DVec3(0.0, floor + 0.25, back - 0.45), (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.95, 0.5, 0.9), Rgb(0.7, 0.7, 0.68)); // capot du moteur
-
-        // Toile des instruments au centre, inclinée vers les deux astronautes.
-        PanelCenter = new DVec3(0.0, -0.12, front + 0.12);
-        var pz = new DVec3(0.0, 0.45, 1.0).Normalized();
-        var py = (DVec3.UnitY - pz * DVec3.UnitY.Dot(pz)).Normalized();
-        PanelAxes = (py.Cross(pz), py, pz);
-        Box(PanelCenter - pz * 0.025, PanelAxes, new DVec3(PanelWidth + 0.06, PanelHeight + 0.06, 0.05), dark);
-        PanelFace();
-
-        // Panneaux 1 et 2 : FDAI (boule noire et blanche), indicateurs croisés, interrupteurs.
-        foreach (var s in new[] { -1.0, 1.0 })
-        {
-            var center = new DVec3(s * 0.88, 0.0, front + 0.05);
-            var axes = (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ);
-            Box(center, axes, new DVec3(0.42, 0.75, 0.04), panel);
-            var fdai = center + DVec3.UnitY * 0.17 + DVec3.UnitZ * 0.025;
-            Disc3(fdai, DVec3.UnitZ, 0.11, dark);
-            Disc3(fdai + DVec3.UnitZ * 0.004, DVec3.UnitZ, 0.085, Rgb(0.85, 0.85, 0.82));
-            Box(fdai + DVec3.UnitZ * 0.008 - DVec3.UnitY * 0.02, axes, new DVec3(0.17, 0.085, 0.002), Rgb(0.1, 0.1, 0.1)); // moitié sombre
-            Disc3(center - DVec3.UnitY * 0.05 + DVec3.UnitZ * 0.025, DVec3.UnitZ, 0.06, dark);                             // indicateur croisé
-            SwitchGrid(center + new DVec3(-0.17, -0.18, 0.02), DVec3.UnitX, -DVec3.UnitY, DVec3.UnitZ, 6, 4, 0.065);
-        }
-
-        // DSKY sous la toile : afficheur vert et clavier.
-        var dsky = new DVec3(0.0, -0.66, front + 0.2);
-        var dskyAxes = (DVec3.UnitX, new DVec3(0.0, 0.7, -0.7).Normalized(), new DVec3(0.0, 0.7, 0.7).Normalized());
-        Box(dsky, dskyAxes, new DVec3(0.24, 0.26, 0.05), Rgb(0.2, 0.21, 0.22));
-        Box(dsky + dskyAxes.Item3 * 0.026 + dskyAxes.Item2 * 0.06, dskyAxes, new DVec3(0.16, 0.09, 0.002), MeshVertex.Rgba(0.2f, 0.95f, 0.35f, 0f));
-        for (var row = 0; row < 3; row++)
-            for (var col = 0; col < 7; col++)
-                Box(dsky + dskyAxes.Item3 * 0.028 + dskyAxes.Item1 * ((col - 3) * 0.03) + dskyAxes.Item2 * (-0.03 - row * 0.03), dskyAxes,
-                    new DVec3(0.024, 0.024, 0.01), Rgb(0.8, 0.8, 0.78));
-
-        // Manches : ACA à droite, TTCA à gauche de chaque astronaute ; câbles de retenue.
-        foreach (var s in new[] { -1.0, 1.0 })
-        {
-            var crew = new DVec3(s * Math.Abs(Eye.X), Eye.Y, Eye.Z);
-            var aca = crew + new DVec3(0.3, -0.62, -0.25);
-            Box(aca, (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.035, 0.18, 0.035), dark);
-            Box(aca + DVec3.UnitY * 0.1, (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.06, 0.06, 0.08), Rgb(0.15, 0.15, 0.16));
-            Box(crew + new DVec3(0.0, -1.0, 0.0), (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.5, 0.02, 0.4), Rgb(0.4, 0.35, 0.25)); // plaque des pieds
-            foreach (var side in new[] { -0.2, 0.2 })
-                Box(crew + new DVec3(side, -0.55, 0.15), (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.01, 0.9, 0.01), Rgb(0.75, 0.75, 0.72));
-        }
-        // TTCA du commandant : la poignée qui suit la poussée.
-        var commander = new DVec3(-Math.Abs(Eye.X), Eye.Y, Eye.Z);
-        _consoleCenter = commander + new DVec3(-0.3, -0.6, -0.25);
-        var cz = (Eye + new DVec3(0.0, 0.0, 0.1) - _consoleCenter).Normalized();
-        var cy = (-DVec3.UnitZ - cz * -DVec3.UnitZ.Dot(cz)).Normalized();
-        _consoleAxes = (cy.Cross(cz), cy, cz);
-        Box(_consoleCenter, _consoleAxes, new DVec3(0.12, 0.26, 0.04), dark);
-
-        // Éclairage de cabine (projecteurs de plafond).
-        var lamp = MeshVertex.Rgba(1f, 0.92f, 0.78f, 0f);
-        Box(new DVec3(0.5, ceiling - 0.03, -0.3), (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.25, 0.02, 0.08), lamp);
-        Box(new DVec3(-0.1, ceiling - 0.03, 0.4), (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.25, 0.02, 0.08), lamp);
-    }
-
-    /// <summary>Baguette de <paramref name="width"/> m entre deux points, face au pilote (+Z).</summary>
-    private void Strip(DVec3 a, DVec3 b, double width, uint color)
-    {
-        var along = (b - a).Normalized();
-        var side = DVec3.UnitZ.Cross(along) * (width * 0.5);
-        Quad(a - side, b - side, b + side, a + side, color);
-    }
-
     /// <summary>
     /// Équipiers assis aux autres places (le pilote, c'est la caméra) : la figure
     /// d'astronaute, au plus deux pour rester dans le budget de sommets du poste.
@@ -3822,7 +3700,7 @@ public sealed class CockpitInterior
     /// <summary>Touche du DSKY 3D visée par un rayon (null hors du clavier).</summary>
     public DskyKey? DskyKeyAt(Vessel vessel, DVec3 vesselAbs, DVec3 rayOrigin, DVec3 rayDirection)
     {
-        if (!_apolloConsole)
+        if (!_apolloConsole && !_modelInstruments)
             return null;
         var (origin, q) = PartToWorld(vessel, vesselAbs);
         // Poste modélisé : chaque touche est une pastille repérée par son nœud.

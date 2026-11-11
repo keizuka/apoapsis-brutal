@@ -313,6 +313,14 @@ public static class VesselMesh
                 double t;
                 if (joint.Signal == "body_flap")
                     t = BodyFlap(vessel);
+                else if (joint.Signal == "fired")
+                {
+                    // Panneaux du SLA : s'ouvrent (en Seconds) une fois le découpleur de la pièce déclenché.
+                    var target = DebugDeploy ?? (part.Module<DecouplerModule>() is { Fired: true } ? 1.0 : 0.0);
+                    var step = dt / Math.Max(joint.Seconds, 0.1);
+                    st.Deploy[i] = first || DebugDeploy is not null ? target : st.Deploy[i] + Math.Clamp(target - st.Deploy[i], -step, step);
+                    t = st.Deploy[i] * st.Deploy[i] * (3.0 - 2.0 * st.Deploy[i]);
+                }
                 else
                 {
                     var s = joint.Signal switch

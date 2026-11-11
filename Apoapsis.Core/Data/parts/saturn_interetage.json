@@ -1,0 +1,33 @@
+{
+	"id": "saturn_interetage",
+	"name": "Saturn V : interétage S-IC/S-II",
+	"category": "Saturn V",
+	"description": "Jupe de 5,3 m qui entoure les J-2 du S-II : reste sur le S-II à la séparation du S-IC, puis larguée une trentaine de secondes plus tard (seconde séparation). Modèle 3D de devPilot (Sketchfab, CC BY 4.0).",
+	"mass": 4600,
+	"height": 5.2674,
+	"radius": 5.05,
+	"radius_top": 5.05,
+	"color": [
+		0.92,
+		0.92,
+		0.9
+	],
+	"model": {
+		"file": "apollo_new/saturn_v.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"nodes": [
+			"Interstage"
+		],
+		"offset": [
+			0.0,
+			-44.6337,
+			0.0
+		]
+	},
+	"modules": []
+}

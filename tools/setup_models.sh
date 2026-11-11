@@ -154,5 +154,9 @@ if [[ ! -s "$out/proc/apollo_cm.glb" ]]; then
 else
     echo "[modèles] déjà là : modèles procéduraux des pièces"
 fi
+# Adaptateur du LM de la Saturn V (SLA) : panneaux articulés, un nœud par panneau.
+if [[ ! -s "$out/proc/apollo_sla.glb" ]]; then
+    python3 "$root/tools/apollo/sla.py" "$out/proc/apollo_sla.glb" | tail -1
+fi
 
 echo "[modèles] prêt (data/models)."

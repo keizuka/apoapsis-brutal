@@ -456,6 +456,7 @@ public sealed partial class Vessel
             if (Decouple(child, 0.0) is { } debris)
                 NewDebris.Add(debris);
 
+        var comBefore = CenterOfMassLocal;
         part.Parent?.Children.Remove(part);
         Parts.Remove(part);
 
@@ -480,8 +481,11 @@ public sealed partial class Vessel
             Velocity = best.Velocity;
             Attitude = best.Attitude;
             AngularVelocity = best.AngularVelocity;
+            Rebuild();
+            return;
         }
 
         Rebuild();
+        Position += Attitude.Rotate(CenterOfMassLocal - comBefore);
     }
 }

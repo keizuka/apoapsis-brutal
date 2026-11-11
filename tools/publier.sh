@@ -186,8 +186,10 @@ Apoapsis (portage BRUTAL) — licences
 - Saturn V : devPilot (Sketchfab), CC BY 4.0 ; module lunaire Apollo : NINATOR
   (Sketchfab), CC BY 4.0 ; scaphandre d'astronaute : hl_models (Sketchfab),
   CC BY 4.0 — modèles convertis et mis à l'échelle (voir ATTRIBUTION.md).
-- Poste de pilotage de la navette, intérieurs des capsules : générés par tools/navette
-  et tools/capsules (aucune donnée externe).
+- Poste de pilotage de la navette, intérieurs des capsules, poste du module lunaire :
+  générés par le projet (aucune donnée externe ; poste du LM d'après les manuels Grumman
+  du domaine public).
+- Feuilles isolantes du LM : ambientCG (Foil002, Foil003), CC0.
 - .NET, BRUTAL, GLFW, shaderc : licences respectives (MIT / Apache / zlib).
 
 Assets retirés le 2026-11-04 (incompatibles GPL) : Bluedog Design Bureau

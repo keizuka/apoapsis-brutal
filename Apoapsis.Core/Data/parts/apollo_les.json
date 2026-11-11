@@ -2,7 +2,7 @@
 	"id": "apollo_les",
 	"name": "Tour de sauvetage Apollo",
 	"category": "Saturn V",
-	"description": "Tour de sauvetage et coiffe de protection du module de commande : larguée avec la séparation du module. Modèle généré par le projet (GPL v3).0).",
+	"description": "Tour de sauvetage et coiffe de protection du module de commande : larguée peu après l'allumage du S-II. Modèle généré par le projet (GPL v3).",
 	"mass": 4200,
 	"height": 9.471,
 	"radius": 0.6,
@@ -29,7 +29,8 @@
 	"modules": [
 		{
 			"type": "decoupler",
-			"impulse": 20000
+			"impulse": 20000,
+			"jettison": true
 		}
 	]
 }

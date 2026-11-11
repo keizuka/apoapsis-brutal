@@ -6,7 +6,7 @@ namespace Apoapsis.Core;
 /// </summary>
 public sealed partial class Vessel
 {
-    /// <summary>Façonne les coiffes en place et marque les pièces qu'elles abritent.</summary>
+    /// <summary>Façonne les coiffes en place et marque les pièces qu'elles (ou une enveloppe) abritent.</summary>
     private void ComputeFairings()
     {
         foreach (var p in Parts)
@@ -33,6 +33,24 @@ public sealed partial class Vessel
             f.Shape(b, payload);
             foreach (var q in enclosed)
                 q.Shielded = true;
+        }
+
+        // Enveloppe fixe (SLA) : tronc de cône qui abrite ce qui est logé dedans, jusqu'à l'ouverture.
+        foreach (var b in Parts)
+        {
+            if (!b.Shroud || b.Module<DecouplerModule>() is { Fired: true })
+                continue;
+            var inv = b.Rotation.Conjugate();
+            foreach (var q in Parts)
+            {
+                if (q == b)
+                    continue;
+                var local = inv.Rotate(q.Position - b.Position);
+                var t = (local.Y + b.Height * 0.5) / Math.Max(b.Height, 1e-6);
+                var lateral = new DVec3(local.X, 0.0, local.Z).Length();
+                if (t > 0.0 && t < 1.0 && lateral < b.Radius + (b.RadiusTop - b.Radius) * t)
+                    q.Shielded = true;
+            }
         }
     }
 
@@ -74,6 +92,7 @@ public sealed partial class Vessel
             debris.Add(vessel);
         }
         Rebuild();
+        Position += Attitude.Rotate(CenterOfMassLocal - comBefore);
         Events.Add("coiffe larguée");
         return debris;
     }

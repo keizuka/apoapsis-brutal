@@ -8,10 +8,11 @@ détachés à 20 m sur le côté (translation Z = −2 000 cm dans leurs nœuds)
 trois pièces dans l'axe du lanceur (Z = 0) ; rien d'autre n'est touché, donc l'échelle
 et les repères du fichier restent ceux de la source.
 
-Le modèle d'origine laisse aussi ses étages espacés d'environ 1 m en Y (Interstage
-1,00 m au-dessus du S-IC, S-II_Top 1,00 m au-dessus du S-II, Instrument_Unit 0,90 m
-au-dessus du S-IVB) : à l'assemblage on voyait le ciel ou l'intérieur des réservoirs
-entre les pièces. On referme ces trois jeux en descendant les nœuds d'autant.
+Le modèle d'origine est une vue éclatée : chaque pièce flotte 1,00 m au-dessus de
+celle du dessous (Interstage sur S-IC, S-II sur Interstage, S-II_Top sur S-II, S-IVB
+sur S-II_Top, Instrument_Unit sur S-IVB, mesuré sur les peaux). On referme les jeux en
+descendant chaque pièce de la somme des jeux situés sous elle : refermer un seul jeu
+en laissant les pièces du dessus en place en ouvre un de 2 m plus haut.
 
 Lunar Module : le matériau unique n'a pas de couleur de base (rendu blanc pur). On lui
 donne un gris lunaire, faute de textures dans le modèle.
@@ -51,19 +52,22 @@ def ecrire(chemin, document, morceaux):
 
 def saturn(document):
     """Remet dans l'axe les trois pièces détachées de la Saturn V et referme les jeux."""
-    # Jeu axial (Y, cm) entre chaque pièce et celle du dessous dans le modèle source.
-    jeux = {"Interstage": -100.0, "S-II_Top": -100.0, "Instrument_Unit": -90.0}
-    noms = {"Interstage", "S-II_Top", "Instrument_Unit"}
+    # Descente cumulée (Y, cm) de chaque pièce : somme des jeux de 1 m sous elle.
+    jeux = {"Interstage": -100.0, "S-II": -200.0, "S-II_Top": -300.0, "S-IVB": -400.0,
+            "Instrument_Unit": -490.0}
+    vus = set()
     for noeud in document.get("nodes", []):
-        if noeud.get("name") in noms and "matrix" in noeud:
+        if noeud.get("name") in jeux and "matrix" in noeud:
             matrice = noeud["matrix"]
             if abs(matrice[14]) > 1.0:  # translation Z en centimètres
                 print(f"[apollo] {noeud['name']} : Z {matrice[14]:+.0f} cm -> 0")
                 matrice[14] = 0.0
-            jeu = jeux.get(noeud["name"], 0.0)
-            if jeu:
-                print(f"[apollo] {noeud['name']} : Y {matrice[13]:+.1f} cm -> {matrice[13] + jeu:+.1f}")
-                matrice[13] += jeu
+            jeu = jeux[noeud["name"]]
+            print(f"[apollo] {noeud['name']} : Y {matrice[13]:+.1f} cm -> {matrice[13] + jeu:+.1f}")
+            matrice[13] += jeu
+            vus.add(noeud["name"])
+    if vus != set(jeux):
+        raise SystemExit(f"[apollo] nœuds sans matrice : {sorted(set(jeux) - vus)}")
 
 
 def lm(document):

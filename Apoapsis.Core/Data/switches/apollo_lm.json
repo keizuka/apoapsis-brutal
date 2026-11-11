@@ -1,0 +1,221 @@
+{
+ "P1.ABORT": {
+  "kind": "button"
+ },
+ "P1.ABORT_STAGE": {
+  "kind": "button"
+ },
+ "P1.ACA_PROP": {
+  "pos": 2
+ },
+ "P1.ALT_RNG_MON": {
+  "pos": 2
+ },
+ "P1.ASC_HE_REG1": {
+  "pos": 2
+ },
+ "P1.ASC_HE_REG2": {
+  "pos": 2
+ },
+ "P1.ATTITUDE_MON": {
+  "pos": 2
+ },
+ "P1.ATT_TRANSL": {
+  "pos": 2
+ },
+ "P1.BAL_CPL": {
+  "pos": 2
+ },
+ "P1.DES_HE_REG1": {
+  "pos": 2
+ },
+ "P1.DES_HE_REG2": {
+  "pos": 2
+ },
+ "P1.ENG_ARM": {
+  "pos": 3
+ },
+ "P1.GUID_CONT": {
+  "pos": 2
+ },
+ "P1.MAN_THROT": {
+  "pos": 2
+ },
+ "P1.MASTER_ALARM": {
+  "kind": "button"
+ },
+ "P1.MODE_SEL": {
+  "pos": 3
+ },
+ "P1.PRPLNT_QTY_MON": {
+  "pos": 3
+ },
+ "P1.PRPLNT_TEMP_PRESS_MON": {
+  "pos": 3
+ },
+ "P1.RATE_ERR_MON": {
+  "pos": 2
+ },
+ "P1.RATE_SCALE": {
+  "pos": 2
+ },
+ "P1.SHFT_TRU": {
+  "pos": 2
+ },
+ "P1.THR_CONT": {
+  "pos": 2
+ },
+ "P1.XPTR_SCALE": {
+  "pos": 2
+ },
+ "P2.ACA_PROP": {
+  "pos": 2
+ },
+ "P2.ASC_FEED1_A": {
+  "pos": 2
+ },
+ "P2.ASC_FEED1_B": {
+  "pos": 2
+ },
+ "P2.ASC_FEED2_A": {
+  "pos": 2
+ },
+ "P2.ASC_FEED2_B": {
+  "pos": 2
+ },
+ "P2.ATTITUDE_MON": {
+  "pos": 2
+ },
+ "P2.CRSFD": {
+  "pos": 2
+ },
+ "P2.MAIN_SOV_A": {
+  "pos": 2
+ },
+ "P2.MAIN_SOV_B": {
+  "pos": 2
+ },
+ "P2.MASTER_ALARM": {
+  "kind": "button"
+ },
+ "P2.QUAD1_A": {
+  "pos": 2
+ },
+ "P2.QUAD1_B": {
+  "pos": 2
+ },
+ "P2.QUAD2_A": {
+  "pos": 2
+ },
+ "P2.QUAD2_B": {
+  "pos": 2
+ },
+ "P2.QUAD3_A": {
+  "pos": 2
+ },
+ "P2.QUAD3_B": {
+  "pos": 2
+ },
+ "P2.QUAD4_A": {
+  "pos": 2
+ },
+ "P2.QUAD4_B": {
+  "pos": 2
+ },
+ "P2.RATE_ERR_MON": {
+  "pos": 2
+ },
+ "P3.AGS_MODE": {
+  "pos": 3
+ },
+ "P3.DEADBAND": {
+  "pos": 2
+ },
+ "P3.DES_ENG_CMD_OVRD": {
+  "pos": 2
+ },
+ "P3.ENG_GMBL": {
+  "pos": 2
+ },
+ "P3.EXTERIOR_LTG": {
+  "pos": 3
+ },
+ "P3.FLOOD_OVHD": {
+  "pos": 3
+ },
+ "P3.GYRO_TEST": {
+  "pos": 3
+ },
+ "P3.GYRO_TEST_AXIS": {
+  "pos": 3
+ },
+ "P3.IMU_CAGE": {
+  "pos": 2
+ },
+ "P3.LDG_ANT": {
+  "pos": 3
+ },
+ "P3.PGNS_MODE": {
+  "pos": 3
+ },
+ "P3.PITCH_MODE": {
+  "pos": 2
+ },
+ "P3.RADAR_TEST": {
+  "pos": 3
+ },
+ "P3.RCS_QUAD1": {
+  "pos": 3
+ },
+ "P3.RCS_QUAD2": {
+  "pos": 3
+ },
+ "P3.RCS_QUAD3": {
+  "pos": 3
+ },
+ "P3.RCS_QUAD4": {
+  "pos": 3
+ },
+ "P3.ROLL_MODE": {
+  "pos": 2
+ },
+ "P3.SIDE_PANELS": {
+  "pos": 2
+ },
+ "P3.SLEW": {
+  "pos": 3
+ },
+ "P3.SLEW_MIN": {
+  "pos": 3
+ },
+ "P3.SLEW_RATE": {
+  "pos": 2
+ },
+ "P3.SLEW_SEC": {
+  "pos": 3
+ },
+ "P3.TIMER_CONT": {
+  "pos": 3
+ },
+ "P3.TIMER_RESET": {
+  "pos": 3
+ },
+ "P3.XPTR_SCALE": {
+  "pos": 2
+ },
+ "P3.YAW_MODE": {
+  "pos": 2
+ },
+ "P4.ACA_4JET_L": {
+  "pos": 2
+ },
+ "P4.ACA_4JET_R": {
+  "pos": 2
+ },
+ "P4.TTCA_TRANSL_L": {
+  "pos": 2
+ },
+ "P4.TTCA_TRANSL_R": {
+  "pos": 2
+ }
+}

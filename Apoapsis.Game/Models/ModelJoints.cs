@@ -22,7 +22,8 @@ public static class ModelJoints
     /// <summary>Modèle sans les pièces mobiles et une pièce par articulation (même ordre), ou null.</summary>
     public static (PartModel Base, JointPiece[] Pieces)? Split(Part part)
     {
-        if (part.ModelJoints.Count == 0 || part.ModelFile.Contains(';'))
+        // Les articulations se repèrent aux indices de sommets du fichier : la pièce doit le reprendre entier.
+        if (part.ModelJoints.Count == 0 || part.ModelFile.Contains(';') || part.ModelClip is not null || part.ModelNodes.Length > 0)
             return null;
         lock (Lock)
         {

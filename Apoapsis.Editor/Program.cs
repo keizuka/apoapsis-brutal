@@ -189,6 +189,10 @@ public static class Program
         // APOAPSIS_GAZ=1 : plein gaz au départ (captures d'un décollage d'avion).
         if (Environment.GetEnvironmentVariable("APOAPSIS_GAZ") == "1")
             game.Vessel.Throttle = 1.0;
+        // APOAPSIS_ETAGES=n : n étages déclenchés au départ (captures d'une séparation).
+        if (int.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_ETAGES"), out var stagesAtStart))
+            for (var i = 0; i < stagesAtStart; i++)
+                game.Stage();
         // APOAPSIS_AUTO=orbite : pilote automatique engagé dès le départ (captures du décollage).
         if (Environment.GetEnvironmentVariable("APOAPSIS_AUTO") == "orbite")
             game.Autopilot.StartAscent(200e3);
@@ -281,10 +285,14 @@ public static class Program
             {
                 // Près du sol (altitude radar < 20 km), caméra calée sur l'horizon.
                 DVec3? localUp = game.RadarAltitude < 20_000.0 ? game.Vessel.Position.Normalized() : null;
-                // APOAPSIS_CAMERA_PIECE=id : caméra centrée sur cette pièce (captures).
+                // APOAPSIS_CAMERA_PIECE=id : caméra centrée sur cette pièce, du vaisseau ou d'un débris (captures).
                 var focus = game.VesselPosition();
                 if (FocusPart is { Length: > 0 } fp && game.Vessel.Parts.FirstOrDefault(p => p.Id == fp) is { } fpart)
                     focus += game.Vessel.Attitude.Rotate(fpart.Position - game.Vessel.CenterOfMassLocal);
+                // … ou d'un débris (le SLA resté sur le S-IVB après la séparation du CSM).
+                else if (FocusPart is { Length: > 0 } fd && game.Debris.FirstOrDefault(d => d.Parts.Any(p => p.Id == fd)) is { } debris)
+                    focus = game.System.AbsolutePosition(debris.RefBody, game.System.Ut) + debris.Position
+                            + debris.Attitude.Rotate(debris.Parts.First(p => p.Id == fd).Position - debris.CenterOfMassLocal);
                 flightCamera.GetBasis(game.Vessel, focus, out camPos, out forward, out up, localUp);
                 // APOAPSIS_CAMERA_LOCAL=x,y,z (m, repère du vaisseau) : caméra posée à ce décalage de
                 // la pièce visée, tournée vers elle, haut = +Y du vaisseau (captures d'une face précise).
@@ -546,7 +554,7 @@ public static class Program
     private static bool _modelSwitchWasDown;
 
     /// <summary>
-    /// Commandes des postes modélisés (Apollo, Friendship 7) : survol (surbrillance), clic (un levier à trois
+    /// Commandes des postes modélisés (Apollo CM et LM, Friendship 7, navette) : survol (surbrillance), clic (un levier à trois
     /// positions monte ou descend selon la moitié visée), effets en vol, et leviers alignés
     /// sur l'état du vaisseau.
     /// </summary>
@@ -557,10 +565,13 @@ public static class Program
             return;
         var mercury = cockpit.SwitchTableId == "mercury_ma6";
         var shuttle = cockpit.SwitchTableId == "navette_ov104";
+        var lm = cockpit.SwitchTableId == "apollo_lm";
         if (mercury)
             MercurySwitchActions.Sync(game, cockpit);
         else if (shuttle)
             ShuttleSwitchActions.Sync(game, cockpit);
+        else if (lm)
+            LmSwitchActions.Sync(game, cockpit);
         else
             ApolloSwitchActions.Sync(game, cockpit);
         var hit = CursorRay(renderer, forward, up, tanFov, aspect) is { } ray
@@ -579,6 +590,8 @@ public static class Program
                 MercurySwitchActions.Apply(game, cockpit, name, state);
             else if (shuttle)
                 ShuttleSwitchActions.Apply(game, cockpit, name, state);
+            else if (lm)
+                LmSwitchActions.Apply(game, cockpit, name, state);
             else
                 ApolloSwitchActions.Apply(game, cockpit, name, state);
         }

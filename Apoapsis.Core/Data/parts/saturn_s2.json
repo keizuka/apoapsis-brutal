@@ -2,11 +2,11 @@
 	"id": "saturn_s2",
 	"name": "Saturn V : deuxième étage S-II",
 	"category": "Saturn V",
-	"description": "Deuxième étage : 5 moteurs J-2 (hydrogène et oxygène liquides), 444 t d'ergols. Modèle 3D de devPilot (Sketchfab, CC BY 4.0).",
-	"mass": 40600,
-	"height": 24.989,
+	"description": "Deuxième étage : 5 moteurs J-2 (hydrogène et oxygène liquides), 444 t d'ergols. Emporte en se séparant l'interétage conique qui coiffait le J-2 du S-IVB. Modèle 3D de devPilot (Sketchfab, CC BY 4.0).",
+	"mass": 36000,
+	"height": 25.1419,
 	"radius": 5.05,
-	"radius_top": 5.05,
+	"radius_top": 3.57,
 	"color": [
 		0.92,
 		0.92,
@@ -20,13 +20,13 @@
 			"Y",
 			"Z"
 		],
-		"clip": [
-			43.911,
-			68.9
+		"nodes": [
+			"S-II",
+			"S-II_Top"
 		],
 		"offset": [
 			0.0,
-			-56.4055,
+			-59.8384,
 			0.0
 		]
 	},
@@ -46,31 +46,31 @@
 	"nozzles": [
 		[
 			0.0,
-			-12.4155,
+			-17.8445,
 			0.0,
 			1.0
 		],
 		[
 			2.84,
-			-12.4155,
+			-17.8445,
 			0.0,
 			1.0
 		],
 		[
 			0.0,
-			-12.4155,
+			-17.8445,
 			-2.8279,
 			1.0
 		],
 		[
 			-2.8158,
-			-12.4155,
+			-17.8445,
 			0.0,
 			1.0
 		],
 		[
 			0.0,
-			-12.4155,
+			-17.8445,
 			2.8279,
 			1.0
 		]

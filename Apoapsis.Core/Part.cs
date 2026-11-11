@@ -68,6 +68,10 @@ public sealed class Part
     /// <summary>Tranche du modèle gardée (hauteur Y dans les unités du fichier) : un étage d'un lanceur entier.</summary>
     public (double Min, double Max)? ModelClip;
 
+    /// <summary>Nœuds du fichier gardés, avec leurs descendants (vide : tout le fichier) : un étage
+    /// d'un lanceur entier quand ses pièces s'emboîtent en hauteur (tuyères dans l'interétage).</summary>
+    public string[] ModelNodes = [];
+
     /// <summary>Gouverne découpée dans le modèle d'une autre pièce (voir <see cref="Apoapsis.Core.SurfaceCut"/>).</summary>
     public SurfaceCut? ModelCut;
 
@@ -137,6 +141,10 @@ public sealed class Part
 
     /// <summary>Sous une coiffe : à l'abri du vent et de l'échauffement.</summary>
     public bool Shielded;
+
+    /// <summary>Enveloppe (SLA de la Saturn V) : abrite les pièces logées dans son volume tant que
+    /// son découpleur n'a pas été déclenché (ses panneaux s'ouvrent alors).</summary>
+    public bool Shroud;
 
     /// <summary>Multijoueur : joueur qui a construit la pièce (null : nous). Au désamarrage, elle lui revient.</summary>
     public string? OriginOwner;

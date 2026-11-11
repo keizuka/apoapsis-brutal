@@ -1,0 +1,98 @@
+{
+	"id": "apollo_sla",
+	"name": "Adaptateur du LM (SLA)",
+	"category": "Saturn V",
+	"description": "Tronc de cône de 8,5 m entre l'IU et le module de service, qui abrite le module lunaire. À la séparation du CSM, ses quatre panneaux s'ouvrent à 45° ; le LM reste dedans, sur le S-IVB, jusqu'à ce que le CSM vienne l'extraire. Modèle généré par le projet (GPL v3).",
+	"mass": 1800,
+	"height": 8.53,
+	"radius": 3.57,
+	"radius_top": 1.96,
+	"color": [
+		0.88,
+		0.88,
+		0.85
+	],
+	"shroud": true,
+	"model": {
+		"file": "proc/apollo_sla.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"joints": [
+			{
+				"kind": "hinge",
+				"pivot": "SLA.Panneau1",
+				"nodes": [
+					"SLA.Panneau1"
+				],
+				"axis": [
+					0,
+					0,
+					-1
+				],
+				"signal": "fired",
+				"angle": 45.0,
+				"seconds": 4.0
+			},
+			{
+				"kind": "hinge",
+				"pivot": "SLA.Panneau2",
+				"nodes": [
+					"SLA.Panneau2"
+				],
+				"axis": [
+					1,
+					0,
+					0
+				],
+				"signal": "fired",
+				"angle": 45.0,
+				"seconds": 4.0
+			},
+			{
+				"kind": "hinge",
+				"pivot": "SLA.Panneau3",
+				"nodes": [
+					"SLA.Panneau3"
+				],
+				"axis": [
+					0,
+					0,
+					1
+				],
+				"signal": "fired",
+				"angle": 45.0,
+				"seconds": 4.0
+			},
+			{
+				"kind": "hinge",
+				"pivot": "SLA.Panneau4",
+				"nodes": [
+					"SLA.Panneau4"
+				],
+				"axis": [
+					-1,
+					0,
+					0
+				],
+				"signal": "fired",
+				"angle": 45.0,
+				"seconds": 4.0
+			}
+		]
+	},
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 9000
+		}
+	]
+}

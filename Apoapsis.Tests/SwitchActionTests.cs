@@ -22,6 +22,38 @@ public class SwitchActionTests
 
     private static bool Has(Apoapsis.Game.Game game, string id) => game.Vessel.Parts.Any(p => p.Id == id);
 
+    /// <summary>Poste du LM (lm_cockpit) : DSKY et commandes repérés, ENG ARM, ABORT STAGE, vannes RCS.</summary>
+    [Fact]
+    public void Lm_Cockpit_Has_Dsky_And_Its_Switches_Fly()
+    {
+        if (Apoapsis.Game.Models.ModelLibrary.PathOf("apollo/lm_poste.glb") is null)
+            return;
+        var (game, c) = Start("apollo_lm", "apollo/lm_poste");
+        Assert.Equal("apollo_lm", c.SwitchTableId);
+        Assert.True(c.HasModeledInstruments, "DSKY du panneau 4 non repéré");
+        Assert.False(c.HasCanvas);
+        Assert.Equal(19, c.ModeledDskyKeys(game.Vessel, game.VesselPosition()).Count);
+        Assert.True(c.ModelSwitches.Count > 60, $"{c.ModelSwitches.Count} commandes");
+        Assert.Contains(c.ModelSwitches, s => s.Name == "P1.ABORT_STAGE" && s.Kind == "button");
+        Assert.Contains(c.ModelSwitches, s => s.Name == "P3.PGNS_MODE" && s.Kind == "lever");
+
+        var des = game.Vessel.Parts.First(p => p.Id == "apollo_lm_descente").Module<EngineModule>()!;
+        var asc = game.Vessel.Parts.First(p => p.Id == "apollo_lm_remontee").Module<EngineModule>()!;
+        LmSwitchActions.Apply(game, c, "P1.ENG_ARM", -1);
+        Assert.True(des.Active);
+        Assert.False(asc.Active);
+
+        c.SetSwitchState("P2.MAIN_SOV_A", -1);
+        c.SetSwitchState("P2.MAIN_SOV_B", -1);
+        LmSwitchActions.Apply(game, c, "P2.MAIN_SOV_B", -1);
+        Assert.False(game.Vessel.RcsOn);
+
+        LmSwitchActions.Apply(game, c, "P1.ABORT_STAGE", 1);
+        Assert.False(Has(game, "apollo_lm_descente"));
+        Assert.True(asc.Active);
+        Assert.Equal(1.0, game.Vessel.Throttle);
+    }
+
     [Fact]
     public void Friendship7_Sequence_Jettisons_Separates_Fires_And_Opens_Chutes()
     {

@@ -5,6 +5,7 @@ apollo_cm_mdc (data/panels/P*.json) : nombre de positions, libellés haut/bas, c
     python3 tools/apollo/interrupteurs.py [projet] [table] [motif]
     python3 tools/apollo/interrupteurs.py                       # apollo_cm_mdc -> apollo_mdc
     python3 tools/apollo/interrupteurs.py ~/Projects/mercury_cockpit mercury_ma6 "*.json"
+    python3 tools/apollo/interrupteurs.py ~/Projects/lm_cockpit apollo_lm
 
 Écrit Apoapsis.Core/Data/switches/<table>.json : { "P1.SC_CONT": {"pos": 2, "up": "CMC",
 "down": "SCS"}, …, "P1.THRUST_ON": {"kind": "button"}, "LEFT.DECOMPRESS": {"kind": "handle"},
@@ -37,7 +38,7 @@ for f in sorted(glob.glob(str(src / "data" / "panels" / pattern))):
             if it.get("guard") == "cover":
                 e["guard"] = True
             table[name] = e
-        elif it.get("type") == "pushbutton":
+        elif it.get("type") in ("pushbutton", "pushbutton_round"):
             table[name] = {"kind": "button"}
         elif it.get("type") == "t_handle":
             table[name] = {"kind": "handle"}

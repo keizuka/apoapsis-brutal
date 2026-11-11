@@ -1,5 +1,5 @@
-"""Écriture d'un fichier glTF 2.0 binaire (.glb) minimal : un nœud, un maillage, une
-primitive par matériau (positions, normales, coordonnées de texture, indices 32 bits),
+"""Écriture d'un fichier glTF 2.0 binaire (.glb) minimal : un nœud (ou plusieurs, nommés,
+avec write_scene), un maillage par nœud, une primitive par matériau (positions, normales, coordonnées de texture, indices 32 bits),
 matériaux PBR avec texture de couleur PNG embarquée.
 
 Repère : celui du jeu tel quel (mètres, +Y = nez, +Z = dessus) — la pièce le lit avec
@@ -45,49 +45,62 @@ class Mesh:
         entry[5] = base + len(positions)
 
     def write(self, path, name="modele"):
-        buffer = bytearray()
-        views, accessors, materials, textures, images, primitives = [], [], [], [], [], []
+        write_scene(path, [(name, self, None)], name)
 
-        def view(data, target=None):
-            while len(buffer) % 4:
-                buffer.append(0)
-            offset = len(buffer)
-            buffer.extend(data)
-            v = {"buffer": 0, "byteOffset": offset, "byteLength": len(data)}
-            if target:
-                v["target"] = target
-            views.append(v)
-            return len(views) - 1
 
-        def accessor(array, kind, component=5126, target=34962, minmax=False):
-            index = view(array.tobytes(), target)
-            a = {"bufferView": index, "componentType": component, "count": int(array.shape[0]), "type": kind}
-            if minmax:
-                a["min"] = [float(x) for x in array.min(axis=0)]
-                a["max"] = [float(x) for x in array.max(axis=0)]
-            accessors.append(a)
-            return len(accessors) - 1
+def write_scene(path, nodes, name="modele"):
+    """Écrit plusieurs maillages, chacun sous son nœud nommé : [(nom, Mesh, translation ou None)].
+    Les sommets d'un maillage sont exprimés dans le repère de son nœud (translation = pivot
+    d'une pièce mobile)."""
+    buffer = bytearray()
+    views, accessors, materials, textures, images = [], [], [], [], []
+    meshes, doc_nodes = [], []
 
-        for material, pos, nrm, uv, idx, _ in self.parts.values():
+    def view(data, target=None):
+        while len(buffer) % 4:
+            buffer.append(0)
+        offset = len(buffer)
+        buffer.extend(data)
+        v = {"buffer": 0, "byteOffset": offset, "byteLength": len(data)}
+        if target:
+            v["target"] = target
+        views.append(v)
+        return len(views) - 1
+
+    def accessor(array, kind, component=5126, target=34962, minmax=False):
+        index = view(array.tobytes(), target)
+        a = {"bufferView": index, "componentType": component, "count": int(array.shape[0]), "type": kind}
+        if minmax:
+            a["min"] = [float(x) for x in array.min(axis=0)]
+            a["max"] = [float(x) for x in array.max(axis=0)]
+        accessors.append(a)
+        return len(accessors) - 1
+
+    known = {}
+    for node_name, mesh, translation in nodes:
+        primitives = []
+        for material, pos, nrm, uv, idx, _ in mesh.parts.values():
             p = np.concatenate(pos).astype(np.float32)
             n = np.concatenate(nrm).astype(np.float32)
             n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
             t = np.concatenate(uv).astype(np.float32)
             i = np.concatenate(idx).astype(np.uint32).reshape(-1)
-            pbr = {"baseColorFactor": [*material.color, 1.0], "metallicFactor": material.metallic,
-                   "roughnessFactor": material.roughness}
-            if material.image is not None:
-                png = io.BytesIO()
-                material.image.save(png, "PNG", optimize=True)
-                images.append({"name": material.name, "mimeType": "image/png", "bufferView": view(png.getvalue())})
-                textures.append({"sampler": 0, "source": len(images) - 1})
-                pbr["baseColorTexture"] = {"index": len(textures) - 1}
-            m = {"name": material.name, "pbrMetallicRoughness": pbr}
-            if material.emissive is not None:
-                m["emissiveFactor"] = list(material.emissive)
-            if material.finish:
-                m["extras"] = {"finish": material.finish}
-            materials.append(m)
+            if material.name not in known:
+                pbr = {"baseColorFactor": [*material.color, 1.0], "metallicFactor": material.metallic,
+                       "roughnessFactor": material.roughness}
+                if material.image is not None:
+                    png = io.BytesIO()
+                    material.image.save(png, "PNG", optimize=True)
+                    images.append({"name": material.name, "mimeType": "image/png", "bufferView": view(png.getvalue())})
+                    textures.append({"sampler": 0, "source": len(images) - 1})
+                    pbr["baseColorTexture"] = {"index": len(textures) - 1}
+                m = {"name": material.name, "pbrMetallicRoughness": pbr}
+                if material.emissive is not None:
+                    m["emissiveFactor"] = list(material.emissive)
+                if material.finish:
+                    m["extras"] = {"finish": material.finish}
+                materials.append(m)
+                known[material.name] = len(materials) - 1
             primitives.append({
                 "attributes": {
                     "POSITION": accessor(p, "VEC3", minmax=True),
@@ -95,33 +108,38 @@ class Mesh:
                     "TEXCOORD_0": accessor(t, "VEC2"),
                 },
                 "indices": accessor(i, "SCALAR", component=5125, target=34963),
-                "material": len(materials) - 1,
+                "material": known[material.name],
             })
+        meshes.append({"name": node_name, "primitives": primitives})
+        node = {"name": node_name, "mesh": len(meshes) - 1}
+        if translation is not None:
+            node["translation"] = [float(x) for x in translation]
+        doc_nodes.append(node)
 
-        doc = {
-            "asset": {"version": "2.0", "generator": "apoapsis tools/navette"},
-            "scene": 0,
-            "scenes": [{"nodes": [0]}],
-            "nodes": [{"name": name, "mesh": 0}],
-            "meshes": [{"name": name, "primitives": primitives}],
-            "materials": materials,
-            "buffers": [{"byteLength": len(buffer)}],
-            "bufferViews": views,
-            "accessors": accessors,
-        }
-        if images:
-            doc["images"] = images
-            doc["textures"] = textures
-            doc["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
-        js = json.dumps(doc, separators=(",", ":")).encode()
-        js += b" " * (-len(js) % 4)
-        while len(buffer) % 4:
-            buffer.append(0)
-        total = 12 + 8 + len(js) + 8 + len(buffer)
-        with open(path, "wb") as f:
-            f.write(struct.pack("<III", 0x46546C67, 2, total))
-            f.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
-            f.write(struct.pack("<II", len(buffer), 0x004E4942) + bytes(buffer))
+    doc = {
+        "asset": {"version": "2.0", "generator": "apoapsis tools/navette"},
+        "scene": 0,
+        "scenes": [{"nodes": list(range(len(doc_nodes)))}],
+        "nodes": doc_nodes,
+        "meshes": meshes,
+        "materials": materials,
+        "buffers": [{"byteLength": len(buffer)}],
+        "bufferViews": views,
+        "accessors": accessors,
+    }
+    if images:
+        doc["images"] = images
+        doc["textures"] = textures
+        doc["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    while len(buffer) % 4:
+        buffer.append(0)
+    total = 12 + 8 + len(js) + 8 + len(buffer)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, total))
+        f.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+        f.write(struct.pack("<II", len(buffer), 0x004E4942) + bytes(buffer))
 
 
 def smooth_normals(positions, triangles):

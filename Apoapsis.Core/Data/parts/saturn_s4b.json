@@ -4,9 +4,9 @@
 	"category": "Saturn V",
 	"description": "Troisième étage, case à équipements (IU) comprise : 1 moteur J-2 rallumable, 109 t d'ergols. Modèle 3D de devPilot (Sketchfab, CC BY 4.0).",
 	"mass": 32200,
-	"height": 22.0899,
-	"radius": 5.05,
-	"radius_top": 3.5,
+	"height": 13.6806,
+	"radius": 3.57,
+	"radius_top": 3.57,
 	"color": [
 		0.92,
 		0.92,
@@ -14,23 +14,19 @@
 	],
 	"model": {
 		"file": "apollo_new/saturn_v.glb",
-		"scale": [
-			1.0,
-			1.042468145351581,
-			1.0
-		],
+		"scale": 1.0,
 		"axes": [
 			"X",
 			"Y",
 			"Z"
 		],
-		"clip": [
-			68.9,
-			90.9899
+		"nodes": [
+			"S-IVB",
+			"Instrument_Unit"
 		],
 		"offset": [
 			0.0,
-			-82.87100521472394,
+			-79.2496,
 			0.0
 		]
 	},
@@ -50,7 +46,7 @@
 	"nozzles": [
 		[
 			0.0013,
-			-8.9934,
+			-12.3812,
 			-0.0078,
 			1.0
 		]

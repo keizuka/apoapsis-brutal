@@ -21,6 +21,9 @@ public sealed class ImportedModel
     /// les pièces d'un poste modélisé s'y accrochent par leur nom.</summary>
     public Dictionary<string, ModelNode> Nodes { get; } = [];
 
+    /// <summary>Sommets d'un nœud nommé et de tous ses descendants (plage contiguë, parcours en profondeur).</summary>
+    public Dictionary<string, (int First, int Count)> Subtrees { get; } = [];
+
     /// <summary>Squelette et influences des sommets (modèle articulé), null pour un maillage figé.</summary>
     public SkinRig? Skin { get; set; }
 }
@@ -214,6 +217,8 @@ public static class Gltf
             }
             foreach (var child in (node["children"]?.AsArray() ?? []).Select(c => (int)c!))
                 Visit(child, world);
+            if ((string?)node["name"] is { Length: > 0 } subtreeName && !result.Subtrees.ContainsKey(subtreeName))
+                result.Subtrees[subtreeName] = (nodeFirst, model.Positions.Count - nodeFirst);
         }
 
         foreach (var root in roots)
