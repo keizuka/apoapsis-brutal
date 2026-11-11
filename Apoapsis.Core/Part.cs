@@ -3,6 +3,15 @@ using System.Text.Json;
 namespace Apoapsis.Core;
 
 /// <summary>
+/// Gouverne découpée dans le modèle d'une autre pièce (élevons et direction de l'orbiteur,
+/// dont le modèle est d'un seul tenant) : boîte de sélection dans le repère de la pièce,
+/// charnière (A→B, à peu près selon X) et, quand <see cref="Chord"/> est positif, charnière
+/// déduite du bord de fuite réel mesuré dans la boîte (recule de cette corde) le long de
+/// <see cref="SpanAxis"/> (0 = X, 2 = Z) — utile quand le modèle n'est pas symétrique.
+/// </summary>
+public sealed record SurfaceCut(string Host, DVec3 Min, DVec3 Max, DVec3 HingeA, DVec3 HingeB);
+
+/// <summary>
 /// Une pièce de vaisseau, construite depuis <c>parts/*.json</c> : masse à vide,
 /// dimensions, couleur et modules. Port de <c>core/parts/part.gd</c> sans la
 /// partie aérodynamique (étape 4).
@@ -59,13 +68,8 @@ public sealed class Part
     /// <summary>Tranche du modèle gardée (hauteur Y dans les unités du fichier) : un étage d'un lanceur entier.</summary>
     public (double Min, double Max)? ModelClip;
 
-    /// <summary>
-    /// Gouverne découpée dans le modèle d'une autre pièce (<c>Host</c>, ex. l'orbiteur) :
-    /// boîte et charnière (A→B, à peu près selon X) dans le repère de cette pièce-ci ; les
-    /// faces de la boîte en arrière (−Y) du plan de la charnière (qui contient Z) sont
-    /// détachées et braquées autour d'elle.
-    /// </summary>
-    public (string Host, DVec3 Min, DVec3 Max, DVec3 HingeA, DVec3 HingeB)? ModelCut;
+    /// <summary>Gouverne découpée dans le modèle d'une autre pièce (voir <see cref="Apoapsis.Core.SurfaceCut"/>).</summary>
+    public SurfaceCut? ModelCut;
 
     /// <summary>Gouverne fendue en deux volets qui s'écartent en aérofrein (direction de l'orbiteur).</summary>
     public bool SpeedBrake;

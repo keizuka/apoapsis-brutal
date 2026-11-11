@@ -32,5 +32,24 @@
 			"control": 25
 		}
 	],
-	"hidden": true
+	"hidden": true,
+	"model_cut": {
+		"host": "navette_nez",
+		"box": [
+			-4.8,
+			-5.2,
+			-2.2,
+			4.6,
+			3.2,
+			2.2
+		],
+		"hinge": [
+			-4.8,
+			-2.3,
+			0.0,
+			4.6,
+			2.5,
+			0.0
+		]
+	}
 }

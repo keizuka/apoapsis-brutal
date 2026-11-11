@@ -30,7 +30,7 @@ public class ModelTests
                 continue;
             foreach (var group in vessel.Parts
                          .Where(p => p.ModelCut is not null && p.Hidden)
-                         .GroupBy(p => p.ModelCut!.Value.Host))
+                         .GroupBy(p => p.ModelCut!.Host))
             {
                 var host = vessel.Parts.FirstOrDefault(p => p.Id == group.Key);
                 if (host is null || ModelLibrary.ForPart(host) is null)

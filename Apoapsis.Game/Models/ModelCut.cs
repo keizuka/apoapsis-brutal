@@ -37,15 +37,22 @@ public static class ModelCuts
         // Repère de chaque gouverne : hôte → gouverne, boîte, plan de charnière.
         var frames = cuts.Select(c =>
         {
-            var k = c.ModelCut!.Value;
+            var k = c.ModelCut!;
             var inv = c.Rotation.Conjugate();
-            var axis = (k.HingeB - k.HingeA).Normalized();
+            var (hingeA, hingeB) = (k.HingeA, k.HingeB);
+            var axis = (hingeB - hingeA).Normalized();
             if (axis.X < 0.0)
                 axis = -axis;
-            var normal = axis.Cross(DVec3.UnitZ).Normalized();
-            if (normal.Y > 0.0)
-                normal = -normal; // vers l'arrière
-            return (Part: c, Cut: k, Inv: inv, Axis: axis, Normal: normal);
+            // Plan de découpe : perpendiculaire à la charnière et tourné vers l'arrière.
+            // Une charnière verticale (gouverne de direction) rend axis×Z nul, d'où la
+            // projection de −Y sur le plan perpendiculaire à l'axe ; l'épaisseur de la
+            // gouverne (côtés gauche/droite de l'aérofrein) en découle.
+            var aft = -(DVec3.UnitY - axis * axis.Dot(DVec3.UnitY));
+            if (aft.LengthSquared() < 1e-9)
+                aft = -(DVec3.UnitZ - axis * axis.Dot(DVec3.UnitZ));
+            var normal = aft.Normalized();
+            return (Part: c, Cut: k, Inv: inv, Axis: axis, Normal: normal, HingeA: hingeA,
+                Thickness: axis.Cross(normal).Normalized());
         }).ToArray();
 
         DVec3 Local(int f, DVec3 p) => frames[f].Inv.Rotate(host.Position + host.Rotation.Rotate(p) - frames[f].Part.Position);
@@ -68,7 +75,7 @@ public static class ModelCuts
                 continue;
             }
             var fr = frames[owner];
-            double S(int v) => (Local(owner, source.Positions[v]) - fr.Cut.HingeA).Dot(fr.Normal);
+            double S(int v) => (Local(owner, source.Positions[v]) - fr.HingeA).Dot(fr.Normal);
             double sa = S(a), sb = S(b), sc = S(c);
             if (sa <= 0.0 && sb <= 0.0 && sc <= 0.0)
                 main.Triangle(a, b, c);
@@ -91,20 +98,21 @@ public static class ModelCuts
             for (var v = 0; v < m.Positions.Count; v++)
             {
                 var (u, w, layer) = m.Tex[v];
-                placed.AddVertex(Local(n, m.Positions[v]) - f.Cut.HingeA, f.Inv.Rotate(host.Rotation.Rotate(m.Normals[v])), m.Colors[v], u, w, layer, m.Materials[v]);
+                placed.AddVertex(Local(n, m.Positions[v]) - f.HingeA, f.Inv.Rotate(host.Rotation.Rotate(m.Normals[v])), m.Colors[v], u, w, layer, m.Materials[v]);
             }
             for (var t = 0; t + 2 < m.Indices.Count; t += 3)
                 placed.AddTriangle(m.Indices[t], m.Indices[t + 1], m.Indices[t + 2]);
             if (!f.Part.SpeedBrake)
-                return new CutPiece(placed, f.Cut.HingeA, f.Axis);
-            // Aérofrein : chaque triangle va au volet du côté de son centre (épaisseur selon Z).
+                return new CutPiece(placed, f.HingeA, f.Axis);
+            // Aérofrein : chaque triangle va au volet du côté de son centre, le long de
+            // l'épaisseur de la gouverne (travers de la dérive, verticale des élevons).
             var plus = new Emitter(placed);
             var minus = new Emitter(placed);
             var pi = placed.Indices;
             for (var t = 0; t + 2 < pi.Count; t += 3)
-                (placed.Positions[pi[t]].Z + placed.Positions[pi[t + 1]].Z + placed.Positions[pi[t + 2]].Z >= 0.0 ? plus : minus)
+                ((placed.Positions[pi[t]] + placed.Positions[pi[t + 1]] + placed.Positions[pi[t + 2]]).Dot(f.Thickness) >= 0.0 ? plus : minus)
                     .Triangle(pi[t], pi[t + 1], pi[t + 2]);
-            return new CutPiece(placed, f.Cut.HingeA, f.Axis, plus.Model, minus.Model);
+            return new CutPiece(placed, f.HingeA, f.Axis, plus.Model, minus.Model);
         }).ToArray());
         Console.WriteLine($"[apoapsis] gouvernes découpées dans {host.Id} : {string.Join(", ", result.Item2.Select(p => p.Model.Indices.Count / 3))} triangles");
         lock (Lock)
