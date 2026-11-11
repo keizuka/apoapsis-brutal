@@ -1,0 +1,219 @@
+{
+  "_source": "SCOM OI-28 (annexe A, commandes du poste) et procedures de vol de l'orbiteur. Chaque etape nomme une commande du poste (<panneau>.<commande> de Data/switches/navette_ov104.json) ou laisse une etape manuelle pour les pages DPS.",
+  "checklists": [
+    {
+      "id": "ov_post",
+      "title": "Preparation du poste",
+      "phase": "Mise en route",
+      "vehicle": "OV",
+      "desc": "Alimenter les bus, les GPC et les ecrans avant le decollage.",
+      "steps": [
+        {
+          "text": "Bus principal du systeme de vol A sur ON.",
+          "switch": "R1.FC_MAIN_BUS_A",
+          "state": 1
+        },
+        {
+          "text": "Bus B sur ON.",
+          "switch": "R1.FC_MAIN_BUS_B",
+          "state": 1
+        },
+        {
+          "text": "Bus C sur ON.",
+          "switch": "R1.FC_MAIN_BUS_C",
+          "state": 1
+        },
+        {
+          "text": "Ouvrir le capot du GPC 1 et l'alimenter.",
+          "cover": "O6.GPC_POWER_1",
+          "state": 1
+        },
+        {
+          "text": "GPC 1 sur ON.",
+          "switch": "O6.GPC_POWER_1",
+          "state": 1
+        },
+        {
+          "text": "GPC 2 sur ON.",
+          "switch": "O6.GPC_POWER_2",
+          "state": 1
+        },
+        {
+          "text": "GPC 3 sur ON.",
+          "switch": "O6.GPC_POWER_3",
+          "state": 1
+        },
+        {
+          "text": "DAP sur AUTO.",
+          "button": "A6U.DAP_AUTO"
+        },
+        {
+          "text": "PITCH AUTO engage.",
+          "button": "F2.PITCH_AUTO"
+        },
+        {
+          "text": "ROLL/YAW AUTO engage.",
+          "button": "F2.ROLL_YAW_AUTO"
+        },
+        {
+          "text": "Armer le moteur OMS gauche.",
+          "switch": "C3.OMS_ENG_LEFT",
+          "state": 1
+        },
+        {
+          "text": "Armer le moteur OMS droit.",
+          "switch": "C3.OMS_ENG_RIGHT",
+          "state": 1
+        },
+        {
+          "text": "Alimenter l'ecran C2 (CRT1).",
+          "switch": "C2.CRT1_POWER",
+          "state": 1
+        },
+        {
+          "text": "Alimenter le HUD gauche.",
+          "switch": "F3.HUD_POWER_L",
+          "state": 1
+        },
+        {
+          "text": "Verifier la page DPS sur CRT1 et charger OPS 101 PRO au clavier C2.",
+          "manual": true
+        },
+        {
+          "text": "Annoncer au sol : poste pret, GPC en OPS 101.",
+          "manual": true
+        }
+      ]
+    },
+    {
+      "id": "ov_montee",
+      "title": "Montee et separation",
+      "phase": "Montee",
+      "vehicle": "OV",
+      "desc": "Boosters, reservoir externe, puis insertion OMS.",
+      "steps": [
+        {
+          "text": "Pleine poussee sur les SSME, allumage des SRB : suivre OPS 101 puis 102.",
+          "manual": true
+        },
+        {
+          "text": "A l'extinction des boosters, passer SRB SEP sur MAN.",
+          "switch": "C3.SRB_SEP_MODE",
+          "state": 1
+        },
+        {
+          "text": "Separer les boosters.",
+          "button": "C3.SRB_SEP"
+        },
+        {
+          "text": "Poursuivre sur les SSME jusqu'a MECO (OPS 103).",
+          "manual": true
+        },
+        {
+          "text": "Passer ET SEP sur MAN.",
+          "switch": "C3.ET_SEP_MODE",
+          "state": 1
+        },
+        {
+          "text": "Separer le reservoir externe.",
+          "button": "C3.ET_SEP"
+        },
+        {
+          "text": "Verifier les OMS armes pour l'insertion.",
+          "switch": "C3.OMS_ENG_LEFT",
+          "state": 1
+        },
+        {
+          "text": "OPS 104 PRO : insertion OMS a l'apogee, puis OPS 201.",
+          "manual": true
+        }
+      ]
+    },
+    {
+      "id": "ov_orbite",
+      "title": "Orbite : tenue et soute",
+      "phase": "Orbite",
+      "vehicle": "OV",
+      "desc": "Attitude, portes de soute, radiateurs et pages DPS.",
+      "steps": [
+        {
+          "text": "DAP sur LVLH : tenue sur l'orbite.",
+          "button": "A6U.DAP_LVLH"
+        },
+        {
+          "text": "Activer le systeme 1 des portes de soute.",
+          "switch": "R13L.PL_BAY_DOOR_SYS_1",
+          "state": 1
+        },
+        {
+          "text": "Ouvrir les portes de soute.",
+          "switch": "R13L.PL_BAY_DOOR",
+          "state": 1
+        },
+        {
+          "text": "Radiateurs : systeme A.",
+          "switch": "R13L.RADIATOR_CONTROL_SYS_A",
+          "state": 1
+        },
+        {
+          "text": "OPS 201 PRO sur le clavier DPS du siege concerne.",
+          "manual": true
+        },
+        {
+          "text": "SPEC 50 PRO : verifier l'horizon et la situation orbitale.",
+          "manual": true
+        },
+        {
+          "text": "SPEC 20 PRO : relire la configuration du DAP avant toute poussee.",
+          "manual": true
+        }
+      ]
+    },
+    {
+      "id": "ov_entree",
+      "title": "Entree et atterrissage",
+      "phase": "Entree",
+      "vehicle": "OV",
+      "desc": "Desorbitation, aerofrein, train et parachute de freinage.",
+      "steps": [
+        {
+          "text": "OPS 301 puis 302 PRO : poussee de desorbitation.",
+          "manual": true
+        },
+        {
+          "text": "ENTRY MODE sur AUTO.",
+          "switch": "L2.ENTRY_MODE",
+          "state": 1
+        },
+        {
+          "text": "Aerofrein sorti (SPD BK).",
+          "button": "F2.SPD_BK_THROT"
+        },
+        {
+          "text": "OPS 304 PRO : suivre la trajectoire d'entree.",
+          "manual": true
+        },
+        {
+          "text": "Armer le train.",
+          "button": "F6.GEAR_ARM"
+        },
+        {
+          "text": "Sortir le train.",
+          "button": "F6.GEAR_DN"
+        },
+        {
+          "text": "Armer le parachute de freinage.",
+          "button": "F2.DRAG_CHUTE_ARM"
+        },
+        {
+          "text": "Deployer le parachute sous 230 noeuds.",
+          "button": "F2.DRAG_CHUTE_DPY"
+        },
+        {
+          "text": "Larguer le parachute apres l'arret.",
+          "button": "F4.DRAG_CHUTE_JETT"
+        }
+      ]
+    }
+  ]
+}

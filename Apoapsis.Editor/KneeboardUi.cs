@@ -39,6 +39,14 @@ public static class KneeboardUi
         PaperTitle();
         if (ImGui.Begin("Planchette"u8, ref Open))
         {
+            // Orbiteur : la planchette remplace celle de l'Apollo (GPC et procédures OV).
+            if (game.Cockpit is { HasMdus: true })
+            {
+                Orbiter(game);
+                ImGui.End();
+                ImGui.PopStyleColor(4);
+                return;
+            }
             var r = ChecklistRunner.ReferenceFor(game.Apollo?.CommandModule ?? false);
             ImGui.Checkbox("Lecture du DSKY en clair"u8, ref Help);
             if (ImGui.BeginTabBar("##planchette"u8))
@@ -109,6 +117,61 @@ public static class KneeboardUi
         }
         ImGui.End();
         ImGui.PopStyleColor(4);
+    }
+
+    /// <summary>
+    /// Planchette de l'orbiteur : procédures de vol OV, programmes OPS, pages SPEC et touches
+    /// des claviers DPS (SCOM 2.7-2.8), à la place de la planchette Apollo.
+    /// </summary>
+    private static void Orbiter(Apoapsis.Game.Game game)
+    {
+        var g = ChecklistRunner.Gpc;
+        T(Red, $"GPC : {g.Rope}");
+        if (ImGui.BeginTabBar("##orbiteur"u8))
+        {
+            if (ImGui.BeginTabItem("Procédures"u8))
+            {
+                foreach (var c in ChecklistRunner.Library.Where(c => c.Vehicle == "OV"))
+                {
+                    if (ImGui.Button($"Commencer##{c.Id}"))
+                        game.Checklist.Start(c.Id);
+                    ImGui.SameLine();
+                    T(Ink, $"{c.Phase} - {c.Title} ({c.Steps.Count} étapes)");
+                    ImGui.TextWrapped(Latin(c.Description));
+                }
+                ImGui.EndTabItem();
+            }
+            if (ImGui.BeginTabItem("Programmes"u8))
+            {
+                foreach (var (code, name) in g.Programs)
+                    T(Ink, $"{code}  {name}");
+                ImGui.Separator();
+                ImGui.TextWrapped(Latin("Charger : OPS nnn PRO sur le clavier DPS (C2) du siège concerné."));
+                ImGui.EndTabItem();
+            }
+            if (ImGui.BeginTabItem("SPEC"u8))
+            {
+                foreach (var (code, name) in g.Specs)
+                    T(Ink, $"{code}  {name}");
+                ImGui.TextWrapped(Latin("Charger : SPEC nn PRO ; RESUME revient au mode majeur."));
+                ImGui.EndTabItem();
+            }
+            if (ImGui.BeginTabItem("Touches"u8))
+            {
+                foreach (var (title, keys, text) in g.Recipes)
+                {
+                    ImGui.Separator();
+                    T(Ink, title);
+                    T(Red, "   " + keys);
+                    ImGui.TextWrapped(Latin(text));
+                }
+                ImGui.Separator();
+                foreach (var (code, name) in g.Keys)
+                    T(Ink, $"{code}  {name}");
+                ImGui.EndTabItem();
+            }
+            ImGui.EndTabBar();
+        }
     }
 
     private static int _kind;

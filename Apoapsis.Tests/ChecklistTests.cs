@@ -14,7 +14,7 @@ public class ChecklistTests
         var table = SwitchTable.LoadEmbedded("apollo_mdc");
         Assert.NotEmpty(ChecklistRunner.Library);
         Assert.NotEmpty(ChecklistRunner.ReferenceFor(true).Programs);
-        foreach (var c in ChecklistRunner.Library)
+        foreach (var c in ChecklistRunner.Library.Where(c => c.Vehicle != "OV"))
             foreach (var s in c.Steps)
             {
                 if ((s.Switch ?? s.Cover ?? s.Button) is { } n)
@@ -34,6 +34,29 @@ public class ChecklistTests
                 Assert.True(proc is { Steps.Count: > 0 }, $"{vehicle} {code}");
                 Assert.False(string.IsNullOrWhiteSpace(proc!.Description), $"{vehicle} {code}");
             }
+    }
+
+    [Fact]
+    public void Orbiter_Procedures_Name_Real_Switches_And_Have_A_Gpc_Reference()
+    {
+        var table = SwitchTable.LoadEmbedded("navette_ov104");
+        var ov = ChecklistRunner.Library.Where(c => c.Vehicle == "OV").ToList();
+        Assert.NotEmpty(ov);
+        foreach (var c in ov)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(c.Description), c.Id);
+            Assert.NotEmpty(c.Steps);
+            foreach (var s in c.Steps)
+            {
+                if ((s.Switch ?? s.Cover ?? s.Button) is { } n)
+                    Assert.True(table.ContainsKey(n), $"{c.Id} : {n}");
+                Assert.Null(s.Dsky);
+            }
+        }
+        Assert.NotEmpty(ChecklistRunner.Gpc.Programs);
+        Assert.NotEmpty(ChecklistRunner.Gpc.Specs);
+        Assert.NotEmpty(ChecklistRunner.Gpc.Recipes);
+        Assert.NotEmpty(ChecklistRunner.Gpc.Keys);
     }
 
     [Fact]

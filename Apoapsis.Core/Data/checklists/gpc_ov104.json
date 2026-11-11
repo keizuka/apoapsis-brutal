@@ -1,0 +1,203 @@
+{
+  "_source": "SCOM OI-28 (2.7 DPS, 2.8 MEDS) et PASS GPC : programmes OPS, pages SPEC et touches des claviers C2. Recettes tapées sur le clavier DPS du côté choisi (OPS/SPEC + numero + PRO).",
+  "rope": "PASS GPC OI-28",
+  "recipes": [
+    {
+      "title": "Passer en OPS 201 (orbite, UNIV PTG)",
+      "keys": "OPS 201 PRO",
+      "text": "Clavier DPS du siege concerne. L'ecran passe sur UNIV PTG ; les pages SUBSYS restent accessibles par les touches de bord."
+    },
+    {
+      "title": "Passer en OPS 101 (montee)",
+      "keys": "OPS 101 PRO",
+      "text": "Au decollage : LAUNCH TRAJ. Enchainement nominal 101 -> 102 -> 103 (MECO), puis 104/105 pour l'insertion OMS."
+    },
+    {
+      "title": "Passer en OPS 304 (entree)",
+      "keys": "OPS 304 PRO",
+      "text": "ENTRY TRAJ : la page d'entree suit la trajectoire ; 301-303 preparent la desorbitation."
+    },
+    {
+      "title": "Page DAP (SPEC 20)",
+      "keys": "SPEC 20 PRO",
+      "text": "DAP CONFIG : axes, jets et limites du pilote automatique."
+    },
+    {
+      "title": "Page RCS (SPEC 23)",
+      "keys": "SPEC 23 PRO",
+      "text": "Etat des jets : pressions et temperatures par quadrisecteur."
+    },
+    {
+      "title": "Horizon / situation (SPEC 50)",
+      "keys": "SPEC 50 PRO",
+      "text": "HORIZ SIT : attitude, altitude et vitesse par rapport a l'horizon local."
+    },
+    {
+      "title": "Synthese systemes (SYS SUMM)",
+      "keys": "SYS SUMM",
+      "text": "Touche du clavier : GNC SYS SUMM 1, une seconde pression passe a SYS SUMM 2."
+    },
+    {
+      "title": "Synthese pannes (FAULT SUMM)",
+      "keys": "FAULT SUMM",
+      "text": "Liste des pannes ; RESUME revient au mode majeur."
+    },
+    {
+      "title": "Revenir au mode majeur",
+      "keys": "RESUME",
+      "text": "Efface la page SPEC en cours et rend l'ecran au programme OPS charge."
+    }
+  ],
+  "programs": [
+    [
+      "101",
+      "LAUNCH TRAJ - montee, guidage ouvert"
+    ],
+    [
+      "102",
+      "LAUNCH TRAJ 2 - montee, guidage ferme"
+    ],
+    [
+      "103",
+      "MECO - coupure des SSME"
+    ],
+    [
+      "104",
+      "OMS MNVR INSERT - insertion, premier moteur"
+    ],
+    [
+      "105",
+      "OMS MNVR INSERT - insertion, second moteur"
+    ],
+    [
+      "106",
+      "OMS MNVR COAST - attente avant poussee"
+    ],
+    [
+      "201",
+      "UNIV PTG - tenue d'attitude orbitale"
+    ],
+    [
+      "202",
+      "ORBIT MNVR EXEC - execution d'une manoeuvre orbitale"
+    ],
+    [
+      "301",
+      "DEORB MNVR - preparation de la desorbitation"
+    ],
+    [
+      "302",
+      "DEORB MNVR - poussee de desorbitation"
+    ],
+    [
+      "303",
+      "DEORB MNVR - verification de la trajectoire"
+    ],
+    [
+      "304",
+      "ENTRY TRAJ - entree atmospherique"
+    ],
+    [
+      "305",
+      "VERT SIT - situation verticale en approche"
+    ]
+  ],
+  "specs": [
+    [
+      "18",
+      "GNC SYS SUMM 1 - synthese guidage/navigation"
+    ],
+    [
+      "19",
+      "GNC SYS SUMM 2 - synthese, seconde page"
+    ],
+    [
+      "20",
+      "DAP CONFIG - configuration du pilote automatique"
+    ],
+    [
+      "23",
+      "RCS - etat des jets"
+    ],
+    [
+      "50",
+      "HORIZ SIT - horizon et situation"
+    ],
+    [
+      "99",
+      "FAULT - pannes"
+    ]
+  ],
+  "verbs": [
+    [
+      "OPS",
+      "Choisir un programme majeur (OPS nnn PRO)"
+    ],
+    [
+      "SPEC",
+      "Choisir une page specialisee (SPEC nn PRO)"
+    ],
+    [
+      "ITEM",
+      "Choisir un item de la page affichee"
+    ],
+    [
+      "PRO / EXEC",
+      "Valider la ligne de saisie"
+    ],
+    [
+      "RESUME",
+      "Revenir au mode majeur"
+    ],
+    [
+      "CLEAR",
+      "Effacer le dernier caractere, puis la ligne"
+    ],
+    [
+      "SYS SUMM",
+      "Synthese systemes (18 puis 19)"
+    ],
+    [
+      "FAULT SUMM",
+      "Synthese des pannes"
+    ],
+    [
+      "MSG RESET / ACK",
+      "Acquitter un message"
+    ],
+    [
+      "0-9 + - .",
+      "Saisie numerique"
+    ]
+  ],
+  "nouns": [
+    [
+      "Key1",
+      "UP : page d'accueil de l'ecran (PFD, OMS/MPS, SPI, DPS, CCTV)"
+    ],
+    [
+      "Key2",
+      "FLT INST : PFD"
+    ],
+    [
+      "Key3",
+      "SUBSYS : OMS/MPS, puis HYD/APU, puis SPI"
+    ],
+    [
+      "Key4",
+      "DPS : pages de l'ordinateur de bord"
+    ],
+    [
+      "Key5",
+      "CCTV : camera de soute"
+    ],
+    [
+      "Key6",
+      "Bascule l'ecran sur le clavier de l'autre siege (CDR/PLT)"
+    ],
+    [
+      "Power",
+      "Alimentation de l'ecran"
+    ]
+  ]
+}

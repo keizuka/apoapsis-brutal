@@ -36,7 +36,27 @@ public sealed class ChecklistRunner
     public static AgcReference ReferenceFor(bool commandModule) => commandModule ? Comanche : Luminary;
 
     private static List<Checklist> LoadLibrary() =>
-        [.. LoadFile("apollo_cm"), .. LoadFile("apollo_lm"), .. LoadFile("apollo_programs_cm"), .. LoadFile("apollo_programs_lm")];
+        [.. LoadFile("apollo_cm"), .. LoadFile("apollo_lm"), .. LoadFile("apollo_programs_cm"), .. LoadFile("apollo_programs_lm"),
+         .. LoadFile("navette_ov104")];
+
+    /// <summary>Planchette de l'orbiteur (GPC PASS) : recettes au clavier DPS, programmes OPS, pages SPEC, touches.</summary>
+    public sealed record GpcReference(string Rope, IReadOnlyList<(string Title, string Keys, string Text)> Recipes,
+        IReadOnlyList<(string Code, string Name)> Programs, IReadOnlyList<(string Code, string Name)> Specs,
+        IReadOnlyList<(string Code, string Name)> Keys);
+
+    public static readonly GpcReference Gpc = LoadGpc("gpc_ov104");
+
+    private static GpcReference LoadGpc(string name)
+    {
+        using var doc = Load(name);
+        var r = doc.RootElement;
+        List<(string, string)> Pairs(string k) => [.. r.GetProperty(k).EnumerateArray()
+            .Where(a => a[0].GetString() is { Length: > 0 })
+            .Select(a => (a[0].GetString()!, a[1].GetString()!))];
+        return new GpcReference(r.GetProperty("rope"u8).GetString()!,
+            [.. r.GetProperty("recipes"u8).EnumerateArray().Select(e => (e.GetProperty("title"u8).GetString()!, e.GetProperty("keys"u8).GetString()!, e.GetProperty("text"u8).GetString()!))],
+            Pairs("programs"), Pairs("specs"), Pairs("nouns"));
+    }
 
     /// <summary>Procédure d'un programme (« P40 ») pour un véhicule (« CSM », « LM »), ou null.</summary>
     public static Checklist? ForProgram(string program, string vehicle) =>
