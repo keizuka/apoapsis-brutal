@@ -6,7 +6,14 @@ using Xunit;
 
 namespace Apoapsis.Tests;
 
+/// <summary>Le test change APOAPSIS_DONNEES pour tout le processus : aucun autre test ne
+/// doit tourner en même temps (ils chargeraient les données du faux paquet, ou le
+/// contraire).</summary>
+[CollectionDefinition("Données exclusives", DisableParallelization = true)]
+public class ExclusiveDataCollection;
+
 /// <summary>Paquet de données : téléchargé, extrait dans le dossier partagé, versionné.</summary>
+[Collection("Données exclusives")]
 public class DataPackTests
 {
     [Fact]
