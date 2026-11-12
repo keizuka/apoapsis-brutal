@@ -118,6 +118,7 @@ public sealed class PartCatalog
                 DragBase = Num(r, "drag_base", 0.9),
                 DragSide = Num(r, "drag_side", 0.8),
                 BluntOffset = Num(r, "blunt_offset", 0.0),
+                LiftToDrag = Num(r, "lift_to_drag", Vessel.CapsuleLiftToDrag),
                 MaxTemp = Num(r, "max_temp", 1300.0),
                 SkinMass = Num(r, "skin_mass", 15.0),
                 CrashTolerance = Num(r, "crash_tolerance", 8.0),

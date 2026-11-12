@@ -649,14 +649,14 @@ public sealed class CockpitInterior
             // gardent le verre du modèle.
             if (gemini)
             {
-                if (!powered || GeminiSwitchActions.ObcLamp(name, Obc) is not { } lit)
+                if (!powered || GeminiSwitchActions.ObcLamp(name, Obc, RadarLock) is not { } lit)
                     continue;
                 // pastille allumée puis son libellé gravé (F, A, L, R, U, D, COMP, MALF)
                 FlatQuad(center, ax, ay, w * 0.8, h * 0.8, lit);
                 var label = name[(name.IndexOf('.') + 1)..] switch
                 {
                     "IVI_FWD" => "F", "IVI_AFT" => "A", "IVI_L" => "L", "IVI_R" => "R", "IVI_UP" => "U", "IVI_DN" => "D",
-                    "COMP_LT" => "COMP", "MALF_LT" => "MALF", _ => "",
+                    "COMP_LT" => "COMP", "MALF_LT" => "MALF", "RADAR_LOCK_ON" => "LOCK", _ => "",
                 };
                 FlatText(center + ax.Cross(ay).Normalized() * 0.0003, ax, ay, Math.Min(h * 0.45, w * 0.9 / Math.Max(label.Length, 1)),
                     label, Rgb(0.05, 0.05, 0.05));
@@ -1751,6 +1751,9 @@ public sealed class CockpitInterior
 
     /// <summary>Ordinateur de bord de Gemini (compteurs de l'IVI et de l'MDIU, voyants).</summary>
     public GeminiObc? Obc { get; set; }
+
+    /// <summary>Radar de rendez-vous de Gemini accroché sur la cible (voyant LOCK ON).</summary>
+    public bool RadarLock { get; set; }
 
     /// <summary>Cible du vaisseau (radar de rendez-vous de Gemini : distance et vitesse radiale).</summary>
     public Vessel? TargetVessel { get; set; }
@@ -3341,15 +3344,16 @@ public sealed class CockpitInterior
                     var rest = kind == "Needle" ? 0.3 : -0.3;
                     turn = DQuat.FromAxisAngle(sight, MercuryNeedle(gauge, kind == "Needle2", vessel, instrumentsOn) - rest);
                     break;
-                // Gemini : directeur de vol de l'OBC selon FDI SOURCE du panneau (pleine
-                // déviation à 10° d'erreur ; tangage + = aiguille vers le haut, lacet + = à
-                // droite, roulis + = pointe à droite).
+                // Gemini : aiguilles de l'OBC selon FDI SOURCE et FDI MODE du panneau, déviations
+                // −1..1 « fly-to » (tangage + = aiguille vers le haut, lacet + = à droite,
+                // roulis + = pointe à droite).
                 case "NeedleRoll" or "NeedlePitch" or "NeedleYaw" when gemini && Obc is { } obc:
                 {
                     var panel = g.Name[..g.Name.IndexOf('.')];
-                    var (roll, pitch, yaw) = obc.FlightDirector(vessel, TargetVessel, SwitchState(panel + ".FDI_SOURCE"));
-                    var err = kind switch { "NeedleRoll" => -roll, "NeedlePitch" => pitch, _ => yaw };
-                    turn = DQuat.FromAxisAngle(sight, instrumentsOn ? Math.Clamp(err / (10.0 * Math.PI / 180.0), -1.0, 1.0) * 0.45 : 0.0);
+                    var (roll, pitch, yaw) = obc.Needles(vessel, TargetVessel, SwitchState(panel + ".FDI_SOURCE"),
+                        SwitchState(panel + ".FDI_MODE"));
+                    var deflection = kind switch { "NeedleRoll" => -roll, "NeedlePitch" => pitch, _ => yaw };
+                    turn = DQuat.FromAxisAngle(sight, instrumentsOn ? deflection * 0.45 : 0.0);
                     break;
                 }
                 case "NeedleRoll" or "NeedlePitch" or "NeedleYaw":

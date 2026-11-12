@@ -64,6 +64,8 @@ public static class GeminiSwitchActions
             case "CENTER.IND_RETRO_ATT" or "CENTER.ARM_AUTO_RETRO":
                 v.SetSas(SasMode.Retrograde);
                 game.Log("Attitude de rétrofusée");
+                if (name == "CENTER.ARM_AUTO_RETRO")
+                    game.Obc.ArmAutoRetro(game);
                 break;
             case "CENTER.MAN_FIRE_RETRO":
                 if (Find(v, "gemini_retro")?.Module<EngineModule>() is { } r)
@@ -71,6 +73,7 @@ public static class GeminiSwitchActions
                     r.Active = true;
                     v.Throttle = 1.0;
                     game.Log("Rétrofusées allumées");
+                    game.Obc.RetroFiredManually(game);
                 }
                 else
                     game.Log("MAN FIRE RETRO : pas de rétrofusées");
@@ -146,9 +149,9 @@ public static class GeminiSwitchActions
             c.SetSwitchState("PEDESTAL.CNTL_PWR_RCS_A", -1);
     }
 
-    /// <summary>Voyants de l'OBC (COMP vert, MALF rouge) et de sens de l'IVI (blanc), ou null
-    /// (éteint : verre du modèle). Teintes ESTIMÉES.</summary>
-    public static uint? ObcLamp(string name, GeminiObc? obc)
+    /// <summary>Voyants de l'OBC (COMP vert, MALF ambre), de sens de l'IVI (verts) et LOCK ON du
+    /// radar, ou null (éteint : verre du modèle). Teintes : Operations Handbook § 2.5.2/2.5.7.</summary>
+    public static uint? ObcLamp(string name, GeminiObc? obc, bool radarLock = false)
     {
         if (obc is null)
             return null;
@@ -156,6 +159,7 @@ public static class GeminiSwitchActions
         {
             "PEDESTAL.COMP_LT" => obc.CompLight,
             "PEDESTAL.MALF_LT" => obc.MalfLight,
+            "PEDESTAL.RADAR_LOCK_ON" => radarLock,
             _ when name.StartsWith("CDR.IVI_", StringComparison.Ordinal) => obc.IviLamp(name[8..]),
             _ => false,
         };
@@ -164,8 +168,9 @@ public static class GeminiSwitchActions
         return name switch
         {
             "PEDESTAL.COMP_LT" => Apoapsis.Render.MeshVertex.Rgba(0.25f, 0.95f, 0.35f),
-            "PEDESTAL.MALF_LT" => Apoapsis.Render.MeshVertex.Rgba(1.0f, 0.22f, 0.12f),
-            _ => Apoapsis.Render.MeshVertex.Rgba(0.95f, 0.93f, 0.85f),
+            "PEDESTAL.MALF_LT" => Apoapsis.Render.MeshVertex.Rgba(1.0f, 0.7f, 0.12f),
+            "PEDESTAL.RADAR_LOCK_ON" => Apoapsis.Render.MeshVertex.Rgba(0.95f, 0.93f, 0.85f),
+            _ => Apoapsis.Render.MeshVertex.Rgba(0.3f, 0.95f, 0.4f),
         };
     }
 

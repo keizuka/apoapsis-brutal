@@ -1194,6 +1194,7 @@ public sealed partial class Game
                 cockpit.MissionElapsed = MissionStart >= 0.0 ? System.Ut - MissionStart : 0.0;
                 cockpit.TargetVessel = LiveTarget;
                 cockpit.Obc = GeminiObc.Aboard(Vessel) ? Obc : null;
+                cockpit.RadarLock = cockpit.Obc is not null && Obc.RadarTarget(this) is not null;
                 cockpit.Fill(scene, Vessel, VesselPosition(), camPos);
             }
         }

@@ -7,6 +7,16 @@
   "pos": 2,
   "up": "GUIDANCE"
  },
+ "CDR.FDI_MODE": {
+  "kind": "rotary",
+  "labels": [
+   "RATE",
+   "MIX",
+   "ATT"
+  ],
+  "pos": 3,
+  "state": 2
+ },
  "CDR.FDI_SOURCE": {
   "kind": "rotary",
   "labels": [
@@ -685,6 +695,29 @@
   "pos": 2,
   "up": "PWR"
  },
+ "PEDESTAL.ATTITUDE_CONTROL": {
+  "angles": [
+   -120,
+   -90,
+   -60,
+   0,
+   60,
+   90,
+   120
+  ],
+  "kind": "rotary",
+  "labels": [
+   "HOR SCAN",
+   "RATE CMD",
+   "DIRECT",
+   "PULSE",
+   "RATE CMD (RE-ENT)",
+   "RE-ENT",
+   "PLAT"
+  ],
+  "pos": 7,
+  "state": 1
+ },
  "PEDESTAL.CNTL_PWR_OAMS": {
   "down": "OFF",
   "pos": 2,
@@ -748,6 +781,29 @@
  },
  "PEDESTAL.PARA_JETT": {
   "kind": "button"
+ },
+ "PEDESTAL.PLATFORM": {
+  "angles": [
+   -125,
+   -90,
+   -60,
+   0,
+   60,
+   90,
+   125
+  ],
+  "kind": "rotary",
+  "labels": [
+   "OFF",
+   "CAGE",
+   "SEF",
+   "ORB RATE",
+   "BEF",
+   "CAGE",
+   "FREE"
+  ],
+  "pos": 7,
+  "state": 3
  },
  "PEDESTAL.PMV_OAMS": {
   "down": "CLOSED",
@@ -820,6 +876,16 @@
   "down": "OFF",
   "pos": 2,
   "up": "X OVER"
+ },
+ "PLT.FDI_MODE": {
+  "kind": "rotary",
+  "labels": [
+   "RATE",
+   "MIX",
+   "ATT"
+  ],
+  "pos": 3,
+  "state": 2
  },
  "PLT.FDI_SOURCE": {
   "kind": "rotary",

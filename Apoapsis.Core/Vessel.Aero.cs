@@ -37,7 +37,8 @@ public sealed partial class Vessel
     /// <summary>Force de traînée totale (N).</summary>
     public double DragForce { get; private set; }
 
-    /// <summary>Finesse d'une capsule à bouclier émoussé en rentrée hypersonique.</summary>
+    /// <summary>Finesse par défaut d'une capsule à bouclier émoussé en rentrée hypersonique
+    /// (Apollo ≈ 0,3 ; chaque pièce peut donner la sienne, « lift_to_drag »).</summary>
     public const double CapsuleLiftToDrag = 0.3;
 
     /// <summary>
@@ -177,7 +178,7 @@ public sealed partial class Vessel
                     var w = windAtCenter.Normalized();
                     var dir = liftAxis - w * liftAxis.Dot(w);
                     if (dir.LengthSquared() > 1e-6)
-                        force += dir.Normalized() * (fBlunt.Length() * CapsuleLiftToDrag * Math.Clamp((Mach - 2.0) / 3.0, 0.0, 1.0));
+                        force += dir.Normalized() * (fBlunt.Length() * p.LiftToDrag * Math.Clamp((Mach - 2.0) / 3.0, 0.0, 1.0));
                 }
                 force += fBlunt + fN;
                 torque += center.Cross(fBlunt) + arm.Cross(fN);

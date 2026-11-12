@@ -107,7 +107,15 @@ public class GeminiTests(ITestOutputHelper output)
     private static string[] Keys(string digits) =>
         digits.Select(d => d == '0' ? "PLT.MDIU_ZERO" : "PLT.MDIU_KEYS.Key_" + d).ToArray();
 
-    /// <summary>Clavier et lecture de l'MDIU : insertion signée, relecture, adresse refusée.</summary>
+    private static int Read(Apoapsis.Game.Game game, CockpitInterior c, string address)
+    {
+        Press(game, c, ["PLT.MDIU_CLEAR", .. Keys(address), "PLT.MDIU_READ_OUT"]);
+        game.Update(0.02);
+        return GeminiObc.Decode(game.Obc.Mdiu.Message);
+    }
+
+    /// <summary>Clavier et lecture de l'MDIU (adresses du Gemini Operations Handbook § 2.5.7) :
+    /// insertion signée, relecture, adresse en lecture seule refusée.</summary>
     [Fact]
     public void Mdiu_Inserts_And_Reads_Out()
     {
@@ -117,18 +125,20 @@ public class GeminiTests(ITestOutputHelper output)
         var c = game.Cockpit!;
         Assert.Contains(c.ModelSwitches, s => s.Name == "PLT.MDIU_KEYS.Key_7" && s.Kind == "button");
         Assert.Contains(c.ModelSwitches, s => s.Name == "PEDESTAL.COMPUTER_MODE" && s.Kind == "rotary" && s.State == 1);
+        Assert.Contains(c.ModelSwitches, s => s.Name == "PEDESTAL.ATTITUDE_CONTROL" && s.Kind == "rotary");
         Assert.Equal(0, c.SwitchState("CDR.IVI_SET_FWD_AFT"));
 
         Press(game, c, ["PLT.MDIU_CLEAR", .. Keys("2591234"), "PLT.MDIU_ENTER", "PLT.MDIU_CLEAR", .. Keys("25"), "PLT.MDIU_READ_OUT"]);
         game.Update(0.02);
         Assert.Equal(("25", "91234"), game.Obc.Mdiu);
-        Press(game, c, ["PLT.MDIU_CLEAR", .. Keys("10"), "PLT.MDIU_READ_OUT"]);
-        game.Update(0.02);
-        var alt = int.Parse(game.Obc.Mdiu.Message) / 10.0;                     // nmi
-        output.WriteLine($"altitude lue {alt} nmi");
-        Assert.InRange(alt, 300e3 / 1852 - 5, 300e3 / 1852 + 5);
-        Press(game, c, ["PLT.MDIU_CLEAR", .. Keys("1012345"), "PLT.MDIU_ENTER"]);   // lecture seule
+        var speed = Read(game, c, "72");                                         // vitesse inertielle (ft/s)
+        output.WriteLine($"vitesse lue {speed} ft/s");
+        Assert.InRange(speed, game.Vessel.Velocity.Length() / 0.3048 - 2, game.Vessel.Velocity.Length() / 0.3048 + 2);
+        Press(game, c, ["PLT.MDIU_CLEAR", .. Keys("7212345"), "PLT.MDIU_ENTER"]);   // lecture seule
         Assert.Equal(("00", "00000"), game.Obc.Mdiu);
+        // TR en minutes et secondes : 12 min 30 s
+        Press(game, c, ["PLT.MDIU_CLEAR", .. Keys("0201230"), "PLT.MDIU_ENTER"]);
+        Assert.InRange(Read(game, c, "02"), 1229, 1230);
     }
 
     /// <summary>IVI en manuel : une poussée vers l'avant au RCS se lit en AFT (dépassement de zéro).</summary>
@@ -156,8 +166,8 @@ public class GeminiTests(ITestOutputHelper output)
         Assert.False(game.Obc.IviLamp("FWD"));
     }
 
-    /// <summary>RNDZ : START calcule le ΔV d'interception de l'Agena (arc de 130°), chargé sur
-    /// l'IVI ; appliqué d'un coup, il amène le Gemini sur la cible à l'heure prévue.</summary>
+    /// <summary>RNDZ : radar accroché, START calcule l'interception de l'Agena sur 130° d'arc
+    /// (adresse 83), chargée sur l'IVI ; appliquée d'un coup, elle amène le Gemini sur la cible.</summary>
     [Fact]
     public void Rendezvous_Computation_Intercepts_The_Agena()
     {
@@ -175,30 +185,31 @@ public class GeminiTests(ITestOutputHelper output)
         var dv = game.Obc.LastDv;
         output.WriteLine($"ΔV {dv.Length() / 0.3048:0.0} ft/s, IVI {game.Obc.Ivi}");
         Assert.InRange(dv.Length() / 0.3048, 1.0, 999.0);
-        Assert.InRange((game.Obc.Ivi.Length() - dv.Length() / 0.3048), -2.0, 2.0);
+        Assert.InRange(Read(game, c, "71") / 10.0, dv.Length() / 0.3048 - 0.2, dv.Length() / 0.3048 + 0.2);
+        Assert.InRange(Read(game, c, "69") / 100.0, 15.0, 17.0);                // 30 km ≈ 16,2 nmi
 
-        Press(game, c, ["PLT.MDIU_CLEAR", .. Keys("23"), "PLT.MDIU_READ_OUT"]);
-        game.Update(0.02);
-        var tof = double.Parse(game.Obc.Mdiu.Message);
+        var toGo = Read(game, c, "83") / 100.0;                                  // degrés
+        var tof = toGo / 360.0 * agena.OsculatingOrbit.Period();
         var ut = game.System.Ut;
         var after = Orbit.FromState(game.Vessel.Position, game.Vessel.Velocity + dv, game.Vessel.RefBody.Mu, game.Vessel.Ut);
         var miss = (after.PositionAt(ut + tof) - agena.OsculatingOrbit.PositionAt(ut + tof)).Length();
-        output.WriteLine($"transfert {tof:0} s, écart à l'arrivée {miss:0} m");
-        Assert.InRange(tof, 1000.0, 2500.0);
+        output.WriteLine($"arc restant {toGo:0.00}°, transfert {tof:0} s, écart à l'arrivée {miss:0} m");
+        Assert.InRange(toGo, 129.0, 130.01);
         Assert.True(miss < 500.0, $"écart {miss:0} m");
 
-        // sans cible : MALF jusqu'à RESET
-        c.SetSwitchState("PEDESTAL.COMPUTER_MODE", 5);
+        // radar coupé : MALF jusqu'à RESET
+        c.SetSwitchState("PEDESTAL.RADAR", -1);
         game.Update(0.02);
         Press(game, c, "PEDESTAL.COMP_START");
-        Assert.False(game.Obc.MalfLight);                                        // RE-ENT : ΔV rétro de l'adresse 47
-        Assert.InRange(game.Obc.LastDv.Length() / 0.3048, 299.0, 301.0);
+        Assert.True(game.Obc.MalfLight);
+        Press(game, c, "PEDESTAL.COMP_RESET");
+        Assert.False(game.Obc.MalfLight);
     }
 
-    /// <summary>TD PRE : rétrofusée tout de suite (300 ft/s) depuis 300 km : point d'amerrissage
-    /// lu aux adresses 42-44.</summary>
+    /// <summary>TD PRE : TR à 10 min (adresse 02), START : conditions à la rétrofusée (03-08) et
+    /// point d'amerrissage à demi-portance chargé comme cible (10, 11).</summary>
     [Fact]
-    public void Touchdown_Predict_Gives_A_Landing_Point()
+    public void Touchdown_Predict_Loads_The_Landing_Target()
     {
         if (Apoapsis.Game.Models.ModelLibrary.PathOf("capsules/gemini12.glb") is null)
             return;
@@ -207,22 +218,78 @@ public class GeminiTests(ITestOutputHelper output)
         c.SetSwitchState("PEDESTAL.COMPUTER_MODE", 4);                           // TD PRE
         game.Update(0.02);
         Press(game, c, "PEDESTAL.COMP_START");
+        Assert.True(game.Obc.MalfLight);                                         // pas de TR
+        Press(game, c, ["PEDESTAL.COMP_RESET", "PLT.MDIU_CLEAR", .. Keys("0201000"), "PLT.MDIU_ENTER", "PEDESTAL.COMP_START"]);
         Assert.False(game.Obc.MalfLight);
-        int Read(string address)
-        {
-            Press(game, c, ["PLT.MDIU_CLEAR", .. Keys(address), "PLT.MDIU_READ_OUT"]);
-            game.Update(0.02);
-            return GeminiObc.Decode(game.Obc.Mdiu.Message);
-        }
-        var (lat, lon, dur) = (Read("42") / 100.0, Read("43") / 10.0, Read("44"));
-        output.WriteLine($"amerrissage {lat:0.00}° {lon:0.0}° après {dur} s");
+        var (lat, lon) = (Read(game, c, "10") / 100.0, Read(game, c, "11") / 100.0);
+        var (x, y, z) = (Read(game, c, "03"), Read(game, c, "04"), Read(game, c, "05"));    // 100 yd
+        var radius = Math.Sqrt((double)x * x + (double)y * y + (double)z * z) * 100 * 0.9144;
+        output.WriteLine($"amerrissage {lat:0.00}° {lon:0.00}°, rayon à TR {radius / 1000:0} km ; ΔV rétro {GeminiObc.RetroDv(game.Vessel) / 0.3048:0} ft/s");
         Assert.InRange(Math.Abs(lat), 0.0, 60.0);
-        Assert.InRange(Math.Abs(lon), 0.0, 180.0);
-        Assert.InRange(dur, 600, 4000);
+        Assert.InRange(lon, 0.0, 360.0);
+        Assert.InRange(radius, 6.65e6, 6.71e6);                                    // 6 371 + 300 km
+        Assert.InRange(GeminiObc.RetroDv(game.Vessel) / 0.3048, 200.0, 400.0);
     }
 
-    /// <summary>Directeur de vol : RDR centré quand le nez vise la cible, COMP centré quand le
-    /// nez suit le ΔV (tout passe alors sur FWD) ; sauvegarde de l'OBC relue.</summary>
+    /// <summary>
+    /// Rentrée complète : TD PRE, AUTO RETRO armé, TR = 0 (rétrofusées et programme RE-ENT),
+    /// section rétro larguée, ACME sur RE-ENT : le calculateur vole l'inclinaison et pose le
+    /// module sur la cible (le point prévu, ou ce point déplacé de 0,5° vers l'est).
+    /// </summary>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.5)]
+    public void Guided_Reentry_Lands_On_The_Target(double shiftDeg)
+    {
+        if (Apoapsis.Game.Models.ModelLibrary.PathOf("capsules/gemini12.glb") is null)
+            return;
+        var game = GeminiInOrbit();
+        var c = game.Cockpit!;
+        GeminiSwitchActions.Apply(game, c, "CENTER.SEP_ADAPT", 1);
+        c.SetSwitchState("PEDESTAL.COMPUTER_MODE", 4);
+        game.Update(0.02);
+        Press(game, c, ["PLT.MDIU_CLEAR", .. Keys("0200300"), "PLT.MDIU_ENTER", "PEDESTAL.COMP_START"]);
+        var (lat, lon) = (Read(game, c, "10") / 100.0, Read(game, c, "11") / 100.0);
+        // cible déplacée vers l'est (au MDIU, adresse 11) : le guidage doit la rattraper
+        if (shiftDeg != 0.0)
+        {
+            lon += shiftDeg;
+            Press(game, c, ["PLT.MDIU_CLEAR", .. Keys("11" + ((int)Math.Round(lon * 100)).ToString("00000")), "PLT.MDIU_ENTER"]);
+        }
+        c.SetSwitchState("PEDESTAL.COMPUTER_MODE", 5);                           // RE-ENT
+        c.SetSwitchState("PEDESTAL.ATTITUDE_CONTROL", GeminiObc.AcmeReentry);
+        GeminiSwitchActions.Apply(game, c, "CENTER.ARM_AUTO_RETRO", 1);         // attitude rétro + armement
+        var t = 0.0;
+        var jettisoned = false;
+        var fired = 0.0;
+        var minRoll = 0.0;
+        while (t < 3600.0)
+        {
+            game.Update(0.05);
+            t += 0.05;
+            var v = game.Vessel;
+            if (fired == 0.0 && v.Parts.FirstOrDefault(p => p.Id == "gemini_retro")?.Module<EngineModule>() is { Active: true })
+                fired = t;
+            if (!jettisoned && fired > 0.0 && t > fired + 45.0)
+            {
+                GeminiSwitchActions.Apply(game, c, "CENTER.JETT_RETRO", 1);
+                jettisoned = true;
+            }
+            minRoll = Math.Min(minRoll, game.Obc.Needles(v, null, 2, 2).Roll);
+            if (v.Position.Length() - v.RefBody.Radius < 15000.0 || v.Landed)
+                break;
+        }
+        var end = game.Vessel;
+        var fixedPos = BodyFrame.At(end.RefBody, game.System.Ut).ToBody(end.Position).Normalized();
+        var miss = Math.Acos(Math.Clamp(fixedPos.Dot(GeminiEntry.FixedDirection(lat, lon)), -1.0, 1.0)) * end.RefBody.Radius / 1852.0;
+        output.WriteLine($"rétro à {fired:0} s, fin à {t:0} s ; cible {lat:0.00}° {lon:0.00}°, écart {miss:0.0} nmi (à 15 km d'altitude)");
+        Assert.True(fired is > 170.0 and < 190.0, $"rétro à {fired:0} s");
+        Assert.True(jettisoned);
+        Assert.True(miss < 15.0, $"écart {miss:0.0} nmi");
+    }
+
+    /// <summary>Aiguilles : RDR centré quand le nez vise la cible, COMP centré quand le nez suit
+    /// le ΔV (tout passe alors sur FWD) ; sauvegarde de l'OBC relue.</summary>
     [Fact]
     public void Flight_Director_Needles_And_Obc_Save()
     {
@@ -234,17 +301,18 @@ public class GeminiTests(ITestOutputHelper output)
         var v = game.Vessel;
         var rel = agena.Position - v.Position;
         v.Attitude = DQuat.FromTo(DVec3.UnitY, rel.Normalized());
-        var (_, p0, y0) = game.Obc.FlightDirector(v, agena, 0);
+        var (_, p0, y0) = game.Obc.Needles(v, agena, 0, 2);
         Assert.True(Math.Abs(p0) < 0.01 && Math.Abs(y0) < 0.01, $"RDR {p0} {y0}");
         v.Attitude = DQuat.FromTo(DVec3.UnitY, -rel.Normalized());
-        Assert.True(Math.Abs(game.Obc.FlightDirector(v, agena, 0).Yaw) + Math.Abs(game.Obc.FlightDirector(v, agena, 0).Pitch) > 1.0);
+        var away = game.Obc.Needles(v, agena, 0, 2);
+        Assert.True(Math.Abs(away.Pitch) == 1.0 || Math.Abs(away.Yaw) == 1.0);    // aiguille en butée
 
         c.SetSwitchState("PEDESTAL.COMPUTER_MODE", 3);
         game.Update(0.02);
         Press(game, c, "PEDESTAL.COMP_START");
         v.Attitude = DQuat.FromTo(DVec3.UnitY, game.Obc.LastDv.Normalized());
         game.Update(0.02);
-        var (_, p1, y1) = game.Obc.FlightDirector(v, agena, 2);
+        var (_, p1, y1) = game.Obc.Needles(v, agena, 2, 2);
         output.WriteLine($"COMP {p1} {y1}, IVI {game.Obc.Ivi}");
         Assert.True(Math.Abs(p1) < 0.02 && Math.Abs(y1) < 0.02);
         Assert.True(game.Obc.Ivi.Y > 0.95 * game.Obc.Ivi.Length());
@@ -255,4 +323,3 @@ public class GeminiTests(ITestOutputHelper output)
         Assert.Equal(saved.ToJsonString(), copy.ToJson().ToJsonString());
     }
 }
-

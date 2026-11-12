@@ -180,7 +180,10 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
 - Références (domaine public, documents du gouvernement américain) : *Project Gemini
   Familiarization Manual*, SEDR 300 vol. I et II (McDonnell, 1965-1966, copies ibiblio /
   NTRS) — cotes, panneaux (fig. 3-5), amarrage ; *Gemini Program Mission Report XII*
-  (NASA, 1967) ; articles Martin sur le lanceur (NTRS 19660020347, 19720063749).
+  (NASA, 1967) ; articles Martin sur le lanceur (NTRS 19660020347, 19720063749) ;
+  *Gemini Operations Handbook* § 2.5.2 et 2.5.7 (NASA MSC, S/C 7, 1965 ; extraits ibiblio,
+  « Gemini Digital Computer Manual ») — adresses et formats de l'MDIU, logique des modes de
+  l'ordinateur de bord, IVI et directeurs de vol (Apoapsis.Game/GeminiObc.cs).
 - Textures (bardeaux, adaptateur, bouclier, échelles des cadrans) dessinées par le projet.
   Polices des libellés : Gorton (projet apollo_dsky, OFL) et Noto Sans (OFL).
 

@@ -109,6 +109,9 @@ public sealed class Part
     /// <summary>Corps émoussé : la pression sur le culot passe ce nombre de mètres plus haut (stabilité des capsules).</summary>
     public double BluntOffset;
 
+    /// <summary>Finesse hypersonique du corps émoussé (portance / traînée), décentrage du centre de masse.</summary>
+    public double LiftToDrag = Vessel.CapsuleLiftToDrag;
+
     /// <summary>Température au-delà de laquelle la pièce est détruite (K).</summary>
     public double MaxTemp = 1300.0;
 
