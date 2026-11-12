@@ -10,7 +10,9 @@ apollo_cm_mdc (data/panels/P*.json) : nombre de positions, libellés haut/bas, c
 Écrit Apoapsis.Core/Data/switches/<table>.json : { "P1.SC_CONT": {"pos": 2, "up": "CMC",
 "down": "SCS"}, …, "P1.THRUST_ON": {"kind": "button"}, "LEFT.DECOMPRESS": {"kind": "handle"},
 "LEFT.LANDING_BAG_MODE": {"kind": "slide", "pos": 3} }. Les nœuds du modèle s'appellent
-<nom>.Lever, <nom>.Cover (cache), <nom>.Button, <nom>.Handle (poignée en T) et <nom>.Slider.
+<nom>.Lever, <nom>.Cover (cache), <nom>.Button, <nom>.Handle (poignée en T), <nom>.Slider et
+<nom>.Knob (sélecteur rotatif, « kind »: « rotary », crans nommés « labels », « angles »
+optionnels en degrés, sinon 40° par cran autour du haut).
 """
 import glob
 import json
@@ -42,13 +44,18 @@ for f in sorted(glob.glob(str(src / "data" / "panels" / pattern))):
             table[name] = {"kind": "button"}
         elif it.get("type") in ("t_handle", "abort_handle"):
             table[name] = {"kind": "handle"}
-        elif it.get("type") == "thumb_lever":              # Gemini : leviers de l'IVI
-            e = {"pos": it.get("pos", 3)}
+        elif it.get("type") == "thumb_lever":              # Gemini : leviers de l'IVI, au milieu au départ
+            e = {"pos": it.get("pos", 3), "center": True}
             if it.get("up"):
                 e["up"] = it["up"]
             if it.get("down"):
                 e["down"] = it["down"]
             table[name] = e
+        elif it.get("type") == "rotary" and it.get("positions"):    # sélecteur à crans nommés (<nom>.Knob)
+            table[name] = {"kind": "rotary", "pos": len(it["positions"]), "state": it.get("state", 0),
+                           "labels": it["positions"]}
+            if it.get("angles"):                               # crans irréguliers (degrés, horaire)
+                table[name]["angles"] = it["angles"]
         elif it.get("type") == "slide":
             w, h = it["size"]
             pos = it.get("pos", 2)

@@ -12,7 +12,8 @@ namespace Apoapsis.Game;
 ///   larguée. Piédestal : HI ALT DROGUE, PARA, PARA JETT (parachutes), CNTL PWR (OAMS :
 ///   RCS ; RCS A/B : ACME = maintien d'attitude, DIRECT = pilotage manuel). Poignée
 ///   d'abandon : séparation du lanceur et rétrofusées. TDA : UNDOCK désamarre ; ENGINE ARM
-///   (panneau droit) arme le moteur de l'Agena amarré. Les autres commandes bougent sans effet.
+///   (panneau droit) arme le moteur de l'Agena amarré. Ordinateur de bord, MDIU et IVI :
+///   <see cref="GeminiObc"/>. Les autres commandes bougent sans effet.
 /// </summary>
 public static class GeminiSwitchActions
 {
@@ -30,6 +31,8 @@ public static class GeminiSwitchActions
     {
         var v = game.Vessel;
         if (state != 1 && c.ModelSwitches.FirstOrDefault(s => s.Name == name)?.Kind is "button" or "handle")
+            return;
+        if (state == 1 && game.Obc.Press(game, name))
             return;
 
         switch (name)
@@ -141,6 +144,29 @@ public static class GeminiSwitchActions
             c.SetSwitchState("PEDESTAL.CNTL_PWR_RCS_A", 1);
         else if (!game.Vessel.SasOn && hold)
             c.SetSwitchState("PEDESTAL.CNTL_PWR_RCS_A", -1);
+    }
+
+    /// <summary>Voyants de l'OBC (COMP vert, MALF rouge) et de sens de l'IVI (blanc), ou null
+    /// (éteint : verre du modèle). Teintes ESTIMÉES.</summary>
+    public static uint? ObcLamp(string name, GeminiObc? obc)
+    {
+        if (obc is null)
+            return null;
+        var lit = name switch
+        {
+            "PEDESTAL.COMP_LT" => obc.CompLight,
+            "PEDESTAL.MALF_LT" => obc.MalfLight,
+            _ when name.StartsWith("CDR.IVI_", StringComparison.Ordinal) => obc.IviLamp(name[8..]),
+            _ => false,
+        };
+        if (!lit)
+            return null;
+        return name switch
+        {
+            "PEDESTAL.COMP_LT" => Apoapsis.Render.MeshVertex.Rgba(0.25f, 0.95f, 0.35f),
+            "PEDESTAL.MALF_LT" => Apoapsis.Render.MeshVertex.Rgba(1.0f, 0.22f, 0.12f),
+            _ => Apoapsis.Render.MeshVertex.Rgba(0.95f, 0.93f, 0.85f),
+        };
     }
 
     /// <summary>Voyant de séquence allumé (vert : étape faite), ou null.</summary>

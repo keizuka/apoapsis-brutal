@@ -12,7 +12,7 @@ public enum Command
     Sas, Rcs, SasStability, SasPrograde, SasRetrograde, SasRadialOut, SasRadialIn, SasNormalPlus, SasNormalMinus,
     TranslateLeft, TranslateRight, TranslateForward, TranslateBack, TranslateUp, TranslateDown,
     Gear, Brakes, BayDoors, SpeedBrake, Eva, Flag, Sample, Rover,
-    Cockpit, CameraReset, Map, MissionControl, Kneeboard, CommNet, Dsky, WarpDown, WarpUp,
+    Cockpit, Seat, CameraReset, Map, MissionControl, Kneeboard, CommNet, Dsky, WarpDown, WarpUp,
 }
 
 /// <summary>
@@ -61,6 +61,7 @@ public static class Controls
         (Command.Sample, "Échantillon", Glfw.Constants.GLFW_KEY_K),
         (Command.Rover, "Déployer le rover", Glfw.Constants.GLFW_KEY_J),
         (Command.Cockpit, "Vue cockpit", Glfw.Constants.GLFW_KEY_C),
+        (Command.Seat, "Changer de place (poste biplace)", Glfw.Constants.GLFW_KEY_8),
         (Command.CameraReset, "Recentrer la caméra", Glfw.Constants.GLFW_KEY_V),
         (Command.Map, "Carte", Glfw.Constants.GLFW_KEY_M),
         (Command.MissionControl, "Centre de mission", Glfw.Constants.GLFW_KEY_U),

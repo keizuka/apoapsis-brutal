@@ -615,6 +615,9 @@ public sealed class CockpitModule : PartModule
     /// <summary>L'œil vient du JSON : sinon il est déduit des dimensions de la pièce.</summary>
     public bool EyeSet;
 
+    /// <summary>Poste biplace : le joueur est à la place de droite (en vol, pas enregistré).</summary>
+    public bool RightSeat;
+
     /// <summary>Regard au repos et haut de la tête (capsule : allongé sur le dos, vers le haut et l'avant).</summary>
     public DVec3 Look = new DVec3(0.0, 0.8, -1.0).Normalized();
     public DVec3 Up = DVec3.UnitY;

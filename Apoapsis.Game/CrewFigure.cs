@@ -122,7 +122,10 @@ public static class CrewFigure
     public static int PilotSeat(CockpitModule c)
     {
         var n = Math.Max(c.Seats, 1);
-        // Navette, LEM, avion, capsule biplace (Gemini) : le pilote est à gauche ; capsule : au milieu.
+        // Navette, LEM, avion, capsule biplace (Gemini) : le pilote est à gauche (à droite si le
+        // joueur a changé de place) ; capsule : au milieu.
+        if (c.Style == "biplace" && c.RightSeat && n > 1)
+            return 1;
         return c.Style is "navette" or "lm" or "avion" or "biplace" ? 0 : (n - 1) / 2;
     }
 

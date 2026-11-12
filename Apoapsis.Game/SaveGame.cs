@@ -177,6 +177,7 @@ public sealed partial class Game
             ["nodes"] = new JsonArray([.. Maneuvers.Nodes.Select(n => (JsonNode)new JsonObject { ["ut"] = n.Ut, ["dv"] = VesselSnapshot.Vec(n.Dv) })]),
             ["terrain"] = bodies,
             // Poste du vaisseau actif : interrupteurs locaux basculés (repris au chargement).
+            ["gemini_obc"] = GeminiObc.Aboard(Vessel) ? Obc.ToJson() : null,
             ["cockpit"] = CockpitIfBuilt is { } cockpit
                 ? new JsonObject
                 {
@@ -306,6 +307,8 @@ public sealed partial class Game
             foreach (var n in (o["nodes"]?.AsArray() ?? []).OfType<JsonObject>())
                 Maneuvers.Nodes.Add(new ManeuverNode { Ut = (double?)n["ut"] ?? 0.0, Dv = VesselSnapshot.ReadVec(n["dv"]) });
             Transfers.Clear();
+            if (o["gemini_obc"] is JsonObject obc)
+                Obc.FromJson(obc);
             // Poste : l'état des interrupteurs suit la partie chargée.
             if (o["cockpit"] is JsonObject cockpitState
                 && (string?)cockpitState["part"] is { } partId

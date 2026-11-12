@@ -552,6 +552,7 @@ public static class Program
     }
 
     private static bool _modelSwitchWasDown;
+    private static bool _geminiScripted;
 
     /// <summary>
     /// Commandes des postes modélisés (Apollo CM et LM, Friendship 7, navette) : survol (surbrillance), clic (un levier à trois
@@ -570,7 +571,46 @@ public static class Program
         if (mercury)
             MercurySwitchActions.Sync(game, cockpit);
         else if (gemini)
+        {
             GeminiSwitchActions.Sync(game, cockpit);
+            // Essai automatisé : APOAPSIS_GEMINI_KEYS=sep,mode:3,start,clear,2,0,readout : commandes
+            // du poste de Gemini quelques secondes après le départ (sep = SEP SPCFT, mode:n =
+            // sélecteur COMPUTER, set:CDR.FDI_SOURCE=2 = commande mise à un état, chiffres =
+            // clavier de l'MDIU, place = siège de droite).
+            if (!_geminiScripted && Environment.GetEnvironmentVariable("APOAPSIS_GEMINI_KEYS") is { Length: > 0 } script
+                && Environment.TickCount64 - _dskyScriptStart > 4000)
+            {
+                _geminiScripted = true;
+                foreach (var step in script.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (step == "place")
+                    {
+                        game.SwapSeat();
+                        continue;
+                    }
+                    if (step.StartsWith("mode:", StringComparison.Ordinal) && int.TryParse(step[5..], out var mode))
+                    {
+                        cockpit.SetSwitchState("PEDESTAL.COMPUTER_MODE", mode);
+                        game.Obc.Update(game, 0.0);
+                        continue;
+                    }
+                    if (step.StartsWith("set:", StringComparison.Ordinal) && step[4..].Split('=') is [var switchName, var stateText]
+                        && int.TryParse(stateText, out var switchState))
+                    {
+                        cockpit.SetSwitchState(switchName, switchState);
+                        continue;
+                    }
+                    var name = step switch
+                    {
+                        "sep" => "CENTER.SEP_SPCFT", "start" => "PEDESTAL.COMP_START", "reset" => "PEDESTAL.COMP_RESET",
+                        "clear" => "PLT.MDIU_CLEAR", "readout" => "PLT.MDIU_READ_OUT", "enter" => "PLT.MDIU_ENTER",
+                        "0" => "PLT.MDIU_ZERO", [>= '1' and <= '9'] => "PLT.MDIU_KEYS.Key_" + step,
+                        _ => step,
+                    };
+                    GeminiSwitchActions.Apply(game, cockpit, name, 1);
+                }
+            }
+        }
         else if (shuttle)
             ShuttleSwitchActions.Sync(game, cockpit);
         else if (lm)
@@ -941,6 +981,8 @@ public static class Program
             v.RcsOn = !v.RcsOn;
         if (Controls.Edge(window, Command.Cockpit))
             flightCamera.ToggleCockpit();
+        if (Controls.Edge(window, Command.Seat) && flightCamera.Cockpit)
+            game.SwapSeat();
         if (Controls.Edge(window, Command.CameraReset))
             flightCamera.Reset();
 

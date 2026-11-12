@@ -7,17 +7,30 @@
   "pos": 2,
   "up": "GUIDANCE"
  },
+ "CDR.FDI_SOURCE": {
+  "kind": "rotary",
+  "labels": [
+   "RDR",
+   "PLAT",
+   "COMP"
+  ],
+  "pos": 3,
+  "state": 1
+ },
  "CDR.IVI_SET_FWD_AFT": {
+  "center": true,
   "down": "FWD",
   "pos": 3,
   "up": "AFT"
  },
  "CDR.IVI_SET_L_R": {
+  "center": true,
   "down": "R",
   "pos": 3,
   "up": "L"
  },
  "CDR.IVI_SET_UP_DN": {
+  "center": true,
   "down": "UP",
   "pos": 3,
   "up": "DN"
@@ -691,6 +704,27 @@
   "down": "OFF",
   "pos": 2
  },
+ "PEDESTAL.COMPUTER_MODE": {
+  "angles": [
+   -125,
+   -90,
+   -55,
+   0,
+   55,
+   100
+  ],
+  "kind": "rotary",
+  "labels": [
+   "PRE LN",
+   "ASC",
+   "CTCH UP",
+   "RNDZ",
+   "TD PRE",
+   "RE-ENT"
+  ],
+  "pos": 6,
+  "state": 1
+ },
  "PEDESTAL.COMP_RESET": {
   "kind": "button"
  },
@@ -786,6 +820,16 @@
   "down": "OFF",
   "pos": 2,
   "up": "X OVER"
+ },
+ "PLT.FDI_SOURCE": {
+  "kind": "rotary",
+  "labels": [
+   "RDR",
+   "PLAT",
+   "COMP"
+  ],
+  "pos": 3,
+  "state": 1
  },
  "PLT.MDIU_CLEAR": {
   "kind": "button"

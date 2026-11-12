@@ -378,6 +378,13 @@ public sealed class CockpitInterior
 
         Eye = V("eye");
         var d = V("look").Normalized();
+        // Place de droite (poste biplace) : œil du pilote des ancres (sinon en miroir), regard
+        // en miroir.
+        if (Config is { Style: "biplace", RightSeat: true })
+        {
+            Eye = anchors?["eye_pilot"] is not null ? V("eye_pilot") : new DVec3(-Eye.X, Eye.Y, Eye.Z);
+            d = new DVec3(-d.X, d.Y, d.Z);
+        }
         var z0 = -d;
         var x0 = V("up").Cross(z0).Normalized();
         Look = (x0, z0.Cross(x0), z0);
@@ -460,6 +467,7 @@ public sealed class CockpitInterior
             AnchorModelSwitches(model, GeminiSwitchActions.Table);
             AnchorModelGauges(model);
             AnchorFdaiBalls(model.Nodes, ["CDR.FDAI.Ball", "PLT.FDAI.Ball"]);
+            AnchorLamps(model);
         }
         else if (name == "navette/poste")
         {
@@ -633,10 +641,28 @@ public sealed class CockpitInterior
         var off = Rgb(0.06, 0.06, 0.062);
         var green = Rgb(0.10, 0.62, 0.22);
         var amber = Rgb(0.42, 0.33, 0.09);
+        var gemini = SwitchTableId == GeminiSwitchActions.Table;
         foreach (var (name, center, ax, ay, w, h) in _lamps)
         {
             uint color;
-            if (!powered)
+            // Gemini : seuls les voyants de l'OBC et de l'IVI sont suivis, les autres
+            // gardent le verre du modèle.
+            if (gemini)
+            {
+                if (!powered || GeminiSwitchActions.ObcLamp(name, Obc) is not { } lit)
+                    continue;
+                // pastille allumée puis son libellé gravé (F, A, L, R, U, D, COMP, MALF)
+                FlatQuad(center, ax, ay, w * 0.8, h * 0.8, lit);
+                var label = name[(name.IndexOf('.') + 1)..] switch
+                {
+                    "IVI_FWD" => "F", "IVI_AFT" => "A", "IVI_L" => "L", "IVI_R" => "R", "IVI_UP" => "U", "IVI_DN" => "D",
+                    "COMP_LT" => "COMP", "MALF_LT" => "MALF", _ => "",
+                };
+                FlatText(center + ax.Cross(ay).Normalized() * 0.0003, ax, ay, Math.Min(h * 0.45, w * 0.9 / Math.Max(label.Length, 1)),
+                    label, Rgb(0.05, 0.05, 0.05));
+                continue;
+            }
+            else if (!powered)
                 color = off;
             else if (name.StartsWith("F7.CW", StringComparison.Ordinal))
                 color = alarm && blink ? Rgb(1.0, 0.72, 0.10) : off;
@@ -746,7 +772,9 @@ public sealed class CockpitInterior
                 continue;
             // Touches des écrans MEDS et des claviers DPS de la navette : poussoirs hors table,
             // nommés par le nœud entier (F7.CRT1.Key3, C2.KEYBOARD_CDR.Key_PRO, F6.CDR1.Power).
-            if (tableId == "navette_ov104" && (nodeName.Contains(".Key", StringComparison.Ordinal) || nodeName.EndsWith(".Power", StringComparison.Ordinal)))
+            // Clavier de l'MDIU de Gemini : PLT.MDIU_KEYS.Key_1 … Key_9.
+            if (tableId == "navette_ov104" && (nodeName.Contains(".Key", StringComparison.Ordinal) || nodeName.EndsWith(".Power", StringComparison.Ordinal))
+                || tableId == GeminiSwitchActions.Table && nodeName.Contains(".Key_", StringComparison.Ordinal))
             {
                 _modelSwitches.Add(new ModelSwitch
                 {
@@ -760,11 +788,11 @@ public sealed class CockpitInterior
             var kind = nodeName[(dot + 1)..] switch
             {
                 "Lever" => "lever", "Cover" => "cover", "Button" => "button",
-                "Handle" => "handle", "Slider" => "slide", _ => "",
+                "Handle" => "handle", "Slider" => "slide", "Knob" => "rotary", _ => "",
             };
             if (kind.Length == 0 || !table.TryGetValue(nodeName[..dot], out var spec))
                 continue;
-            if (kind == "button" && !spec.Button || kind is "handle" or "slide" && spec.Kind != kind)
+            if (kind == "button" && !spec.Button || kind is "handle" or "slide" or "rotary" && spec.Kind != kind)
                 continue;
             _modelSwitches.Add(new ModelSwitch
             {
@@ -773,8 +801,14 @@ public sealed class CockpitInterior
                 Center = (n.Min + n.Max) * 0.5,
                 Radius = kind == "lever" ? 0.008 : Math.Max(n.Size.Length() * 0.4, 0.006),
                 First = n.FirstVertex, Count = n.VertexCount,
-                // Leviers sous cache : en bas (OFF) derrière leur cache fermé ; glissière à son départ.
-                State = kind switch { "lever" => spec.Guard ? -1 : 1, "slide" => spec.Initial, _ => 0 },
+                // Leviers sous cache : en bas (OFF) derrière leur cache fermé ; leviers à rappel
+                // au milieu ; glissière et sélecteur à leur cran de départ.
+                State = kind switch
+                {
+                    "lever" => spec.Guard ? -1 : spec.Center ? 0 : 1,
+                    "slide" or "rotary" => spec.Initial,
+                    _ => 0,
+                },
             });
         }
         _switchOffsetPending = _modelSwitches.Count > 0;
@@ -889,9 +923,9 @@ public sealed class CockpitInterior
                 "MAIN.RETRO_TIME" => Hms(MercuryRetroTime),
                 "CENTER.ELAPSED" => Hms(MissionElapsed).Replace(":", ""),
                 "CDR.TIMER" => $"{(long)(MissionElapsed / 60) % 60:00}{(long)MissionElapsed % 60:00}",
-                "CDR.IVI_FWD_AFT" or "CDR.IVI_L_R" or "CDR.IVI_UP_DN" => "000",
-                "PLT.MDIU_ADDRESS" => "00",
-                "PLT.MDIU_MESSAGE" => "00000",
+                "CDR.IVI_FWD_AFT" or "CDR.IVI_L_R" or "CDR.IVI_UP_DN" => Obc?.IviText(name[8..]) ?? "000",
+                "PLT.MDIU_ADDRESS" => Obc?.Mdiu.Address ?? "",
+                "PLT.MDIU_MESSAGE" => Obc?.Mdiu.Message ?? "",
                 _ => "",
             };
             // chiffres dans le bas de la face (le titre gravé occupe le haut)
@@ -1714,6 +1748,9 @@ public sealed class CockpitInterior
 
     /// <summary>Temps écoulé depuis le lancement (s), fourni par le jeu (horloge de bord).</summary>
     public double MissionElapsed { get; set; }
+
+    /// <summary>Ordinateur de bord de Gemini (compteurs de l'IVI et de l'MDIU, voyants).</summary>
+    public GeminiObc? Obc { get; set; }
 
     /// <summary>Cible du vaisseau (radar de rendez-vous de Gemini : distance et vitesse radiale).</summary>
     public Vessel? TargetVessel { get; set; }
@@ -3304,6 +3341,17 @@ public sealed class CockpitInterior
                     var rest = kind == "Needle" ? 0.3 : -0.3;
                     turn = DQuat.FromAxisAngle(sight, MercuryNeedle(gauge, kind == "Needle2", vessel, instrumentsOn) - rest);
                     break;
+                // Gemini : directeur de vol de l'OBC selon FDI SOURCE du panneau (pleine
+                // déviation à 10° d'erreur ; tangage + = aiguille vers le haut, lacet + = à
+                // droite, roulis + = pointe à droite).
+                case "NeedleRoll" or "NeedlePitch" or "NeedleYaw" when gemini && Obc is { } obc:
+                {
+                    var panel = g.Name[..g.Name.IndexOf('.')];
+                    var (roll, pitch, yaw) = obc.FlightDirector(vessel, TargetVessel, SwitchState(panel + ".FDI_SOURCE"));
+                    var err = kind switch { "NeedleRoll" => -roll, "NeedlePitch" => pitch, _ => yaw };
+                    turn = DQuat.FromAxisAngle(sight, instrumentsOn ? Math.Clamp(err / (10.0 * Math.PI / 180.0), -1.0, 1.0) * 0.45 : 0.0);
+                    break;
+                }
                 case "NeedleRoll" or "NeedlePitch" or "NeedleYaw":
                 {
                     var (heading, pitch, roll) = CrewAttitude(vessel);
@@ -3524,7 +3572,11 @@ public sealed class CockpitInterior
     private static (DVec3 Center, DQuat Turn, DVec3 Shift) SwitchPose(ModelSwitch sw) => sw.Kind switch
     {
         // Modèle exporté levier en haut (état 1) : on tourne de l'écart autour de son axe X.
-        "lever" => (sw.Pivot, DQuat.FromAxisAngle(sw.AxisX, -LeverStep * (sw.State - 1)), DVec3.Zero),
+        // (Levier à rappel au centre : exporté au milieu, état 0.)
+        "lever" => (sw.Pivot, DQuat.FromAxisAngle(sw.AxisX, -LeverStep * (sw.State - (sw.Spec.Center ? 0 : 1))), DVec3.Zero),
+        // Sélecteur rotatif : exporté pointé vers le haut, tourné à l'angle de son cran (sens
+        // horaire vu de l'équipage, autour de la ligne de visée −Z comme les aiguilles).
+        "rotary" => (sw.Pivot, DQuat.FromAxisAngle(-sw.AxisZ, RotaryAngle(sw)), DVec3.Zero),
         // Cache : charnière en haut, il se relève vers l'équipage.
         "cover" => (sw.Pivot, DQuat.FromAxisAngle(sw.AxisX, sw.State == 1 ? CoverOpen : 0.0), DVec3.Zero),
         // Poignée en T : tirée vers l'équipage (+Z du nœud, hors du panneau).
@@ -3534,6 +3586,12 @@ public sealed class CockpitInterior
         // Bouton : enfoncé dans le panneau (−Z du nœud).
         _ => (sw.Pivot, DQuat.Identity, sw.State == 1 ? -sw.AxisZ * 0.002 : DVec3.Zero),
     };
+
+    /// <summary>Angle du cran d'un sélecteur rotatif (rad, horaire depuis le haut) : celui de
+    /// la table, sinon 40° par cran (cadran « selector ») autour du haut.</summary>
+    private static double RotaryAngle(ModelSwitch sw) =>
+        (sw.Spec.Angles is { } a && sw.State >= 0 && sw.State < a.Count ? a[sw.State]
+            : 40.0 * (sw.State - (sw.Spec.Positions - 1) / 2.0)) * Math.PI / 180.0;
 
     /// <summary>Ouverture d'un cache (rad autour de son axe X).</summary>
     private const double CoverOpen = -1.75;
@@ -3559,11 +3617,11 @@ public sealed class CockpitInterior
                 continue;
             // Haut du panneau : axe Y du levier (glTF Y-haut) ramené de son inclinaison de
             // la pose du modèle (état 1, levier en haut).
-            var up = DQuat.FromAxisAngle(sw.AxisX, LeverStep).Rotate(sw.AxisY);
+            var up = sw.Spec.Center ? sw.AxisY : DQuat.FromAxisAngle(sw.AxisX, LeverStep).Rotate(sw.AxisY);
             bestT = t;
             var hitOff = localOrigin + localDir * t - c;
-            // glissière : moitié droite (+X) = un cran vers la droite
-            best = (i, sw.Kind == "slide" ? hitOff.Dot(sw.AxisX) > 0.0 : (localOrigin + localDir * t - sw.Pivot).Dot(up) > 0.0);
+            // glissière : moitié droite (+X) = un cran vers la droite ; sélecteur : un cran horaire
+            best = (i, sw.Kind is "slide" or "rotary" ? hitOff.Dot(sw.AxisX) > 0.0 : (localOrigin + localDir * t - sw.Pivot).Dot(up) > 0.0);
         }
         return best;
     }
@@ -3590,7 +3648,7 @@ public sealed class CockpitInterior
             case "handle":
                 sw.State = sw.State == 1 ? 0 : 1;          // tirée / repoussée
                 break;
-            case "slide":
+            case "slide" or "rotary":
                 sw.State = Math.Clamp(sw.State + (upper ? 1 : -1), 0, Math.Max(sw.Spec.Positions - 1, 0));
                 break;
             case "cover":
@@ -3650,8 +3708,8 @@ public sealed class CockpitInterior
     /// <summary>Place un levier sans action (l'état du vaisseau a changé ailleurs : clavier, AGC).</summary>
     public void SetSwitchState(string name, int state)
     {
-        if (_modelSwitches.FirstOrDefault(s => s.Name == name && s.Kind == "lever") is { } sw)
-            sw.State = Math.Clamp(state, -1, 1);
+        if (_modelSwitches.FirstOrDefault(s => s.Name == name && s.Kind is "lever" or "rotary") is { } sw)
+            sw.State = sw.Kind == "rotary" ? Math.Clamp(state, 0, sw.Spec.Positions - 1) : Math.Clamp(state, -1, 1);
     }
 
     /// <summary>Le poste modélisé porte des instruments vivants (DSKY, billes FDAI).</summary>
@@ -3735,7 +3793,7 @@ public sealed class CockpitInterior
                     _switchLocal[index] = true;
             if (node?["modele"] is System.Text.Json.Nodes.JsonObject states)
                 foreach (var sw in _modelSwitches)
-                    if (sw.Kind != "button" && (int?)states[sw.Name + "." + sw.Kind] is { } state)
+                    if (sw.Kind != "button" && !sw.Spec.Center && (int?)states[sw.Name + "." + sw.Kind] is { } state)
                         sw.State = state;
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException)

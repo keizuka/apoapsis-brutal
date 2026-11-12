@@ -29,7 +29,9 @@ public static class KneeboardUi
     public static void Build(Apoapsis.Game.Game game, bool cockpit = false)
     {
         Step(game);
-        if (Help && game.Apollo is not null && (cockpit || Open || DskyUi.Open || game.Checklist.Active is not null))
+        // Postes sans DSKY (Gemini, Friendship 7, navette) : pas de lecture en vue intérieure.
+        var noDsky = cockpit && game.CockpitIfBuilt?.SwitchTableId is Apoapsis.Game.GeminiSwitchActions.Table or "mercury_ma6" or "navette_ov104";
+        if (Help && game.Apollo is not null && !noDsky && (cockpit || Open || DskyUi.Open || game.Checklist.Active is not null))
             Reading(game);
         if (!Open)
             return;

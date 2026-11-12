@@ -232,6 +232,21 @@ public sealed partial class Game
     /// <summary>Poste déjà construit, sans le construire (sauvegarde, diagnostics).</summary>
     public CockpitInterior? CockpitIfBuilt => _cockpit;
 
+    /// <summary>Poste biplace (Gemini) : passe de la place de gauche à celle de droite (et
+    /// retour) ; le poste est reconstruit, l'équipier prend l'autre siège.</summary>
+    public bool SwapSeat()
+    {
+        if (Cockpit is not { } deck || deck.Part.Module<CockpitModule>() is not { Style: "biplace", Seats: > 1 } m)
+            return false;
+        m.RightSeat = !m.RightSeat;
+        _cockpit = null;
+        Log(m.RightSeat ? "Place de droite (pilote)" : "Place de gauche (commandant)");
+        return true;
+    }
+
+    /// <summary>Ordinateur de bord de Gemini (OBC, MDIU, IVI), actif à bord d'un Gemini.</summary>
+    public GeminiObc Obc { get; } = new();
+
     /// <summary>Éditeur de poste : pièce imposée pour l'aperçu (null : celle du vaisseau).</summary>
     public string? CockpitPartOverride { get; set; }
 
@@ -919,6 +934,9 @@ public sealed partial class Game
         // En accéléré, l'AGC ne tourne pas mais compte le temps sauté (horloge rattrapée au retour).
         Apollo?.Update(Vessel, rate <= 1.0 ? dt : dt * rate, rate);
         UpdateCmc();
+        // Ordinateur de bord de Gemini : IVI, MDIU (accéléromètres intégrés sur le temps simulé).
+        if (GeminiObc.Aboard(Vessel))
+            Obc.Update(this, rate <= 1.0 ? dt : dt * rate);
         // CSM aux ordres de l'ordinateur (P40) : l'allumage passe par ΔV THRUST A/B armés.
         if (Apollo is { CommandModule: true, Engaged: true } cmc && Cockpit is { } cmDeck && ApolloSwitchActions.Sps(Vessel) is { } sps)
         {
@@ -1175,6 +1193,7 @@ public sealed partial class Game
                 cockpit.AutopilotOn = Autopilot.Mode != AutopilotMode.Off;
                 cockpit.MissionElapsed = MissionStart >= 0.0 ? System.Ut - MissionStart : 0.0;
                 cockpit.TargetVessel = LiveTarget;
+                cockpit.Obc = GeminiObc.Aboard(Vessel) ? Obc : null;
                 cockpit.Fill(scene, Vessel, VesselPosition(), camPos);
             }
         }
