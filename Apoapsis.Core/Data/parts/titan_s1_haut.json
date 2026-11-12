@@ -4,9 +4,9 @@
 	"category": "Titan",
 	"description": "Peroxyde d'azote du premier étage.",
 	"mass": 900,
-	"height": 7.779,
-	"radius": 1.458,
-	"radius_top": 1.458,
+	"height": 9.1,
+	"radius": 1.524,
+	"radius_top": 1.524,
 	"color": [
 		0.45,
 		0.38,
@@ -15,7 +15,7 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "proc/titan_s1_haut.glb",
+		"file": "titan/titan_s1_haut.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

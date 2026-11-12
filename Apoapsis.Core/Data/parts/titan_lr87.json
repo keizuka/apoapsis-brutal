@@ -4,9 +4,9 @@
 	"category": "Titan",
 	"description": "Aerojet LR87 à deux chambres : 1 913 kN au sol, Isp 258 s (296 s dans le vide).",
 	"mass": 1800,
-	"height": 2.564,
-	"radius": 1.648,
-	"radius_top": 1.608,
+	"height": 2.9,
+	"radius": 1.524,
+	"radius_top": 1.524,
 	"color": [
 		0.45,
 		0.38,
@@ -15,7 +15,7 @@
 	"max_temp": 2500,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "proc/titan_lr87.glb",
+		"file": "titan/titan_lr87.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

@@ -172,6 +172,18 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
   McDonnell SEDR 104 et le rapport NASA du vol MA-6 (domaine public) ; texture du globe :
   NASA Blue Marble (domaine public). Distribué sous GPL v3.
 
+## Gemini 12, Titan II GLV et cible Agena
+
+- Modèles générés par le projet `gemini_cockpit` (Blender + Python, sans ressource
+  externe), distribués sous GNU GPL v3 ou ultérieure comme le reste du jeu :
+  `gemini/*.glb`, `titan/*.glb`, `agena/*.glb`, `capsules/gemini12.glb`.
+- Références (domaine public, documents du gouvernement américain) : *Project Gemini
+  Familiarization Manual*, SEDR 300 vol. I et II (McDonnell, 1965-1966, copies ibiblio /
+  NTRS) — cotes, panneaux (fig. 3-5), amarrage ; *Gemini Program Mission Report XII*
+  (NASA, 1967) ; articles Martin sur le lanceur (NTRS 19660020347, 19720063749).
+- Textures (bardeaux, adaptateur, bouclier, échelles des cadrans) dessinées par le projet.
+  Polices des libellés : Gorton (projet apollo_dsky, OFL) et Noto Sans (OFL).
+
 ## Musique
 
 `data/music/*.ogg` (main_music, earth_to_space, space_to_moon, deep_space, mission_control) :

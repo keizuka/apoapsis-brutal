@@ -453,6 +453,14 @@ public sealed class CockpitInterior
             AnchorModelSwitches(model, "mercury_ma6");
             AnchorModelGauges(model);
         }
+        else if (name == "capsules/gemini12")
+        {
+            // Poste de Gemini 12 (projet gemini_cockpit) : commandes, aiguilles, compteurs,
+            // billes FDAI des panneaux du commandant et du pilote.
+            AnchorModelSwitches(model, GeminiSwitchActions.Table);
+            AnchorModelGauges(model);
+            AnchorFdaiBalls(model.Nodes, ["CDR.FDAI.Ball", "PLT.FDAI.Ball"]);
+        }
         else if (name == "navette/poste")
         {
             AnchorModelSwitches(model, "navette_ov104");
@@ -530,17 +538,7 @@ public sealed class CockpitInterior
         }
 
         // Billes FDAI (pilote et commandant).
-        foreach (var ballName in new[] { "P1.FDAI1.Ball", "P2.FDAI2.Ball" })
-        {
-            if (!nodes.TryGetValue(ballName, out var ball))
-                continue;
-            _modelFdais.Add((ball.Position, ball.AxisX, ball.AxisY, ball.AxisZ,
-                Math.Max(Math.Max(ball.Size.X, ball.Size.Y), ball.Size.Z) * 0.5));
-            // La bille est un maillage a part : on tourne ses sommets avec l'attitude.
-            if (ball.VertexCount > 0)
-                _pendingBalls.Add((ball.FirstVertex, ball.VertexCount, ball.Position,
-                    ball.AxisX, ball.AxisY, ball.AxisZ));
-        }
+        AnchorFdaiBalls(nodes, ["P1.FDAI1.Ball", "P2.FDAI2.Ball"]);
 
         AnchorModelSwitches(model, "apollo_mdc");
 
@@ -789,6 +787,22 @@ public sealed class CockpitInterior
     /// .Needle2), de l'indicateur d'attitude (.NeedleRoll/Pitch/Yaw), de l'horloge
     /// (.HandHour/Min/Sec) et globe de navigation (.Globe).
     /// </summary>
+    /// <summary>Billes FDAI nommées du modèle : maillages tournés avec l'attitude.</summary>
+    private void AnchorFdaiBalls(IReadOnlyDictionary<string, Models.ModelNode> nodes, string[] names)
+    {
+        foreach (var ballName in names)
+        {
+            if (!nodes.TryGetValue(ballName, out var ball))
+                continue;
+            _modelFdais.Add((ball.Position, ball.AxisX, ball.AxisY, ball.AxisZ,
+                Math.Max(Math.Max(ball.Size.X, ball.Size.Y), ball.Size.Z) * 0.5));
+            // La bille est un maillage a part : on tourne ses sommets avec l'attitude.
+            if (ball.VertexCount > 0)
+                _pendingBalls.Add((ball.FirstVertex, ball.VertexCount, ball.Position,
+                    ball.AxisX, ball.AxisY, ball.AxisZ));
+        }
+    }
+
     private void AnchorModelGauges(Models.ImportedModel model)
     {
         string[] kinds = ["Needle", "Needle2", "NeedleRoll", "NeedlePitch", "NeedleYaw", "HandHour", "HandMin", "HandSec", "Globe", "Stick"];
@@ -873,6 +887,11 @@ public sealed class CockpitInterior
                 "MAIN.TIME_FROM_LAUNCH" => Hms(MissionElapsed),
                 "MAIN.TIME_TO_RETRO" => Hms(MercuryRetroTime - MissionElapsed),
                 "MAIN.RETRO_TIME" => Hms(MercuryRetroTime),
+                "CENTER.ELAPSED" => Hms(MissionElapsed).Replace(":", ""),
+                "CDR.TIMER" => $"{(long)(MissionElapsed / 60) % 60:00}{(long)MissionElapsed % 60:00}",
+                "CDR.IVI_FWD_AFT" or "CDR.IVI_L_R" or "CDR.IVI_UP_DN" => "000",
+                "PLT.MDIU_ADDRESS" => "00",
+                "PLT.MDIU_MESSAGE" => "00000",
                 _ => "",
             };
             // chiffres dans le bas de la face (le titre gravé occupe le haut)
@@ -897,6 +916,8 @@ public sealed class CockpitInterior
     /// </summary>
     private double MercuryNeedle(string gauge, bool second, Vessel v, bool powered)
     {
+        if (SwitchTableId == GeminiSwitchActions.Table)
+            return GeminiNeedle(gauge, second, v);
         double Map(double x, double min, double max, double a0, double a1) =>
             (a0 + (a1 - a0) * Math.Clamp((x - min) / (max - min), 0.0, 1.0)) * Math.PI / 180.0;
         var up = v.Position.LengthSquared() > 1.0 ? v.Position.Normalized() : DVec3.UnitY;
@@ -929,6 +950,52 @@ public sealed class CockpitInterior
             "STEAM_VENT_TEMP" => Twin(second ? 55.0 : 60.0, 0, 100),
             _ => 0.0,
         };
+    }
+
+    /// <summary>
+    /// Angle (rad, horaire depuis le haut) d'une aiguille de Gemini 12. Échelles : celles des
+    /// cadrans du projet gemini_cockpit (lib/textures.py, lib/gemini_components.py).
+    /// Altimètre : aiguille 1 = milliers de pieds, 2 = dizaines de milliers ; horloges :
+    /// heures (cadran 24 h) et minutes ; radar : distance (graduations quasi logarithmiques)
+    /// et vitesse radiale ±200 ft/s.
+    /// </summary>
+    private double GeminiNeedle(string gauge, bool second, Vessel v)
+    {
+        double Map(double x, double min, double max, double a0, double a1) =>
+            (a0 + (a1 - a0) * Math.Clamp((x - min) / (max - min), 0.0, 1.0)) * Math.PI / 180.0;
+        var up = v.Position.LengthSquared() > 1.0 ? v.Position.Normalized() : DVec3.UnitY;
+        var altFt = v.AltitudeM * 3.2808;
+        switch (gauge)
+        {
+            case "ACCELEROMETER":
+                return Map(v.ProperAcceleration.Length() / 9.80665, -6, 16, -150, 150);
+            case "DESCENT":
+                return Map(Math.Max(-v.Velocity.Dot(up), 0.0) * 3.2808, 0, 100, -150, 150);
+            case "ALTIMETER":
+                return second ? Map(altFt / 10000.0 % 10.0, 0, 10, 0, 360) : Map(altFt / 1000.0 % 10.0, 0, 10, 0, 360);
+            case "CLOCK" or "CLOCK_PLT":
+            {
+                var day = MissionElapsed % 86400.0;
+                return second ? Map(day / 60.0 % 60.0, 0, 60, 0, 360) : Map(day / 3600.0, 0, 24, 0, 360);
+            }
+            case "RANGE_RATE":
+            {
+                if (TargetVessel is not { } t || t.RefBody != v.RefBody)
+                    return second ? 0.0 : Map(0, 0, 1, -135, 135);
+                var rel = t.Position - v.Position;
+                var nmi = rel.Length() / 1852.0;
+                if (second)
+                    return Map((t.Velocity - v.Velocity).Dot(rel.Normalized()) * 3.2808, -200, 200, -60, 60);
+                double[] marks = [0, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 300];
+                var k = 0;
+                while (k < marks.Length - 2 && nmi > marks[k + 1])
+                    k++;
+                var f = k + Math.Clamp((nmi - marks[k]) / (marks[k + 1] - marks[k]), 0.0, 1.0);
+                return Map(f, 0, marks.Length - 1, -135, 135);
+            }
+            default:
+                return 0.0;
+        }
     }
 
     /// <summary>Voyant de séquence de Friendship 7 allumé (vert : étape faite), ou null.</summary>
@@ -1647,6 +1714,9 @@ public sealed class CockpitInterior
 
     /// <summary>Temps écoulé depuis le lancement (s), fourni par le jeu (horloge de bord).</summary>
     public double MissionElapsed { get; set; }
+
+    /// <summary>Cible du vaisseau (radar de rendez-vous de Gemini : distance et vitesse radiale).</summary>
+    public Vessel? TargetVessel { get; set; }
 
     /// <summary>Heure de rétrofusée réglée sur l'horloge de Friendship 7 (MA-6 : 4 h 33 après le lancement, ESTIMÉ).</summary>
     public const double MercuryRetroTime = 4 * 3600 + 33 * 60;
@@ -3207,13 +3277,16 @@ public sealed class CockpitInterior
         if (_switchLit.Length != _modelSwitches.Count)
             _switchLit = new uint?[_modelSwitches.Count];
         var mercury = SwitchTableId == "mercury_ma6";
+        var gemini = SwitchTableId == GeminiSwitchActions.Table;
         for (var j = 0; j < _modelSwitches.Count; j++)
         {
             var sw = _modelSwitches[j];
             if (sw.Kind == "button" && sw.State == 1 && now > sw.PressedUntil)
                 sw.State = 0;
             movers.Add(SwitchPose(sw));
-            _switchLit[j] = mercury && sw.Kind == "button" ? MercuryLamp(sw.Name, vessel) : null;
+            _switchLit[j] = sw.Kind != "button" ? null
+                : mercury ? MercuryLamp(sw.Name, vessel)
+                : gemini ? GeminiSwitchActions.Lamp(sw.Name, vessel) : null;
         }
         // Instruments : aiguilles autour de la ligne de visée (−Z du nœud) depuis leur pose
         // exportée, aiguilles d'horloge, globe tourné vers le point survolé.

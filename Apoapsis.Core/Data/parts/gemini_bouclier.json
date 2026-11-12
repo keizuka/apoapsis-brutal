@@ -4,9 +4,9 @@
 	"category": "Gemini",
 	"description": "Bouclier ablatif silicone-élastomère en nid d'abeilles.",
 	"mass": 250,
-	"height": 0.223,
-	"radius": 1.134,
-	"radius_top": 1.134,
+	"height": 0.1832,
+	"radius": 1.143,
+	"radius_top": 1.143,
 	"color": [
 		0.35,
 		0.3,
@@ -15,7 +15,7 @@
 	"max_temp": 3000,
 	"crash_tolerance": 14,
 	"model": {
-		"file": "proc/gemini_bouclier.glb",
+		"file": "gemini/gemini_bouclier.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

@@ -17,5 +17,6 @@
 			"type": "decoupler",
 			"impulse": 800
 		}
-	]
+	],
+	"radius_top": 0.5
 }

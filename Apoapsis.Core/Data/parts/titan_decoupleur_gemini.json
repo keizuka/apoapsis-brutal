@@ -4,9 +4,9 @@
 	"category": "Titan",
 	"description": "Anneau de séparation entre l'adaptateur de Gemini et le deuxième étage.",
 	"mass": 150,
-	"height": 0.357,
-	"radius": 1.471,
-	"radius_top": 1.418,
+	"height": 0.36,
+	"radius": 1.524,
+	"radius_top": 1.524,
 	"color": [
 		0.45,
 		0.38,
@@ -15,7 +15,7 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "proc/titan_decoupleur_gemini.glb",
+		"file": "titan/titan_decoupleur_gemini.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

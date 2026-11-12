@@ -1,0 +1,37 @@
+{
+	"id": "agena_reservoirs",
+	"name": "Réservoirs Agena D",
+	"category": "Gemini",
+	"description": "UDMH et acide nitrique inhibé (IRFNA), cloison commune.",
+	"mass": 260,
+	"height": 3.9,
+	"radius": 0.762,
+	"radius_top": 0.762,
+	"color": [
+		0.85,
+		0.85,
+		0.83
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "agena/agena_reservoirs.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 3200
+		}
+	]
+}

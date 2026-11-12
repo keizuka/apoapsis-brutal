@@ -4,9 +4,9 @@
 	"category": "Titan",
 	"description": "Aérozine 50 du premier étage.",
 	"mass": 700,
-	"height": 6.102,
-	"radius": 1.608,
-	"radius_top": 1.458,
+	"height": 6.9,
+	"radius": 1.524,
+	"radius_top": 1.524,
 	"color": [
 		0.45,
 		0.38,
@@ -15,7 +15,7 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "proc/titan_s1_bas.glb",
+		"file": "titan/titan_s1_bas.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

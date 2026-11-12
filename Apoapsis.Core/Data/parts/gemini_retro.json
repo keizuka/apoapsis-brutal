@@ -4,9 +4,9 @@
 	"category": "Gemini",
 	"description": "Quatre rétrofusées à poudre de 11 kN (5,5 s) dans l'adaptateur blanc.",
 	"mass": 220,
-	"height": 0.808,
-	"radius": 1.252,
-	"radius_top": 1.198,
+	"height": 0.6858,
+	"radius": 1.2912,
+	"radius_top": 1.143,
 	"color": [
 		0.92,
 		0.92,
@@ -15,7 +15,7 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "proc/gemini_retro.glb",
+		"file": "gemini/gemini_retro.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

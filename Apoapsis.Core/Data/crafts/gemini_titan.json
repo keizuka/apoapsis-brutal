@@ -1,8 +1,8 @@
 {
 	"id": "gemini_titan",
 	"name": "Gemini-Titan II",
-	"version": 1,
-	"description": "Gemini et son lanceur Titan II GLV à deux étages hypergoliques : premiers rendez-vous et amarrages en orbite, sorties extravéhiculaires (1965-1966). Modèles Bluedog Design Bureau.",
+	"version": 2,
+	"description": "Gemini 12 et son lanceur Titan II GLV à deux étages hypergoliques, aux vraies cotes (SEDR 300) : rendez-vous et amarrage avec la cible Agena, sorties extravéhiculaires (1965-1966). Modèles générés (projet gemini_cockpit).",
 	"parts": [
 		{
 			"part": "gemini_capsule",
@@ -25,7 +25,7 @@
 			"part": "gemini_rcs",
 			"pos": [
 				0,
-				1.0775,
+				1.1244,
 				0
 			],
 			"rot": [
@@ -42,7 +42,7 @@
 			"part": "gemini_parachutes",
 			"pos": [
 				0,
-				1.3355,
+				1.8864,
 				0
 			],
 			"rot": [
@@ -59,7 +59,7 @@
 			"part": "gemini_nez",
 			"pos": [
 				0,
-				1.5345,
+				2.5198,
 				0
 			],
 			"rot": [
@@ -76,7 +76,7 @@
 			"part": "gemini_bouclier",
 			"pos": [
 				0,
-				-0.974,
+				-0.9873,
 				0
 			],
 			"rot": [
@@ -93,7 +93,7 @@
 			"part": "gemini_attache_retro",
 			"pos": [
 				0,
-				-1.0955,
+				-1.0889,
 				0
 			],
 			"rot": [
@@ -110,7 +110,7 @@
 			"part": "gemini_retro",
 			"pos": [
 				0,
-				-1.5095,
+				-1.4418,
 				0
 			],
 			"rot": [
@@ -127,7 +127,7 @@
 			"part": "gemini_attache_equipement",
 			"pos": [
 				0,
-				-1.9235,
+				-1.7947,
 				0
 			],
 			"rot": [
@@ -144,7 +144,7 @@
 			"part": "gemini_equipement",
 			"pos": [
 				0,
-				-2.6225,
+				-2.4932,
 				0
 			],
 			"rot": [
@@ -161,7 +161,7 @@
 			"part": "titan_decoupleur_gemini",
 			"pos": [
 				0,
-				-3.49,
+				-3.3617,
 				0
 			],
 			"rot": [
@@ -178,7 +178,7 @@
 			"part": "titan_s2",
 			"pos": [
 				0,
-				-6.075,
+				-6.2567,
 				0
 			],
 			"rot": [
@@ -195,7 +195,7 @@
 			"part": "titan_lr91",
 			"pos": [
 				0,
-				-9.753,
+				-10.2717,
 				0
 			],
 			"rot": [
@@ -212,7 +212,7 @@
 			"part": "titan_interetage",
 			"pos": [
 				0,
-				-9.7975,
+				-10.3417,
 				0
 			],
 			"rot": [
@@ -229,7 +229,7 @@
 			"part": "titan_s1_haut",
 			"pos": [
 				0,
-				-15.003,
+				-16.2617,
 				0
 			],
 			"rot": [
@@ -246,7 +246,7 @@
 			"part": "titan_s1_bas",
 			"pos": [
 				0,
-				-21.9435,
+				-24.2617,
 				0
 			],
 			"rot": [
@@ -263,7 +263,7 @@
 			"part": "titan_lr87",
 			"pos": [
 				0,
-				-26.2765,
+				-29.1617,
 				0
 			],
 			"rot": [

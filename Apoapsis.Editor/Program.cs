@@ -566,8 +566,11 @@ public static class Program
         var mercury = cockpit.SwitchTableId == "mercury_ma6";
         var shuttle = cockpit.SwitchTableId == "navette_ov104";
         var lm = cockpit.SwitchTableId == "apollo_lm";
+        var gemini = cockpit.SwitchTableId == GeminiSwitchActions.Table;
         if (mercury)
             MercurySwitchActions.Sync(game, cockpit);
+        else if (gemini)
+            GeminiSwitchActions.Sync(game, cockpit);
         else if (shuttle)
             ShuttleSwitchActions.Sync(game, cockpit);
         else if (lm)
@@ -588,6 +591,8 @@ public static class Program
             game.Checklist.OnSwitch(name);
             if (mercury)
                 MercurySwitchActions.Apply(game, cockpit, name, state);
+            else if (gemini)
+                GeminiSwitchActions.Apply(game, cockpit, name, state);
             else if (shuttle)
                 ShuttleSwitchActions.Apply(game, cockpit, name, state);
             else if (lm)

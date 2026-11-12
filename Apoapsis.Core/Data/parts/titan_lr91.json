@@ -4,9 +4,9 @@
 	"category": "Titan",
 	"description": "Aerojet LR91 du deuxième étage : 445 kN dans le vide, Isp 316 s ; allumé avant la séparation (« fire in the hole »).",
 	"mass": 600,
-	"height": 2.543,
-	"radius": 1.417,
-	"radius_top": 0.592,
+	"height": 2.6,
+	"radius": 0.75,
+	"radius_top": 0.3,
 	"color": [
 		0.45,
 		0.38,
@@ -15,7 +15,7 @@
 	"max_temp": 2500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "proc/titan_lr91.glb",
+		"file": "titan/titan_lr91.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

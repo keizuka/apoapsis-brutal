@@ -1,0 +1,39 @@
+{
+	"id": "agena_tda",
+	"name": "Adaptateur d'amarrage Agena (TDA)",
+	"category": "Gemini",
+	"description": "Cône d'amarrage sur amortisseurs, fente d'indexage, panneau d'état visible du Gemini.",
+	"mass": 300,
+	"height": 1.25,
+	"radius": 0.762,
+	"radius_top": 0.93,
+	"color": [
+		0.85,
+		0.85,
+		0.83
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "agena/agena_tda.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	"modules": [
+		{
+			"type": "docking_port",
+			"capture_range": 0.35,
+			"capture_angle": 15,
+			"capture_speed": 1.0
+		}
+	]
+}

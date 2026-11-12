@@ -1,0 +1,1040 @@
+{
+ "ABORT.ABORT_HANDLE": {
+  "kind": "handle"
+ },
+ "ABORT.GUIDANCE": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "GUIDANCE"
+ },
+ "CDR.IVI_SET_FWD_AFT": {
+  "down": "FWD",
+  "pos": 3,
+  "up": "AFT"
+ },
+ "CDR.IVI_SET_L_R": {
+  "down": "R",
+  "pos": 3,
+  "up": "L"
+ },
+ "CDR.IVI_SET_UP_DN": {
+  "down": "UP",
+  "pos": 3,
+  "up": "DN"
+ },
+ "CDR.MMU_DEPLOY": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "MMU|DEPLOY"
+ },
+ "CDR.PRE_MAIN": {
+  "kind": "handle"
+ },
+ "CDR.TIMER_START": {
+  "kind": "button"
+ },
+ "CDR.TIMER_STOP": {
+  "kind": "button"
+ },
+ "CDR.TIMER_UP_DN": {
+  "down": "DN",
+  "pos": 2
+ },
+ "CENTER.ANT_SEL": {
+  "down": "ADPT",
+  "pos": 2,
+  "up": "ANT SEL"
+ },
+ "CENTER.ARM_AUTO_RETRO": {
+  "kind": "button"
+ },
+ "CENTER.BEACON_C_BAND": {
+  "down": "CMD",
+  "pos": 2,
+  "up": "C-BAND"
+ },
+ "CENTER.BEACON_RESC": {
+  "down": "W/O LT",
+  "pos": 2,
+  "up": "RESC"
+ },
+ "CENTER.BEACON_S_BAND": {
+  "down": "CMD",
+  "pos": 2,
+  "up": "S-BAND"
+ },
+ "CENTER.BTRY_PWR": {
+  "kind": "button"
+ },
+ "CENTER.ET_START": {
+  "down": "STOP",
+  "pos": 2
+ },
+ "CENTER.EVAP_FLOW": {
+  "down": "NORM",
+  "pos": 2,
+  "up": "EVAP"
+ },
+ "CENTER.EVAP_HEAT": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "EVAP"
+ },
+ "CENTER.H2_VAC_TANK": {
+  "down": "SAFE",
+  "pos": 2,
+  "up": "H2 VAC TANK"
+ },
+ "CENTER.HF_ANT": {
+  "down": "RET",
+  "pos": 3,
+  "up": "HF ANT"
+ },
+ "CENTER.HF_SELECT": {
+  "down": "RNTY",
+  "pos": 3
+ },
+ "CENTER.HTR_ECS_O2": {
+  "down": "ON",
+  "pos": 3,
+  "up": "ECS O2"
+ },
+ "CENTER.HTR_FC_H2": {
+  "down": "ON",
+  "pos": 3,
+  "up": "FC H2"
+ },
+ "CENTER.HTR_FC_O2": {
+  "down": "ON",
+  "pos": 3,
+  "up": "FC O2"
+ },
+ "CENTER.IND_RETRO_ATT": {
+  "kind": "button"
+ },
+ "CENTER.JETT_FAIRING": {
+  "kind": "button"
+ },
+ "CENTER.JETT_RETRO": {
+  "kind": "button"
+ },
+ "CENTER.KEYING": {
+  "down": "VOX",
+  "pos": 3,
+  "up": "KEYING"
+ },
+ "CENTER.MAN_FIRE_RETRO": {
+  "kind": "button"
+ },
+ "CENTER.O2_CROSSFEED": {
+  "down": "CLOSED",
+  "pos": 2,
+  "up": "O2 CROSS-FEED"
+ },
+ "CENTER.O2_HI_RATE": {
+  "down": "OFF",
+  "guard": true,
+  "pos": 2,
+  "up": "O2 HI RATE"
+ },
+ "CENTER.OAMS_REG": {
+  "down": "SQUIB",
+  "guard": true,
+  "pos": 2,
+  "up": "OAM REG"
+ },
+ "CENTER.PRI_PUMP_A": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "PUMP A"
+ },
+ "CENTER.PRI_PUMP_B": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "PUMP B"
+ },
+ "CENTER.RAD_FLOW": {
+  "down": "BYPASS",
+  "pos": 2,
+  "up": "RAD"
+ },
+ "CENTER.RCS": {
+  "kind": "button"
+ },
+ "CENTER.RECORD": {
+  "down": "MOM",
+  "pos": 3,
+  "up": "RECORD"
+ },
+ "CENTER.SEC_PUMP_A": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "PUMP A"
+ },
+ "CENTER.SEC_PUMP_B": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "PUMP B"
+ },
+ "CENTER.SEP_ADAPT": {
+  "kind": "button"
+ },
+ "CENTER.SEP_ELEC": {
+  "kind": "button"
+ },
+ "CENTER.SEP_OAMS_LINE": {
+  "kind": "button"
+ },
+ "CENTER.SEP_SPCFT": {
+  "kind": "button"
+ },
+ "CENTER.SILENCE": {
+  "down": "NO 2",
+  "pos": 3,
+  "up": "SILENCE"
+ },
+ "CENTER.SUIT_FAN": {
+  "down": "NO 1 & 2",
+  "pos": 3,
+  "up": "SUIT FAN"
+ },
+ "CENTER.TAPE_PLYBK": {
+  "down": "RESET",
+  "pos": 3,
+  "up": "TAPE PLYBK"
+ },
+ "CENTER.TDA_RIGID": {
+  "down": "STOP",
+  "pos": 3,
+  "up": "TDA"
+ },
+ "CENTER.TDA_UNDOCK": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "UNDOCK"
+ },
+ "CENTER.TM_CALIB": {
+  "down": "NO 2",
+  "pos": 3,
+  "up": "CALIB"
+ },
+ "CENTER.TM_SBY": {
+  "down": "D/T",
+  "pos": 3,
+  "up": "SBY TM"
+ },
+ "CENTER.TM_TM": {
+  "down": "R/T D/T",
+  "pos": 3,
+  "up": "T/M"
+ },
+ "CENTER.UHF_SELECT": {
+  "down": "NO 2",
+  "pos": 3
+ },
+ "CONSOLE.O2_HIGH_RATE": {
+  "kind": "handle"
+ },
+ "LEFT.ANT_CNTL": {
+  "pos": 2,
+  "up": "ANT|CNTL"
+ },
+ "LEFT.ANT_IND_LDG": {
+  "pos": 2,
+  "up": "LDG"
+ },
+ "LEFT.ANT_IND_RETRO": {
+  "pos": 2,
+  "up": "RETRO"
+ },
+ "LEFT.ATT_IND": {
+  "down": "W/O FDI",
+  "pos": 3
+ },
+ "LEFT.AUDIO_UHF_TR_1": {
+  "pos": 2,
+  "up": "1"
+ },
+ "LEFT.AUDIO_UHF_TR_2": {
+  "pos": 2,
+  "up": "2"
+ },
+ "LEFT.BOOST_CUTOFF_1": {
+  "pos": 2,
+  "up": "1"
+ },
+ "LEFT.BOOST_CUTOFF_2": {
+  "pos": 2,
+  "up": "2"
+ },
+ "LEFT.BOOST_INSERT_CNTL_1": {
+  "pos": 2,
+  "up": "CNTL 1"
+ },
+ "LEFT.BOOST_INSERT_CNTL_2": {
+  "pos": 2,
+  "up": "CNTL 2"
+ },
+ "LEFT.COAX_CNTL": {
+  "pos": 2,
+  "up": "COAX|CNTL"
+ },
+ "LEFT.ECS_IND_LTS": {
+  "pos": 2,
+  "up": "ECS|IND LTS"
+ },
+ "LEFT.ELECT_TIMER": {
+  "pos": 2,
+  "up": "ELECT|TIMER"
+ },
+ "LEFT.EVENT_TIMER": {
+  "pos": 2,
+  "up": "EVENT|TIMER"
+ },
+ "LEFT.HF_DF": {
+  "pos": 2,
+  "up": "HF/DF"
+ },
+ "LEFT.IND_LT_TEST": {
+  "pos": 2,
+  "up": "IND|LT TEST"
+ },
+ "LEFT.LANDING_SEQ_CNTL_1": {
+  "pos": 2,
+  "up": "CNTL 1"
+ },
+ "LEFT.LANDING_SEQ_CNTL_2": {
+  "pos": 2,
+  "up": "CNTL 2"
+ },
+ "LEFT.PARA_CNTL": {
+  "pos": 2,
+  "up": "PARA|CNTL"
+ },
+ "LEFT.RETRO_AUTO": {
+  "pos": 2,
+  "up": "AUTO"
+ },
+ "LEFT.RETRO_MAN": {
+  "pos": 2,
+  "up": "MAN"
+ },
+ "LEFT.RETRO_SEQ_CNTL_1": {
+  "pos": 2,
+  "up": "CNTL 1"
+ },
+ "LEFT.RETRO_SEQ_CNTL_2": {
+  "pos": 2,
+  "up": "CNTL 2"
+ },
+ "LEFT.SEQ_LIGHTS_BRIGHT": {
+  "down": "DIM",
+  "pos": 2
+ },
+ "LEFT.SEQ_LIGHTS_CNTL": {
+  "pos": 2,
+  "up": "CNTL"
+ },
+ "LEFT.SEQ_LIGHTS_COLOR": {
+  "down": "RED & GREEN",
+  "pos": 2
+ },
+ "LEFT.SEQ_LIGHTS_PWR": {
+  "pos": 2,
+  "up": "PWR"
+ },
+ "LEFT.SQUIB_BOOST_INSERT": {
+  "down": "SAFE",
+  "pos": 2
+ },
+ "LEFT.SQUIB_LANDING": {
+  "down": "SAFE",
+  "pos": 2
+ },
+ "LEFT.SQUIB_RETRO_JETT": {
+  "down": "SAFE",
+  "pos": 2,
+  "up": "JETT"
+ },
+ "LEFT.SQUIB_RETRO_PWR": {
+  "down": "SAFE",
+  "pos": 2,
+  "up": "PWR"
+ },
+ "LEFT.SQUIB_RETRO_ROCKET_1": {
+  "down": "SAFE",
+  "pos": 2,
+  "up": "1"
+ },
+ "LEFT.SQUIB_RETRO_ROCKET_2": {
+  "down": "SAFE",
+  "pos": 2,
+  "up": "2"
+ },
+ "LEFT.SQUIB_RETRO_ROCKET_3": {
+  "down": "SAFE",
+  "pos": 2,
+  "up": "3"
+ },
+ "LEFT.SQUIB_RETRO_ROCKET_4": {
+  "down": "SAFE",
+  "pos": 2,
+  "up": "4"
+ },
+ "LEFT.TONE_VOX": {
+  "pos": 2,
+  "up": "TONE|VOX"
+ },
+ "LEFT.TR_250": {
+  "pos": 2,
+  "up": "TR 250"
+ },
+ "LEFT.UHF_RELAY": {
+  "pos": 2,
+  "up": "UHF|RELAY"
+ },
+ "LEFT.WHIP_DIPLEX": {
+  "pos": 2,
+  "up": "DIPLEX"
+ },
+ "LEFT.WHIP_HF": {
+  "pos": 2,
+  "up": "HF"
+ },
+ "LEFT.WHIP_UHF": {
+  "pos": 2,
+  "up": "UHF"
+ },
+ "O2_CDR.SEC_O2_SHUTOFF": {
+  "kind": "handle"
+ },
+ "O2_PLT.SEC_O2_SHUTOFF": {
+  "kind": "handle"
+ },
+ "OVERHEAD.ACME_BIAS_PWR": {
+  "down": "SEC",
+  "pos": 3,
+  "up": "ACME BIAS PWR"
+ },
+ "OVERHEAD.ACME_CNTL_1": {
+  "pos": 2,
+  "up": "CNTL 1"
+ },
+ "OVERHEAD.ACME_CNTL_2": {
+  "pos": 2,
+  "up": "CNTL 2"
+ },
+ "OVERHEAD.ACME_LOGIC_PITCH": {
+  "down": "SEC",
+  "pos": 2
+ },
+ "OVERHEAD.ACME_LOGIC_ROLL": {
+  "down": "SEC",
+  "pos": 2
+ },
+ "OVERHEAD.ACME_LOGIC_YAW": {
+  "down": "SEC",
+  "pos": 2
+ },
+ "OVERHEAD.ATT_DRIVERS": {
+  "down": "SEC",
+  "pos": 2,
+  "up": "ATTITUDE|DRIVERS"
+ },
+ "OVERHEAD.ATT_THRUSTER_1": {
+  "pos": 2,
+  "up": "1"
+ },
+ "OVERHEAD.ATT_THRUSTER_2": {
+  "pos": 2,
+  "up": "2"
+ },
+ "OVERHEAD.ATT_THRUSTER_3": {
+  "pos": 2,
+  "up": "3"
+ },
+ "OVERHEAD.ATT_THRUSTER_4": {
+  "pos": 2,
+  "up": "4"
+ },
+ "OVERHEAD.ATT_THRUSTER_5": {
+  "pos": 2,
+  "up": "5"
+ },
+ "OVERHEAD.ATT_THRUSTER_6": {
+  "pos": 2,
+  "up": "6"
+ },
+ "OVERHEAD.ATT_THRUSTER_7": {
+  "pos": 2,
+  "up": "7"
+ },
+ "OVERHEAD.ATT_THRUSTER_8": {
+  "pos": 2,
+  "up": "8"
+ },
+ "OVERHEAD.AUX_RECP": {
+  "pos": 2,
+  "up": "AUX|RECP"
+ },
+ "OVERHEAD.BEACON_ACQ": {
+  "pos": 2,
+  "up": "ACQ"
+ },
+ "OVERHEAD.BEACON_C": {
+  "pos": 2,
+  "up": "C"
+ },
+ "OVERHEAD.BEACON_RESC": {
+  "pos": 2,
+  "up": "RESC"
+ },
+ "OVERHEAD.CLK_LT": {
+  "pos": 2,
+  "up": "CLK|LT"
+ },
+ "OVERHEAD.COOLANT_PRI_A": {
+  "pos": 2,
+  "up": "A"
+ },
+ "OVERHEAD.COOLANT_PRI_B": {
+  "pos": 2,
+  "up": "B"
+ },
+ "OVERHEAD.COOLANT_SEC_A": {
+  "pos": 2,
+  "up": "A"
+ },
+ "OVERHEAD.COOLANT_SEC_B": {
+  "pos": 2,
+  "up": "B"
+ },
+ "OVERHEAD.COOL_VLVS_PRI": {
+  "pos": 2,
+  "up": "PRI"
+ },
+ "OVERHEAD.COOL_VLVS_SEC": {
+  "pos": 2,
+  "up": "SEC"
+ },
+ "OVERHEAD.CRY_QTY": {
+  "pos": 2,
+  "up": "CRY|QTY"
+ },
+ "OVERHEAD.CTR_LIGHTS": {
+  "down": "CM",
+  "pos": 3,
+  "up": "CTR LIGHTS"
+ },
+ "OVERHEAD.DC_DC_CONV": {
+  "pos": 2,
+  "up": "DC DC|CONV"
+ },
+ "OVERHEAD.EVAP_HTR": {
+  "pos": 2,
+  "up": "EVAP|HTR"
+ },
+ "OVERHEAD.H2O_HTRS": {
+  "pos": 2,
+  "up": "H2O|HTRS"
+ },
+ "OVERHEAD.LIGHTS_ATT_IND": {
+  "pos": 2,
+  "up": "ATT IND"
+ },
+ "OVERHEAD.LIGHTS_CABIN": {
+  "pos": 2,
+  "up": "CABIN"
+ },
+ "OVERHEAD.MAN_THRUSTER_10": {
+  "pos": 2,
+  "up": "10"
+ },
+ "OVERHEAD.MAN_THRUSTER_11": {
+  "pos": 2,
+  "up": "11"
+ },
+ "OVERHEAD.MAN_THRUSTER_12": {
+  "pos": 2,
+  "up": "12"
+ },
+ "OVERHEAD.MAN_THRUSTER_13": {
+  "pos": 2,
+  "up": "13"
+ },
+ "OVERHEAD.MAN_THRUSTER_14": {
+  "pos": 2,
+  "up": "14"
+ },
+ "OVERHEAD.MAN_THRUSTER_15": {
+  "pos": 2,
+  "up": "15"
+ },
+ "OVERHEAD.MAN_THRUSTER_16": {
+  "pos": 2,
+  "up": "16"
+ },
+ "OVERHEAD.MAN_THRUSTER_9": {
+  "pos": 2,
+  "up": "9"
+ },
+ "OVERHEAD.O2_RATE_CNTL": {
+  "pos": 2,
+  "up": "O2 RATE|CNTL"
+ },
+ "OVERHEAD.OAMS_HTRS": {
+  "pos": 2,
+  "up": "OAMS|HTRS"
+ },
+ "OVERHEAD.OAMS_PROP": {
+  "pos": 2,
+  "up": "PROP"
+ },
+ "OVERHEAD.OAMS_REG_1": {
+  "pos": 2,
+  "up": "REG 1"
+ },
+ "OVERHEAD.OAMS_REG_2": {
+  "pos": 2,
+  "up": "REG 2"
+ },
+ "OVERHEAD.OAMS_RESV": {
+  "down": "SAFE",
+  "pos": 2,
+  "up": "OAMS|RESV"
+ },
+ "OVERHEAD.PRI_O2_HTR": {
+  "pos": 2,
+  "up": "PRI O2|HTR"
+ },
+ "OVERHEAD.RCS_A_PITCH": {
+  "pos": 2,
+  "up": "1 PITCH"
+ },
+ "OVERHEAD.RCS_A_YAW_L": {
+  "pos": 2,
+  "up": "2 YAW L"
+ },
+ "OVERHEAD.RCS_A_YAW_R": {
+  "pos": 2,
+  "up": "3 YAW R"
+ },
+ "OVERHEAD.RCS_B_PITCH": {
+  "pos": 2,
+  "up": "1 PITCH"
+ },
+ "OVERHEAD.RCS_B_YAW_L": {
+  "pos": 2,
+  "up": "2 YAW L"
+ },
+ "OVERHEAD.RCS_B_YAW_R": {
+  "pos": 2,
+  "up": "3 YAW R"
+ },
+ "OVERHEAD.RCS_SQUIB_1": {
+  "pos": 2,
+  "up": "1"
+ },
+ "OVERHEAD.RCS_SQUIB_2": {
+  "pos": 2,
+  "up": "2"
+ },
+ "OVERHEAD.ROLL_JETS": {
+  "pos": 2,
+  "up": "ROLL JETS"
+ },
+ "OVERHEAD.SUIT_FAN_1": {
+  "pos": 2,
+  "up": "1"
+ },
+ "OVERHEAD.SUIT_FAN_2": {
+  "pos": 2,
+  "up": "2"
+ },
+ "OVERHEAD.TM_AC": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "T/M AC"
+ },
+ "OVERHEAD.XMTR_DT": {
+  "pos": 2,
+  "up": "DT"
+ },
+ "OVERHEAD.XMTR_RT": {
+  "pos": 2,
+  "up": "RT"
+ },
+ "OVERHEAD.XMTR_SEBY_CNTL": {
+  "pos": 2,
+  "up": "CNTL"
+ },
+ "OVERHEAD.XMTR_SEBY_PWR": {
+  "pos": 2,
+  "up": "PWR"
+ },
+ "PEDESTAL.CNTL_PWR_OAMS": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "OAMS"
+ },
+ "PEDESTAL.CNTL_PWR_RCS_A": {
+  "down": "DIRECT",
+  "pos": 3,
+  "up": "A"
+ },
+ "PEDESTAL.CNTL_PWR_RCS_B": {
+  "down": "DIRECT",
+  "pos": 3,
+  "up": "B"
+ },
+ "PEDESTAL.COMPUTER": {
+  "down": "OFF",
+  "pos": 2
+ },
+ "PEDESTAL.COMP_RESET": {
+  "kind": "button"
+ },
+ "PEDESTAL.COMP_START": {
+  "kind": "button"
+ },
+ "PEDESTAL.EVA_O2_DISC": {
+  "kind": "button"
+ },
+ "PEDESTAL.HI_ALT_DROGUE": {
+  "kind": "button"
+ },
+ "PEDESTAL.LDG_ATT": {
+  "kind": "button"
+ },
+ "PEDESTAL.ORB_RATE_RESET": {
+  "kind": "button"
+ },
+ "PEDESTAL.PARA": {
+  "kind": "button"
+ },
+ "PEDESTAL.PARA_JETT": {
+  "kind": "button"
+ },
+ "PEDESTAL.PMV_OAMS": {
+  "down": "CLOSED",
+  "pos": 2,
+  "up": "OAMS"
+ },
+ "PEDESTAL.PMV_RCS_A": {
+  "down": "CLOSED",
+  "pos": 2,
+  "up": "A"
+ },
+ "PEDESTAL.PMV_RCS_B": {
+  "down": "CLOSED",
+  "pos": 2,
+  "up": "B"
+ },
+ "PEDESTAL.RADAR": {
+  "down": "OFF",
+  "pos": 3,
+  "up": "RADAR"
+ },
+ "PEDESTAL.RATE_GYRO_PITCH": {
+  "down": "SEC",
+  "pos": 3,
+  "up": "PITCH"
+ },
+ "PEDESTAL.RATE_GYRO_ROLL": {
+  "down": "SEC",
+  "pos": 3,
+  "up": "ROLL"
+ },
+ "PEDESTAL.RATE_GYRO_YAW": {
+  "down": "SEC",
+  "pos": 3,
+  "up": "YAW"
+ },
+ "PEDESTAL.SCANNER": {
+  "down": "SEC",
+  "pos": 3,
+  "up": "SCANNER"
+ },
+ "PLT.AUX_TAPE_PWR": {
+  "down": "OFF",
+  "pos": 2
+ },
+ "PLT.DCS_RESET": {
+  "kind": "button"
+ },
+ "PLT.FC1_POWER": {
+  "down": "OFF",
+  "pos": 3,
+  "up": "POWER"
+ },
+ "PLT.FC1_PURGE": {
+  "down": "H2",
+  "pos": 3,
+  "up": "PURGE"
+ },
+ "PLT.FC2_POWER": {
+  "down": "OFF",
+  "pos": 3,
+  "up": "POWER"
+ },
+ "PLT.FC2_PURGE": {
+  "down": "H2",
+  "pos": 3,
+  "up": "PURGE"
+ },
+ "PLT.FC_XOVER": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "X OVER"
+ },
+ "PLT.MDIU_CLEAR": {
+  "kind": "button"
+ },
+ "PLT.MDIU_ENTER": {
+  "kind": "button"
+ },
+ "PLT.MDIU_PWR": {
+  "down": "OFF",
+  "pos": 2
+ },
+ "PLT.MDIU_READ_OUT": {
+  "kind": "button"
+ },
+ "PLT.MDIU_ZERO": {
+  "kind": "button"
+ },
+ "PLT.NUC_EM_MODE": {
+  "down": "MODE 2",
+  "pos": 2,
+  "up": "NUC-EM"
+ },
+ "PLT.POLAR_ANT": {
+  "down": "RET",
+  "pos": 2,
+  "up": "ANT"
+ },
+ "PLT.POLAR_XMTR": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "XMTR"
+ },
+ "PLT.STACK_1A": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "1A"
+ },
+ "PLT.STACK_1B": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "1B"
+ },
+ "PLT.STACK_1C": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "1C"
+ },
+ "PLT.STACK_2A": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "2A"
+ },
+ "PLT.STACK_2B": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "2B"
+ },
+ "PLT.STACK_2C": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "2C"
+ },
+ "PLT.TV_PWR": {
+  "down": "STBY",
+  "pos": 3,
+  "up": "TV"
+ },
+ "PLT.TV_START": {
+  "down": "DOOR OPEN",
+  "pos": 2,
+  "up": "PWR START"
+ },
+ "RIGHT.ACME_INV": {
+  "pos": 2,
+  "up": "ACME|INV"
+ },
+ "RIGHT.AC_POWER": {
+  "down": "ACME",
+  "pos": 3
+ },
+ "RIGHT.AGENA_CNTL": {
+  "pos": 2,
+  "up": "CNTL"
+ },
+ "RIGHT.AGENA_PWR": {
+  "pos": 2,
+  "up": "PWR"
+ },
+ "RIGHT.AGENA_SQUIB_1": {
+  "pos": 2,
+  "up": "1"
+ },
+ "RIGHT.AGENA_SQUIB_2": {
+  "pos": 2,
+  "up": "2"
+ },
+ "RIGHT.ATT_IND": {
+  "down": "W/O FDI",
+  "pos": 3
+ },
+ "RIGHT.AUX_TAPE": {
+  "pos": 2,
+  "up": "AUX|TAPE"
+ },
+ "RIGHT.BIO_MED_INST": {
+  "pos": 2,
+  "up": "BIO MED|INST"
+ },
+ "RIGHT.BIO_MED_RCDR_1": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "1"
+ },
+ "RIGHT.BIO_MED_RCDR_2": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "2"
+ },
+ "RIGHT.BUS_ARM": {
+  "down": "EXP",
+  "pos": 3,
+  "up": "BUS ARM"
+ },
+ "RIGHT.BUS_TIE_1": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "1"
+ },
+ "RIGHT.BUS_TIE_2": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "2"
+ },
+ "RIGHT.CALIB": {
+  "pos": 2,
+  "up": "CALIB"
+ },
+ "RIGHT.DCS_PWR": {
+  "pos": 2,
+  "up": "DCS|PWR"
+ },
+ "RIGHT.EMER_REL": {
+  "kind": "button"
+ },
+ "RIGHT.ENCDR": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ENCDR"
+ },
+ "RIGHT.ENGINE_ARM": {
+  "down": "STOP",
+  "pos": 2,
+  "up": "ENGINE"
+ },
+ "RIGHT.EVA_BARS_EXT": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "EVA BARS EXT"
+ },
+ "RIGHT.EXT_LTS": {
+  "down": "EVA",
+  "pos": 3,
+  "up": "EXT LTS"
+ },
+ "RIGHT.FC_DP": {
+  "pos": 2,
+  "up": "FC DP"
+ },
+ "RIGHT.FC_HTR": {
+  "pos": 2,
+  "up": "HTR"
+ },
+ "RIGHT.FC_REG": {
+  "pos": 2,
+  "up": "REG"
+ },
+ "RIGHT.FUEL_CELL_CNTL_1": {
+  "pos": 2,
+  "up": "CNTL 1"
+ },
+ "RIGHT.FUEL_CELL_CNTL_2": {
+  "pos": 2,
+  "up": "CNTL 2"
+ },
+ "RIGHT.MAIN_BATT_1": {
+  "down": "TEST",
+  "pos": 3,
+  "up": "1"
+ },
+ "RIGHT.MAIN_BATT_2": {
+  "down": "TEST",
+  "pos": 3,
+  "up": "2"
+ },
+ "RIGHT.MAIN_BATT_3": {
+  "down": "TEST",
+  "pos": 3,
+  "up": "3"
+ },
+ "RIGHT.MAIN_BATT_4": {
+  "down": "TEST",
+  "pos": 3,
+  "up": "4"
+ },
+ "RIGHT.RADAR_PWR": {
+  "pos": 2,
+  "up": "RADAR|PWR"
+ },
+ "RIGHT.RCS_HTR": {
+  "down": "OFF",
+  "pos": 2
+ },
+ "RIGHT.RCS_HTRS_A": {
+  "pos": 2,
+  "up": "A"
+ },
+ "RIGHT.RCS_HTRS_B": {
+  "pos": 2,
+  "up": "B"
+ },
+ "RIGHT.SCAN_HTR": {
+  "pos": 2,
+  "up": "SCAN|HTR"
+ },
+ "RIGHT.SEQ_INST": {
+  "pos": 2,
+  "up": "SEQ|INST"
+ },
+ "RIGHT.SQUIB_BATT_1": {
+  "down": "UMB",
+  "pos": 3,
+  "up": "1"
+ },
+ "RIGHT.SQUIB_BATT_2": {
+  "down": "UMB",
+  "pos": 3,
+  "up": "2"
+ },
+ "RIGHT.SQUIB_BATT_3": {
+  "down": "UMB",
+  "pos": 3,
+  "up": "3"
+ },
+ "RIGHT.TAPE_RCDR_CNTL": {
+  "pos": 2,
+  "up": "CNTL"
+ },
+ "RIGHT.TAPE_RCDR_PWR": {
+  "pos": 2,
+  "up": "PWR"
+ }
+}

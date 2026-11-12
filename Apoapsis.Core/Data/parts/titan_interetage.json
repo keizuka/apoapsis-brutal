@@ -4,9 +4,9 @@
 	"category": "Titan",
 	"description": "Treillis ajouré qui laisse s'échapper le jet du LR91 allumé avant la séparation ; reste avec le premier étage.",
 	"mass": 400,
-	"height": 2.632,
-	"radius": 1.417,
-	"radius_top": 1.417,
+	"height": 2.74,
+	"radius": 1.524,
+	"radius_top": 1.524,
 	"color": [
 		0.45,
 		0.38,
@@ -15,7 +15,7 @@
 	"max_temp": 1800,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "proc/titan_interetage.glb",
+		"file": "titan/titan_interetage.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

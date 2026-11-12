@@ -1,0 +1,52 @@
+{
+	"id": "agena_avant",
+	"name": "Section avant Agena D",
+	"category": "Gemini",
+	"description": "Équipement, guidage, antennes ; contrôle d'attitude.",
+	"mass": 450,
+	"height": 1.55,
+	"radius": 0.762,
+	"radius_top": 0.762,
+	"color": [
+		0.85,
+		0.85,
+		0.83
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "agena/agena_avant.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	"modules": [
+		{
+			"type": "command",
+			"torque": 0.4
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		},
+		{
+			"type": "antenna",
+			"power": 2000000.0,
+			"relay": false
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.07,
+			"isp": 250,
+			"propellant": 60
+		}
+	]
+}

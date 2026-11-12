@@ -4,9 +4,9 @@
 	"category": "Gemini",
 	"description": "Deux anneaux de 8 propulseurs hypergoliques pour piloter la rentrée.",
 	"mass": 150,
-	"height": 0.43,
-	"radius": 0.472,
-	"radius_top": 0.452,
+	"height": 0.4572,
+	"radius": 0.491,
+	"radius_top": 0.491,
 	"color": [
 		0.12,
 		0.12,
@@ -15,7 +15,7 @@
 	"max_temp": 1600,
 	"crash_tolerance": 10,
 	"model": {
-		"file": "proc/gemini_rcs.glb",
+		"file": "gemini/gemini_rcs.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",

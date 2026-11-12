@@ -1,0 +1,76 @@
+{
+	"id": "agena_cible",
+	"name": "Cible Agena (GATV)",
+	"version": 1,
+	"description": "Véhicule cible Agena D et son adaptateur d'amarrage (TDA), comme pour Gemini 8 à 12 : à faire apparaître devant un Gemini en orbite (MFD) pour le rendez-vous et l'amarrage.",
+	"parts": [
+		{
+			"part": "agena_avant",
+			"pos": [
+				0,
+				0.0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "agena_tda",
+			"pos": [
+				0,
+				1.4,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "agena_reservoirs",
+			"pos": [
+				0,
+				-2.725,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "agena_moteur",
+			"pos": [
+				0,
+				-5.3,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

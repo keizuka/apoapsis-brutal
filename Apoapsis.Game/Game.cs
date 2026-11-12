@@ -598,7 +598,7 @@ public sealed partial class Game
             Checklist.Start(procedure);
         if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_STATION"),
                 global::System.Globalization.CultureInfo.InvariantCulture, out var stationDistance))
-            SpawnStation(distance: stationDistance);
+            SpawnStation(Vessel.Parts.Any(p => p.Id == "gemini_capsule") ? "agena_cible" : "station_heliade", stationDistance);
 
         _layerBodies = [.. System.Bodies.Values];
         _layersTask = PlanetTextures.LoadLayersAsync(_layerBodies);
@@ -1174,6 +1174,7 @@ public sealed partial class Game
                 cockpit.DskyState = Apollo?.Computer.Dsky;
                 cockpit.AutopilotOn = Autopilot.Mode != AutopilotMode.Off;
                 cockpit.MissionElapsed = MissionStart >= 0.0 ? System.Ut - MissionStart : 0.0;
+                cockpit.TargetVessel = LiveTarget;
                 cockpit.Fill(scene, Vessel, VesselPosition(), camPos);
             }
         }

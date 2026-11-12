@@ -40,8 +40,15 @@ for f in sorted(glob.glob(str(src / "data" / "panels" / pattern))):
             table[name] = e
         elif it.get("type") in ("pushbutton", "pushbutton_round"):
             table[name] = {"kind": "button"}
-        elif it.get("type") == "t_handle":
+        elif it.get("type") in ("t_handle", "abort_handle"):
             table[name] = {"kind": "handle"}
+        elif it.get("type") == "thumb_lever":              # Gemini : leviers de l'IVI
+            e = {"pos": it.get("pos", 3)}
+            if it.get("up"):
+                e["up"] = it["up"]
+            if it.get("down"):
+                e["down"] = it["down"]
+            table[name] = e
         elif it.get("type") == "slide":
             w, h = it["size"]
             pos = it.get("pos", 2)

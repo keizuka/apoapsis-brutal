@@ -1,0 +1,40 @@
+{
+	"id": "agena_moteur",
+	"name": "Moteur Bell 8247 et PPS",
+	"category": "Gemini",
+	"description": "Moteur principal redémarrable (71 kN, Isp 290 s) et deux unités de propulsion secondaire.",
+	"mass": 340,
+	"height": 1.25,
+	"radius": 0.762,
+	"radius_top": 0.762,
+	"color": [
+		0.85,
+		0.85,
+		0.83
+	],
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"model": {
+		"file": "agena/agena_moteur.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 71,
+			"isp_vac": 290,
+			"isp_sl": 150,
+			"gimbal": 2
+		}
+	]
+}

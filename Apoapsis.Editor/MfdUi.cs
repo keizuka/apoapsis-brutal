@@ -451,8 +451,15 @@ public static class MfdUi
             v.RcsOn = !v.RcsOn;
         if (game.Others.Count == 0)
         {
-            if (p.Button("STATION", 30f + 2f * w, by, w, 40f))
-                game.SpawnStation();
+            // Gemini : la cible est l'Agena (TDA tourné vers le vaisseau), comme de Gemini 8 à 12.
+            var gemini = v.Parts.Any(part => part.Id == "gemini_capsule");
+            if (p.Button(gemini ? "AGENA" : "STATION", 30f + 2f * w, by, w, 40f))
+            {
+                if (gemini)
+                    game.SpawnStation("agena_cible", 60.0);
+                else
+                    game.SpawnStation();
+            }
         }
         else if (p.Button("VISER", 30f + 2f * w, by, w, 40f, target is not null))
         {

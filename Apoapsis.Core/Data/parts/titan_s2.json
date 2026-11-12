@@ -4,9 +4,9 @@
 	"category": "Titan",
 	"description": "Aérozine 50 et peroxyde d'azote, hypergoliques stockables (26,8 t).",
 	"mass": 650,
-	"height": 4.813,
-	"radius": 1.484,
-	"radius_top": 1.458,
+	"height": 5.43,
+	"radius": 1.524,
+	"radius_top": 1.524,
 	"color": [
 		0.45,
 		0.38,
@@ -15,7 +15,7 @@
 	"max_temp": 1500,
 	"crash_tolerance": 8,
 	"model": {
-		"file": "proc/titan_s2.glb",
+		"file": "titan/titan_s2.glb",
 		"scale": 1.0,
 		"axes": [
 			"X",
