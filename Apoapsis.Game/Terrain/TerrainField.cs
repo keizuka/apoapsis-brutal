@@ -285,11 +285,14 @@ public sealed class TerrainField
     /// au relief sur le dernier tiers de <paramref name="radius"/>. Sur le cœur de rayon
     /// <paramref name="deck"/>, le sol des collisions est relevé de <see cref="DeckHeight"/>
     /// (dalle, asphalte). Recréée à chaque partie : elle n'entre pas dans <see cref="Edits"/>.
+    /// <paramref name="minLevel"/> : hauteur minimale du sol aplani (un centre spatial au bord de
+    /// la mer est posé au-dessus de l'eau).
     /// </summary>
-    public double FlattenZone(DVec3 direction, DVec3 axis, double halfLength, double radius, double deck)
+    public double FlattenZone(DVec3 direction, DVec3 axis, double halfLength, double radius, double deck,
+        double minLevel = double.NegativeInfinity)
     {
         var d = direction.Normalized();
-        var level = Height(d);
+        var level = Math.Max(Height(d), minLevel);
         var tangent = halfLength > 0.0 ? (axis - d * axis.Dot(d)).Normalized() : DVec3.Zero;
         var zone = new Crater(d, radius, Pad: true, Level: level, Axis: tangent, HalfLength: halfLength, Deck: deck, Permanent: true);
         _pads = [.. _pads, zone];

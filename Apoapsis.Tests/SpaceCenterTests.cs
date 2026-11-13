@@ -176,5 +176,54 @@ public class SpaceCenterTests(ITestOutputHelper output)
         Assert.False(game.Vessel.Crashed);
         Assert.InRange(p.Y - 0.95 - c.Anchors[spawn].Position.Y, -0.5, 0.5);
     }
+
+    /// <summary>Tous les sites terrestres ont leur centre : pas de tir à la verticale du site,
+    /// lanceur posé, avion au seuil de la piste, et le sol du centre hors de la mer.</summary>
+    [Theory]
+    [InlineData("kourou")]
+    [InlineData("canaveral")]
+    [InlineData("baikonour")]
+    [InlineData("vandenberg")]
+    [InlineData("starbase")]
+    [InlineData("wenchang")]
+    [InlineData("tanegashima")]
+    [InlineData("sriharikota")]
+    public void Every_Earth_Site_Has_Its_Center(string siteId)
+    {
+        if (!Present)
+            return;
+        var site = LaunchSite.Find(siteId)!;
+        var game = new Apoapsis.Game.Game { Site = site };
+        var c = game.CenterOf(site)!;
+        Assert.NotNull(c);
+        var (dir, _) = c.Vertical(c.Pad!.Value.Position);
+        Assert.True((dir - site.BodyDirection()).Length() < 1e-7);
+
+        // mer sous le sol du centre (sur la grille de choix de l'orientation)
+        var field = game.GroundFor(game.System.GetBody("earth")!)!.Field;
+        var (x0, z0, x1, z1) = c.Ground;
+        var wet = 0;
+        for (var i = 0; i <= 12; i++)
+            for (var j = 0; j <= 4; j++)
+                if (field.RawHeight(c.ToBody(new DVec3(x0 + (x1 - x0) * i / 12.0, 0, z0 + (z1 - z0) * j / 4.0)).Normalized()) <= 0.0)
+                    wet++;
+        output.WriteLine($"{siteId} : orientation {c.Yaw:0}°, {wet}/65 points en mer, sol à {c.Vertical(new DVec3(0, 0, 0)).Level:0.0} m");
+        Assert.True(c.Vertical(new DVec3(0, 0, 0)).Level >= SpaceCenter.MinLevel - 0.5, "centre sous le niveau minimal");
+
+        Assert.True(game.Launch("gemini_titan"));
+        var start = Local(game, c);
+        Run(game, 3.0);
+        var end = Local(game, c);
+        Assert.False(game.Vessel.Crashed);
+        Assert.InRange(end.Y - start.Y, -0.5, 0.5);
+
+        Assert.True(game.Launch("faucon"));
+        Run(game, 2.0);
+        var p = Local(game, c);
+        var (a, b, w) = c.Runway!.Value;
+        Assert.InRange(p.X, b.X, a.X);
+        Assert.InRange(Math.Abs(p.Z - a.Z), 0.0, w / 2);
+        Assert.False(game.Vessel.Crashed);
+    }
 }
 

@@ -175,10 +175,18 @@ public sealed class SpaceCenter : TerrainField.IStructure
 
     // ------------------------------------------------------------------ pose sur le site
 
+    /// <summary>Hauteur minimale du sol du centre au-dessus de la mer (m).</summary>
+    public const double MinLevel = 2.0;
+
+    /// <summary>Orientation retenue (degrés, autour de la verticale ; 0 : X du centre vers l'est).</summary>
+    public double Yaw { get; private set; }
+
     /// <summary>
     /// Pose le centre pour que son pas de tir soit à la verticale <paramref name="padDirection"/>
-    /// (repère du corps) et aplanit le relief sous tout son sol. Renvoie la hauteur du socle du
-    /// pas de tir au-dessus de la sphère (m).
+    /// (repère du corps) et aplanit le relief sous tout son sol. Le centre tourne autour de son pas
+    /// de tir, par pas de 30°, vers l'orientation où son sol a le moins de mer puis le moins de
+    /// relief (l'est d'abord : à Cap Canaveral, le centre s'étend vers l'intérieur des terres).
+    /// Renvoie la hauteur du socle du pas de tir au-dessus de la sphère (m).
     /// </summary>
     public double Place(TerrainField field, DVec3 padDirection)
     {
@@ -187,28 +195,62 @@ public sealed class SpaceCenter : TerrainField.IStructure
         _groundCenter = new DVec3((x0 + x1) / 2, 0.0, (z0 + z1) / 2);
         var padLocal = Pad?.Position ?? DVec3.Zero;
         var site = padDirection.Normalized();
-        // point tangent : on part du site et on corrige deux fois l'écart du pas de tir
-        var tangent = site;
-        for (var k = 0; k < 3; k++)
+
+        (double Score, double Yaw, DVec3 Tangent) best = (double.PositiveInfinity, 0.0, site);
+        for (var k = 0; k < 12; k++)
         {
-            SetFrame(tangent, 0.0);
-            var miss = ToBody(padLocal).Normalized() - site;
-            tangent = (tangent - miss).Normalized();
+            var yaw = k * Math.PI / 6.0;
+            var tangent = Solve(site, padLocal, yaw);
+            // mer et dénivelé sous le sol du centre (grille de 13 × 5 points)
+            double wet = 0.0, lo = double.PositiveInfinity, hi = double.NegativeInfinity;
+            for (var i = 0; i <= 12; i++)
+                for (var j = 0; j <= 4; j++)
+                {
+                    var local = new DVec3(x0 + (x1 - x0) * i / 12.0, 0.0, z0 + (z1 - z0) * j / 4.0);
+                    var raw = field.RawHeight(ToBody(local).Normalized());
+                    if (raw <= 0.0)
+                        wet++;
+                    (lo, hi) = (Math.Min(lo, raw), Math.Max(hi, raw));
+                }
+            // à égalité (à 5 m de dénivelé près), l'orientation la plus proche de l'est
+            var score = wet * 1000.0 + Math.Max(hi - lo, 0.0) + Math.Min(k, 12 - k) * 0.4;
+            if (score < best.Score)
+                best = (score, yaw, tangent);
         }
-        var east = DVec3.UnitY.Cross(tangent).Normalized();
+
+        Yaw = best.Yaw * 180.0 / Math.PI;
         var halfX = (x1 - x0) / 2;
         var halfZ = (z1 - z0) / 2;
         var radius = Math.Min(halfX, halfZ) * 1.5;            // cœur plat sur les deux tiers
-        var level = field.FlattenZone(tangent, east, Math.Max(halfX - Math.Min(halfX, halfZ), 0.0), radius, 0.0);
-        SetFrame(tangent, level);
+        SetFrame(best.Tangent, 0.0, best.Yaw);
+        var level = field.FlattenZone(best.Tangent, _east, Math.Max(halfX - Math.Min(halfX, halfZ), 0.0), radius, 0.0,
+            minLevel: MinLevel);
+        SetFrame(best.Tangent, level, best.Yaw);
         field.AddStructure(this);
         return ToBody(padLocal).Length() - field.Radius;
     }
 
-    private void SetFrame(DVec3 tangentDir, double level)
+    /// <summary>Point tangent tel que le pas de tir tombe sur la verticale du site (trois
+    /// corrections suffisent : le pas de tir est à moins de 2 km du point tangent).</summary>
+    private DVec3 Solve(DVec3 site, DVec3 padLocal, double yaw)
+    {
+        var tangent = site;
+        for (var k = 0; k < 3; k++)
+        {
+            SetFrame(tangent, 0.0, yaw);
+            var miss = ToBody(padLocal).Normalized() - site;
+            tangent = (tangent - miss).Normalized();
+        }
+        SetFrame(tangent, 0.0, yaw);
+        return tangent;
+    }
+
+    private void SetFrame(DVec3 tangentDir, double level, double yaw)
     {
         _up = tangentDir.Normalized();
-        _east = DVec3.UnitY.Cross(_up).Normalized();
+        var east = DVec3.UnitY.Cross(_up).Normalized();
+        var south = east.Cross(_up);
+        _east = (east * Math.Cos(yaw) + south * Math.Sin(yaw)).Normalized();
         _south = _east.Cross(_up);
         _tangent = _up * (_radius + level);
         _level = level;
