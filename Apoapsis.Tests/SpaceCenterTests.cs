@@ -152,10 +152,37 @@ public class SpaceCenterTests(ITestOutputHelper output)
         Run(game, seconds, () => game.Vessel.Translate = new DVec3(0, 1, 0));
         // en haut de l'escalier : à droite (est), sur la mezzanine
         if (thenEast > 0.0)
-            Run(game, thenEast, () => game.Vessel.Translate = new DVec3(-1, 0, 0));
+            Run(game, thenEast, () => game.Vessel.Translate = new DVec3(1, 0, 0));
         var p = Local(game, c);
         output.WriteLine($"{what} : arrivée {p}");
         Assert.True(p.Y - 0.95 >= minHeight, $"{what} : pieds à {p.Y - 0.95:0.00} m");
+    }
+
+    /// <summary>Marche au clavier : Q (WalkTurn +1) tourne à gauche, puis Z avance vers la gauche
+    /// d'avant ; E (Translate.X +1) fait un pas à droite.</summary>
+    [Fact]
+    public void Astronaut_Turns_And_Strafes()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        var c = game.CenterOf()!;
+        game.PlaceOnFoot(c, new DVec3(125.0, 0.0, -360.0), new DVec3(0, 0, -1));   // face au nord
+        Run(game, 1.0);
+        Assert.True(game.OnFoot);
+        var start = Local(game, c);
+        Run(game, Math.PI / 2.0 / Apoapsis.Game.Game.WalkTurnRate, () => game.WalkTurn = 1.0);
+        game.WalkTurn = 0.0;
+        Run(game, 2.0, () => game.Vessel.Translate = new DVec3(0, 1, 0));
+        var west = Local(game, c) - start;
+        output.WriteLine($"après un quart de tour à gauche : {west}");
+        Assert.True(west.X < -2.0 && Math.Abs(west.Z) < 0.8, $"devait aller à l'ouest : {west}");
+        start = Local(game, c);
+        Run(game, 2.0, () => game.Vessel.Translate = new DVec3(1, 0, 0));
+        var north = Local(game, c) - start;
+        output.WriteLine($"pas à droite (face à l'ouest) : {north}");
+        Assert.True(north.Z < -2.0 && Math.Abs(north.X) < 0.8, $"devait aller au nord : {north}");
     }
 
     /// <summary>Arrivées à pied : debout et intact, les pieds au niveau de l'ancre.</summary>

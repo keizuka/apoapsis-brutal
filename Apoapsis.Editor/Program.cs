@@ -904,6 +904,8 @@ public static class Program
             HandleWarp(window, game);
         }
 
+        game.WalkTurn = 0.0;
+
         // Manette : carte (Back) et accéléré (croix haut / bas), hors saisie de texte.
         var pad = Gamepad.Read();
         if (pad is { } p && !io.WantCaptureKeyboard)
@@ -976,6 +978,18 @@ public static class Program
             (Controls.Held(window, Command.TranslateForward) ? 1.0 : 0.0) - (Controls.Held(window, Command.TranslateBack) ? 1.0 : 0.0),
             (Controls.Held(window, Command.TranslateUp) ? 1.0 : 0.0) - (Controls.Held(window, Command.TranslateDown) ? 1.0 : 0.0));
 
+        // À pied (AZERTY) : Z/S avancer/reculer, Q/D tourner, A/E pas de côté, Espace sauter ;
+        // les flèches et Page↑ marchent aussi. Mêmes commandes que le vol (touches réglables).
+        var onFoot = game.OnFoot;
+        if (onFoot)
+        {
+            v.Translate = new DVec3(
+                Math.Clamp(v.Translate.X + (Controls.Held(window, Command.RollRight) ? 1.0 : 0.0) - (Controls.Held(window, Command.RollLeft) ? 1.0 : 0.0), -1.0, 1.0),
+                Math.Clamp(v.Translate.Y + v.UserControl.X, -1.0, 1.0),
+                Controls.Held(window, Command.Stage) ? 1.0 : v.Translate.Z);
+            v.UserControl = new DVec3(0.0, 0.0, v.UserControl.Z);
+        }
+
         // Poussée : Maj/Ctrl progressif, Z pleine, X coupée.
         if (Controls.Held(window, Command.ThrottleUp))
             v.Throttle = Math.Min(1.0, v.Throttle + dt * 0.7);
@@ -987,7 +1001,7 @@ public static class Program
         if (Controls.Edge(window, Command.ThrottleCut))
             v.Throttle = 0.0;
 
-        if (Controls.Edge(window, Command.Stage))
+        if (Controls.Edge(window, Command.Stage) && !onFoot)
             game.Stage();
 
         // Tab / Maj+Tab : vaisseau suivant / précédent.
@@ -1069,6 +1083,11 @@ public static class Program
             if (g.Retrograde)
                 v.SetSas(SasMode.Retrograde);
         }
+
+        // À pied, le lacet fait pivoter l'astronaute (Game.Walk), pas le SAS.
+        game.WalkTurn = onFoot ? v.UserControl.Z : 0.0;
+        if (onFoot)
+            v.UserControl = DVec3.Zero;
 
         // Modes SAS : 1 stabilité, 2 prograde, 3 rétrograde, 4/5 radial, 6/7 normal.
         if (Controls.Edge(window, Command.SasStability)) v.SetSas(SasMode.Stability);

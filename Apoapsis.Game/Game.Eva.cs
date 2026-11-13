@@ -4,7 +4,8 @@ namespace Apoapsis.Game;
 
 /// <summary>
 /// Sortie extravéhiculaire : un astronaute (vaisseau d'une seule pièce, jetpack RCS)
-/// sort à côté du poste habité ; il marche au sol (flèches, saut Page↑) et remonte à
+/// sort à côté du poste habité ; il marche au sol (ZQSD en AZERTY, voir <see cref="WalkTurn"/>)
+/// et remonte à
 /// bord d'un vaisseau habité à portée.
 /// </summary>
 public sealed partial class Game
@@ -12,7 +13,18 @@ public sealed partial class Game
     public const double BoardRange = 3.0;
     public const double WalkSpeed = 1.4;
 
+    public const double WalkTurnRate = 1.8;
+
     public bool IsEva => Vessel.Parts is [{ Id: "astronaute" }];
+
+    /// <summary>
+    /// Astronaute à pied (posé, ou en l'air à moins de 3 m : saut, marche) : les touches de vol
+    /// deviennent celles de la marche (Z/S avancer, Q/D tourner, A/E pas de côté, Espace sauter).
+    /// </summary>
+    public bool OnFoot => IsEva && (EvaGrounded || RadarAltitude < 3.0);
+
+    /// <summary>Rotation de l'astronaute à pied (+1 = à gauche), mise à jour par les commandes.</summary>
+    public double WalkTurn { get; set; }
 
     /// <summary>Sort un astronaute du vaisseau actif (poste habité), qui reste là.</summary>
     public bool StartEva()
@@ -86,8 +98,11 @@ public sealed partial class Game
         return true;
     }
 
-    /// <summary>Marche au sol (avant la physique) : flèches = direction, Page↑ = saut.</summary>
-    private void Walk()
+    /// <summary>
+    /// Marche au sol (avant la physique) : Translate = direction (x droite, y devant), z &gt; 0,5
+    /// = saut ; <see cref="WalkTurn"/> fait pivoter autour de la verticale.
+    /// </summary>
+    private void Walk(double dt)
     {
         var v = Vessel;
         if (!IsEva || !(v.Landed || v.GroundedWheels > 0 || v.ContactCount > 0 || RadarAltitude < 0.3))
@@ -97,8 +112,11 @@ public sealed partial class Game
             v.Translate = new DVec3(0, 1, 0);
         var up = v.Position.Normalized();
         var ground = Vessel.SurfaceVelocity(v.RefBody, v.Position);
+        if (Math.Abs(WalkTurn) > 1e-6)
+            v.Attitude = DQuat.FromAxisAngle(up, Math.Clamp(WalkTurn, -1.0, 1.0) * WalkTurnRate * dt) * v.Attitude;
         var forward = v.Attitude.Rotate(DVec3.UnitZ);
-        var right = v.Attitude.Rotate(DVec3.UnitX);
+        // +Y tête, +Z devant : +X est la gauche
+        var right = -v.Attitude.Rotate(DVec3.UnitX);
         forward = (forward - up * forward.Dot(up)).Normalized();
         right = (right - up * right.Dot(up)).Normalized();
         var wish = forward * v.Translate.Y + right * v.Translate.X;

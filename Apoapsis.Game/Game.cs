@@ -979,7 +979,7 @@ public sealed partial class Game
         }
         else if (rate <= 1.0)
         {
-            Walk();
+            Walk(dt);
             Vessel.StepPhysics(dt);
         }
         else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0 || Vessel.GroundedWheels > 0)
