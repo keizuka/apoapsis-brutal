@@ -187,6 +187,13 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
 - Textures (bardeaux, adaptateur, bouclier, échelles des cadrans) dessinées par le projet.
   Polices des libellés : Gorton (projet apollo_dsky, OFL) et Noto Sans (OFL).
 
+## Centre spatial (Cap Canaveral)
+
+- `data/models/centres/centre_principal/` (bâtiments, pas de tir, piste, couloirs, abords, surfaces
+  de marche, `center.json`) : généré par le projet `space_center` (Blender + Python, sans ressource
+  externe), distribué sous GNU GPL v3 ou ultérieure comme le reste du jeu. Format décrit dans
+  `space_center/docs/FORMAT.md` (« apoapsis-centre »).
+
 ## Musique
 
 `data/music/*.ogg` (main_music, earth_to_space, space_to_moon, deep_space, mission_control) :

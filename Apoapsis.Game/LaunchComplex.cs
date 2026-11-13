@@ -51,11 +51,33 @@ public sealed class LaunchComplex
     public DVec3 RunwayAxis { get; }
     public double RunwayLevel { get; }
 
+    /// <summary>Centre spatial du site (bâtiments, pas de tir et piste modélisés), null sinon.</summary>
+    public SpaceCenter? Center { get; }
+
     public LaunchComplex(LaunchSite site, TerrainField field)
     {
         Site = site;
         Body = field.Body;
         PadDirection = site.BodyDirection();
+
+        // Centre spatial d'un seul tenant : son pas de tir (à la verticale du site, hauteur du
+        // socle) et sa piste remplacent les procéduraux ; rien d'autre à construire.
+        if (site.Center is { } centerId && SpaceCenter.Load(centerId) is { } center)
+        {
+            Center = center;
+            PadLevel = center.Place(field, PadDirection) - TerrainField.DeckThickness;
+            if (center.Runway is { } rw)
+            {
+                var (dir, level) = center.Vertical((rw.A + rw.B) * 0.5);
+                // seuil B (ouest) → seuil A (est) : l'axe de décollage de RunwayStart
+                var axis = center.DirectionToBody((rw.A - rw.B).Normalized());
+                RunwayDirection = dir;
+                RunwayAxis = (axis - dir * axis.Dot(dir)).Normalized();
+                RunwayLevel = level - TerrainField.DeckThickness;
+            }
+            return;
+        }
+
         PadLevel = field.FlattenZone(PadDirection, DVec3.Zero, 0.0, PadRadius, PadSlab);
         BuildPad();
 
@@ -330,6 +352,11 @@ public sealed class LaunchComplex
     /// </summary>
     public void Append(SceneView scene, BodyFrame frame, DVec3 bodyAbs, DVec3 camPos, double night, double time)
     {
+        if (Center is { } center)
+        {
+            center.Append(scene, frame, bodyAbs, camPos, night, time);
+            return;
+        }
         AppendSite(scene, frame, bodyAbs, camPos, PadDirection, PadLevel, null, _padModel, _padLights, night, time);
         if (RunwayDirection is { } runway)
             AppendSite(scene, frame, bodyAbs, camPos, runway, RunwayLevel, RunwayAxis, _runwayModel, _runwayLights, night, time);

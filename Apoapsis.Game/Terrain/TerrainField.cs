@@ -301,6 +301,26 @@ public sealed class TerrainField
     /// <summary>Épaisseur des dalles et pistes au-dessus du sol aplani (m).</summary>
     public const double DeckThickness = 0.3;
 
+    /// <summary>Ouvrage posé sur le sol (centre spatial) : distance signée d'un point du corps
+    /// à ses surfaces et obstacles (+∞ loin de lui), hauteur de son sommet au-dessus de la sphère.</summary>
+    public interface IStructure
+    {
+        double Distance(DVec3 bodyPoint);
+        double Top { get; }
+    }
+
+    private IStructure[] _structures = [];
+
+    /// <summary>Sommet des ouvrages au-dessus de la sphère (m) : les collisions vont jusque-là.</summary>
+    public double StructureTop { get; private set; } = double.NegativeInfinity;
+
+    /// <summary>Ajoute un ouvrage aux collisions (sol des vaisseaux et des piétons).</summary>
+    public void AddStructure(IStructure structure)
+    {
+        _structures = [.. _structures, structure];
+        StructureTop = Math.Max(StructureTop, structure.Top);
+    }
+
     /// <summary>Surélévation du sol des collisions (m) : dalle d'un pas de tir ou asphalte d'une piste.</summary>
     public double DeckHeight(DVec3 direction)
     {
@@ -311,7 +331,13 @@ public sealed class TerrainField
     }
 
     /// <summary>Distance signée au sol des collisions : le relief, plus dalles et pistes.</summary>
-    public double GroundDistance(DVec3 p) => Distance(p) - DeckHeight(p / p.Length());
+    public double GroundDistance(DVec3 p)
+    {
+        var d = Distance(p) - DeckHeight(p / p.Length());
+        foreach (var s in _structures)
+            d = Math.Min(d, s.Distance(p));
+        return d;
+    }
 
     /// <summary>Distance au sol (m) d'une direction à une zone aplanie : disque, ou bande à bouts arrondis.</summary>
     private double ZoneArc(DVec3 direction, Crater zone)

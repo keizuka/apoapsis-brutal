@@ -225,6 +225,9 @@ public static class FlightUi
             else if (game.IsEva && v.Parts[0].Module<SuitModule>() is { } suit)
                 ImGui.TextColored(suit.Oxygen < 1800.0 ? new float4(1f, 0.4f, 0.3f, 1f) : new float4(0.6f, 0.9f, 1f, 1f),
                     $"Scaphandre  O2 {TimeSpan.FromSeconds(suit.Oxygen):h\\hmm}   échantillons {v.Samples.Count}   (P drapeau, K échantillon, H bord)");
+            // Centre spatial : un hall à portée s'ouvre avec H.
+            if (game.IsEva && game.BoardableShip() is null && game.NearbyEntry() is { } entry)
+                ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer — {Program.SceneLabel(entry.Scene)}");
             else if (v.RadioBlackout)
                 ImGui.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée"u8);
             else if (link.Connected)

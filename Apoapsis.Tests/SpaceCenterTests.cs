@@ -1,0 +1,180 @@
+using Apoapsis.Core;
+using Apoapsis.Game;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Apoapsis.Tests;
+
+/// <summary>
+/// Centre spatial d'un seul tenant (projet space_center) à Cap Canaveral : pas de tir et piste
+/// du centre, astronaute à pied sur les planchers, arrêté par les murs, halls vers les scènes.
+/// </summary>
+[Collection("XDG_DATA_HOME")]
+public class SpaceCenterTests(ITestOutputHelper output)
+{
+    private static bool Present => Apoapsis.Game.Models.ModelLibrary.PathOf($"{SpaceCenter.Folder}/centre_principal/center.json") is not null;
+
+    private static Apoapsis.Game.Game AtCanaveral() => new() { Site = LaunchSite.Find("canaveral") };
+
+    private static void Run(Apoapsis.Game.Game game, double seconds, Action? each = null)
+    {
+        for (var t = 0.0; t < seconds; t += 0.02)
+        {
+            each?.Invoke();
+            game.Update(0.02);
+        }
+    }
+
+    /// <summary>Position de l'astronaute dans le repère du centre.</summary>
+    private static DVec3 Local(Apoapsis.Game.Game game, SpaceCenter c) =>
+        c.ToLocal(BodyFrame.At(game.Vessel.RefBody, game.System.Ut).ToBody(game.Vessel.Position));
+
+    [Fact]
+    public void Center_Loads_And_Replaces_Pad_And_Runway()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        var c = game.CenterOf(LaunchSite.Find("canaveral"))!;
+        Assert.NotNull(c);
+        Assert.True(c.Anchors.Count >= 20);
+        Assert.Contains(c.Entries, e => e.Scene == "atelier");
+        var complex = game.ComplexFor(LaunchSite.Find("canaveral")!)!;
+        // le pas de tir du centre est à la verticale du site, à la hauteur du socle (13 m)
+        var (dir, level) = c.Vertical(c.Pad!.Value.Position);
+        Assert.True((dir - LaunchSite.Find("canaveral")!.BodyDirection()).Length() < 1e-7);
+        Assert.InRange(complex.PadLevel + TerrainField.DeckThickness - level, -0.01, 0.01);
+        Assert.NotNull(complex.RunwayDirection);
+        var near = game.NearestRunway(game.Vessel);
+        output.WriteLine($"socle à {level:0.0} m, piste : {near?.Name}");
+    }
+
+    [Fact]
+    public void Rocket_Stands_On_The_Center_Pad()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.Launch("gemini_titan"));
+        var c = game.CenterOf()!;
+        var start = Local(game, c);
+        var parts = game.Vessel.Parts.Count;
+        Run(game, 5.0);
+        var end = Local(game, c);
+        output.WriteLine($"lanceur : {start} → {end}");
+        Assert.Equal(parts, game.Vessel.Parts.Count);
+        Assert.False(game.Vessel.Crashed);
+        Assert.InRange(end.Y - start.Y, -0.5, 0.5);
+        Assert.InRange((end - c.Pad!.Value.Position with { Y = end.Y }).Length(), 0.0, 2.0);
+    }
+
+    [Fact]
+    public void Astronaut_Walks_On_Floors_And_Is_Stopped_By_Walls()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        Assert.True(game.IsEva);
+        var c = game.CenterOf()!;
+        Run(game, 3.0);
+        var lobby = Local(game, c);
+        output.WriteLine($"hall : {lobby}");
+        Assert.InRange(lobby.Y, 0.6, 1.6);                     // debout sur le plancher du hall (0,2 m)
+
+        // dehors, face au mur sud du centre de contrôle (sans porte à x = −25) : il bute dessus
+        game.PlaceOnFoot(c, new DVec3(-25.0, 0.0, 26.0), new DVec3(0, 0, -1));
+        Run(game, 1.0);
+        Run(game, 8.0, () => game.Vessel.Translate = new DVec3(0, 1, 0));
+        var stop = Local(game, c);
+        output.WriteLine($"devant le mur : {stop}");
+        Assert.True(stop.Z > 22.0, $"traverse le mur : z = {stop.Z:0.00}");
+        Assert.True(stop.Z < 25.0, $"n'a pas avancé : z = {stop.Z:0.00}");
+
+        // à l'étage : posé sur le plancher du niveau 2, il y reste
+        game.PlaceOnFoot(c, new DVec3(20.0, 9.2, 0.0), new DVec3(-1, 0, 0));
+        Run(game, 3.0);
+        var floor2 = Local(game, c);
+        output.WriteLine($"niveau 2 : {floor2}");
+        Assert.InRange(floor2.Y, 9.6, 10.6);
+    }
+
+    [Fact]
+    public void Halls_Open_Their_Scenes()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        var c = game.CenterOf()!;
+        Assert.Null(game.NearbyEntry());
+        foreach (var (anchor, scene) in c.Entries)
+        {
+            var a = c.Anchors[anchor];
+            game.PlaceOnFoot(c, a.Position with { Y = a.Position.Y - 1.6 > 0 ? a.Position.Y - 1.6 : a.Position.Y }, a.Forward);
+            Run(game, 0.5);
+            Assert.Equal(scene, game.NearbyEntry()?.Scene);
+        }
+    }
+
+    [Fact]
+    public void Plane_Starts_On_The_Center_Runway()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.Launch("faucon"));
+        var c = game.CenterOf()!;
+        Run(game, 3.0);
+        var p = Local(game, c);
+        output.WriteLine($"avion : {p}");
+        var (a, b, w) = c.Runway!.Value;
+        Assert.InRange(p.X, b.X, a.X);
+        Assert.InRange(Math.Abs(p.Z - a.Z), 0.0, w / 2);
+        Assert.InRange(p.Y, 0.0, 6.0);
+        Assert.False(game.Vessel.Crashed);
+    }
+
+    /// <summary>Monter à pied : la rampe du pas de tir (6 m sur 72 m) et l'escalier droit du
+    /// hangar (24 marches de 37,5 cm) jusqu'à la mezzanine.</summary>
+    [Theory]
+    [InlineData("rampe", 125.0, 0.0, -360.0, 70.0, 0.0, 5.5)]
+    [InlineData("escalier", -95.2, 0.2, 30.5, 15.0, 4.0, 9.0)]
+    public void Astronaut_Climbs(string what, double x, double y, double z, double seconds, double thenEast, double minHeight)
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        var c = game.CenterOf()!;
+        game.PlaceOnFoot(c, new DVec3(x, y, z), new DVec3(0, 0, -1));
+        Run(game, 1.0);
+        Run(game, seconds, () => game.Vessel.Translate = new DVec3(0, 1, 0));
+        // en haut de l'escalier : à droite (est), sur la mezzanine
+        if (thenEast > 0.0)
+            Run(game, thenEast, () => game.Vessel.Translate = new DVec3(-1, 0, 0));
+        var p = Local(game, c);
+        output.WriteLine($"{what} : arrivée {p}");
+        Assert.True(p.Y - 0.95 >= minHeight, $"{what} : pieds à {p.Y - 0.95:0.00} m");
+    }
+
+    /// <summary>Arrivées à pied : debout et intact, les pieds au niveau de l'ancre.</summary>
+    [Theory]
+    [InlineData("Spawn.Lobby")]
+    [InlineData("Spawn.Pad")]
+    [InlineData("Spawn.Dishes")]
+    public void Spawns_Stand(string spawn)
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter(spawn));
+        var c = game.CenterOf()!;
+        Run(game, 3.0);
+        var p = Local(game, c);
+        output.WriteLine($"{spawn} : {p}, ancre {c.Anchors[spawn].Position}");
+        Assert.False(game.Vessel.Crashed);
+        Assert.InRange(p.Y - 0.95 - c.Anchors[spawn].Position.Y, -0.5, 0.5);
+    }
+}
+

@@ -203,6 +203,17 @@ public static class MenuUi
             game.View = ViewMode.Vab;
         }
 
+        // Centre spatial d'un seul tenant (projet space_center) : visite à pied depuis le hall.
+        if (Apoapsis.Game.Models.ModelLibrary.PathOf($"{SpaceCenter.Folder}/centre_principal/center.json") is not null
+            && Big("Visiter le centre spatial"))
+        {
+            if (game.VisitCenter())
+            {
+                FlightStarted = true;
+                game.View = ViewMode.Flight;
+            }
+        }
+
         if (Big("Journal de bord"))
             _page = Page.Journal;
         if (Big("Sauvegardes"))

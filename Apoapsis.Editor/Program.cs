@@ -91,6 +91,10 @@ public static class Program
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "sauvegardes")
             MenuUi.ShowSaves();
 
+        // APOAPSIS_VUE=centre_spatial : à pied au centre spatial (APOAPSIS_ANCRE : point d'arrivée).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "centre_spatial")
+            game.VisitCenter(Environment.GetEnvironmentVariable("APOAPSIS_ANCRE") ?? "Spawn.Lobby");
+
         var editorView = Environment.GetEnvironmentVariable("APOAPSIS_VUE");
         if (editorView is "atelier" or "hangar")
         {
@@ -228,6 +232,13 @@ public static class Program
                 mapCamera.Update(renderer.Window);
             else if (game.View == ViewMode.Flight)
             {
+                // passage à pied (sortie, visite du centre spatial) : caméra derrière l'astronaute
+                if (game.IsEva && !flightCamera.OnFoot)
+                {
+                    FrameOnFoot(flightCamera);
+                    if (Environment.GetEnvironmentVariable("APOAPSIS_COCKPIT") == "1")
+                        flightCamera.Cockpit = true;
+                }
                 flightCamera.OnFoot = game.IsEva;
                 flightCamera.Update(renderer.Window);
             }
@@ -552,6 +563,48 @@ public static class Program
     }
 
     private static bool _modelSwitchWasDown;
+
+    /// <summary>Nom affiché d'une scène ouverte depuis un hall du centre spatial.</summary>
+    public static string SceneLabel(string scene) => scene switch
+    {
+        "atelier" => "atelier d'assemblage (VAB)",
+        "hangar" => "hangar des avions",
+        "centre" => "centre de mission",
+        "reseau" => "réseau de communications",
+        _ => scene,
+    };
+
+    /// <summary>Ouvre la scène d'un hall du centre spatial : atelier, hangar, centre de mission
+    /// ou carte du réseau.</summary>
+    public static void EnterScene(Apoapsis.Game.Game game, string scene)
+    {
+        switch (scene)
+        {
+            case "atelier" or "hangar":
+            {
+                var vab = EditorUi.Vab(game);
+                if (scene == "hangar" && !vab.Hangar)
+                {
+                    if (Craft.Catalog().FirstOrDefault(c => c.Id == "faucon").Craft is { } faucon)
+                        vab.Craft.Load(faucon);
+                    vab.Craft.Mode = "hangar";
+                }
+                else if (scene == "atelier" && vab.Hangar)
+                    vab.Craft.Mode = "";
+                vab.Frame();
+                game.View = ViewMode.Vab;
+                break;
+            }
+            case "centre":
+                game.View = ViewMode.MissionControl;
+                break;
+            case "reseau":
+                game.View = ViewMode.Map;
+                game.ShowCommNet = true;
+                break;
+        }
+        game.Log($"Centre spatial : {SceneLabel(scene)}");
+    }
     private static bool _geminiScripted;
 
     /// <summary>
@@ -941,8 +994,11 @@ public static class Program
         if (Edge(window, Glfw.Constants.GLFW_KEY_TAB))
             game.SwitchVessel(Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) ? -1 : 1);
 
-        // H : sortie extravéhiculaire, ou retour à bord pour un astronaute.
-        if (Controls.Edge(window, Command.Eva))
+        // H : sortie extravéhiculaire, ou retour à bord pour un astronaute ; au centre spatial,
+        // un hall à portée (sans vaisseau à bord duquel monter) ouvre sa scène.
+        if (Controls.Edge(window, Command.Eva) && game.IsEva && game.BoardableShip() is null && game.NearbyEntry() is { } entry)
+            EnterScene(game, entry.Scene);
+        else if (Controls.Edge(window, Command.Eva))
         {
             var deja = game.IsEva;
             if (!(game.IsEva ? game.Board() : game.StartEva()))

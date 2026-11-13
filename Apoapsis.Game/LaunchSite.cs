@@ -8,10 +8,14 @@ namespace Apoapsis.Game;
 /// </summary>
 public sealed record LaunchSite(string Id, string Name, string BodyId, double LatDeg, double LonDeg)
 {
+    /// <summary>Centre spatial d'un seul tenant posé sur ce site (data/models/centres/&lt;id&gt;),
+    /// à la place du pas de tir et de la piste procéduraux ; null : complexe procédural.</summary>
+    public string? Center { get; init; }
+
     public static readonly LaunchSite[] All =
     [
         new("kourou", "Centre spatial guyanais (Kourou)", "earth", 5.236, -52.775),
-        new("canaveral", "Cap Canaveral (LC-39A)", "earth", 28.6082, -80.6041),
+        new("canaveral", "Cap Canaveral (LC-39A)", "earth", 28.6082, -80.6041) { Center = "centre_principal" },
         new("baikonour", "Baïkonour (site 1)", "earth", 45.965, 63.305),
         new("vandenberg", "Vandenberg (SLC-4E)", "earth", 34.6321, -120.6106),
         new("starbase", "Starbase (Boca Chica)", "earth", 25.9972, -97.1566),

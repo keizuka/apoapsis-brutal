@@ -15,7 +15,7 @@ public sealed class TerrainGround(TerrainField field) : IGround
 
     public CelestialBody Body => Field.Body;
 
-    public double MaxHeight => Field.MaxHeight;
+    public double MaxHeight => Math.Max(Field.MaxHeight, Field.StructureTop);
 
     public double Distance(DVec3 point, double ut) =>
         Field.GroundDistance(BodyFrame.At(Body, ut).ToBody(point));

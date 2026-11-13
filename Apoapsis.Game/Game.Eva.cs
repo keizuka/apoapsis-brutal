@@ -104,6 +104,39 @@ public sealed partial class Game
         var wish = forward * v.Translate.Y + right * v.Translate.X;
         if (wish.LengthSquared() > 1.0)
             wish = wish.Normalized();
+        // Murs (centre spatial, gros rochers) : une sonde 35 cm devant, au genou et à la poitrine ;
+        // si elle touche un obstacle, on glisse le long au lieu d'y entrer (la marche impose sa
+        // vitesse, le ressort de contact ne suffirait pas contre un mur de 30 cm).
+        if (wish.LengthSquared() > 1e-6 && v.Ground is { } g)
+        {
+            var feet = v.Position - up * 0.95;
+            for (var pass = 0; pass < 2 && wish.LengthSquared() > 1e-6; pass++)
+            {
+                var dir = wish.Normalized();
+                foreach (var h in new[] { 0.6, 1.4 })
+                {
+                    var probe = feet + up * h + dir * 0.35;
+                    if (g.Distance(probe, v.Ut) > 0.02)
+                        continue;
+                    const double e = 0.08;
+                    var tx = dir.Cross(up).Normalized();
+                    var n = tx * (g.Distance(probe + tx * e, v.Ut) - g.Distance(probe - tx * e, v.Ut))
+                            + dir * (g.Distance(probe + dir * e, v.Ut) - g.Distance(probe - dir * e, v.Ut));
+                    n = n.LengthSquared() > 1e-12 ? n.Normalized() : -dir;
+                    if (wish.Dot(n) < 0.0)
+                        wish -= n * wish.Dot(n);
+                    break;
+                }
+            }
+        }
+        // Marches et rampes : les pieds sous la surface qui les porte (moins de 50 cm) montent
+        // dessus d'un coup ; le ressort de contact serait trop lent à la vitesse de marche.
+        if (v.Ground is { } floor)
+        {
+            var under = floor.Distance(v.Position - up * 0.95, v.Ut);
+            if (under is < -0.01 and > -0.5)
+                v.Position += up * -under;
+        }
         var vertical = (v.Velocity - ground).Dot(up);
         if (v.Translate.Z > 0.5 && vertical < 0.5)
             vertical = 2.0; // saut (1,2 m sur la Lune)
