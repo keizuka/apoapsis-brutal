@@ -267,8 +267,18 @@ public sealed partial class Game
             var spot = (colony.Position + side * (colony.BoundingRadius + vessel.BoundingRadius + 15.0)).Normalized();
             var frame = BodyFrame.At(colony.RefBody, System.Ut);
             var level = ground.Field.FlattenPad(frame.ToBody(spot), Math.Max(vessel.BoundingRadius * 1.5, 12.0));
-            vessel.Attitude = DQuat.FromTo(DVec3.UnitY, spot);
-            vessel.Position = spot * (colony.RefBody.Radius + level + 0.3 + vessel.CenterOfMassLocal.Y);
+            if (craft.Editor == "hangar")
+            {
+                // Rover, train : à plat sur ses roues (Z vers le haut), lâché de 1,5 m.
+                var forward = spot.AnyPerpendicular().Normalized();
+                vessel.Attitude = DQuat.FromBasis(forward.Cross(spot), forward, spot);
+                vessel.Position = spot * (colony.RefBody.Radius + level + 1.5);
+            }
+            else
+            {
+                vessel.Attitude = DQuat.FromTo(DVec3.UnitY, spot);
+                vessel.Position = spot * (colony.RefBody.Radius + level + 0.3 + vessel.CenterOfMassLocal.Y);
+            }
             vessel.Velocity = Vessel.SurfaceVelocity(colony.RefBody, vessel.Position);
         }
         else

@@ -313,13 +313,14 @@ public sealed class Multiplayer : IDisposable
                 Broadcast(new JsonObject { ["type"] = "remove", ["id"] = gone });
             }
             // Tuyaux et lignes de nos colonies : renvoyés chaque seconde (les arrivants les reçoivent aussi).
-            if (!Dedicated && (game.Links.Count > 0 || _sentLinks))
+            if (!Dedicated && (game.Links.Count > 0 || game.Tracks.Count > 0 || _sentLinks))
             {
-                _sentLinks = game.Links.Count > 0;
+                _sentLinks = game.Links.Count > 0 || game.Tracks.Count > 0;
                 Broadcast(new JsonObject
                 {
                     ["type"] = "links", ["from"] = PlayerName,
                     ["list"] = new JsonArray([.. game.Links.Select(l => (JsonNode)Game.LinkJson(l))]),
+                    ["tracks"] = new JsonArray([.. game.Tracks.Select(t => (JsonNode)Game.TrackJson(t))]),
                 });
             }
         }
@@ -522,7 +523,10 @@ public sealed class Multiplayer : IDisposable
                 break;
             case "links":
                 if ((string?)m["from"] is { } linker && linker != PlayerName)
+                {
                     game.RemoteLinks[linker] = [.. (m["list"]?.AsArray() ?? []).Select(Game.LinkFromJson).OfType<ColonyLink>()];
+                    game.RemoteTracks[linker] = [.. (m["tracks"]?.AsArray() ?? []).Select(Game.TrackFromJson).OfType<Track>()];
+                }
                 if (IsHost)
                     Broadcast(m, except: from);
                 break;

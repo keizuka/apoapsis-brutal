@@ -148,6 +148,8 @@ public static class ColonyUi
 
         DrawLinks(game, v);
         DrawCrane(game, v);
+        DrawStation(game, v);
+        DrawTrain(game, v);
 
         if (v.Parts.Any(p => p.Module("shipyard") is not null) && core is { Founded: true })
         {
@@ -168,6 +170,109 @@ public static class ColonyUi
             ImGui.TextWrapped(_status);
         }
         ImGui.End();
+    }
+
+    private static string Km(double m) => m >= 1000.0 ? $"{m / 1000.0:0.0} km" : $"{m:0} m";
+
+    /// <summary>Gare : voies qui en partent, gares à portée pour en poser une.</summary>
+    private static void DrawStation(Apoapsis.Game.Game game, Vessel v)
+    {
+        if (Apoapsis.Game.Game.StationPart(v) is null)
+            return;
+        ImGui.Separator();
+        ImGui.Text("Gare"u8);
+        foreach (var t in game.Tracks.Where(t => t.A == v.Id || t.B == v.Id).ToList())
+        {
+            ImGui.TextDisabled($"Voie vers {game.VesselById(t.Other(v.Id))?.Name ?? "?"} ({Km(t.Length)})");
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Démonter##voie{t.Id}"))
+                game.RemoveTrack(t);
+        }
+        var candidates = game.TrackCandidates(v).ToList();
+        if (candidates.Count == 0 && !game.Tracks.Any(t => t.A == v.Id || t.B == v.Id))
+            ImGui.TextDisabled($"Aucune autre gare posée à moins de {Km(RailNetwork.MaxLength)}.");
+        foreach (var (other, distance) in candidates)
+        {
+            ImGui.Text($"{other.Name,-22} {Km(distance)}");
+            ImGui.SameLine();
+            var cost = game.Career ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
+            if (ImGui.SmallButton($"Poser une voie{cost}##pose{other.Id}"))
+                _status = game.LayTrack(v, other);
+        }
+    }
+
+    /// <summary>Train : mise sur la voie, conduite à la main ou navette automatique entre gares.</summary>
+    private static void DrawTrain(Apoapsis.Game.Game game, Vessel v)
+    {
+        if (Apoapsis.Game.Game.Locomotive(v) is null)
+            return;
+        ImGui.Separator();
+        if (!game.Trains.TryGetValue(v.Id, out var train))
+        {
+            ImGui.Text("Train : hors de la voie"u8);
+            if (game.NearestTrackEnd(v) is { } end)
+            {
+                ImGui.SameLine();
+                if (ImGui.Button($"Mettre sur la voie ({Km(end.Distance)})"))
+                    _status = game.PutOnTrack(v);
+            }
+            else
+                ImGui.TextDisabled("Approche-toi à moins de 80 m d'une gare reliée par une voie."u8);
+            return;
+        }
+
+        ImGui.Text($"Train : {train.State}");
+        if (ImGui.RadioButton("Conduite (Z / S, B)"u8, !train.Auto))
+            train.Auto = false;
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Navette automatique"u8, train.Auto))
+            train.Auto = true;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Quitter la voie"u8))
+        {
+            game.LeaveTrack(v);
+            return;
+        }
+
+        var here = game.StationAt(v);
+        if (!train.Auto && here is not null)
+        {
+            if (ImGui.SmallButton($"Échanger le chargement avec {here.Name}"))
+                _status = game.Exchange(v, here);
+            foreach (var t in game.Tracks.Where(t => t.A == here.Id || t.B == here.Id))
+            {
+                var current = t.Id == train.Track && (t.A == here.Id ? train.Facing > 0 : train.Facing < 0);
+                if (current)
+                    continue;
+                if (ImGui.SmallButton($"Prendre la voie vers {game.VesselById(t.Other(here.Id))?.Name ?? "?"}##prendre{t.Id}"))
+                    _status = game.TakeTrack(v, t);
+            }
+        }
+
+        if (train.Auto)
+        {
+            ImGui.TextDisabled("Arrêts (en boucle) : le train décharge ce que la gare consomme, charge ce qu'elle produit."u8);
+            for (var k = 0; k < train.Stops.Count; k++)
+            {
+                var name = game.VesselById(train.Stops[k])?.Name ?? "?";
+                ImGui.Text($"{(k == train.NextStop % Math.Max(train.Stops.Count, 1) ? ">" : " ")} {k + 1}. {name}");
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Retirer##arret{k}"))
+                {
+                    train.Stops.RemoveAt(k);
+                    break;
+                }
+            }
+            var stations = new[] { game.Vessel }.Concat(game.Others)
+                .Where(o => Apoapsis.Game.Game.StationPart(o) is not null && game.Tracks.Any(t => t.A == o.Id || t.B == o.Id)).ToList();
+            foreach (var st in stations)
+            {
+                if (ImGui.SmallButton($"+ {st.Name}##ajout{st.Id}"))
+                    train.Stops.Add(st.Id);
+                ImGui.SameLine();
+            }
+            ImGui.NewLine();
+        }
     }
 
     /// <summary>Grue du rover : module porté (Déposer) ou modules à portée (Soulever).</summary>

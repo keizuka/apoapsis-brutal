@@ -1,0 +1,110 @@
+{
+	"id": "avant_poste_minier",
+	"name": "Avant-poste minier",
+	"version": 2,
+	"description": "Gare, conteneur de minerai, deux foreuses, réacteur et RTG : à poser sur un gisement et à relier par voie ferrée à une colonie.",
+	"parts": [
+		{
+			"part": "gare_g1",
+			"pos": [
+				0.0,
+				0.5,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "conteneur_minerai",
+			"pos": [
+				0.0,
+				1.25,
+				3.4
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "foreuse_fm1",
+			"pos": [
+				1.4,
+				1.25,
+				3.4
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "foreuse_fm1",
+			"pos": [
+				-1.4,
+				1.25,
+				3.4
+			],
+			"rot": [
+				0,
+				1,
+				0,
+				0
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "reacteur_kp10",
+			"pos": [
+				0.0,
+				3.75,
+				3.4
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "rtg_g1",
+			"pos": [
+				0.0,
+				1.25,
+				4.75
+			],
+			"rot": [
+				0,
+				-0.7071068,
+				0,
+				0.7071068
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

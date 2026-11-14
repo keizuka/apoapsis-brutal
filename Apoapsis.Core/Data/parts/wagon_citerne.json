@@ -1,0 +1,26 @@
+{
+	"id": "wagon_citerne",
+	"name": "Wagon-citerne à ergols",
+	"category": "Trains",
+	"pattern": "wagon",
+	"description": "Wagon-citerne isolé : 15 t d'ergols entre une raffinerie et un chantier.",
+	"mass": 4500,
+	"shape": "box",
+	"size": [
+		2.4,
+		7.0,
+		2.0
+	],
+	"color": [
+		0.88,
+		0.88,
+		0.86
+	],
+	"crash_tolerance": 15,
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 15000
+		}
+	]
+}

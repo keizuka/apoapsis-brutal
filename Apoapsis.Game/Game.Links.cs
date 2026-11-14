@@ -59,11 +59,11 @@ public sealed partial class Game
     /// <summary>Nos vaisseaux posés à portée de raccordement de <paramref name="v"/>.</summary>
     public IEnumerable<(Vessel Other, double Distance)> LinkCandidates(Vessel v)
     {
-        if (!v.Landed || IsCarried(v))
+        if (!v.Landed || IsCarried(v) || OnTrack(v))
             yield break;
         foreach (var o in new[] { Vessel }.Concat(Others))
         {
-            if (o == v || o.IsDebris || !o.Landed || IsCarried(o) || o.RefBody != v.RefBody)
+            if (o == v || o.IsDebris || !o.Landed || IsCarried(o) || OnTrack(o) || o.RefBody != v.RefBody)
                 continue;
             if ((o.Position - v.Position).Length() > ColonyNetwork.MaxLength + v.BoundingRadius + o.BoundingRadius)
                 continue;

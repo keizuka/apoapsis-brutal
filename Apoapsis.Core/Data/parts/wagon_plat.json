@@ -1,0 +1,27 @@
+{
+	"id": "wagon_plat",
+	"name": "Wagon plat à matériaux",
+	"category": "Trains",
+	"pattern": "wagon",
+	"description": "Wagon plat à ranchers : 20 t de matériaux de construction.",
+	"mass": 4000,
+	"shape": "box",
+	"size": [
+		2.4,
+		7.0,
+		2.0
+	],
+	"color": [
+		0.4,
+		0.5,
+		0.6
+	],
+	"crash_tolerance": 15,
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "materiaux",
+			"capacity": 20000
+		}
+	]
+}

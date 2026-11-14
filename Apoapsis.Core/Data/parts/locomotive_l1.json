@@ -1,0 +1,41 @@
+{
+	"id": "locomotive_l1",
+	"name": "Locomotive L-1",
+	"category": "Trains",
+	"pattern": "locomotive",
+	"description": "Locomotive électrique pressurisée (2 places) avec sa pile à combustible : 80 km/h sur la voie. Z / S pour avancer et reculer, B pour freiner ; navette automatique entre gares (F3).",
+	"mass": 12000,
+	"shape": "box",
+	"size": [
+		2.4,
+		7.0,
+		2.6
+	],
+	"color": [
+		0.85,
+		0.35,
+		0.12
+	],
+	"crew_capacity": 2,
+	"crash_tolerance": 15,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 5
+		},
+		{
+			"type": "battery",
+			"capacity": 40000
+		},
+		{
+			"type": "solar",
+			"power": 5000,
+			"constant": true
+		},
+		{
+			"type": "train",
+			"max_speed": 22,
+			"acceleration": 0.5
+		}
+	]
+}

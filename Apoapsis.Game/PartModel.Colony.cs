@@ -42,6 +42,9 @@ public sealed partial class PartModel
             case "benne": Bucket(p, body); break;
             case "plateau": Flatbed(p, body); break;
             case "grue": Crane(p, body); break;
+            case "gare": Station(p, body); break;
+            case "locomotive": Locomotive(p, body); break;
+            case "wagon": Wagon(p, body); break;
             default: return false;
         }
         Material = keep;
@@ -163,14 +166,18 @@ public sealed partial class PartModel
         var shoulder = new DVec3(0.0, bottom + 0.25, -core - 0.05);
         var elbow = new DVec3(0.35, 0.3, -0.6);
         var wrist = new DVec3(0.05, 0.45, -0.95);
-        Sphere(shoulder, 0.11, DarkSteel);
-        Strut(shoulder, elbow, 0.06, white);
-        Sphere(elbow, 0.08, DarkSteel);
-        Strut(elbow, wrist, 0.05, white);
-        Sphere(wrist, 0.06, DarkSteel);
+        // Le bras balaie la baie de travail (rotation autour de l'épaule) quand le chantier sert.
         var tip = wrist + new DVec3(-0.05, -0.12, -0.1);
-        Strut(wrist, tip, 0.025, Steel);
-        Sphere(tip, 0.035, Color(0.7, 0.85, 1.0, Finish.Emissive));
+        AddMoving(shoulder, DVec3.UnitY, 0.0, 0.6, DVec3.Zero, m =>
+        {
+            m.Sphere(shoulder, 0.11, DarkSteel);
+            m.Strut(shoulder, elbow, 0.06, white);
+            m.Sphere(elbow, 0.08, DarkSteel);
+            m.Strut(elbow, wrist, 0.05, white);
+            m.Sphere(wrist, 0.06, DarkSteel);
+            m.Strut(wrist, tip, 0.025, Steel);
+            m.Sphere(tip, 0.035, Color(0.7, 0.85, 1.0, Finish.Emissive));
+        }, period: 7.0);
         Box(shoulder + new DVec3(0, -0.15, 0), Axes, new DVec3(0.3, 0.12, 0.3), DarkSteel);
 
         // Projecteurs sous le plateau du haut, caisses d'outillage sur le plateau du bas.
@@ -229,21 +236,27 @@ public sealed partial class PartModel
         var grow = Color(1.0, 0.35, 0.8, Finish.Emissive);
         var greens = new[] { Color(0.25, 0.6, 0.2, Finish.Matte), Color(0.35, 0.68, 0.25, Finish.Matte), Color(0.2, 0.5, 0.25, Finish.Matte) };
         var outer = r * 0.82;
+        Material = Mat.Plain;
+        // Carrousel : étagères et plantes tournent lentement sous les lampes quand la serre produit.
+        AddMoving(DVec3.Zero, DVec3.UnitY, 0.15, 0.0, DVec3.Zero, m =>
+        {
+            for (var t = 0; t < tiers.Length; t++)
+            {
+                var y = tiers[t];
+                m.Lathe([(0.24, y), (outer, y), (outer, y + 0.08), (0.24, y + 0.08)], WhitePaint);
+                foreach (var (rad, count) in new[] { (outer * 0.48, 10), (outer * 0.85, 18) })
+                    for (var k = 0; k < count; k++)
+                    {
+                        var a = (k + 0.5 * t) * 2.0 * Math.PI / count;
+                        var size = 0.11 + 0.03 * ((k * 7 + t * 3) % 4);
+                        var y0 = y + 0.08;
+                        m.Lathe([(size * 0.6, y0), (size, y0 + size * 0.6), (size * 0.75, y0 + size * 1.3), (0.0, y0 + size * 1.6)],
+                            greens[(k + t) % 3], segs: 7, smooth: true, offset: new DVec3(Math.Cos(a) * rad, 0.0, Math.Sin(a) * rad));
+                    }
+            }
+        });
         for (var t = 0; t < tiers.Length; t++)
         {
-            var y = tiers[t];
-            Material = Mat.Plain;
-            Lathe([(0.24, y), (outer, y), (outer, y + 0.08), (0.24, y + 0.08)], WhitePaint);
-            Material = Mat.Plain;
-            foreach (var (rad, count) in new[] { (outer * 0.48, 10), (outer * 0.85, 18) })
-                for (var k = 0; k < count; k++)
-                {
-                    var a = (k + 0.5 * t) * 2.0 * Math.PI / count;
-                    var size = 0.11 + 0.03 * ((k * 7 + t * 3) % 4);
-                    var y0 = y + 0.08;
-                    Lathe([(size * 0.6, y0), (size, y0 + size * 0.6), (size * 0.75, y0 + size * 1.3), (0.0, y0 + size * 1.6)],
-                        greens[(k + t) % 3], segs: 7, smooth: true, offset: new DVec3(Math.Cos(a) * rad, 0.0, Math.Sin(a) * rad));
-                }
             var lampY = (t + 1 < tiers.Length ? tiers[t + 1] : ceiling) - 0.02;
             Disc(lampY, outer * 0.35, outer * 0.95, up: false, grow, segs: 36);
         }
@@ -267,17 +280,21 @@ public sealed partial class PartModel
         Material = Mat.Brushed;
         var soot = Color(0.28, 0.26, 0.25, Finish.Metal);
         var (f0, f1) = (-h + 0.2, 0.05);
-        Lathe([(core, f0), (r * 0.9, f0 + 0.08), (r * 0.9, f1 - 0.08), (core, f1)], soot);
-        for (var k = 0; k < 12; k++)
+        // Four rotatif : le tambour tourne lentement quand la fonderie produit.
+        AddMoving(DVec3.Zero, DVec3.UnitY, 0.6, 0.0, DVec3.Zero, m =>
         {
-            var a = k * Math.PI / 6.0;
-            var outward = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
-            Box(outward * (r * 0.91) + DVec3.UnitY * ((f0 + f1) * 0.5), (new DVec3(-Math.Sin(a), 0, Math.Cos(a)), DVec3.UnitY, outward),
-                new DVec3(0.05, f1 - f0 - 0.2, 0.04), DarkSteel);
-        }
-        var glow = Color(1.0, 0.42, 0.08, Finish.Emissive);
-        foreach (var az in new[] { 15.0, 135.0, 255.0 })
-            HullPlate(r * 0.9, az, (f0 + f1) * 0.5, 0.09, 0.55, 0.03, glow);
+            m.Lathe([(core, f0), (r * 0.9, f0 + 0.08), (r * 0.9, f1 - 0.08), (core, f1)], soot);
+            for (var k = 0; k < 12; k++)
+            {
+                var a = k * Math.PI / 6.0;
+                var outward = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+                m.Box(outward * (r * 0.91) + DVec3.UnitY * ((f0 + f1) * 0.5), (new DVec3(-Math.Sin(a), 0, Math.Cos(a)), DVec3.UnitY, outward),
+                    new DVec3(0.05, f1 - f0 - 0.2, 0.04), DarkSteel);
+            }
+            var glow = Color(1.0, 0.42, 0.08, Finish.Emissive);
+            foreach (var az in new[] { 15.0, 135.0, 255.0 })
+                m.HullPlate(r * 0.9, az, (f0 + f1) * 0.5, 0.09, 0.55, 0.03, glow);
+        });
 
         // Trémie de chargement (+X) sur ses jambes, goulotte vers le corps.
         var hopper = new DVec3(core + 0.25, 0.0, 0.0);
@@ -328,6 +345,7 @@ public sealed partial class PartModel
             Box(stack + DVec3.UnitY * (-0.32 + 0.08 * i), Axes, new DVec3(0.34, 0.06, 0.34),
                 i % 2 == 0 ? Color(0.7, 0.2, 0.15, Finish.Matte) : Steel);
         Box(stack + DVec3.UnitY * 0.42, Axes, new DVec3(0.38, 0.06, 0.38), DarkSteel);
+        Fan(stack + DVec3.UnitY * 0.49, 0.15, 14.0);
 
         // Réacteur de Sabatier et son serpentin de cuivre.
         var reactor = new DVec3(-0.42, -0.5, -0.2);
@@ -388,6 +406,7 @@ public sealed partial class PartModel
             Box(stack + DVec3.UnitY * (-0.3 + 0.09 * i), Axes, new DVec3(0.3, 0.07, 0.24),
                 i % 2 == 0 ? Color(0.75, 0.75, 0.78, Finish.Metal) : Color(0.2, 0.4, 0.75, Finish.Matte));
         Box(stack + DVec3.UnitY * 0.36, Axes, new DVec3(0.34, 0.05, 0.28), DarkSteel);
+        Fan(stack + DVec3.UnitY * 0.43, 0.13, 14.0);
         HullPlate(0.34, 180.0, 0.6, 0.08, 0.08, 0.03, Color(0.2, 1.0, 0.3, Finish.Emissive));
     }
 
@@ -479,26 +498,36 @@ public sealed partial class PartModel
                 Strut(new DVec3(-hx + 0.06, y, z * 1.2), new DVec3(-0.05, y, z), 0.025, Steel);
         Box(new DVec3(0.1, m1 + 0.03, 0.0), Axes, new DVec3(0.5, 0.06, 0.5), DarkSteel);
 
-        // Moteur de forage et son vérin.
+        // Moteur de forage sur son chariot : il descend de 35 cm quand la foreuse travaille ;
+        // la tige du vérin reste fixée en tête de mât et rentre dans le moteur.
         var axis = new DVec3(0.12, 0.0, 0.0);
         var motor = axis + DVec3.UnitY * 0.55;
-        RoundedBox(motor, Axes, new DVec3(0.34, 0.42, 0.34), 0.05, Color(0.9, 0.6, 0.12));
-        Box(motor + DVec3.UnitY * 0.23, Axes, new DVec3(0.28, 0.05, 0.28), DarkSteel);
-        Box(motor + new DVec3(0.172, 0.12, 0.0), Axes, new DVec3(0.01, 0.05, 0.05), Color(0.2, 1.0, 0.3, Finish.Emissive));
-        Strut(motor + new DVec3(0, 0.25, 0), new DVec3(axis.X, m1, 0.0), 0.04, Steel);
-        Strut(motor + new DVec3(0.0, 0.25, 0.0), new DVec3(axis.X, m1 - 0.05, 0.0), 0.06, DarkSteel);
-
-        // Tarière : arbre, spires (cônes empilés), trépan et ses dents.
-        var (s0, s1) = (-hy + 0.2, motor.Y - 0.21);
-        Strut(axis + DVec3.UnitY * s0, axis + DVec3.UnitY * s1, 0.045, Steel, segs: 10);
-        for (var y = s0 + 0.05; y < s1 - 0.25; y += 0.12)
-            Lathe([(0.045, y), (0.15, y + 0.05), (0.13, y + 0.07), (0.045, y + 0.11)], Color(0.5, 0.5, 0.52, Finish.Matte), segs: 14, offset: axis);
-        Lathe([(0.15, s0 + 0.04), (0.16, s0), (0.06, -hy + 0.02), (0.0, -hy)], DarkSteel, segs: 14, offset: axis);
-        for (var k = 0; k < 4; k++)
+        var descent = new DVec3(0.0, -0.35, 0.0);
+        Strut(new DVec3(axis.X, motor.Y, 0.0), new DVec3(axis.X, m1, 0.0), 0.04, Steel);
+        AddMoving(motor, DVec3.UnitY, 0.0, 0.0, descent, m =>
         {
-            var a = k * Math.PI * 0.5;
-            Box(axis + new DVec3(Math.Cos(a) * 0.12, s0 - 0.04, Math.Sin(a) * 0.12), Axes, new DVec3(0.05, 0.08, 0.05), Color(0.75, 0.75, 0.8, Finish.Metal));
-        }
+            m.RoundedBox(motor, Axes, new DVec3(0.34, 0.42, 0.34), 0.05, Color(0.9, 0.6, 0.12));
+            m.Box(motor + DVec3.UnitY * 0.23, Axes, new DVec3(0.28, 0.05, 0.28), DarkSteel);
+            m.Box(motor + new DVec3(0.172, 0.12, 0.0), Axes, new DVec3(0.01, 0.05, 0.05), Color(0.2, 1.0, 0.3, Finish.Emissive));
+            m.Strut(motor + new DVec3(0.0, 0.25, 0.0), motor + new DVec3(0.0, 0.5, 0.0), 0.06, DarkSteel);
+        });
+
+        // Tarière (tourne et descend avec le moteur) : arbre, spires (cônes empilés), trépan et ses dents.
+        var (s0, s1) = (-hy + 0.2, motor.Y - 0.21);
+        AddMoving(axis, DVec3.UnitY, 9.0, 0.0, descent, m =>
+        {
+            m.Strut(axis + DVec3.UnitY * s0, axis + DVec3.UnitY * s1, 0.045, Steel, segs: 10);
+            for (var y = s0 + 0.05; y < s1 - 0.25; y += 0.12)
+                m.Lathe([(0.045, y), (0.15, y + 0.05), (0.13, y + 0.07), (0.045, y + 0.11)], Color(0.5, 0.5, 0.52, Finish.Matte), segs: 14, offset: axis);
+            m.Lathe([(0.15, s0 + 0.04), (0.16, s0), (0.06, -hy + 0.02), (0.0, -hy)], DarkSteel, segs: 14, offset: axis);
+            for (var k = 0; k < 4; k++)
+            {
+                var a = k * Math.PI * 0.5;
+                m.Box(axis + new DVec3(Math.Cos(a) * 0.12, s0 - 0.04, Math.Sin(a) * 0.12), Axes, new DVec3(0.05, 0.08, 0.05), Color(0.75, 0.75, 0.8, Finish.Metal));
+            }
+            // Repère peint sur l'arbre : la rotation se voit même de loin.
+            m.Box(axis + new DVec3(0.047, (s0 + s1) * 0.5 + 0.3, 0.0), Axes, new DVec3(0.01, 0.25, 0.03), Yellow);
+        });
         Lathe([(0.12, m0 - 0.06), (0.12, m0 + 0.06)], DarkSteel, segs: 14, caps: true, offset: axis);
     }
 
@@ -690,6 +719,38 @@ public sealed partial class PartModel
     }
 
     // ------------------------------------------------------------------ éléments
+
+    /// <summary>
+    /// Pièce mobile : construite dans le repère de la pièce par <paramref name="build"/>, puis
+    /// recentrée sur son pivot (voir <see cref="Moving"/>).
+    /// </summary>
+    private void AddMoving(DVec3 pivot, DVec3 axis, double spin, double sweep, DVec3 slide, Action<PartModel> build, double period = 6.0)
+    {
+        var piece = new PartModel { Material = Material };
+        build(piece);
+        for (var i = 0; i < piece.Positions.Count; i++)
+            piece.Positions[i] -= pivot;
+        Movings.Add(new Moving(piece, pivot, axis, spin, sweep, slide, period));
+    }
+
+    /// <summary>Ventilateur : moyeu et pales (pièce mobile qui tourne vite) dans sa virole fixe.</summary>
+    private void Fan(DVec3 center, double radius, double spin)
+    {
+        Lathe([(radius * 1.08, -0.03), (radius * 1.08, 0.04)], DarkSteel, segs: 20, offset: center);
+        Lathe([(radius * 1.08, -0.03), (radius * 1.08, 0.04)], DarkSteel, segs: 20, offset: center, inward: true);
+        AddMoving(center, DVec3.UnitY, spin, 0.0, DVec3.Zero, m =>
+        {
+            m.Lathe([(radius * 0.22, -0.02), (radius * 0.22, 0.03), (0.0, 0.05)], Steel, segs: 12, caps: true, offset: center);
+            for (var k = 0; k < 5; k++)
+            {
+                var a = k * 2.0 * Math.PI / 5.0;
+                var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+                var tilt = DQuat.FromAxisAngle(dir, 0.35);
+                var (u, w) = (tilt.Rotate(dir.Cross(DVec3.UnitY)), tilt.Rotate(DVec3.UnitY));
+                m.Box(center + dir * (radius * 0.6), (dir, w, u), new DVec3(radius * 0.75, 0.01, radius * 0.28), Color(0.8, 0.8, 0.82, Finish.Metal));
+            }
+        });
+    }
 
     /// <summary>Plateaux pleins en haut et en bas (épaisseur donnée), bordés d'un anneau métallique.</summary>
     private void EndCollars(Part p, double thickness)

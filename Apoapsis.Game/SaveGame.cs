@@ -167,6 +167,13 @@ public sealed partial class Game
                 ["load"] = kv.Key, ["crane"] = kv.Value.Crane, ["part"] = kv.Value.Part,
                 ["rel"] = new JsonArray(kv.Value.Relative.W, kv.Value.Relative.X, kv.Value.Relative.Y, kv.Value.Relative.Z),
             })]),
+            ["tracks"] = new JsonArray([.. Tracks.Select(t => (JsonNode)TrackJson(t))]),
+            ["trains"] = new JsonArray([.. Trains.Select(kv => (JsonNode)new JsonObject
+            {
+                ["vessel"] = kv.Key, ["track"] = kv.Value.Track, ["s"] = kv.Value.S, ["speed"] = kv.Value.Speed,
+                ["facing"] = kv.Value.Facing, ["auto"] = kv.Value.Auto, ["next"] = kv.Value.NextStop, ["dwell"] = kv.Value.Dwell,
+                ["stops"] = new JsonArray([.. kv.Value.Stops.Select(x => (JsonNode)x)]),
+            })]),
             ["surface_target"] = SurfaceTarget is { } aim
                 ? new JsonObject { ["body"] = aim.Body, ["lat"] = aim.Lat, ["lon"] = aim.Lon, ["label"] = aim.Label }
                 : null,
@@ -295,6 +302,20 @@ public sealed partial class Game
                 if ((string?)c["load"] is { } load && (string?)c["crane"] is { } crane && c["rel"] is JsonArray q && q.Count == 4)
                     Carried[load] = (crane, (int?)c["part"] ?? 0,
                         new DQuat((double?)q[0] ?? 1.0, (double?)q[1] ?? 0.0, (double?)q[2] ?? 0.0, (double?)q[3] ?? 0.0));
+            Tracks.Clear();
+            foreach (var node in o["tracks"]?.AsArray() ?? [])
+                if (TrackFromJson(node) is { } track)
+                    Tracks.Add(track);
+            Trains.Clear();
+            foreach (var t in (o["trains"]?.AsArray() ?? []).OfType<JsonObject>())
+                if ((string?)t["vessel"] is { } trainId)
+                    Trains[trainId] = new TrainState
+                    {
+                        Track = (string?)t["track"] ?? "", S = (double?)t["s"] ?? 0.0, Speed = (double?)t["speed"] ?? 0.0,
+                        Facing = (int?)t["facing"] ?? 1, Auto = (bool?)t["auto"] ?? false, NextStop = (int?)t["next"] ?? 0,
+                        Dwell = (double?)t["dwell"] ?? 0.0,
+                        Stops = [.. (t["stops"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
+                    };
             SurfaceTarget = o["surface_target"] is JsonObject aim && (string?)aim["body"] is { } aimBody
                 ? (aimBody, (double?)aim["lat"] ?? 0.0, (double?)aim["lon"] ?? 0.0, (string?)aim["label"] ?? "cible")
                 : null;

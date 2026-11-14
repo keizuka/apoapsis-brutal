@@ -996,6 +996,8 @@ public sealed partial class Game
             else
                 Vessel.PropagateRails(rate <= 1.0 ? dt : delta);
         }
+        else if (OnTrack(Vessel))
+            Vessel.PropagateLanded(rate <= 1.0 ? dt : delta); // sur la voie : c'est la voie qui le porte (UpdateTrains)
         else if (rate <= 1.0)
         {
             Walk(dt);
@@ -1024,6 +1026,7 @@ public sealed partial class Game
 
         UpdateColonies(delta);
         UpdateCarried();
+        UpdateTrains(delta);
         UpdateSuits(delta);
         Smoke.Update(this, dt, rate <= 1.0 && !Paused);
         UpdateLifeSupport(delta);
@@ -1198,6 +1201,7 @@ public sealed partial class Game
                     VesselMesh.Append(debris, abs, camPos, scene);
             }
             AppendLinks(scene, camPos, ut);
+            AppendTracks(scene, camPos, ut);
             // Vitrages puis fumée et vapeur : passe transparente, après tous les maillages opaques.
             VesselMesh.FlushGlass(scene);
             Smoke.Append(scene, System.AbsolutePosition(Vessel.RefBody, ut), camPos);

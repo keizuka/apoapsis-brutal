@@ -36,6 +36,15 @@ public sealed partial class PartModel
     public DVec3 ControlHinge;
     public readonly List<Nozzle> Nozzles = [];
 
+    /// <summary>
+    /// Pièce mobile d'un module (animée selon son activité, voir <see cref="PartAnimation"/>) :
+    /// maillage relatif à son pivot, axe de rotation, vitesse de rotation continue (rad/s),
+    /// ou balancement (amplitude en rad, période <see cref="Period"/> s), glissement à pleine activité.
+    /// </summary>
+    public sealed record Moving(PartModel Model, DVec3 Pivot, DVec3 Axis, double Spin, double Sweep, DVec3 Slide, double Period = 6.0);
+
+    public readonly List<Moving> Movings = [];
+
     /// <summary>Matériaux procéduraux de mesh.frag.</summary>
     public static class Mat
     {

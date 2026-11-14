@@ -1,0 +1,77 @@
+{
+	"id": "train_minerai",
+	"name": "Train minier",
+	"version": 2,
+	"description": "Locomotive L-1, deux wagons-trémies (40 t de minerai) et un wagon plat (20 t de matériaux) : navette entre un avant-poste minier et une colonie.",
+	"editor": "hangar",
+	"parts": [
+		{
+			"part": "locomotive_l1",
+			"pos": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "wagon_minerai",
+			"pos": [
+				0.0,
+				-7.5,
+				-0.3
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "wagon_minerai",
+			"pos": [
+				0.0,
+				-15.0,
+				-0.3
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "wagon_plat",
+			"pos": [
+				0.0,
+				-22.5,
+				-0.3
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

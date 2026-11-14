@@ -2,7 +2,7 @@
 	"id": "base_selene",
 	"name": "Base Séléné",
 	"version": 2,
-	"description": "Kit de colonie lunaire posé autour de son aire de lancement : habitat, chantier, fonderie et raffinerie sur la dalle, conteneurs, foreuses et réservoir autour.",
+	"description": "Kit de colonie lunaire posé autour de son aire de lancement : habitat, chantier, fonderie et raffinerie sur la dalle, conteneurs, foreuses et réservoir autour, gare au sud.",
 	"parts": [
 		{
 			"part": "colonie_ancre",
@@ -175,6 +175,23 @@
 			"stage": -1,
 			"sym": -1,
 			"fuel": 2000.0
+		},
+		{
+			"part": "gare_g1",
+			"pos": [
+				1.5,
+				-1.5,
+				-7.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": -1,
+			"sym": -1
 		}
 	],
 	"uncrewed": false

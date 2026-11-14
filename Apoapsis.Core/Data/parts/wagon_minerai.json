@@ -1,0 +1,27 @@
+{
+	"id": "wagon_minerai",
+	"name": "Wagon-trémie à minerai",
+	"category": "Trains",
+	"pattern": "wagon",
+	"description": "Wagon-trémie de 20 t de ressources brutes (glace, régolithe, métaux, hélium-3).",
+	"mass": 5000,
+	"shape": "box",
+	"size": [
+		2.4,
+		7.0,
+		2.0
+	],
+	"color": [
+		0.55,
+		0.45,
+		0.35
+	],
+	"crash_tolerance": 15,
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "brut",
+			"capacity": 20000
+		}
+	]
+}

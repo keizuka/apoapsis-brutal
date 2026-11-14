@@ -552,9 +552,12 @@ public sealed class PartCatalog
                     Reach = Num(m, "reach", 8.0),
                     Hook = Vec(m, "hook") ?? new DVec3(0.0, 0.0, 3.0),
                 };
+            case "train":
+                return new TrainModule { MaxSpeed = Num(m, "max_speed", 20.0), Acceleration = Num(m, "acceleration", 0.5) };
             case "shipyard":
             case "launch_pad":
             case "scanner":
+            case "rail_station":
                 return new FlagModule(type);
             default:
                 // cockpit, aero_surface, parachute, docking, colonie…

@@ -1,0 +1,78 @@
+{
+	"id": "train_mixte",
+	"name": "Train mixte",
+	"version": 2,
+	"description": "Locomotive L-1, wagon-citerne (15 t d'ergols), voiture de 8 passagers et wagon plat (20 t de matériaux).",
+	"editor": "hangar",
+	"parts": [
+		{
+			"part": "locomotive_l1",
+			"pos": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "wagon_citerne",
+			"pos": [
+				0.0,
+				-7.5,
+				-0.3
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1,
+			"fuel": 0.0
+		},
+		{
+			"part": "voiture_passagers",
+			"pos": [
+				0.0,
+				-15.0,
+				-0.2
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "wagon_plat",
+			"pos": [
+				0.0,
+				-22.5,
+				-0.3
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

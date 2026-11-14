@@ -134,6 +134,16 @@ public static class VesselMesh
                 }
                 else
                     AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? visual, drawAt, q, Glow(part), part.Rotation);
+                // Pièces mobiles des modules (tarière, four, ventilateurs, bras), selon leur activité.
+                if (visual == model && model.Movings.Count > 0)
+                {
+                    var (phase, level) = PartAnimation.Advance(vessel, part);
+                    foreach (var moving in model.Movings)
+                    {
+                        var (offset, turn) = PartAnimation.Pose(moving, phase, level);
+                        AddModel(scene, moving.Model, drawAt + q.Rotate(moving.Pivot + offset), q * turn, Glow(part), part.Rotation);
+                    }
+                }
                 if (control is not null && model.ControlSurface is not null)
                     AddProceduralControl(scene, model, center, q, control.Deflection, Glow(part), part.Rotation);
             }

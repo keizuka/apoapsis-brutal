@@ -87,3 +87,29 @@ Tests : Colony_Links_Reach_The_Other_Players, tuyau saturé dans Separate_Drill_
 - Même principe : poteaux et câble entre modules ; production (panneaux, RTG) et
   batteries mises en commun sur le réseau électrique.
 - Module isolé sans courant : foreuses et usines à l'arrêt, signalé dans la fenêtre Colonie.
+
+## Phase 6 — Trains (faite le 2026-11-14)
+
+Fait : Rail.cs (Track, TrainModule, RailNetwork.Path), Game.Trains.cs (voies, trains sur la
+voie sans physique, conduite, navette, échange par rôle de gare, sauvegarde), PartModel.Trains.cs
+(gare, locomotive, wagons à essieux qui tournent, tronçons de voie de 100 m), F3 « Gare » et
+« Train », voies en multijoueur. Plans : gare_seule, avant_poste_minier, train_minerai,
+train_mixte ; gare ajoutée à la base Séléné. Le chantier construit les plans du hangar à plat.
+Tests : TrainTests (navette 1,5 km : 10 t de minerai livrées ; conduite à la main).
+Reste : aiguillages au milieu d'une voie, signaux (deux trains sur la même voie se traversent).
+
+
+- Gare G-1 (module `rail_station`) : sur un module de colonie ou seule ; elle sert le réseau
+  de tuyaux de son vaisseau (charger, décharger).
+- Voies de gare à gare (F3 « Poser une voie »), de quelques centaines de mètres dans une
+  colonie à 50 km entre colonies : arc de grand cercle posé sur le relief, coût en matériaux
+  au mètre (carrière). Une voie dont une gare a bougé ou disparu est démontée.
+- Locomotive L-1 (module `train` : vitesse, accélération) et wagons : minerai (brut),
+  plat (matériaux), citerne (ergols), voiture de passagers. Plans de train au hangar.
+- Un train posé près d'une gare se met sur la voie ; il suit les rails sans physique
+  (position et attitude données par la voie), en accéléré aussi.
+- Conduite : Z / S accélèrent et reculent, B freine ; en gare, F3 propose les voies qui en partent.
+- Automatique : liste de gares parcourue en boucle (chemin par les voies) ; à chaque arrêt
+  le train décharge ce que la gare consomme (entrée d'une usine) ou ne produit pas (dépôt),
+  puis charge ce qu'elle produit (foreuse en marche, sortie d'usine) sans le consommer.
+- Sauvegarde, multijoueur (voies), dessin des voies (ballast, traverses, rails) près de la caméra.

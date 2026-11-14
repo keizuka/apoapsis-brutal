@@ -51,6 +51,24 @@ public class ColonyTests(ITestOutputHelper output)
         Assert.True(field.Edits().Count() > editsBefore, "les foreuses doivent creuser le terrain");
         Assert.True(v.Landed, "la base reste posée");
 
+        // Animations : foreuses et fonderie au travail, tarière qui descend et tourne.
+        var drillPart = v.Parts.First(p => p.Module<DrillModule>() is not null);
+        var foundry = v.Parts.First(p => p.Id == "usine_u1");
+        Assert.Equal(2, PartModel.For(drillPart).Movings.Count);
+        Assert.Single(PartModel.For(foundry).Movings);
+        Assert.Equal(1.0, PartAnimation.Activity(v, drillPart));
+        Assert.True(PartAnimation.Activity(v, foundry) > 0.0, "la fonderie produit");
+        PartAnimation.Advance(v, drillPart);
+        for (var t = 0.0; t < 5.0; t += 1.0 / 50.0)
+        {
+            game.Update(1.0 / 50.0);
+            PartAnimation.Advance(v, drillPart); // comme le rendu, à chaque image
+        }
+        var (phase, level) = PartAnimation.Advance(v, drillPart);
+        output.WriteLine($"tarière : phase {phase:0.00} s, descente {level:0.00}");
+        Assert.True(phase > 4.0, "la tarière tourne pendant les 5 s");
+        Assert.True(level > 0.8, "la tarière est descendue");
+
         // Chantier : un petit atterrisseur, payé en matériaux, posé à côté.
         ColonyEconomy.Add(v, Resources.Materials, 10_000.0);
         var lander = Craft.Catalog().First(c => c.Id == "selene_lm").Craft;
