@@ -1,0 +1,25 @@
+{
+	"id": "gare_centrale",
+	"name": "Gare centrale",
+	"version": 2,
+	"description": "Gare voyageurs GV-30 seule (halle, bâtiment à horloge, salle d'attente de 20 places), à poser près d'une colonie.",
+	"parts": [
+		{
+			"part": "gare_voyageurs",
+			"pos": [
+				0.0,
+				0.5,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

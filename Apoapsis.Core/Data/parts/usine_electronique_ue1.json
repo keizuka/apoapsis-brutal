@@ -1,0 +1,27 @@
+{
+	"id": "usine_electronique_ue1",
+	"name": "Usine électronique UE-1",
+	"category": "Colonie",
+	"pattern": "electronique",
+	"description": "Salle propre : 40 kg/h de métaux et 10 kg/h de glace (eau de rinçage) donnent 5 kg/h de composants électroniques.",
+	"mass": 4000,
+	"height": 2.5,
+	"radius": 1.0,
+	"color": [
+		0.9,
+		0.92,
+		0.94
+	],
+	"modules": [
+		{
+			"type": "converter",
+			"inputs": {
+				"metaux": 40,
+				"glace": 10
+			},
+			"outputs": {
+				"electronique": 5
+			}
+		}
+	]
+}

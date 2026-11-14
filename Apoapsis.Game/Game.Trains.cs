@@ -28,7 +28,87 @@ public sealed partial class Game
         public double Dwell;
         /// <summary>Navette : voies à suivre après la voie courante jusqu'au prochain arrêt.</summary>
         public List<string> Route = [];
+        /// <summary>Horaires : attendre d'être plein à 90 % (2 h au plus), départ de la première gare toutes les N minutes (0 : dès que prêt).</summary>
+        public bool WaitFull;
+        public double Interval;
+        public double LastDeparture = double.NegativeInfinity;
+        /// <summary>À quai à l'arrêt courant depuis <see cref="ArrivedAt"/> (premier échange fait).</summary>
+        public bool Arrived;
+        public double ArrivedAt;
+        /// <summary>Chargement choisi par arrêt (identifiant de la gare) ; absent : règle automatique.</summary>
+        public Dictionary<string, StopRule> Rules = [];
+        /// <summary>Bilan : arrêts desservis et tonnage chargé ou déchargé (kg).</summary>
+        public int Trips;
+        public double Moved;
+        /// <summary>Passagers par arrêt : <see cref="Boarding"/> (montée) ou <see cref="Alighting"/> (descente).</summary>
+        public Dictionary<string, int> Passengers = [];
         public string State = "";
+    }
+
+    public const int Boarding = 1, Alighting = 2;
+
+    /// <summary>
+    /// Fait passer jusqu'à <paramref name="count"/> membres d'équipage de <paramref name="from"/> à
+    /// <paramref name="to"/> selon les places libres (un au moins reste à bord d'un vaisseau qui en a
+    /// besoin pour être piloté, sauf une gare). Renvoie le nombre déplacé.
+    /// </summary>
+    public static int MoveCrew(Vessel from, Vessel to, int count, bool keepOne = false)
+    {
+        // Dans un train, seuls les sièges de passagers comptent : les conducteurs restent dans la locomotive.
+        static bool Passenger(Vessel v, Part p) => Locomotive(v) is null || p.Module<CommandModule>() is null;
+        var moved = 0;
+        foreach (var seat in to.Parts.Where(p => p.CrewCapacity > p.Crew && Passenger(to, p)))
+            while (moved < count && seat.Crew < seat.CrewCapacity)
+            {
+                var donor = from.Parts.FirstOrDefault(p => p.Crew > 0 && p.Id != "astronaute" && Passenger(from, p));
+                if (donor is null || (keepOne && from.Parts.Sum(p => p.Crew) <= 1))
+                    return moved;
+                donor.Crew--;
+                seat.Crew++;
+                moved++;
+            }
+        return moved;
+    }
+
+    /// <summary>Chargement choisi pour un arrêt : ressources à décharger, ressources à charger.</summary>
+    public sealed class StopRule
+    {
+        public HashSet<string> Unload = [];
+        public HashSet<string> Load = [];
+    }
+
+    /// <summary>
+    /// Taux de remplissage du train pour les ressources <paramref name="loaded"/> (celles que la gare
+    /// charge) : seuls comptent les wagons qui peuvent les prendre ; 1 si aucun.
+    /// </summary>
+    public static double LoadFraction(Vessel train, IReadOnlyCollection<string> loaded)
+    {
+        var (have, room) = (0.0, 0.0);
+        foreach (var p in train.Parts)
+        {
+            if (p.Module<StorageModule>() is { } st && loaded.Any(st.Accepts))
+                (have, room) = (have + st.Total, room + st.Capacity);
+            if (p.Module<TankModule>() is { } tank && loaded.Contains(Resources.Propellant))
+                (have, room) = (have + tank.Amount, room + tank.Capacity);
+        }
+        return room > 0.0 ? have / room : 1.0;
+    }
+
+    /// <summary>
+    /// Rôle de la gare pour chaque ressource : ce que le train y décharge (consommé par une usine du
+    /// réseau, ou pas produit : dépôt) et ce qu'il y charge (produit sans être consommé) ; avec une
+    /// règle choisie pour cet arrêt, les ressources de la règle.
+    /// </summary>
+    public (HashSet<string> Unload, HashSet<string> Load) StationRoles(Vessel station, StopRule? rule)
+    {
+        if (rule is not null)
+            return (rule.Unload, rule.Load);
+        var machines = NetworkOf(station, LinkKind.Pipe).SelectMany(v => v.Parts).ToList();
+        var drilling = machines.Any(p => p.Module<DrillModule>() is { On: true });
+        bool Consumes(string r) => machines.Any(p => p.Module<ConverterModule>() is { On: true } c && c.Inputs.ContainsKey(r));
+        bool Produces(string r) => (drilling && Resources.IsRaw(r))
+            || machines.Any(p => p.Module<ConverterModule>() is { On: true } c && c.Outputs.ContainsKey(r));
+        return ([.. Resources.All.Where(r => Consumes(r) || !Produces(r))], [.. Resources.All.Where(r => Produces(r) && !Consumes(r))]);
     }
 
     /// <summary>Hauteur du dessus des rails au-dessus du sol (ballast, traverses, rails).</summary>
@@ -53,6 +133,7 @@ public sealed partial class Game
         ["id"] = t.Id, ["body"] = t.Body,
         ["a"] = t.A, ["part_a"] = t.PartA, ["end_a"] = VesselSnapshot.Vec(t.EndA),
         ["b"] = t.B, ["part_b"] = t.PartB, ["end_b"] = VesselSnapshot.Vec(t.EndB),
+        ["offset"] = t.Offset,
     };
 
     public static Track? TrackFromJson(JsonNode? node)
@@ -61,7 +142,8 @@ public sealed partial class Game
             || o["end_a"] is not JsonArray ea || o["end_b"] is not JsonArray eb || ea.Count < 3 || eb.Count < 3)
             return null;
         static DVec3 V(JsonArray x) => new((double?)x[0] ?? 0.0, (double?)x[1] ?? 0.0, (double?)x[2] ?? 0.0);
-        return new Track(id, (string?)o["body"] ?? "moon", a, (int?)o["part_a"] ?? 0, V(ea), b, (int?)o["part_b"] ?? 0, V(eb));
+        return new Track(id, (string?)o["body"] ?? "moon", a, (int?)o["part_a"] ?? 0, V(ea), b, (int?)o["part_b"] ?? 0, V(eb),
+            (double?)o["offset"] ?? 0.0);
     }
 
     public static int? StationPart(Vessel v)
@@ -86,6 +168,12 @@ public sealed partial class Game
         var angle = Math.Acos(Math.Clamp(a.Dot(b), -1.0, 1.0));
         var dir = angle < 1e-9 ? a : (a * Math.Sin((1.0 - f) * angle) + b * Math.Sin(f * angle)) / Math.Sin(angle);
         dir = dir.Normalized();
+        if (t.Offset != 0.0 && angle > 1e-9)
+        {
+            // Voie d'évitement : décalée sur le côté (normale du grand cercle, horizontale partout).
+            var side = a.Cross(b).Normalized();
+            dir = (dir * t.EndA.Length() + side * t.OffsetAt(s)).Normalized();
+        }
         var body = System.GetBody(t.Body);
         var field = body is null ? null : GroundFor(body)?.Field;
         var ground = field is null ? (t.EndA.Length() + t.EndB.Length()) * 0.5 : field.Radius + field.Height(dir);
@@ -248,16 +336,15 @@ public sealed partial class Game
     /// </summary>
     public string Exchange(Vessel train, Vessel station) => Exchange(train, station, out _);
 
-    public string Exchange(Vessel train, Vessel station, out double moved)
+    public string Exchange(Vessel train, Vessel station, out double moved) => Exchange(train, station, out moved, null);
+
+    /// <summary>Échange en gare ; avec <paramref name="rule"/>, seulement les ressources choisies pour cet arrêt.</summary>
+    public string Exchange(Vessel train, Vessel station, out double moved, StopRule? rule)
     {
         var group = NetworkOf(station, LinkKind.Pipe);
-        var machines = group.SelectMany(v => v.Parts).ToList();
-        var drilling = machines.Any(p => p.Module<DrillModule>() is { On: true });
-        bool Consumes(string r) => machines.Any(p => p.Module<ConverterModule>() is { On: true } c && c.Inputs.ContainsKey(r));
-        bool Produces(string r) => (drilling && Resources.IsRaw(r))
-            || machines.Any(p => p.Module<ConverterModule>() is { On: true } c && c.Outputs.ContainsKey(r));
+        var (unload, load) = StationRoles(station, rule);
         var (down, up) = (0.0, 0.0);
-        foreach (var r in Resources.All.Where(r => Consumes(r) || !Produces(r)))
+        foreach (var r in Resources.All.Where(unload.Contains))
         {
             var put = ColonyEconomy.Add(group, r, ColonyEconomy.Available([train], r));
             if (put <= 0.01)
@@ -265,7 +352,7 @@ public sealed partial class Game
             ColonyEconomy.Take([train], r, put);
             down += put;
         }
-        foreach (var r in Resources.All.Where(r => Produces(r) && !Consumes(r)))
+        foreach (var r in Resources.All.Where(load.Contains))
         {
             var take = Math.Min(ColonyEconomy.Available(group, r), ColonyEconomy.Space([train], r));
             if (take <= 0.01)
@@ -288,7 +375,7 @@ public sealed partial class Game
             return "Le train n'est pas à quai.";
         if (track.A != station.Id && track.B != station.Id)
             return "Cette voie ne part pas de cette gare.";
-        if (track.Id != s.Track && Occupied(track.Id, v))
+        if (track.Id != s.Track && Blocked(track.Id, station.Id, v))
             return "Signal fermé : la voie est occupée par un autre train.";
         var margin = Margin(v);
         var fromA = track.A == station.Id;
@@ -321,19 +408,21 @@ public sealed partial class Game
         if (delta <= 0.0 || (Trains.Count == 0 && Tracks.Count == 0))
             return;
         PruneTracks();
-        foreach (var (id, s) in Trains.ToList())
+        var running = Trains.ToList()
+            .Select(kv => (State: kv.Value, Vessel: VesselById(kv.Key), Loco: VesselById(kv.Key) is { } x ? Locomotive(x) : null))
+            .Where(t => t.Vessel is not null && t.Loco is not null && TrackById(t.State.Track) is not null).ToList();
+        // Pas communs à tous les trains : en accéléré, aucun ne fait tout son trajet avant que les
+        // autres aient bougé (deux trains face à face se traverseraient entre deux signaux).
+        var step = Math.Max(1.0, delta / 2000.0);
+        for (var done = 0.0; done < delta - 1e-9;)
         {
-            if (VesselById(id) is not { } v || TrackById(s.Track) is null || Locomotive(v) is not { } loco)
-                continue;
-            var step = Math.Max(1.0, delta / 2000.0);
-            for (var done = 0.0; done < delta - 1e-9;)
-            {
-                var h = Math.Min(step, delta - done);
-                done += h;
-                Drive(v, s, loco, h);
-            }
-            PlaceTrain(v, s);
+            var h = Math.Min(step, delta - done);
+            done += h;
+            foreach (var (state, vessel, loco) in running)
+                Drive(vessel!, state, loco!, h);
         }
+        foreach (var (state, vessel, _) in running)
+            PlaceTrain(vessel!, state);
     }
 
     /// <summary>Tronçons de voie (100 m) déjà maillés : voie, numéro → point de départ (repère du corps) et modèle.</summary>
@@ -385,9 +474,9 @@ public sealed partial class Game
         // Signaux à l'entrée de chaque canton (nos voies) : rouge s'il est occupé, vert s'il est libre.
         foreach (var t in Tracks.Where(t => t.Body == body.Id))
         {
-            var red = Occupied(t.Id);
             foreach (var fromA in new[] { true, false })
             {
+                var red = BlockedFrom(t, fromA);
                 var length = t.Length;
                 var s = fromA ? Math.Min(SignalSetback, length * 0.5) : Math.Max(length - SignalSetback, length * 0.5);
                 var at = TrackPoint(t, s);

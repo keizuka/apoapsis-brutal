@@ -178,6 +178,7 @@ public sealed partial class Game
                 if (v.Landed && !IsCarried(v) && GroundFor(v.RefBody)?.Field is { } field)
                     Dig(v, field);
         }
+        UpdateMassDrivers(delta);
         UpdateSurveys(delta);
     }
 

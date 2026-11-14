@@ -12,7 +12,7 @@ namespace Apoapsis.Editor;
 /// Point d'entrée. Trois vues : vol (caméra poursuite/cockpit + HUD), carte
 /// orbitale et atelier (VAB simplifié). Les commandes suivent KSP.
 /// </summary>
-public static class Program
+public static partial class Program
 {
     private const float FovDeg = 60f;
     private static int _cameraLogged;
@@ -423,49 +423,9 @@ public static class Program
                 _rightWasDown = rightDown;
             }
 
-            // Pose d'une gare à la souris : fantôme sous le curseur, clic gauche pour construire.
-            if (game.View == ViewMode.Flight && !inCockpit && StationUi.Placing)
-            {
-                var overUi = ImGui.GetIO().WantCaptureMouse;
-                var ground = !overUi && CursorRay(renderer, forward, up, tanFov, aspect) is { } stationRay ? game.PickGround(camPos, stationRay) : null;
-                StationUi.Hover(game, ground);
-                var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
-                if (leftDown && !_linkClickWasDown && ground is { } at)
-                    StationUi.Place(game, at);
-                _linkClickWasDown = leftDown;
-            }
-
-            // Pose d'un tuyau ou d'une ligne à la souris (fenêtre Colonie) : clic gauche sur un module posé.
-            if (game.View == ViewMode.Flight && !inCockpit && (ColonyUi.Picking is not null || ColonyUi.PickingTrackFrom is not null))
-            {
-                var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
-                if (leftDown && !_linkClickWasDown && !ImGui.GetIO().WantCaptureMouse
-                    && CursorRay(renderer, forward, up, tanFov, aspect) is { } linkRay)
-                {
-                    Vessel? hit = null;
-                    var nearest = double.PositiveInfinity;
-                    foreach (var o in new[] { game.Vessel }.Concat(game.Others))
-                    {
-                        if (o.IsDebris || !o.Landed)
-                            continue;
-                        var abs = o == game.Vessel ? game.VesselPosition() : game.System.AbsolutePosition(o.RefBody, ut) + o.Position;
-                        if (PartMenuUi.PickHit(o, abs, camPos, linkRay) is { } h && h.Distance < nearest)
-                            (hit, nearest) = (o, h.Distance);
-                    }
-                    if (ColonyUi.PickingTrackFrom is not null)
-                    {
-                        // Voie : la gare ou la voie la plus proche le long du rayon.
-                        var track = game.PickTrack(camPos, linkRay);
-                        if (track is { } t && t.Distance < nearest)
-                            ColonyUi.PickRail(game, null, (t.Track, t.S));
-                        else
-                            ColonyUi.PickRail(game, hit, null);
-                    }
-                    else if (hit is not null)
-                        ColonyUi.PickVessel(game, hit);
-                }
-                _linkClickWasDown = leftDown;
-            }
+            // Poses à la souris (gares, tuyaux, lignes, voies, évitements) : voir Program.Colonies.cs.
+            if (game.View == ViewMode.Flight && !inCockpit)
+                ColonyMouse(renderer, game, camPos, forward, up, tanFov, aspect, ut);
 
             // Jauges d'échauffement sur les pièces chaudes (vue extérieure).
             FlightUi.HeatGauges.Clear();
@@ -484,49 +444,9 @@ public static class Program
                 }
             }
 
-            // Cible de surface (carte des gisements, F3) : point au sol et balise de 300 m au-dessus.
-            FlightUi.TargetMark = null;
-            if (game.View == ViewMode.Flight && !inCockpit && game.SurfaceTarget is { } aim && aim.Body == game.Vessel.RefBody.Id
-                && game.TargetBearing() is { } bearing)
-            {
-                var body = game.Vessel.RefBody;
-                var frame = Apoapsis.Game.BodyFrame.At(body, game.System.Ut);
-                var dir = Apoapsis.Game.ResourceSurvey.Direction(aim.Lat, aim.Lon);
-                var field = game.GroundFor(body)?.Field;
-                var surface = field is null ? body.Radius : field.Radius + field.Height(dir);
-                var bodyAbs = game.System.AbsolutePosition(body, game.System.Ut);
-                DVec3 Point(double above) => bodyAbs + frame.ToInertial(dir * (surface + above)) - camPos;
-                var ground = ScreenPoint(Point(0.0), forward, up, tanFov, aspect);
-                var beacon = ScreenPoint(Point(300.0), forward, up, tanFov, aspect);
-                if (ground is null && beacon is null && ScreenPoint(-Point(0.0), forward, up, tanFov, aspect) is { } behind)
-                {
-                    // Derrière la caméra : direction opposée à la projection inversée, loin hors de l'écran
-                    // (la flèche au bord de l'écran la montre).
-                    var display = ImGui.GetIO().DisplaySize;
-                    var away = display * 0.5f - behind;
-                    var length = MathF.Max(MathF.Sqrt(away.X * away.X + away.Y * away.Y), 1e-3f);
-                    ground = display * 0.5f + away / length * (display.X + display.Y);
-                }
-                FlightUi.TargetMark = (ground, beacon, aim.Label, bearing.Distance);
-            }
-
-            // Centre spatial à pied : noms des lieux à l'écran et cap de la caméra.
+            // Repères des colonies : cible de surface, noms des gares (Program.Colonies.cs).
             FlightUi.CenterMarks.Clear();
-            if (game.View == ViewMode.Flight && !inCockpit && game.CenterOnFoot() is null)
-            {
-                // Noms des gares à moins de 3 km, au-dessus d'elles.
-                foreach (var st in new[] { game.Vessel }.Concat(game.Others))
-                {
-                    if (st.RefBody != game.Vessel.RefBody || Apoapsis.Game.Game.StationPart(st) is null)
-                        continue;
-                    var abs = st == game.Vessel ? game.VesselPosition() : game.System.AbsolutePosition(st.RefBody, ut) + st.Position;
-                    var distance = (abs - camPos).Length();
-                    if (distance > 3000.0)
-                        continue;
-                    if (ScreenPoint(abs + st.Position.Normalized() * 8.0 - camPos, forward, up, tanFov, aspect) is { } screen)
-                        FlightUi.CenterMarks.Add((screen, st.Name, distance));
-                }
-            }
+            ColonyMarks(game, camPos, forward, up, tanFov, aspect, ut, game.View == ViewMode.Flight && !inCockpit);
             if (game.View == ViewMode.Flight && !inCockpit && game.CenterOnFoot() is { } onFoot)
             {
                 var center = onFoot.Center;
@@ -945,12 +865,11 @@ public static class Program
     private static bool _parkingBrake;
     private static bool _rightWasDown;
     private static double _rightPressX, _rightPressY;
-    private static bool _linkClickWasDown;
     private static long _rightPressTime;
 
     private static DVec3? CursorRay(Renderer renderer, DVec3 forward, DVec3 up, double tanFov, double aspect)
     {
-        Glfw.PInvoke.GetCursorPos(renderer.Window, out var mx, out var my);
+        var (mx, my, _) = Mouse(renderer);
         var display = ImGui.GetIO().DisplaySize;
         if (display.X <= 0f || display.Y <= 0f)
             return null;

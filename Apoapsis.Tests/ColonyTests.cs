@@ -51,6 +51,10 @@ public class ColonyTests(ITestOutputHelper output)
         Assert.True(field.Edits().Count() > editsBefore, "les foreuses doivent creuser le terrain");
         Assert.True(v.Landed, "la base reste posée");
 
+        // Statistiques : relevés horaires des stocks, débits de production.
+        Assert.True(game.Stats[v.Id].Count >= 2, "un relevé par heure de jeu");
+        Assert.True(game.Rates(v)[Resources.Regolith] > 0.0 || game.Rates(v)[Resources.Materials] > 0.0, "débits de production");
+
         // Animations : foreuses et fonderie au travail, tarière qui descend et tourne.
         var drillPart = v.Parts.First(p => p.Module<DrillModule>() is not null);
         var foundry = v.Parts.First(p => p.Id == "usine_u1");
@@ -232,5 +236,95 @@ public class ColonyTests(ITestOutputHelper output)
         Assert.Equal(2, copy.Links.Count);
         game.Unlink(game.Links[0]);
         Assert.Single(game.Links);
+    }
+
+    /// <summary>Chaînes de production : fusion à l'hélium-3, électronique, pièces de rechange, usure et entretien.</summary>
+    [Fact]
+    public void Fusion_Electronics_Spares_And_Wear()
+    {
+        var catalog = PartCatalog.LoadEmbedded();
+        var craft = Craft.ParseOrThrow("""
+            {"id": "usine", "name": "Usine", "version": 2, "parts": [
+              {"part": "conteneur_minerai", "pos": [0, 0, 0], "rot": [0, 0, 0, 1], "parent": -1, "stage": -1, "sym": -1},
+              {"part": "reacteur_fusion_rf1", "pos": [0, 2.75, 0], "rot": [0, 0, 0, 1], "parent": 0, "stage": -1, "sym": -1},
+              {"part": "conteneur_materiaux", "pos": [0, -2.5, 0], "rot": [0, 0, 0, 1], "parent": 0, "stage": -1, "sym": -1},
+              {"part": "usine_electronique_ue1", "pos": [0, -5.0, 0], "rot": [0, 0, 0, 1], "parent": 2, "stage": -1, "sym": -1},
+              {"part": "atelier_pieces_ap1", "pos": [0, -7.5, 0], "rot": [0, 0, 0, 1], "parent": 3, "stage": -1, "sym": -1},
+              {"part": "batterie_b4", "pos": [1.2, 0, 0], "rot": [0, 0, 0, 1], "parent": 0, "stage": -1, "sym": -1}]}
+            """);
+        var v = Vessel.FromCraft(craft, catalog)!;
+        ColonyEconomy.Add(v, Resources.Helium3, 1.0);
+        ColonyEconomy.Add(v, Resources.Metals, 3000.0);
+        ColonyEconomy.Add(v, Resources.Ice, 1000.0);
+        ColonyEconomy.Step(v, 3600.0, null);
+        var fusion = v.Parts.Single(p => p.Id == "reacteur_fusion_rf1").Module<ConverterModule>()!;
+        var produced = Electric.Produce(v, DVec3.UnitX, 1.5e11, lit: false);
+        output.WriteLine($"fusion : régime {fusion.Load:0.00}, {produced / 1e6:0.00} MW ; électronique {ColonyEconomy.Available(v, Resources.Electronics):0.0} kg, pièces {ColonyEconomy.Available(v, Resources.Spares):0.0} kg");
+        Assert.True(produced >= 1.9e6, "le réacteur à fusion fournit ses 2 MW");
+        Assert.True(ColonyEconomy.Available(v, Resources.Helium3) < 1.0, "il brûle de l'hélium-3");
+        Assert.True(ColonyEconomy.Available(v, Resources.Electronics) + ColonyEconomy.Available(v, Resources.Spares) > 0.0);
+
+        // Usure : à 500 h, sans pièces, demi-régime ; avec des pièces, entretien et plein régime.
+        var workshop = v.Parts.Single(p => p.Id == "atelier_pieces_ap1").Module<ConverterModule>()!;
+        var plant = v.Parts.Single(p => p.Id == "usine_electronique_ue1").Module<ConverterModule>()!;
+        plant.Wear = ColonyEconomy.ServiceHours;
+        workshop.On = false;
+        ColonyEconomy.Take(v, Resources.Spares, 1e9);
+        ColonyEconomy.Step(v, 600.0, null);
+        output.WriteLine($"usée : {plant.State}");
+        Assert.Contains("usée", plant.State);
+        ColonyEconomy.Add(v, Resources.Spares, 50.0);
+        ColonyEconomy.Step(v, 600.0, null);
+        Assert.DoesNotContain("usée", plant.State);
+        Assert.True(plant.Wear < 1.0, "entretenue");
+        Assert.Equal(30.0, ColonyEconomy.Available(v, Resources.Spares), 1);
+    }
+
+    /// <summary>Catapulte électromagnétique : la base ravitaille la colonie orbitale Éole en matériaux.</summary>
+    [Fact]
+    public void Mass_Driver_Supplies_The_Orbital_Colony()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        Assert.Equal("", game.Found("Tranquillité"));
+
+        // Colonie orbitale fondée en orbite lunaire.
+        var moon = basis.RefBody;
+        var station = Vessel.FromCraft(Craft.Catalog().First(c => c.Id == "colonie_orbitale").Craft, game.Catalog)!;
+        station.Name = "Éole";
+        station.RefBody = moon;
+        station.Ut = game.System.Ut;
+        var orbit = Orbit.FromElements(moon.Mu, moon.Radius + 100e3, 0.0, 0.2, 0.0, 0.0, 0.0, game.System.Ut);
+        (station.Position, station.Velocity) = (orbit.PositionAt(game.System.Ut), orbit.VelocityAt(game.System.Ut));
+        station.Parts.Select(p => p.Module<ColonyCoreModule>()).First(c => c is not null)!.Founded = true;
+        game.Others.Add(station);
+        double Stock() => Resources.All.Sum(r => ColonyEconomy.Available(station, r));
+        var before = Stock();
+
+        // Catapulte posée à 60 m, reliée à la base par tuyau et ligne.
+        var craft = Craft.Catalog().First(c => c.Id == "catapulte").Craft;
+        var driver = Vessel.FromCraft(craft, game.Catalog)!;
+        (driver.Name, driver.RefBody, driver.Ground, driver.Ut) = ("Catapulte", moon, basis.Ground, game.System.Ut);
+        var frame = BodyFrame.At(moon, game.System.Ut);
+        var here = frame.ToBody(basis.Position).Normalized();
+        game.PlaceOnGround(driver, (here + DVec3.UnitY.Cross(here).Normalized() * (40.0 / moon.Radius)).Normalized());
+        game.Others.Add(driver);
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.Equal("", game.Link(driver, basis, LinkKind.Pipe));
+        Assert.Equal("", game.Link(driver, basis, LinkKind.Power));
+
+        game.System.WarpIndex = 3;
+        for (var i = 0; i < 400 && game.System.Ut < 3.0 * 3600.0; i++)
+            game.Update(0.5);
+        game.System.WarpIndex = 0;
+        var md = driver.Parts.Select(p => p.Module<MassDriverModule>()).OfType<MassDriverModule>().First();
+        var after = Stock();
+        output.WriteLine($"catapulte : {md.State}, {md.Sent:0} kg envoyés ; Éole : stocks {before:0} -> {after:0} kg (dont matériaux {ColonyEconomy.Available(station, Resources.Materials):0}, ergols {ColonyEconomy.Available(station, Resources.Propellant):0})");
+        Assert.True(md.Sent > 1000.0, "la catapulte lance du fret");
+        Assert.Equal(md.Sent, after - before, 1.0); // tout ce qui part arrive à la station
     }
 }

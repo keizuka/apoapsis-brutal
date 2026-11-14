@@ -8,12 +8,16 @@ public static class Resources
     public const string Ice = "glace", Regolith = "regolithe", Metals = "metaux", Helium3 = "helium3";
     public const string Propellant = "ergols", Materials = "materiaux";
     public const string Water = "eau", Oxygen = "oxygene", Food = "vivres";
+    public const string Electronics = "electronique", Spares = "pieces";
 
     /// <summary>Ressources brutes extraites du sol par les foreuses.</summary>
     public static readonly string[] Raw = [Ice, Regolith, Metals, Helium3];
 
     /// <summary>Toutes, dans l'ordre d'affichage.</summary>
-    public static readonly string[] All = [Ice, Regolith, Metals, Helium3, Propellant, Materials, Water, Oxygen, Food];
+    public static readonly string[] All = [Ice, Regolith, Metals, Helium3, Propellant, Materials, Electronics, Spares, Water, Oxygen, Food];
+
+    /// <summary>Produits manufacturés rangés avec les matériaux (conteneurs, soutes, wagons plats).</summary>
+    public static readonly string[] Manufactured = [Materials, Electronics, Spares];
 
     public static string Label(string id) => id switch
     {
@@ -26,6 +30,8 @@ public static class Resources
         Water => "Eau",
         Oxygen => "Oxygène",
         Food => "Vivres",
+        Electronics => "Électronique",
+        Spares => "Pièces de rechange",
         _ => id,
     };
 
@@ -46,7 +52,10 @@ public sealed class StorageModule : PartModule
 
     public double Total => Contents.Values.Sum();
 
-    public bool Accepts(string resource) => Kind == "brut" ? Resources.IsRaw(resource) : Kind == resource;
+    public bool Accepts(string resource) => Kind == "brut" ? Resources.IsRaw(resource)
+        : Kind == Resources.Materials ? Array.IndexOf(Resources.Manufactured, resource) >= 0
+        : Kind == "vie" ? resource is Resources.Water or Resources.Oxygen or Resources.Food
+        : Kind == resource;
 
     public override double ExtraMass => Total;
 
@@ -76,6 +85,8 @@ public sealed class DrillModule : PartModule
 
     /// <summary>Débits du dernier pas (kg/s), par ressource.</summary>
     public Dictionary<string, double> LastRates = [];
+    /// <summary>Heures de marche depuis le dernier entretien (voir <see cref="ColonyEconomy.ServiceHours"/>).</summary>
+    public double Wear;
     public string State = "";
 
     public override string Status() => On ? State : "arrêtée";
@@ -99,6 +110,10 @@ public sealed class ConverterModule : PartModule
 
     /// <summary>Fraction du débit nominal tenue au dernier pas (0 : à l'arrêt, faute d'entrée ou de place).</summary>
     public double Load;
+    /// <summary>Puissance électrique fournie à plein régime (W) : réacteur à fusion.</summary>
+    public double PowerOutput;
+    /// <summary>Heures de marche depuis le dernier entretien (voir <see cref="ColonyEconomy.ServiceHours"/>).</summary>
+    public double Wear;
     public string State = "";
 
     public override string Status() => On ? State : "arrêté";
@@ -123,6 +138,21 @@ public sealed class CraneModule : PartModule
     public double Reach = 8.0;
     public DVec3 Hook = new(0.0, 0.0, 3.0);
     public override PartModule Clone() => (CraneModule)MemberwiseClone();
+}
+
+/// <summary>Catapulte électromagnétique : débit de fret vers l'orbite (kg/s) et puissance consommée en marche (W).</summary>
+public sealed class MassDriverModule : PartModule
+{
+    public override string Type => "mass_driver";
+    public double Rate = 1000.0 / 3600.0;
+    public double Power = 50_000.0;
+    public bool On = true;
+    /// <summary>En marche au dernier pas (consomme alors sa puissance).</summary>
+    public bool Active;
+    public double Sent;
+    public string State = "";
+    public override string Status() => On ? State : "arrêtée";
+    public override PartModule Clone() => (MassDriverModule)MemberwiseClone();
 }
 
 /// <summary>Cœur de colonie : un vaisseau qui le porte peut être fondé en colonie (nom, date).</summary>
@@ -155,6 +185,26 @@ public sealed class FlagModule(string type) : PartModule
 public static class ColonyEconomy
 {
     public const double MaxStep = 600.0;
+
+    /// <summary>Entretien : toutes les 500 h de marche, une machine consomme 20 kg de pièces de rechange ; sans elles, demi-régime.</summary>
+    public const double ServiceHours = 500.0, ServiceSpares = 20.0;
+
+    /// <summary>
+    /// Usure d'une machine qui a tourné <paramref name="h"/> s : à l'échéance, entretien avec des pièces
+    /// du réseau (remise à zéro) ; renvoie le régime permis (1, ou 0,5 si usée faute de pièces).
+    /// </summary>
+    private static double Service(ref double wear, double h, IReadOnlyList<Vessel> group, double runFraction)
+    {
+        wear += h / 3600.0 * runFraction;
+        if (wear < ServiceHours)
+            return 1.0;
+        if (Take(group, Resources.Spares, ServiceSpares) >= ServiceSpares - 1e-6)
+        {
+            wear = 0.0;
+            return 1.0;
+        }
+        return 0.5;
+    }
 
     public static double Available(Vessel v, string resource) => Available([v], resource);
     public static double Space(Vessel v, string resource) => Space([v], resource);
@@ -301,17 +351,18 @@ public static class ColonyEconomy
                     d.State = "pas de courant";
                     continue;
                 }
+                var health = Service(ref d.Wear, h, group, 1.0);
                 var stored = 0.0;
                 foreach (var (resource, concentration) in under)
                 {
-                    var put = Put(home, resource, d.Rate * concentration * h);
+                    var put = Put(home, resource, d.Rate * health * concentration * h);
                     d.LastRates[resource] = put / h;
                     stored += put;
                 }
                 d.Extracted += stored;
                 moved |= stored > 0.0;
                 d.Dug += d.Rate * h; // matière remuée : elle creuse le trou
-                d.State = stored > 0.0 ? $"{stored / h * 3600.0:0} kg/h"
+                d.State = stored > 0.0 ? $"{stored / h * 3600.0:0} kg/h{(health < 1.0 ? " (usée : pièces de rechange)" : "")}"
                     : under.Keys.Any(r => Space(group, r) > 1.0) ? "tuyau saturé" : "stockage plein";
             }
 
@@ -335,13 +386,15 @@ public static class ColonyEconomy
                     c.State = c.Inputs.Keys.Any(r => AvailableTo(home, r) <= 1e-6) ? "en attente d'entrée" : "stockage plein";
                     continue;
                 }
+                var health = Service(ref c.Wear, h, group, f);
+                f *= health;
                 foreach (var (resource, rate) in c.Inputs)
                     Draw(home, resource, rate * h * f);
                 foreach (var (resource, rate) in c.Outputs)
                     Put(home, resource, rate * h * f);
                 c.Load = f;
                 moved = true;
-                c.State = $"{f * 100.0:0} %";
+                c.State = $"{f * 100.0:0} %{(health < 1.0 ? " (usée : pièces de rechange)" : "")}";
             }
         }
         if (moved)
@@ -439,10 +492,12 @@ public static class Electric
         {
             if (p.Module<AntennaModule>() is { } a)
                 w += AntennaDraw * (a.Power >= 1e10 ? 6.0 : a.Relay ? 3.0 : 1.0);
-            if (p.Module<DrillModule>() is { On: true })
-                w += DrillDraw;
+            if (p.Module<DrillModule>() is { On: true } drill)
+                w += DrillDraw * drill.Rate / (2000.0 / 3600.0); // 5 kW pour une foreuse de 2 t/h
             if (p.Module("scanner") is not null)
                 w += ScannerDraw;
+            if (p.Module<MassDriverModule>() is { On: true, Active: true } md)
+                w += md.Power;
             if (p.Module<ConverterModule>() is { On: true, Load: > 0.0 })
                 w += ConverterDraw;
             if (p.Module<RecyclerModule>() is { } r && v.IsCrewed)
@@ -479,6 +534,10 @@ public static class Electric
             s.Output = (s.Constant ? s.Power : s.Power * flux * Math.Abs(n.Dot(toSun))) * Math.Clamp(s.Scale, 0.0, 1.0);
             produced += s.Output;
         }
+        // Réacteurs à fusion : leur puissance suit leur régime du dernier pas (hélium-3 disponible).
+        foreach (var c in v.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>())
+            if (c.On && c.PowerOutput > 0.0)
+                produced += c.PowerOutput * c.Load;
         return produced;
     }
 

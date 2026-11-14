@@ -1,0 +1,27 @@
+{
+	"id": "reserve_vie_rv1",
+	"name": "Réserve de vie RV-1",
+	"category": "Colonie",
+	"pattern": "conteneur",
+	"description": "Cuves et chambre froide : 6 t d'eau, d'oxygène et de vivres. Les colons s'y ravitaillent ; la serre et l'usine eau / oxygène y rangent leur production.",
+	"mass": 900,
+	"height": 2.5,
+	"radius": 1.0,
+	"color": [
+		0.35,
+		0.62,
+		0.5
+	],
+	"accent": [
+		0.9,
+		0.9,
+		0.88
+	],
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "vie",
+			"capacity": 6000
+		}
+	]
+}

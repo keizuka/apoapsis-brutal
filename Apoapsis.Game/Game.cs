@@ -996,8 +996,8 @@ public sealed partial class Game
             else
                 Vessel.PropagateRails(rate <= 1.0 ? dt : delta);
         }
-        else if (OnTrack(Vessel))
-            Vessel.PropagateLanded(rate <= 1.0 ? dt : delta); // sur la voie : c'est la voie qui le porte (UpdateTrains)
+        else if (OnTrack(Vessel) || OnRoverJob(Vessel))
+            Vessel.PropagateLanded(rate <= 1.0 ? dt : delta); // sur la voie ou en mission : déplacé par UpdateTrains / UpdateRovers
         else if (rate <= 1.0)
         {
             Walk(dt);
@@ -1027,6 +1027,8 @@ public sealed partial class Game
         UpdateColonies(delta);
         UpdateCarried();
         UpdateTrains(delta);
+        UpdateRovers(delta);
+        SampleStats();
         UpdateSuits(delta);
         Smoke.Update(this, dt, rate <= 1.0 && !Paused);
         UpdateLifeSupport(delta);
@@ -1194,6 +1196,10 @@ public sealed partial class Game
                 }
             }
 
+            // Nuit : les colonies (gares, colonies fondées, modules qui produisent) ont leurs
+            // projecteurs ; la lumière va au foyer le plus proche de la caméra (pas de tir ou colonie).
+            ColonyLights(scene, camPos, ut, km);
+
             foreach (var debris in Debris.Concat(Others).Concat(Remote))
             {
                 var abs = System.AbsolutePosition(debris.RefBody, ut) + debris.Position;
@@ -1203,6 +1209,7 @@ public sealed partial class Game
             AppendLinks(scene, camPos, ut);
             AppendTracks(scene, camPos, ut);
             AppendStationGhost(scene, camPos, ut);
+            AppendLinkPreview(scene, camPos, ut);
             // Vitrages puis fumée et vapeur : passe transparente, après tous les maillages opaques.
             VesselMesh.FlushGlass(scene);
             Smoke.Append(scene, System.AbsolutePosition(Vessel.RefBody, ut), camPos);

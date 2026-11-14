@@ -1,0 +1,28 @@
+{
+	"id": "catapulte_ce1",
+	"name": "Catapulte électromagnétique CE-1",
+	"category": "Colonie",
+	"pattern": "catapulte",
+	"description": "Rampe de 24 m à bobines : lance des capsules de fret vers la colonie orbitale fondée autour du même corps (1 t/h, 50 kW). Elle envoie ce que son réseau de tuyaux produit sans le consommer et que la station peut ranger.",
+	"mass": 15000,
+	"shape": "box",
+	"size": [
+		4.0,
+		3.0,
+		24.0
+	],
+	"color": [
+		0.62,
+		0.64,
+		0.68
+	],
+	"metallic": 0.5,
+	"crash_tolerance": 20,
+	"modules": [
+		{
+			"type": "mass_driver",
+			"rate": 1000,
+			"power": 50000
+		}
+	]
+}

@@ -3,10 +3,26 @@ namespace Apoapsis.Core;
 /// <summary>
 /// Voie ferrée entre deux gares posées : vaisseaux et pièces « gare » de chaque bout, leurs
 /// positions dans le repère du corps à la pose (la voie suit l'arc de grand cercle entre les
-/// deux, posée sur le relief) et sa longueur.
+/// deux, posée sur le relief) et sa longueur. <paramref name="Offset"/> : décalage latéral (m,
+/// côté de la normale du grand cercle A × B), nul aux deux bouts et atteint en 30 m (voie
+/// d'évitement parallèle à la voie principale).
 /// </summary>
-public sealed record Track(string Id, string Body, string A, int PartA, DVec3 EndA, string B, int PartB, DVec3 EndB)
+public sealed record Track(string Id, string Body, string A, int PartA, DVec3 EndA, string B, int PartB, DVec3 EndB, double Offset = 0.0)
 {
+    /// <summary>Décalage latéral à l'abscisse <paramref name="s"/> : raccords en S doux aux deux bouts.</summary>
+    public double OffsetAt(double s)
+    {
+        if (Offset == 0.0)
+            return 0.0;
+        var length = Length;
+        var ramp = Math.Min(30.0, length / 3.0);
+        static double Smooth(double x) => x * x * (3.0 - 2.0 * x);
+        return Offset * Smooth(Math.Clamp(s / ramp, 0.0, 1.0)) * Smooth(Math.Clamp((length - s) / ramp, 0.0, 1.0));
+    }
+
+    /// <summary>Même paire de nœuds (voies parallèles entre deux aiguillages).</summary>
+    public bool Parallel(Track other) => Id != other.Id && ((A == other.A && B == other.B) || (A == other.B && B == other.A));
+
     /// <summary>Longueur (m) : arc entre les deux bouts, au rayon moyen.</summary>
     public double Length
     {
@@ -27,6 +43,9 @@ public sealed class TrainModule : PartModule
     public override string Type => "train";
     public double MaxSpeed = 20.0;
     public double Acceleration = 0.5;
+    /// <summary>Effort de traction et de freinage (N) : un train chargé accélère et freine moins fort.</summary>
+    public double Force = 30_000.0;
+    public double BrakeForce = 60_000.0;
     public override PartModule Clone() => (TrainModule)MemberwiseClone();
 }
 

@@ -48,6 +48,11 @@ vues=(
     "editeur_moteurs|8|APOAPSIS_VUE=editeur_moteurs APOAPSIS_MOTEUR=grappe,9,845,0 $isole"
     "cockpit_navette|12|APOAPSIS_VAISSEAU=navette APOAPSIS_COCKPIT=1 $isole"
     "cockpit_apollo|12|APOAPSIS_VAISSEAU=csm_essai APOAPSIS_COCKPIT=1 $isole"
+    "colonie_base|8|APOAPSIS_VUE=atelier APOAPSIS_VAISSEAU=base_selene APOAPSIS_CAMERA=35,215,25 $isole"
+    "colonie_station|8|APOAPSIS_VUE=atelier APOAPSIS_VAISSEAU=colonie_orbitale APOAPSIS_CAMERA=32,215,20 $isole"
+    "colonie_gare|8|APOAPSIS_VUE=atelier APOAPSIS_VAISSEAU=gare_centrale APOAPSIS_CAMERA=40,210,25 $isole"
+    "colonie_train|8|APOAPSIS_VUE=hangar APOAPSIS_VAISSEAU=train_minerai APOAPSIS_CAMERA=25,140,20 $isole"
+    "colonie_rover|8|APOAPSIS_VUE=hangar APOAPSIS_VAISSEAU=rover_grue APOAPSIS_CAMERA=12,120,20 $isole"
 )
 
 # Met la fenêtre du jeu en plein écran si Hyprland est là : la taille devient

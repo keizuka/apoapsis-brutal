@@ -58,9 +58,34 @@ public sealed class Missions
         new("echantillons_lune", "Pierres de Lune", "Ramener sur Terre des échantillons lunaires (et récupérer le vaisseau).", 800_000,
             (g, _) => g.Missions.Samples.Any(s => s.StartsWith("moon:")), "lune_sol"),
         new("colonie", "Première colonie", "Fonder une colonie.", 2_000_000, (g, _) => g.Colonies.Any(), "lune_sol"),
+        new("prospection", "Prospection", "Relever 10 % de la surface d'un corps au spectromètre.", 600_000,
+            (g, _) => g.Surveys.Values.Any(x => x.Fraction >= 0.10), "lune_orbite"),
+        new("glace_50", "Cinquante tonnes de glace", "Rassembler 50 t de glace d'eau dans les stocks d'une colonie (et de son réseau).", 1_500_000,
+            (g, _) => g.Colonies.Any(c => ColonyEconomy.Available(g.NetworkOf(c, LinkKind.Pipe), Resources.Ice) >= 50_000.0), "colonie"),
+        new("voie_ferree", "Le rail lunaire", "Relier deux gares par une voie ferrée et y faire circuler un train.", 1_200_000,
+            (g, _) => g.Tracks.Count > 0 && g.Trains.Count > 0, "colonie"),
+        new("deux_colonies", "Le réseau des colonies", "Relier par le rail deux colonies fondées (ou une colonie et un avant-poste à plus de 1 km).", 2_500_000,
+            (g, _) => LinkedColonies(g), "voie_ferree"),
+        new("gare_voyageurs", "Gare centrale", "Construire une gare voyageurs (halle et bâtiment).", 900_000,
+            (g, _) => new[] { g.Vessel }.Concat(g.Others).Any(v => v.Parts.Any(p => p.Module("rail_station") is not null
+                && p.Options.GetValueOrDefault("abri") >= 2 && p.Options.GetValueOrDefault("batiment") >= 2)), "voie_ferree"),
+        new("orbite_ravitaillee", "Ravitaillement orbital", "Lancer 10 t de fret à la catapulte vers une colonie orbitale.", 2_000_000,
+            (g, _) => new[] { g.Vessel }.Concat(g.Others).SelectMany(v => v.Parts).Sum(p => p.Module<MassDriverModule>()?.Sent ?? 0.0) >= 10_000.0, "colonie"),
         new("mars_survol", "Vers Mars", "Entrer dans la sphère d'influence de Mars.", 3_200_000, (_, v) => v.RefBody.Id == "mars", "lune_orbite"),
         new("mars_sol", "Se poser sur Mars", "Se poser sur Mars sans casse.", 6_400_000, (_, v) => v.RefBody.Id == "mars" && v.Landed && !v.Crashed, "mars_survol"),
     ];
+
+    /// <summary>Deux gares à plus de 1 km l'une de l'autre, au moins l'une dans une colonie fondée, reliées par le rail.</summary>
+    private static bool LinkedColonies(Game g)
+    {
+        var stations = new[] { g.Vessel }.Concat(g.Others).Where(v => Game.StationPart(v) is not null).ToList();
+        var founded = stations.Where(v => g.Colonies.Contains(v) || g.NetworkOf(v, LinkKind.Pipe).Any(x => g.Colonies.Contains(x))).ToList();
+        foreach (var a in founded)
+            foreach (var b in stations)
+                if (a != b && (a.Position - b.Position).Length() > 1000.0 && RailNetwork.Path(g.Tracks, a.Id, b.Id) is not null)
+                    return true;
+        return false;
+    }
 
     public bool Available(Contract c) => !Done.Contains(c.Id) && (c.Requires is null || Done.Contains(c.Requires));
 

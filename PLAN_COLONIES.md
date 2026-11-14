@@ -104,7 +104,11 @@ automatique en conduite ; distance gardée derrière un train sur la même voie.
 moteurs d'aiguille dessinés. Tests : Two_Shuttles_…, Driver_Sets_The_Switch_….
 Pose à la souris : F3 « Voie à la souris » depuis une gare, puis clic sur une autre gare (voie)
 ou sur une voie (aiguillage et embranchement au point visé ; Game.PickTrack).
-Limite : deux trains qui veulent chacun la voie de l'autre s'attendent (pas d'évitement).
+Voies d'évitement (Game.AddPassingLoop) : deux aiguillages et une voie parallèle décalée de
+4,5 m (Track.Offset, raccords en S de 30 m) ; les navettes prennent la voie libre des deux
+(FreeParallel) ; F3 « Évitement à la souris » (longueur 120 m à 2 km). Les trains avancent
+par pas communs (un pas pour tous, puis le suivant) : en accéléré, deux trains face à face ne
+se traversent plus entre deux signaux. Test : Trains_Cross_On_A_Passing_Loop.
 
 
 - Gare G-1 (module `rail_station`) : sur un module de colonie ou seule ; elle sert le réseau
@@ -132,3 +136,31 @@ Fenêtre « Construire une gare » (F3 « Construire une gare… ») : choix, no
 pose à la souris (fantôme sous le curseur, Game.PickGround, Game.BuildStation à 10 km au plus
 du vaisseau actif, payée en matériaux en carrière). Renommer une gare dans F3 ; noms des gares
 affichés au-dessus d'elles en vol (3 km). Tests : StationTests. Mise au point : APOAPSIS_GARES=1.
+
+## Phase 8 — Les 20 améliorations (faite le 2026-11-14)
+
+1. Essais de bout en bout des poses à la souris : APOAPSIS_CLICS="t:x,y;…" (clics simulés, fraction
+   d'écran) et APOAPSIS_POSE=gare[:id]|voie|evitement|tuyau|ligne ; gare, voie à jalon, tuyau,
+   ligne et pose à pied vérifiés dans le vrai jeu (Program.Colonies.cs).
+2. Évitement trop court : ignoré par un train plus long (FreeParallel), avertissement à la pose.
+3. Interblocage : deux trains arrêtés depuis 2 min devant la voie de l'autre, signalé au journal.
+4. Masse : effort de traction et de freinage des locomotives (TrainAccel / TrainBraking) ; charge
+   de la grue ajoutée à la masse du rover (Vessel.CarriedMass).
+5. Nuit : la lumière de la scène va au foyer le plus proche (pas de tir, gare, colonie, locomotive).
+6. Voies à jalons : clics sur le sol (Game.LayTrackVia), « Retirer le dernier ».
+7. Aperçu sous le curseur des voies, tuyaux et lignes (Game.LinkPreview), fantôme des gares.
+8. Carte du réseau ferré (RailMapUi).
+9. Horaires : attendre le plein (90 %, 2 h), départ toutes les N minutes.
+10. Signaux par sens de marche : un train en suit un autre à 300 m (Game.Blocked).
+11. Chargement choisi par arrêt (StopRule) ; rôle de gare (StationRoles).
+12. Réacteur à fusion RF-1 (hélium-3, 2 MW), usine électronique UE-1, atelier de pièces AP-1 ;
+    usure des machines (500 h, 20 kg de pièces, sinon demi-régime).
+13. Réserve de vie RV-1, colons ravitaillés par leur réseau ; passagers (montée / descente par
+    arrêt) ; stocks de départ des plans (« stock ») enfin chargés.
+14. Statistiques (StatsUi, ColonyStats) : débits, relevés horaires sur 7 jours, bilan des trains.
+15. Construction à pied (F3 de l'astronaute), payée par la colonie la plus proche.
+16. Rovers automatiques (Game.Rovers.cs) : aller, forer, rentrer, décharger, recommencer.
+17. Catapulte électromagnétique CE-1 vers la colonie orbitale.
+18. Contrats de carrière des colonies (prospection, glace, rail, réseau, gare centrale, orbite).
+19. Program.cs : colonies sorties dans Program.Colonies.cs (souris, repères).
+20. Captures de référence : colonie_base, colonie_station, colonie_gare, colonie_train, colonie_rover.

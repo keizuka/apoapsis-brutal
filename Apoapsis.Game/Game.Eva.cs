@@ -257,13 +257,19 @@ public sealed partial class Game
             var crew = LifeSupport.Crew(v);
             if (crew == 0 || IsPassenger && v == Vessel)
                 continue;
+            // Ravitaillement : par une colonie proche, sinon par ses propres stocks (réseau de tuyaux) quand il est posé.
+            IReadOnlyList<Vessel>? source = null;
             if (v.Landed && colonies.FirstOrDefault(c => c != v && c.RefBody == v.RefBody
                     && (c.Position - v.Position).Length() < ResupplyRange) is { } colony)
+                source = NetworkOf(colony, LinkKind.Pipe);
+            else if (v.Landed)
+                source = NetworkOf(v, LinkKind.Pipe);
+            if (source is not null)
                 foreach (var m in LifeSupport.Modules(v))
                 {
-                    m.Oxygen += ColonyEconomy.Take(colony, Resources.Oxygen, Math.Max(m.OxygenCapacity - m.Oxygen, 0.0));
-                    m.Water += ColonyEconomy.Take(colony, Resources.Water, Math.Max(m.WaterCapacity - m.Water, 0.0));
-                    m.Food += ColonyEconomy.Take(colony, Resources.Food, Math.Max(m.FoodCapacity - m.Food, 0.0));
+                    m.Oxygen += ColonyEconomy.Take(source, Resources.Oxygen, Math.Max(m.OxygenCapacity - m.Oxygen, 0.0));
+                    m.Water += ColonyEconomy.Take(source, Resources.Water, Math.Max(m.WaterCapacity - m.Water, 0.0));
+                    m.Food += ColonyEconomy.Take(source, Resources.Food, Math.Max(m.FoodCapacity - m.Food, 0.0));
                 }
             var before = v.NoOxygenTime + v.NoWaterTime + v.NoFoodTime;
             LifeSupport.Step(v, dt);

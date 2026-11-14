@@ -69,6 +69,8 @@ public sealed partial class Game
         foreach (var link in Links.Where(l => l.A == load.Id || l.B == load.Id).ToList())
             Unlink(link);
         Carried[load.Id] = (rover.Id, crane.Index, (rover.Attitude.Conjugate() * load.Attitude).Normalized());
+        rover.CarriedMass = load.Mass; // la charge pèse sur le rover
+        rover.Rebuild();
         UpdateCarried();
         Log($"Grue : prise de {load.Name}");
         return "";
@@ -80,6 +82,8 @@ public sealed partial class Game
         if (LoadOf(rover) is not { } load || CraneOf(rover) is not { } crane)
             return "La grue ne porte rien.";
         Carried.Remove(load.Id);
+        rover.CarriedMass = 0.0;
+        rover.Rebuild();
         var hook = HookPosition(rover, crane.Index, crane.Crane);
         PlaceOnGround(load, BodyFrame.At(load.RefBody, System.Ut).ToBody(hook));
         Log($"Grue : dépose de {load.Name}");
@@ -119,6 +123,11 @@ public sealed partial class Game
             {
                 Carried.Remove(id);
                 continue;
+            }
+            if (Math.Abs(rover.CarriedMass - load.Mass) > 1.0)
+            {
+                rover.CarriedMass = load.Mass; // relu d'une sauvegarde, ou charge qui a changé
+                rover.Rebuild();
             }
             var hook = HookPosition(rover, index, crane);
             var up = hook.Normalized();

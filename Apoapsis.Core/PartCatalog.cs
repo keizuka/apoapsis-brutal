@@ -519,6 +519,7 @@ public sealed class PartCatalog
                 {
                     Inputs = ColonyEconomy.PerHour(m, "inputs"),
                     Outputs = ColonyEconomy.PerHour(m, "outputs"),
+                    PowerOutput = Num(m, "power", 0.0),
                 };
             case "antenna":
                 return new AntennaModule { Power = Num(m, "power", 2e6), Relay = Bool(m, "relay", false) };
@@ -549,6 +550,8 @@ public sealed class PartCatalog
                 return new SolarModule { Power = Num(m, "power", 1000.0), Constant = Bool(m, "constant", false) };
             case "colony_core":
                 return new ColonyCoreModule();
+            case "mass_driver":
+                return new MassDriverModule { Rate = Num(m, "rate", 1000.0) / 3600.0, Power = Num(m, "power", 50_000.0) };
             case "crane":
                 return new CraneModule
                 {
@@ -557,7 +560,11 @@ public sealed class PartCatalog
                     Hook = Vec(m, "hook") ?? new DVec3(0.0, 0.0, 3.0),
                 };
             case "train":
-                return new TrainModule { MaxSpeed = Num(m, "max_speed", 20.0), Acceleration = Num(m, "acceleration", 0.5) };
+                return new TrainModule
+                {
+                    MaxSpeed = Num(m, "max_speed", 20.0), Acceleration = Num(m, "acceleration", 0.5),
+                    Force = Num(m, "force", 30_000.0), BrakeForce = Num(m, "brake_force", 60_000.0),
+                };
             case "shipyard":
             case "launch_pad":
             case "scanner":

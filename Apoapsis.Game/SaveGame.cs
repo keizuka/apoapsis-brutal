@@ -174,11 +174,25 @@ public sealed partial class Game
                 ["facing"] = kv.Value.Facing, ["auto"] = kv.Value.Auto, ["next"] = kv.Value.NextStop, ["dwell"] = kv.Value.Dwell,
                 ["stops"] = new JsonArray([.. kv.Value.Stops.Select(x => (JsonNode)x)]),
                 ["route"] = new JsonArray([.. kv.Value.Route.Select(x => (JsonNode)x)]),
+                ["wait_full"] = kv.Value.WaitFull, ["interval"] = kv.Value.Interval,
+                ["passengers"] = new JsonObject([.. kv.Value.Passengers.Select(x => KeyValuePair.Create(x.Key, (JsonNode?)x.Value))]),
+                ["last_departure"] = double.IsFinite(kv.Value.LastDeparture) ? kv.Value.LastDeparture : null,
+                ["arrived"] = kv.Value.Arrived, ["arrived_at"] = kv.Value.ArrivedAt,
+                ["rules"] = new JsonObject([.. kv.Value.Rules.Select(r => KeyValuePair.Create(r.Key, (JsonNode?)new JsonObject
+                {
+                    ["unload"] = new JsonArray([.. r.Value.Unload.Select(x => (JsonNode)x)]),
+                    ["load"] = new JsonArray([.. r.Value.Load.Select(x => (JsonNode)x)]),
+                }))]),
             })]),
             ["junctions"] = new JsonArray([.. Junctions.Select(j => (JsonNode)new JsonObject
             {
                 ["id"] = j.Id, ["body"] = j.Body, ["pos"] = VesselSnapshot.Vec(j.Position), ["name"] = j.Name,
                 ["set"] = SwitchSet.TryGetValue(j.Id, out var set) ? set : null,
+            })]),
+            ["rover_jobs"] = new JsonArray([.. RoverJobs.Select(kv => (JsonNode)new JsonObject
+            {
+                ["rover"] = kv.Key, ["site"] = VesselSnapshot.Vec(kv.Value.Site), ["home"] = kv.Value.Home,
+                ["phase"] = (int)kv.Value.Phase, ["since"] = kv.Value.Since, ["loads"] = kv.Value.Loads,
             })]),
             ["surface_target"] = SurfaceTarget is { } aim
                 ? new JsonObject { ["body"] = aim.Body, ["lat"] = aim.Lat, ["lon"] = aim.Lon, ["label"] = aim.Label }
@@ -322,6 +336,17 @@ public sealed partial class Game
                         Dwell = (double?)t["dwell"] ?? 0.0,
                         Stops = [.. (t["stops"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
                         Route = [.. (t["route"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
+                        WaitFull = (bool?)t["wait_full"] ?? false,
+                        Passengers = (t["passengers"]?.AsObject() ?? []).ToDictionary(x => x.Key, x => (int?)x.Value ?? 0),
+                        Interval = (double?)t["interval"] ?? 0.0,
+                        LastDeparture = (double?)t["last_departure"] ?? double.NegativeInfinity,
+                        Arrived = (bool?)t["arrived"] ?? false,
+                        ArrivedAt = (double?)t["arrived_at"] ?? 0.0,
+                        Rules = (t["rules"]?.AsObject() ?? []).Where(r => r.Value is JsonObject).ToDictionary(r => r.Key, r => new StopRule
+                        {
+                            Unload = [.. (r.Value!["unload"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
+                            Load = [.. (r.Value!["load"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
+                        }),
                     };
             Junctions.Clear();
             SwitchSet.Clear();
@@ -333,6 +358,15 @@ public sealed partial class Game
                     if ((string?)j["set"] is { } jset)
                         SwitchSet[jid] = jset;
                 }
+            RoverJobs.Clear();
+            foreach (var j in (o["rover_jobs"]?.AsArray() ?? []).OfType<JsonObject>())
+                if ((string?)j["rover"] is { } rid && j["site"] is JsonArray js && js.Count >= 3)
+                    RoverJobs[rid] = new RoverJob
+                    {
+                        Site = new DVec3((double?)js[0] ?? 0.0, (double?)js[1] ?? 0.0, (double?)js[2] ?? 0.0),
+                        Home = (string?)j["home"] ?? "", Phase = (RoverPhase)((int?)j["phase"] ?? 0),
+                        Since = (double?)j["since"] ?? 0.0, Loads = (int?)j["loads"] ?? 0,
+                    };
             SurfaceTarget = o["surface_target"] is JsonObject aim && (string?)aim["body"] is { } aimBody
                 ? (aimBody, (double?)aim["lat"] ?? 0.0, (double?)aim["lon"] ?? 0.0, (string?)aim["label"] ?? "cible")
                 : null;

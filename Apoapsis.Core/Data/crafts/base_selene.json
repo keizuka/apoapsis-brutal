@@ -192,6 +192,24 @@
 			"parent": 2,
 			"stage": -1,
 			"sym": -1
+		},
+		{
+			"part": "reserve_vie_rv1",
+			"pos": [
+				-2.9,
+				-0.75,
+				1.5
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 2,
+			"stage": -1,
+			"sym": -1,
+			"stock": 3000.0
 		}
 	],
 	"uncrewed": false

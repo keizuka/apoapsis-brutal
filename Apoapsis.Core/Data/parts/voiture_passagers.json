@@ -23,5 +23,6 @@
 			"type": "battery",
 			"capacity": 10000
 		}
-	]
+	],
+	"crew_start": 0
 }

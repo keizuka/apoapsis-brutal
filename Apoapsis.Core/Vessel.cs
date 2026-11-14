@@ -91,6 +91,9 @@ public sealed partial class Vessel
 
     // — Masses / géométrie (recalculées par Rebuild) —
     public double Mass = 1.0;
+
+    /// <summary>Masse portée hors des pièces (module suspendu à une grue), ajoutée à <see cref="Mass"/> au recalcul.</summary>
+    public double CarriedMass;
     public double DryMass;
     public double FuelMass;
     public DVec3 CenterOfMassLocal;
@@ -206,6 +209,17 @@ public sealed partial class Vessel
                 tank.Amount = Math.Clamp(fuel, 0.0, tank.Capacity);
             if (part.Module<RcsModule>() is { } rcs && entry.Mono is { } mono)
                 rcs.Amount = Math.Clamp(mono, 0.0, rcs.Capacity);
+            if (part.Module<StorageModule>() is { } storage && entry.Stock is { } stock && stock > 0.0)
+            {
+                var amount = Math.Min(stock, storage.Capacity);
+                string[] kinds = storage.Kind switch
+                {
+                    "brut" => [Resources.Regolith],
+                    "vie" => [Resources.Water, Resources.Oxygen, Resources.Food],
+                    _ => [storage.Kind],
+                };
+                storage.Contents = kinds.ToDictionary(k => k, _ => amount / kinds.Length);
+            }
             if (part.Module<EngineModule>() is { } engine && entry.Active)
                 engine.Active = true;
             if (!craft.GearDown && part.Module<WheelModule>() is { } wheel)
@@ -294,7 +308,7 @@ public sealed partial class Vessel
                 it + m * (d.X * d.X + d.Y * d.Y));
         }
 
-        Mass = total;
+        Mass = total + CarriedMass;
         DryMass = Parts.Sum(p => p.DryMass);
         FuelMass = Parts.Sum(p => p.Module("tank")?.ExtraMass ?? 0.0);
         CenterOfMassLocal = com;

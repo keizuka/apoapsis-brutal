@@ -1,0 +1,26 @@
+{
+	"id": "reacteur_fusion_rf1",
+	"name": "Réacteur à fusion RF-1",
+	"category": "Colonie",
+	"pattern": "fusion",
+	"description": "Tokamak deutérium - hélium-3 : 2 MW jour et nuit pour quelques grammes d'hélium-3 par jour (extrait par les foreuses). Il lui faut un peu de courant pour démarrer.",
+	"mass": 9000,
+	"height": 3.0,
+	"radius": 1.25,
+	"color": [
+		0.75,
+		0.78,
+		0.82
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "converter",
+			"inputs": {
+				"helium3": 0.004
+			},
+			"outputs": {},
+			"power": 2000000
+		}
+	]
+}

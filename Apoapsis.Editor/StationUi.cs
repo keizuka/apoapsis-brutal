@@ -36,6 +36,9 @@ public static class StationUi
             Name.SetValue($"Gare {game.Others.Count(o => Apoapsis.Game.Game.StationPart(o) is not null) + 2}");
     }
 
+    /// <summary>Arme la pose à la souris de la gare <paramref name="id"/> (essais, APOAPSIS_POSE).</summary>
+    public static void Arm(string id) => (_selected, Placing, _editing) = (id, true, null);
+
     /// <summary>Pièce choisie pour la pose : l'aperçu de l'éditeur s'il est ouvert, sinon la gare choisie.</summary>
     private static Part? Chosen(Apoapsis.Game.Game game) =>
         _editing is { } d ? Preview(game, d) : game.Catalog.Templates.GetValueOrDefault(_selected);

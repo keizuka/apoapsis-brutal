@@ -164,7 +164,7 @@ public static class FlightUi
     {
         if (TargetMark is not { } mark || (mark.Ground ?? mark.Beacon) is not { } at)
             return;
-        var dl = ImGui.GetForegroundDrawList();
+        var dl = ImGui.GetBackgroundDrawList();
         var display = ImGui.GetIO().DisplaySize;
         var red = new ImColor8(255, 90, 70, 255);
         var distance = mark.Distance >= 10_000.0 ? $"{mark.Distance / 1000.0:0} km"
@@ -202,7 +202,7 @@ public static class FlightUi
     /// <summary>Noms des lieux au-dessus d'eux, avec la distance.</summary>
     private static void DrawCenterMarks()
     {
-        var dl = ImGui.GetForegroundDrawList();
+        var dl = ImGui.GetBackgroundDrawList();
         var taken = new List<(float X0, float X1, float Y)>();
         foreach (var (anchor, name, distance) in CenterMarks.OrderBy(m => m.Distance))
         {

@@ -34,10 +34,11 @@ public static class VesselSnapshot
                         modules["storage"] = new JsonObject(st.Contents.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value)));
                         break;
                     case DrillModule dr:
-                        modules["drill"] = new JsonObject { ["on"] = dr.On, ["dug"] = dr.Dug, ["hole"] = dr.HoleRadius, ["extracted"] = dr.Extracted };
+                        modules["drill"] = new JsonObject { ["on"] = dr.On, ["dug"] = dr.Dug, ["hole"] = dr.HoleRadius, ["extracted"] = dr.Extracted, ["wear"] = dr.Wear };
                         break;
                     case ConverterModule cv:
                         modules["converter"] = cv.On;
+                        modules["converter_wear"] = cv.Wear;
                         break;
                     case BatteryModule bt:
                         modules["battery"] = bt.Stored;
@@ -208,10 +209,12 @@ public static class VesselSnapshot
                             dr.Dug = (double?)drill["dug"] ?? 0.0;
                             dr.HoleRadius = (double?)drill["hole"] ?? 0.0;
                             dr.Extracted = (double?)drill["extracted"] ?? 0.0;
+                            dr.Wear = (double?)drill["wear"] ?? 0.0;
                         }
                         break;
                     case ConverterModule cv:
                         cv.On = (bool?)modules?["converter"] ?? true;
+                        cv.Wear = (double?)modules?["converter_wear"] ?? 0.0;
                         break;
                     case BatteryModule bt:
                         bt.Stored = (double?)modules?["battery"] ?? bt.Stored;

@@ -14,6 +14,8 @@ public sealed class CraftPart
     public int Sym = -1;
     public double? Fuel;
     public double? Mono;
+    /// <summary>Stock de départ d'un conteneur (kg) : matériaux, régolithe pour le brut, eau / oxygène / vivres à parts égales pour une réserve de vie.</summary>
+    public double? Stock;
     public bool Active;
 
     /// <summary>Réglages du clic droit (<see cref="Tweaks"/>) qui diffèrent du défaut.</summary>
@@ -82,6 +84,8 @@ public sealed class Craft
                     cp.Fuel = fuel.GetDouble();
                 if (e.TryGetProperty("mono", out var mono) && mono.ValueKind == JsonValueKind.Number)
                     cp.Mono = mono.GetDouble();
+                if (e.TryGetProperty("stock", out var stock) && stock.ValueKind == JsonValueKind.Number)
+                    cp.Stock = stock.GetDouble();
                 if (e.TryGetProperty("settings", out var settings) && settings.ValueKind == JsonValueKind.Object)
                     foreach (var s in settings.EnumerateObject())
                         if (s.Value.ValueKind == JsonValueKind.Number)
@@ -140,6 +144,8 @@ public sealed class Craft
                 sb.Append(FormattableString.Invariant($", \"fuel\": {f:0.###}"));
             if (p.Mono is { } mo)
                 sb.Append(FormattableString.Invariant($", \"mono\": {mo:0.###}"));
+            if (p.Stock is { } st)
+                sb.Append(FormattableString.Invariant($", \"stock\": {st:0.###}"));
             if (p.Active)
                 sb.Append(", \"active\": true");
             if (p.Settings.Count > 0)

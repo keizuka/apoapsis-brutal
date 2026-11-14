@@ -76,6 +76,9 @@ public class StationTests(ITestOutputHelper output)
         Assert.Contains(game.TrackCandidates(basis), c => c.Other == station);
         Assert.Equal("", game.LayTrack(basis, station));
 
+        if (Environment.GetEnvironmentVariable("APOAPSIS_EXPORT_PARTIE") is { Length: > 0 } export)
+            File.WriteAllText(export, game.SaveState().ToJsonString());
+
         // Hors de portée : refusée.
         var far = ground.Normalized().Normalized();
         var remote = (far + DVec3.UnitY.Cross(far).Normalized() * (30_000.0 / basis.RefBody.Radius)).Normalized() * ground.Length();

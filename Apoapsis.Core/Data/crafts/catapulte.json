@@ -1,0 +1,25 @@
+{
+	"id": "catapulte",
+	"name": "Catapulte CE-1",
+	"version": 2,
+	"description": "Catapulte électromagnétique à poser près d'une colonie (relie-la par tuyau et ligne) : elle ravitaille la colonie orbitale.",
+	"parts": [
+		{
+			"part": "catapulte_ce1",
+			"pos": [
+				0.0,
+				1.5,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

@@ -35,6 +35,10 @@ public sealed partial class PartModel
             case "berceau": Cradle(p, body); break;
             case "aire": LaunchSlab(p); break;
             case "treillis": Truss(p, body); break;
+            case "fusion": FusionReactor(p, body); break;
+            case "catapulte": MassDriver(p, body); break;
+            case "electronique": ElectronicsPlant(p, body); break;
+            case "atelier": Workshop(p, body); break;
             case "chassis": Chassis(p, body); break;
             case "cabine_rover": RoverCabin(p, body); break;
             case "boitier": ControlBox(p, body); break;
@@ -675,6 +679,120 @@ public sealed partial class PartModel
         Box(post + new DVec3(0.0, 0.55, -0.152), Axes, new DVec3(0.25, 0.08, 0.01), Yellow);
         Material = Mat.Brushed;
         Strut(post + new DVec3(-0.18, 0.4, 0.0), post + new DVec3(-0.6, 0.03, -0.3), 0.04, Black);
+    }
+
+    /// <summary>
+    /// Réacteur à fusion : tokamak (tore) sur son socle, bobines toroïdales en D autour, colonne
+    /// centrale (solénoïde), hublots qui laissent voir le plasma violet, conduites cryogéniques.
+    /// </summary>
+    private void FusionReactor(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var r = p.Radius;
+        EndCollars(p, 0.15);
+        Material = Mat.Brushed;
+        var (major, minor) = (r * 0.58, r * 0.3);
+        var torus = new List<(double R, double Y)>();
+        for (var k = 0; k <= 24; k++)
+        {
+            var a = k * 2.0 * Math.PI / 24.0;
+            torus.Add((major + minor * Math.Cos(a), minor * 1.25 * Math.Sin(a)));
+        }
+        Lathe(torus, body, segs: 40, smooth: true);
+        Lathe([(r * 0.18, -h + 0.15), (r * 0.18, h - 0.15)], DarkSteel, segs: 16);
+        for (var k = 0; k < 12; k++)
+        {
+            var a = k * Math.PI / 6.0;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            var side = new DVec3(-dir.Z, 0.0, dir.X);
+            var axes = (side, DVec3.UnitY, dir);
+            Box(dir * (major + minor + 0.08) , axes, new DVec3(0.12, minor * 2.8, 0.1), Copper);
+            Box(dir * (major + minor * 0.2) + DVec3.UnitY * (minor * 1.45), axes, new DVec3(0.12, 0.1, minor * 1.8), Copper);
+            Box(dir * (major + minor * 0.2) - DVec3.UnitY * (minor * 1.45), axes, new DVec3(0.12, 0.1, minor * 1.8), Copper);
+        }
+        Material = Mat.Plain;
+        var plasma = Color(0.75, 0.35, 1.0, Finish.Emissive);
+        foreach (var az in new[] { 30.0, 150.0, 270.0 })
+            HullPlate(major + minor, az, 0.0, 0.18, 0.18, 0.02, plasma);
+        Material = Mat.Brushed;
+        Strut(new DVec3(major + minor, 0.3, 0.0), new DVec3(r * 0.95, h - 0.15, 0.0), 0.05, Steel);
+        Strut(new DVec3(-major - minor, -0.3, 0.0), new DVec3(-r * 0.95, -h + 0.15, 0.0), 0.05, Steel);
+    }
+
+    /// <summary>
+    /// Catapulte électromagnétique : dalle, rampe inclinée sur pylônes (le long de +Z), bobines
+    /// d'accélération, capsule de fret au départ, poste de commande et antenne de guidage.
+    /// </summary>
+    private void MassDriver(Part p, uint body)
+    {
+        var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
+        var ground = -sy * 0.5;
+        Material = Mat.Plain;
+        Box(new DVec3(0.0, ground + 0.15, 0.0), Axes, new DVec3(sx, 0.3, sz), Color(0.5, 0.5, 0.48, Finish.Matte));
+        var start = new DVec3(0.0, ground + 1.0, -sz * 0.45);
+        var end = new DVec3(0.0, ground + 9.0, sz * 0.5);
+        var along = (end - start).Normalized();
+        Material = Mat.Brushed;
+        foreach (var x in new[] { -0.45, 0.45 })
+            Strut(start + DVec3.UnitX * x, end + DVec3.UnitX * x, 0.09, Steel, segs: 8);
+        var pylons = 6;
+        for (var k = 0; k <= pylons; k++)
+        {
+            var at = start + (end - start) * ((double)k / pylons);
+            foreach (var x in new[] { -0.6, 0.6 })
+                Strut(new DVec3(x, ground + 0.3, at.Z), at + DVec3.UnitX * x, 0.1, DarkSteel, segs: 6);
+        }
+        // Bobines d'accélération le long du rail.
+        var coil = DQuat.FromTo(DVec3.UnitY, along);
+        for (var k = 1; k < 18; k++)
+            Lathe([(0.75, -0.12), (0.75, 0.12)], k % 3 == 0 ? Copper : body, segs: 20, rotation: coil, offset: start + (end - start) * (k / 18.0) + DVec3.UnitY * 0.1);
+        // Capsule de fret au départ, couchée sur le rail.
+        Material = Mat.Plain;
+        Lathe([(0.0, -0.8), (0.25, -0.7), (0.35, -0.4), (0.35, 0.4), (0.2, 0.75), (0.0, 0.85)], Color(0.9, 0.9, 0.88),
+            segs: 16, smooth: true, rotation: coil, offset: start + along * 1.5 + DVec3.UnitY * 0.45);
+        Material = Mat.Panels;
+        Box(new DVec3(sx * 0.35, ground + 1.3, -sz * 0.42), Axes, new DVec3(1.2, 2.0, 2.2), body);
+        Material = Mat.Plain;
+        Box(new DVec3(sx * 0.35 - 0.61, ground + 1.7, -sz * 0.42), Axes, new DVec3(0.02, 0.5, 1.2), Color(0.5, 0.9, 1.0, Finish.Emissive));
+        Material = Mat.Brushed;
+        Strut(new DVec3(sx * 0.35, ground + 2.3, -sz * 0.42), new DVec3(sx * 0.35, ground + 4.0, -sz * 0.42), 0.03, Steel);
+    }
+
+    /// <summary>Usine électronique : salle propre blanche, bande bleue, fenêtres cyan, ventilateurs de toit.</summary>
+    private void ElectronicsPlant(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var r = p.Radius;
+        EndCollars(p, 0.15);
+        Material = Mat.Panels;
+        Lathe([(r * 0.85, -h + 0.15), (r * 0.85, h - 0.15)], body, segs: 8);
+        Material = Mat.Plain;
+        Band(-0.3, 0.2, r * 0.86, Color(0.2, 0.4, 0.8));
+        var glow = Color(0.5, 0.9, 1.0, Finish.Emissive);
+        foreach (var az in new[] { 0.0, 90.0, 180.0, 270.0 })
+            HullPlate(r * 0.86, az + 22.5, 0.35, 0.35, 0.25, 0.02, glow);
+        foreach (var x in new[] { -0.35, 0.35 })
+            Fan(new DVec3(x, h - 0.12, 0.3), 0.18, 10.0);
+    }
+
+    /// <summary>Atelier de pièces : hangar, porte roulante, palan sur rail, caisses de pièces.</summary>
+    private void Workshop(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var r = p.Radius;
+        EndCollars(p, 0.15);
+        Material = Mat.Panels;
+        Lathe([(r * 0.82, -h + 0.15), (r * 0.82, h - 0.15)], body, segs: 6);
+        Material = Mat.Plain;
+        HullPlate(r * 0.82, 0.0, -0.25, 0.9, 1.2, 0.02, Color(0.4, 0.42, 0.45));
+        for (var k = 0; k < 6; k++)
+            HullPlate(r * 0.82 + 0.02, 0.0, -0.8 + k * 0.2, 0.9, 0.03, 0.01, DarkSteel);
+        Material = Mat.Brushed;
+        Strut(new DVec3(-r * 0.6, h - 0.3, -r * 0.9), new DVec3(r * 0.6, h - 0.3, -r * 0.9), 0.04, Yellow);
+        Box(new DVec3(0.2, h - 0.4, -r * 0.9), Axes, new DVec3(0.15, 0.15, 0.15), DarkSteel);
+        Strut(new DVec3(0.2, h - 0.45, -r * 0.9), new DVec3(0.2, -0.2, -r * 0.9), 0.01, Black);
+        foreach (var (x, c) in new[] { (-0.3, Color(0.85, 0.5, 0.15)), (0.15, Color(0.25, 0.45, 0.7)) })
+            Box(new DVec3(x, -h + 0.35, -r * 0.95), Axes, new DVec3(0.3, 0.3, 0.3), c);
     }
 
     /// <summary>

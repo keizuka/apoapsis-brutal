@@ -1,0 +1,28 @@
+{
+	"id": "atelier_pieces_ap1",
+	"name": "Atelier de pièces AP-1",
+	"category": "Colonie",
+	"pattern": "atelier",
+	"description": "Usinage et assemblage : 60 kg/h de métaux et 5 kg/h d'électronique donnent 20 kg/h de pièces de rechange. Toutes les 500 h, foreuses et usines en consomment 20 kg ; sans pièces, elles tournent à demi-régime.",
+	"mass": 3500,
+	"height": 2.5,
+	"radius": 1.0,
+	"color": [
+		0.55,
+		0.6,
+		0.5
+	],
+	"metallic": 0.5,
+	"modules": [
+		{
+			"type": "converter",
+			"inputs": {
+				"metaux": 60,
+				"electronique": 5
+			},
+			"outputs": {
+				"pieces": 20
+			}
+		}
+	]
+}

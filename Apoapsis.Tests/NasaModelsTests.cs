@@ -159,8 +159,10 @@ public class RoverTests(Xunit.Abstractions.ITestOutputHelper output)
         var start = Apoapsis.Game.BodyFrame.At(rig.RefBody, game.System.Ut).ToBody(rig.Position);
 
         Assert.Contains(game.LiftCandidates(rover), c => c.Load == rig);
+        var empty = rover.Mass;
         Assert.Equal("", game.Lift(rover, rig));
         Assert.Same(rig, game.LoadOf(rover));
+        Assert.Equal(empty + rig.Mass, rover.Mass, 1); // la charge pèse sur le rover
 
         // En marche avant pendant 12 s : la plateforme suit le crochet, au-dessus du sol.
         for (var t = 0.0; t < 12.0; t += 1.0 / 50.0)
@@ -183,6 +185,7 @@ public class RoverTests(Xunit.Abstractions.ITestOutputHelper output)
             File.WriteAllText(export, game.SaveState().ToJsonString());
 
         Assert.Equal("", game.Drop(rover));
+        Assert.Equal(empty, rover.Mass, 1);
         for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
             game.Update(1.0 / 50.0);
         var moved = (Apoapsis.Game.BodyFrame.At(rig.RefBody, game.System.Ut).ToBody(rig.Position) - start).Length();

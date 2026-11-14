@@ -178,4 +178,40 @@ public sealed partial class Game
         foreach (var gone in _linkModels.Keys.Where(l => !all.Contains(l)).ToList())
             _linkModels.Remove(gone);
     }
+
+    /// <summary>Aperçu de pose sous le curseur : nature ("tuyau", "ligne", "voie"), départ et arrivée (repère du corps).</summary>
+    public (string Kind, DVec3 From, DVec3 To)? LinkPreview { get; set; }
+
+    private (string Kind, DVec3 From, DVec3 To, PartModel Model)? _previewModel;
+
+    /// <summary>Dessine l'aperçu de pose (refait quand un bout bouge de plus de 20 cm).</summary>
+    private void AppendLinkPreview(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
+    {
+        if (LinkPreview is not { } p || GroundFor(Vessel.RefBody)?.Field is not { } field)
+            return;
+        var body = Vessel.RefBody;
+        var frame = BodyFrame.At(body, ut);
+        var bodyAbs = System.AbsolutePosition(body, ut);
+        if (_previewModel is not { } cached || cached.Kind != p.Kind || (cached.From - p.From).Length() > 0.2 || (cached.To - p.To).Length() > 0.2)
+        {
+            var length = (p.To - p.From).Length();
+            var step = p.Kind == "voie" ? Math.Max(4.0, length / 400.0) : 1.5;
+            var steps = Math.Max(2, (int)Math.Ceiling(length / step));
+            var ground = new List<DVec3>();
+            var ups = new List<DVec3>();
+            for (var k = 0; k <= steps; k++)
+            {
+                var dir = (p.From + (p.To - p.From) * ((double)k / steps)).Normalized();
+                var at = dir * (field.Radius + field.Height(dir) + (p.Kind == "voie" ? RailTop : 0.0));
+                ground.Add(at - p.From);
+                ups.Add(dir);
+            }
+            var model = p.Kind == "voie"
+                ? PartModel.TrackChunk(ground, ups)
+                : PartModel.Link(p.Kind == "tuyau" ? LinkKind.Pipe : LinkKind.Power, DVec3.Zero, p.To - p.From, ground, p.From.Normalized());
+            _previewModel = cached = (p.Kind, p.From, p.To, model);
+        }
+        var turn = DQuat.FromAxisAngle(DVec3.UnitY, Math.Atan2(frame.Sin, frame.Cos));
+        VesselMesh.AddModel(scene, cached.Model, bodyAbs + frame.ToInertial(p.From) - camPos, turn, 0.3);
+    }
 }

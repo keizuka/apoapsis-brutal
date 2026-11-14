@@ -98,7 +98,7 @@ public sealed partial class Game
             return $"Trop loin : {distance / 1000.0:0.0} km (portée {StationBuildRange / 1000.0:0} km autour de {Vessel.Name}).";
         if (Career)
         {
-            var group = NetworkOf(Vessel, LinkKind.Pipe);
+            var group = ConstructionSupply();
             if (ColonyEconomy.Available(group, Resources.Materials) < part.DryMass)
                 return $"Matériaux insuffisants : {part.DryMass / 1000.0:0.0} t requises.";
             ColonyEconomy.Take(group, Resources.Materials, part.DryMass);
@@ -132,5 +132,56 @@ public sealed partial class Game
         var up = frame.ToInertial(ghost.Ground.Normalized());
         var center = bodyAbs + frame.ToInertial(ghost.Ground) + up * (ghost.Part.SizeY * 0.5 + 0.2);
         VesselMesh.AddModel(scene, PartModel.For(ghost.Part), center - camPos, q, 0.0, ghost.Part.Rotation);
+    }
+
+    /// <summary>Le vaisseau a des projecteurs : gare, cœur de colonie fondée, foreuse, usine, ou locomotive (phares).</summary>
+    public static bool HasColonyLights(Vessel v) => v.Parts.Any(p =>
+        p.Module("rail_station") is not null || p.Module<ColonyCoreModule>() is { Founded: true }
+        || p.Module<DrillModule>() is not null || p.Module<ConverterModule>() is not null || p.Module<TrainModule>() is not null);
+
+    /// <summary>
+    /// Projecteurs des colonies la nuit : si une colonie est plus près de la caméra que le pas de
+    /// tir éclairé, la lumière de la scène (une seule) passe à 20 m au-dessus d'elle.
+    /// </summary>
+    private void ColonyLights(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut, double km)
+    {
+        var best = double.MaxValue;
+        if (scene.PadLightPower > 0f)
+        {
+            var pad = new DVec3(scene.PadLight.X, scene.PadLight.Y, scene.PadLight.Z) / km;
+            best = pad.Length();
+        }
+        foreach (var v in new[] { Vessel }.Concat(Others))
+        {
+            if (v.RefBody != Vessel.RefBody || !v.Landed || !HasColonyLights(v))
+                continue;
+            var abs = System.AbsolutePosition(v.RefBody, ut) + v.Position;
+            var distance = (abs - camPos).Length();
+            if (distance > 3_000.0 || distance >= best)
+                continue;
+            var up = v.Position.Normalized();
+            var night = NightAt(up, abs);
+            if (night <= 0.0)
+                continue;
+            var lamp = (abs + up * 20.0 - camPos) * km;
+            scene.PadLight = new global::System.Numerics.Vector3((float)lamp.X, (float)lamp.Y, (float)lamp.Z);
+            scene.PadLightPower = (float)(1.6 * night);
+            best = distance;
+        }
+    }
+
+    /// <summary>
+    /// Réseau qui paie les constructions en carrière : celui du vaisseau actif, ou, pour un
+    /// astronaute à pied, celui de la colonie posée la plus proche (500 m au plus).
+    /// </summary>
+    public IReadOnlyList<Vessel> ConstructionSupply()
+    {
+        if (!IsEva)
+            return NetworkOf(Vessel, LinkKind.Pipe);
+        var nearest = Others.Where(o => o.Landed && !o.IsDebris && o.RefBody == Vessel.RefBody
+                                        && o.Parts.Any(p => p.Module<StorageModule>() is not null))
+            .OrderBy(o => (o.Position - Vessel.Position).Length())
+            .FirstOrDefault(o => (o.Position - Vessel.Position).Length() < 500.0);
+        return nearest is null ? [Vessel] : NetworkOf(nearest, LinkKind.Pipe);
     }
 }
