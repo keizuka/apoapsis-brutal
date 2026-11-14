@@ -2,6 +2,7 @@
 	"id": "chantier",
 	"name": "Chantier de construction",
 	"category": "Colonie",
+	"pattern": "chantier",
 	"description": "Permet à la colonie de construire des vaisseaux avec ses matériaux et ses ergols.",
 	"mass": 5000,
 	"height": 2.0,

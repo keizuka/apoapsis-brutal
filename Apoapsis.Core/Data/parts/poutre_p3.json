@@ -2,6 +2,7 @@
 	"id": "poutre_p3",
 	"name": "Poutre P-3",
 	"category": "Structure",
+	"pattern": "treillis",
 	"description": "Poutre en treillis de 3 m, empilable dans tous les sens.",
 	"mass": 120,
 	"shape": "box",

@@ -131,6 +131,100 @@ public class EvaTests(Xunit.Abstractions.ITestOutputHelper output)
 
 public class RoverTests(Xunit.Abstractions.ITestOutputHelper output)
 {
+    /// <summary>Le rover-grue soulève une plateforme de forage, l'emporte et la redépose plus loin.</summary>
+    [Fact]
+    public void Crane_Rover_Carries_A_Module_And_Sets_It_Down()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("rover_grue"));
+        var rover = game.Vessel;
+        for (var t = 0.0; t < 4.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.True(rover.Landed, "le rover doit être posé");
+
+        // Plateforme de forage posée sous le crochet.
+        var rig = Vessel.FromCraft(Craft.ParseOrThrow("""
+            {"id": "plateforme", "name": "Plateforme", "version": 2, "parts": [
+              {"part": "cylindre_m", "pos": [0, 0, 0], "rot": [0, 0, 0, 1], "parent": -1, "stage": -1, "sym": -1},
+              {"part": "foreuse_fm1", "pos": [1.4, 0, 0], "rot": [0, 0, 0, 1], "parent": 0, "stage": -1, "sym": -1}]}
+            """), game.Catalog)!;
+        rig.Name = "Plateforme";
+        rig.RefBody = rover.RefBody;
+        rig.Ground = rover.Ground;
+        rig.Ut = game.System.Ut;
+        var crane = Apoapsis.Game.Game.CraneOf(rover)!.Value;
+        var hook = Apoapsis.Game.Game.HookPosition(rover, crane.Index, crane.Crane);
+        game.PlaceOnGround(rig, Apoapsis.Game.BodyFrame.At(rover.RefBody, game.System.Ut).ToBody(hook));
+        game.Others.Add(rig);
+        var start = Apoapsis.Game.BodyFrame.At(rig.RefBody, game.System.Ut).ToBody(rig.Position);
+
+        Assert.Contains(game.LiftCandidates(rover), c => c.Load == rig);
+        Assert.Equal("", game.Lift(rover, rig));
+        Assert.Same(rig, game.LoadOf(rover));
+
+        // En marche avant pendant 12 s : la plateforme suit le crochet, au-dessus du sol.
+        for (var t = 0.0; t < 12.0; t += 1.0 / 50.0)
+        {
+            rover.RcsOn = false;
+            rover.DriveInput = 0.7;
+            game.Update(1.0 / 50.0);
+        }
+        for (var t = 0.0; t < 15.0; t += 1.0 / 50.0)
+        {
+            rover.DriveInput = 0.0;
+            rover.Brakes = true;
+            game.Update(1.0 / 50.0);
+        }
+        hook = Apoapsis.Game.Game.HookPosition(rover, crane.Index, crane.Crane);
+        output.WriteLine($"crochet - plateforme : {(hook - rig.Position).Length():0.0} m, rover posé {rover.Landed}, écrasé {rover.Crashed}");
+        Assert.False(rover.Crashed);
+        Assert.InRange((hook - rig.Position).Length(), 0.5, 4.0);
+        if (Environment.GetEnvironmentVariable("APOAPSIS_EXPORT_PARTIE") is { Length: > 0 } export)
+            File.WriteAllText(export, game.SaveState().ToJsonString());
+
+        Assert.Equal("", game.Drop(rover));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var moved = (Apoapsis.Game.BodyFrame.At(rig.RefBody, game.System.Ut).ToBody(rig.Position) - start).Length();
+        output.WriteLine($"plateforme déplacée de {moved:0.0} m, posée {rig.Landed}");
+        Assert.True(rig.Landed && !rig.Crashed);
+        Assert.True(moved > 10.0, "la plateforme a voyagé avec le rover");
+        Assert.Null(game.LoadOf(rover));
+    }
+
+    [Theory]
+    [InlineData("rover_prospecteur")]
+    [InlineData("rover_mule")]
+    public void Colony_Rovers_Drive_On_The_Moon(string id)
+    {
+        var game = new Apoapsis.Game.Game();
+        game.LaunchBody = game.System.GetBody("moon");
+        game.LaunchHeight = 0.0;
+        Assert.True(game.Launch(id));
+        var v = game.Vessel;
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var start = BodyFrame.At(v.RefBody, game.System.Ut).ToBody(v.Position);
+        for (var t = 0.0; t < 15.0; t += 1.0 / 50.0)
+        {
+            v.RcsOn = false;
+            v.DriveInput = 1.0;
+            game.Update(1.0 / 50.0);
+        }
+        var moved = (BodyFrame.At(v.RefBody, game.System.Ut).ToBody(v.Position) - start).Length();
+        for (var t = 0.0; t < 20.0; t += 1.0 / 50.0)
+        {
+            v.DriveInput = 0.0;
+            v.Brakes = true;
+            game.Update(1.0 / 50.0);
+        }
+        output.WriteLine($"{id} : {moved:0.0} m en 15 s, arrêté : {(v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length():0.00} m/s, {v.AngularVelocity.Length():0.000} rad/s, roues au sol {v.GroundedWheels}, posé {v.Landed}, écrasé {v.Crashed}");
+        Assert.False(v.Crashed);
+        Assert.True(moved > 20.0, "le rover doit avancer");
+        Assert.True(v.GroundedWheels >= 4, "à l'arrêt, toutes ses roues au sol");
+        Assert.True(v.Landed, "à l'arrêt, le rover est posé (la foreuse peut travailler)");
+    }
+
     [Fact]
     public void Lunar_Rover_Deploys_From_The_Lm_And_Drives()
     {

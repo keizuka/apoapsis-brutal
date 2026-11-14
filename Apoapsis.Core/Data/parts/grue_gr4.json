@@ -1,0 +1,32 @@
+{
+	"id": "grue_gr4",
+	"name": "Grue de rover GR-4",
+	"category": "Roues",
+	"pattern": "grue",
+	"description": "Grue à flèche en treillis : soulève un module posé de 4 t au plus à 8 m du crochet, le porte suspendu pendant que le rover roule, et le redépose (fenêtre Colonie, F3).",
+	"mass": 900,
+	"shape": "box",
+	"size": [
+		0.9,
+		1.0,
+		0.6
+	],
+	"color": [
+		0.95,
+		0.72,
+		0.1
+	],
+	"crash_tolerance": 12,
+	"modules": [
+		{
+			"type": "crane",
+			"capacity": 4000,
+			"reach": 8,
+			"hook": [
+				0.0,
+				-3.0,
+				2.9
+			]
+		}
+	]
+}

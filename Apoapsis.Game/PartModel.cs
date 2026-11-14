@@ -15,7 +15,7 @@ public enum Finish { Paint, Metal, Matte, Glass, Emissive, Cutout }
 /// d'amarrage à pétales, ailes trapézoïdales à profil, réacteurs avec soufflante,
 /// blocs RCS, pieds, conteneurs de parachute, panneaux solaires.
 /// </summary>
-public sealed class PartModel
+public sealed partial class PartModel
 {
     /// <summary>Sortie d'une tuyère : centre (repère de la pièce) et rayon, pour placer la flamme.</summary>
     public readonly record struct Nozzle(DVec3 Exit, double Radius);
@@ -207,6 +207,9 @@ public sealed class PartModel
             m.FlagCloth(p);
             return m;
         }
+
+        if (m.Colony(p, body, accent))
+            return m;
 
         if (p.Shape == "wing" || (p.Shape == "box" && p.Module<AeroSurfaceModule>() is not null))
         {

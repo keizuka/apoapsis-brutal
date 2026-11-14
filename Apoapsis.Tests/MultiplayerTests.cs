@@ -256,4 +256,34 @@ public class MultiplayerTests
         }
         Assert.Contains(server.Remote, r => r.Id == faucon && r.Owner == "Bob");
     }
+
+    [Fact]
+    public void Colony_Links_Reach_The_Other_Players()
+    {
+        var host = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(host.Launch("base_selene"));
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            host.Update(1.0 / 50.0);
+        var basis = host.Vessel;
+        ColonyEconomy.Add(basis, Resources.Materials, 10_000.0);
+        Assert.Equal("", host.Found("Tranquillité"));
+        Assert.Equal("", host.BuildAt(basis, Craft.Catalog().First(c => c.Id == "rover_prospecteur").Craft));
+        for (var t = 0.0; t < 5.0; t += 1.0 / 50.0)
+            host.Update(1.0 / 50.0);
+        Assert.Equal("", host.Link(host.Vessel, basis, LinkKind.Power));
+
+        var client = new Apoapsis.Game.Game();
+        client.Launch("faucon");
+        using var server = Multiplayer.Host("Alice", port: 0);
+        using var joiner = Multiplayer.Join("Bob", "127.0.0.1", server.Port);
+        Pump(host, server, client, joiner, 6.0, () => client.RemoteLinks.TryGetValue("Alice", out var l) && l.Count == 1);
+        var link = Assert.Single(client.RemoteLinks["Alice"]);
+        Assert.Equal(LinkKind.Power, link.Kind);
+        Assert.Contains(client.Remote, r => r.Id == link.B);
+
+        // Démontée chez Alice : la liste vide part aussi.
+        host.Unlink(host.Links[0]);
+        Pump(host, server, client, joiner, 3.0, () => client.RemoteLinks["Alice"].Count == 0);
+        Assert.Empty(client.RemoteLinks["Alice"]);
+    }
 }

@@ -743,8 +743,19 @@ public sealed partial class Game
                 var up = frame.ToInertial(site.BodyDirection());
                 var level = complex?.PadLevel
                             ?? (GroundFor(earth) is { } ground ? ground.Field.FlattenPad(site.BodyDirection(), PadRadius) : 0.0);
-                vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
-                vessel.Position = up * (earth.Radius + level + TerrainField.DeckThickness + vessel.CenterOfMassLocal.Y);
+                if (craft.Editor == "hangar")
+                {
+                    // Rover sur un site sans piste (Lune, Mars) : à plat sur ses roues au milieu de l'aire.
+                    var forward = up.AnyPerpendicular().Normalized();
+                    vessel.Attitude = DQuat.FromBasis(forward.Cross(up), forward, up);
+                    vessel.Position = up * (earth.Radius + level + TerrainField.DeckThickness + 1.5);
+                    vessel.GearDown = true;
+                }
+                else
+                {
+                    vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
+                    vessel.Position = up * (earth.Radius + level + TerrainField.DeckThickness + vessel.CenterOfMassLocal.Y);
+                }
             }
             vessel.Velocity = Vessel.SurfaceVelocity(earth, vessel.Position);
         }
@@ -974,7 +985,8 @@ public sealed partial class Game
         // Collisions : vaisseaux et débris proches (la coque des autres repousse la nôtre).
         // Pas de collision avec les copies des vaisseaux des autres joueurs : chacun
         // simulant sa moitié, le choc serait compté deux fois (l'amarrage, lui, marche).
-        Vessel.Neighbors = [.. Others.Concat(Debris).Where(o => (o.Position - Vessel.Position).Length() < 2_000.0)];
+        Vessel.Neighbors = [.. Others.Concat(Debris).Where(o => (o.Position - Vessel.Position).Length() < 2_000.0
+            && !(Carried.TryGetValue(o.Id, out var carry) && carry.Crane == Vessel.Id))]; // module porté par notre grue
 
         if (IsPassenger)
         {
@@ -1011,6 +1023,7 @@ public sealed partial class Game
         }
 
         UpdateColonies(delta);
+        UpdateCarried();
         UpdateSuits(delta);
         Smoke.Update(this, dt, rate <= 1.0 && !Paused);
         UpdateLifeSupport(delta);
@@ -1184,6 +1197,7 @@ public sealed partial class Game
                 if ((abs - camPos).Length() < 50e3)
                     VesselMesh.Append(debris, abs, camPos, scene);
             }
+            AppendLinks(scene, camPos, ut);
             // Vitrages puis fumée et vapeur : passe transparente, après tous les maillages opaques.
             VesselMesh.FlushGlass(scene);
             Smoke.Append(scene, System.AbsolutePosition(Vessel.RefBody, ut), camPos);

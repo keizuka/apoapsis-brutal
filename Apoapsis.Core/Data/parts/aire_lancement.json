@@ -2,6 +2,7 @@
 	"id": "aire_lancement",
 	"name": "Aire de lancement modulaire",
 	"category": "Colonie",
+	"pattern": "aire",
 	"description": "Dalle de 6 × 6 m : la colonie posée devient un site de départ (atelier et hangar).",
 	"mass": 6000,
 	"shape": "box",

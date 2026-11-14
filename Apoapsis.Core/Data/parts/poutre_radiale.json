@@ -2,6 +2,7 @@
 	"id": "poutre_radiale",
 	"name": "Bras radial BR-2",
 	"category": "Structure",
+	"pattern": "treillis",
 	"description": "Bras de 2 m qui écarte une pièce de la surface.",
 	"mass": 90,
 	"shape": "box",

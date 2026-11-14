@@ -1,0 +1,196 @@
+{
+	"id": "rover_prospecteur",
+	"name": "Rover Prospecteur",
+	"version": 2,
+	"description": "Rover de prospection sans équipage : RTG, foreuse et benne de 3 t pour sonder et rapporter le sol. Z / S pour rouler, Q / D pour tourner, B pour freiner.",
+	"editor": "hangar",
+	"parts": [
+		{
+			"part": "chassis_c1",
+			"pos": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "ordinateur_rover",
+			"pos": [
+				0.0,
+				1.1,
+				0.375
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "benne_rover",
+			"pos": [
+				0.0,
+				-0.5,
+				0.5
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "rtg_g1",
+			"pos": [
+				0.0,
+				-1.95,
+				0.05
+			],
+			"rot": [
+				0,
+				0,
+				-0.7071068,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "foreuse_fr0",
+			"pos": [
+				1.1,
+				0.0,
+				0.15
+			],
+			"rot": [
+				0.7071068,
+				0,
+				0,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "antenne_a1",
+			"pos": [
+				0.55,
+				0.9,
+				0.275
+			],
+			"rot": [
+				0,
+				-0.7071068,
+				0,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "projecteur",
+			"pos": [
+				0.0,
+				1.75,
+				0.05
+			],
+			"rot": [
+				0,
+				0,
+				0.7071068,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "roue_rover",
+			"pos": [
+				0.95,
+				1.15,
+				-0.1
+			],
+			"rot": [
+				0,
+				0.38268,
+				0,
+				0.92388
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rover",
+			"pos": [
+				-0.95,
+				1.15,
+				-0.1
+			],
+			"rot": [
+				0,
+				0.92388,
+				0,
+				0.38268
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rover",
+			"pos": [
+				0.95,
+				-1.15,
+				-0.1
+			],
+			"rot": [
+				0,
+				0.38268,
+				0,
+				0.92388
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rover",
+			"pos": [
+				-0.95,
+				-1.15,
+				-0.1
+			],
+			"rot": [
+				0,
+				0.92388,
+				0,
+				0.38268
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		}
+	]
+}

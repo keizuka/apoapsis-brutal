@@ -1,0 +1,27 @@
+{
+	"id": "foreuse_fr0",
+	"name": "Foreuse de rover FR-0",
+	"category": "Colonie",
+	"pattern": "foreuse",
+	"description": "Petite foreuse radiale : 600 kg/h de matière remuée, à fixer à l'arrière d'un rover, tarière vers le bas.",
+	"mass": 200,
+	"shape": "box",
+	"size": [
+		0.6,
+		1.8,
+		0.6
+	],
+	"radial": true,
+	"color": [
+		0.75,
+		0.55,
+		0.2
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "drill",
+			"rate": 600
+		}
+	]
+}

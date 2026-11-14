@@ -2,6 +2,7 @@
 	"id": "soute_materiaux",
 	"name": "Soute à matériaux SX-2",
 	"category": "Colonie",
+	"pattern": "soute",
 	"description": "Petite soute radiale : 2 t de matériaux, pour ravitailler une colonie.",
 	"mass": 200,
 	"shape": "box",

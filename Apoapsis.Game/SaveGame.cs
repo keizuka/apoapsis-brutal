@@ -161,7 +161,17 @@ public sealed partial class Game
             ["debris"] = new JsonArray([.. Debris.Select(d => (JsonNode)VesselSnapshot.ToJson(d))]),
             // Multijoueur (hôte) : vaisseaux des autres joueurs, rendus à chacun quand il revient.
             ["remote"] = new JsonArray([.. Remote.Select(r => (JsonNode)VesselSnapshot.ToJson(r))]),
-            ["scanned"] = new JsonArray([.. ScannedBodies.Select(b => (JsonNode)b)]),
+            ["links"] = new JsonArray([.. Links.Select(l => (JsonNode)LinkJson(l))]),
+            ["carried"] = new JsonArray([.. Carried.Select(kv => (JsonNode)new JsonObject
+            {
+                ["load"] = kv.Key, ["crane"] = kv.Value.Crane, ["part"] = kv.Value.Part,
+                ["rel"] = new JsonArray(kv.Value.Relative.W, kv.Value.Relative.X, kv.Value.Relative.Y, kv.Value.Relative.Z),
+            })]),
+            ["surface_target"] = SurfaceTarget is { } aim
+                ? new JsonObject { ["body"] = aim.Body, ["lat"] = aim.Lat, ["lon"] = aim.Lon, ["label"] = aim.Label }
+                : null,
+            ["surveys"] = new JsonObject([.. Surveys.Where(kv => kv.Value.Count > 0)
+                .Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value.Encode()))]),
             ["missions"] = new JsonObject
             {
                 ["done"] = new JsonArray([.. Missions.Done.Select(d => (JsonNode)d)]),
@@ -272,9 +282,26 @@ public sealed partial class Game
             WarpTarget = null;
             Site = (string?)o["site"] is { } siteId ? LaunchSite.Find(siteId) : null;
             MissionStart = (double?)o["mission_start"] ?? -1.0;
-            ScannedBodies.Clear();
-            foreach (var b in (o["scanned"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
-                ScannedBodies.Add(b);
+            Surveys.Clear();
+            foreach (var (id, node) in o["surveys"]?.AsObject() ?? [])
+                if (System.GetBody(id) is { } body && (string?)node is { } bits)
+                    Surveys[id] = ResourceSurvey.Decode(bits, body, GroundFor(body)?.Field);
+            Links.Clear();
+            foreach (var node in o["links"]?.AsArray() ?? [])
+                if (LinkFromJson(node) is { } link)
+                    Links.Add(link);
+            Carried.Clear();
+            foreach (var c in (o["carried"]?.AsArray() ?? []).OfType<JsonObject>())
+                if ((string?)c["load"] is { } load && (string?)c["crane"] is { } crane && c["rel"] is JsonArray q && q.Count == 4)
+                    Carried[load] = (crane, (int?)c["part"] ?? 0,
+                        new DQuat((double?)q[0] ?? 1.0, (double?)q[1] ?? 0.0, (double?)q[2] ?? 0.0, (double?)q[3] ?? 0.0));
+            SurfaceTarget = o["surface_target"] is JsonObject aim && (string?)aim["body"] is { } aimBody
+                ? (aimBody, (double?)aim["lat"] ?? 0.0, (double?)aim["lon"] ?? 0.0, (string?)aim["label"] ?? "cible")
+                : null;
+            // Anciennes sauvegardes : corps cartographié d'un coup.
+            foreach (var id in (o["scanned"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
+                if (System.GetBody(id) is { } body && !Surveys.ContainsKey(id))
+                    SurveyOf(body).MarkAll(body, GroundFor(body)?.Field);
             Missions = new Missions { Funds = (double?)o["missions"]?["funds"] ?? 0.0 };
             Career = (bool?)o["missions"]?["career"] ?? false;
             foreach (var d in (o["missions"]?["done"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())

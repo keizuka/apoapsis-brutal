@@ -1,0 +1,20 @@
+{
+	"id": "chassis_c2",
+	"name": "Châssis lourd C-2",
+	"category": "Roues",
+	"pattern": "chassis",
+	"description": "Châssis de 5,4 m pour six roues : rovers de fret et engins de chantier.",
+	"mass": 900,
+	"shape": "box",
+	"size": [
+		2.6,
+		5.4,
+		0.55
+	],
+	"color": [
+		0.85,
+		0.5,
+		0.15
+	],
+	"crash_tolerance": 14
+}

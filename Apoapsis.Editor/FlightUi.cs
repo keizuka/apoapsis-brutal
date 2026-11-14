@@ -27,6 +27,9 @@ public static class FlightUi
     /// <summary>Centre spatial à pied : repères projetés à l'écran (nom, distance horizontale) et cap de
     /// la caméra (°, 0 = nord), posés chaque frame par le programme.</summary>
     public static readonly List<(float2 Screen, string Name, double Distance)> CenterMarks = [];
+
+    /// <summary>Cible de surface à l'écran : point au sol, haut de sa balise, libellé, distance (m).</summary>
+    public static (float2? Ground, float2? Beacon, string Label, double Distance)? TargetMark;
     public static double CenterHeading;
 
     private static double _statsAt = double.NaN;
@@ -82,6 +85,7 @@ public static class FlightUi
         var v = game.Vessel;
         var display = ImGui.GetIO().DisplaySize;
         DrawHeatGauges();
+        DrawTargetMark();
         CrashPanel(game);
         BuildDeckInfo(game, display);
 
@@ -148,6 +152,49 @@ public static class FlightUi
         else
             ImGui.TextDisabled("Les noms marqués (H) s'ouvrent avec H, sur place"u8);
         ImGui.End();
+    }
+
+    /// <summary>
+    /// Cible de surface : losange au sol, balise verticale, libellé et distance ; hors champ,
+    /// une flèche au bord de l'écran dans sa direction.
+    /// </summary>
+    private static void DrawTargetMark()
+    {
+        if (TargetMark is not { } mark || (mark.Ground ?? mark.Beacon) is not { } at)
+            return;
+        var dl = ImGui.GetForegroundDrawList();
+        var display = ImGui.GetIO().DisplaySize;
+        var red = new ImColor8(255, 90, 70, 255);
+        var distance = mark.Distance >= 10_000.0 ? $"{mark.Distance / 1000.0:0} km"
+            : mark.Distance >= 1000.0 ? $"{mark.Distance / 1000.0:0.0} km" : $"{mark.Distance:0} m";
+        const float margin = 40f;
+        var inside = at.X > margin && at.X < display.X - margin && at.Y > margin && at.Y < display.Y - margin;
+        if (!inside)
+        {
+            // Au bord, sur la droite qui va du centre de l'écran vers la cible.
+            var center = display * 0.5f;
+            var d = at - center;
+            var scale = Math.Min((center.X - margin) / Math.Max(Math.Abs(d.X), 1e-3f), (center.Y - margin) / Math.Max(Math.Abs(d.Y), 1e-3f));
+            var edge = center + d * scale;
+            var dir = d / MathF.Max(MathF.Sqrt(d.X * d.X + d.Y * d.Y), 1e-3f);
+            var side = new float2(-dir.Y, dir.X);
+            dl.AddTriangleFilled(edge + dir * 14f, edge - dir * 6f + side * 9f, edge - dir * 6f - side * 9f, red);
+            var label = $"Cible {distance}";
+            var lw = TextWidth(label, 15f);
+            var lp = new float2(Math.Clamp(edge.X - dir.X * 30f - lw * 0.5f, 8f, display.X - lw - 8f), Math.Clamp(edge.Y - dir.Y * 30f - 8f, 8f, display.Y - 24f));
+            dl.AddRectFilled(lp - new float2(5f, 2f), lp + new float2(lw + 5f, 17f), new ImColor8(10, 16, 24, 170), 4f);
+            Outlined(dl, 15f, lp, red, label);
+            return;
+        }
+        if (mark.Ground is { } g && mark.Beacon is { } b)
+            dl.AddLine(g, b, new ImColor8(255, 90, 70, 150), 2f);
+        dl.AddQuad(at + new float2(0f, -7f), at + new float2(7f, 0f), at + new float2(0f, 7f), at + new float2(-7f, 0f), red, 2f);
+        var top = mark.Beacon ?? at;
+        var text = $"{mark.Label}  {distance}";
+        var w = TextWidth(text, 15f);
+        var p = top - new float2(w * 0.5f, 24f);
+        dl.AddRectFilled(p - new float2(5f, 2f), p + new float2(w + 5f, 17f), new ImColor8(10, 16, 24, 170), 4f);
+        Outlined(dl, 15f, p, red, text);
     }
 
     /// <summary>Noms des lieux au-dessus d'eux, avec la distance.</summary>
@@ -450,6 +497,10 @@ public static class FlightUi
                     $"Impact    {Duration(dtImpact)}   {impact.Speed:0} m/s");
                 ImGui.Text($"          {Math.Abs(impact.Latitude):0.00}°{(impact.Latitude >= 0 ? "N" : "S")} {Math.Abs(impact.Longitude):0.00}°{(impact.Longitude >= 0 ? "E" : "O")}");
             }
+
+            // Cible choisie sur la carte des gisements (F3) : distance au sol et cap.
+            if (game.TargetBearing() is { } aim && game.SurfaceTarget is { } target)
+                ImGui.TextColored(new float4(1f, 0.55f, 0.45f, 1f), $"Cible     {Dist(aim.Distance)}  cap {aim.Bearing:000}°  ({target.Label})");
 
             if (v.Crashed)
                 ImGui.TextColored(new float4(1f, 0.35f, 0.3f, 1f), $"ÉCRASÉ à {v.ImpactSpeed:0} m/s - Maj+B : atelier");

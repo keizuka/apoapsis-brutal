@@ -545,6 +545,13 @@ public sealed class PartCatalog
                 return new SolarModule { Power = Num(m, "power", 1000.0), Constant = Bool(m, "constant", false) };
             case "colony_core":
                 return new ColonyCoreModule();
+            case "crane":
+                return new CraneModule
+                {
+                    Capacity = Num(m, "capacity", 4000.0),
+                    Reach = Num(m, "reach", 8.0),
+                    Hook = Vec(m, "hook") ?? new DVec3(0.0, 0.0, 3.0),
+                };
             case "shipyard":
             case "launch_pad":
             case "scanner":

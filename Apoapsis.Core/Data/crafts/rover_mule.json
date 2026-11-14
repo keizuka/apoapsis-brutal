@@ -1,0 +1,230 @@
+{
+	"id": "rover_mule",
+	"name": "Rover Mule",
+	"version": 2,
+	"description": "Rover de fret à cabine pressurisée : deux places, six grandes roues, deux RTG, plateau de 4 t de matériaux. Z / S pour rouler, Q / D pour tourner, B pour freiner.",
+	"editor": "hangar",
+	"parts": [
+		{
+			"part": "chassis_c2",
+			"pos": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "cabine_nomade",
+			"pos": [
+				0.0,
+				1.6,
+				1.125
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "plateau_rover",
+			"pos": [
+				0.0,
+				-1.35,
+				0.575
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "rtg_g1",
+			"pos": [
+				0.6,
+				-3.05,
+				0.05
+			],
+			"rot": [
+				0,
+				0,
+				-0.7071068,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "rtg_g1",
+			"pos": [
+				-0.6,
+				-3.05,
+				0.05
+			],
+			"rot": [
+				0,
+				0,
+				-0.7071068,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 1
+		},
+		{
+			"part": "projecteur",
+			"pos": [
+				0.8,
+				2.85,
+				0.1
+			],
+			"rot": [
+				0,
+				0,
+				0.7071068,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 2
+		},
+		{
+			"part": "projecteur",
+			"pos": [
+				-0.8,
+				2.85,
+				0.1
+			],
+			"rot": [
+				0,
+				0,
+				0.7071068,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 2
+		},
+		{
+			"part": "roue_rt2",
+			"pos": [
+				1.45,
+				1.9,
+				-0.15
+			],
+			"rot": [
+				0,
+				0.38268,
+				0,
+				0.92388
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rt2",
+			"pos": [
+				-1.45,
+				1.9,
+				-0.15
+			],
+			"rot": [
+				0,
+				0.92388,
+				0,
+				0.38268
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rt2",
+			"pos": [
+				1.45,
+				0.0,
+				-0.15
+			],
+			"rot": [
+				0,
+				0.38268,
+				0,
+				0.92388
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rt2",
+			"pos": [
+				-1.45,
+				0.0,
+				-0.15
+			],
+			"rot": [
+				0,
+				0.92388,
+				0,
+				0.38268
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rt2",
+			"pos": [
+				1.45,
+				-1.9,
+				-0.15
+			],
+			"rot": [
+				0,
+				0.38268,
+				0,
+				0.92388
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "roue_rt2",
+			"pos": [
+				-1.45,
+				-1.9,
+				-0.15
+			],
+			"rot": [
+				0,
+				0.92388,
+				0,
+				0.38268
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		}
+	]
+}

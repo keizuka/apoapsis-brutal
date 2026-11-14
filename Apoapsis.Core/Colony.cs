@@ -112,6 +112,19 @@ public sealed class ConverterModule : PartModule
     }
 }
 
+/// <summary>
+/// Grue : soulève un module posé à portée (masse au plus <see cref="Capacity"/> kg), le
+/// porte suspendu à son crochet (<see cref="Hook"/>, repère de la pièce) et le dépose au sol.
+/// </summary>
+public sealed class CraneModule : PartModule
+{
+    public override string Type => "crane";
+    public double Capacity = 4000.0;
+    public double Reach = 8.0;
+    public DVec3 Hook = new(0.0, 0.0, 3.0);
+    public override PartModule Clone() => (CraneModule)MemberwiseClone();
+}
+
 /// <summary>Cœur de colonie : un vaisseau qui le porte peut être fondé en colonie (nom, date).</summary>
 public sealed class ColonyCoreModule : PartModule
 {
@@ -143,29 +156,36 @@ public static class ColonyEconomy
 {
     public const double MaxStep = 600.0;
 
-    public static double Available(Vessel v, string resource)
+    public static double Available(Vessel v, string resource) => Available([v], resource);
+    public static double Space(Vessel v, string resource) => Space([v], resource);
+    public static double Add(Vessel v, string resource, double amount) => Add([v], resource, amount);
+    public static double Take(Vessel v, string resource, double amount) => Take([v], resource, amount);
+
+    private static IEnumerable<T> All<T>(IReadOnlyList<Vessel> group) where T : PartModule =>
+        group.SelectMany(v => v.Parts).Select(p => p.Module<T>()).OfType<T>();
+
+    /// <summary>Stock d'une ressource dans un groupe de vaisseaux reliés par des tuyaux.</summary>
+    public static double Available(IReadOnlyList<Vessel> group, string resource)
     {
         if (resource == Resources.Propellant)
-            return v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>().Sum(t => t.Amount);
-        return v.Parts.Select(p => p.Module<StorageModule>()).OfType<StorageModule>()
-            .Sum(s => s.Contents.GetValueOrDefault(resource));
+            return All<TankModule>(group).Sum(t => t.Amount);
+        return All<StorageModule>(group).Sum(s => s.Contents.GetValueOrDefault(resource));
     }
 
-    public static double Space(Vessel v, string resource)
+    public static double Space(IReadOnlyList<Vessel> group, string resource)
     {
         if (resource == Resources.Propellant)
-            return v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>().Sum(t => Math.Max(t.Capacity - t.Amount, 0.0));
-        return v.Parts.Select(p => p.Module<StorageModule>()).OfType<StorageModule>()
-            .Where(s => s.Accepts(resource)).Sum(s => Math.Max(s.Capacity - s.Total, 0.0));
+            return All<TankModule>(group).Sum(t => Math.Max(t.Capacity - t.Amount, 0.0));
+        return All<StorageModule>(group).Where(s => s.Accepts(resource)).Sum(s => Math.Max(s.Capacity - s.Total, 0.0));
     }
 
     /// <summary>Range jusqu'à <paramref name="amount"/> kg ; renvoie ce qui a été rangé.</summary>
-    public static double Add(Vessel v, string resource, double amount)
+    public static double Add(IReadOnlyList<Vessel> group, string resource, double amount)
     {
         var left = amount;
         if (resource == Resources.Propellant)
         {
-            foreach (var t in v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>())
+            foreach (var t in All<TankModule>(group))
             {
                 var put = Math.Min(left, Math.Max(t.Capacity - t.Amount, 0.0));
                 t.Amount += put;
@@ -173,7 +193,7 @@ public static class ColonyEconomy
             }
             return amount - left;
         }
-        foreach (var s in v.Parts.Select(p => p.Module<StorageModule>()).OfType<StorageModule>().Where(s => s.Accepts(resource)))
+        foreach (var s in All<StorageModule>(group).Where(s => s.Accepts(resource)))
         {
             var put = Math.Min(left, Math.Max(s.Capacity - s.Total, 0.0));
             if (put <= 0.0)
@@ -185,12 +205,12 @@ public static class ColonyEconomy
     }
 
     /// <summary>Prélève jusqu'à <paramref name="amount"/> kg ; renvoie ce qui a été pris.</summary>
-    public static double Take(Vessel v, string resource, double amount)
+    public static double Take(IReadOnlyList<Vessel> group, string resource, double amount)
     {
         var left = amount;
         if (resource == Resources.Propellant)
         {
-            foreach (var t in v.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>())
+            foreach (var t in All<TankModule>(group))
             {
                 var take = Math.Min(left, t.Amount);
                 t.Amount -= take;
@@ -198,7 +218,7 @@ public static class ColonyEconomy
             }
             return amount - left;
         }
-        foreach (var s in v.Parts.Select(p => p.Module<StorageModule>()).OfType<StorageModule>())
+        foreach (var s in All<StorageModule>(group))
         {
             var have = s.Contents.GetValueOrDefault(resource);
             var take = Math.Min(left, have);
@@ -215,11 +235,46 @@ public static class ColonyEconomy
     /// <paramref name="ground"/> : concentrations du sol sous le vaisseau (fraction
     /// massique par ressource brute), null s'il n'est pas posé.
     /// </summary>
-    public static void Step(Vessel v, double dt, IReadOnlyDictionary<string, double>? ground)
+    public static void Step(Vessel v, double dt, IReadOnlyDictionary<string, double>? ground) =>
+        Step([v], dt, _ => ground, Electric.Powered, _ => 0.0);
+
+    /// <summary>
+    /// Fait tourner foreuses et convertisseurs d'un groupe de vaisseaux reliés par des tuyaux :
+    /// chaque foreuse puise dans le sol sous son vaisseau (<paramref name="ground"/>), tout le
+    /// groupe partage ses stocks ; <paramref name="powered"/> dit si un vaisseau a du courant.
+    /// Une machine se sert d'abord dans son vaisseau, puis dans le reste du groupe à travers
+    /// ses tuyaux : au plus <paramref name="pipeRate"/> kg/s (entrées et sorties confondues).
+    /// </summary>
+    public static void Step(IReadOnlyList<Vessel> group, double dt, Func<Vessel, IReadOnlyDictionary<string, double>?> ground,
+        Func<Vessel, bool> powered, Func<Vessel, double> pipeRate)
     {
-        var drills = v.Parts.Select(p => p.Module<DrillModule>()).OfType<DrillModule>().ToList();
-        var powered = Electric.Powered(v);
-        var converters = v.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>().ToList();
+        var budget = new Dictionary<Vessel, double>();
+        IReadOnlyList<Vessel> Rest(Vessel v) => [.. group.Where(o => o != v)];
+        // Prise et dépôt : le vaisseau d'abord, le reste du groupe dans la limite des tuyaux.
+        double AvailableTo(Vessel v, string r) => Available([v], r) + Math.Min(Available(Rest(v), r), budget[v]);
+        double SpaceFor(Vessel v, string r) => Space([v], r) + Math.Min(Space(Rest(v), r), budget[v]);
+        double Put(Vessel v, string r, double amount)
+        {
+            var put = Add([v], r, amount);
+            if (put < amount && budget[v] > 0.0)
+            {
+                var piped = Add(Rest(v), r, Math.Min(amount - put, budget[v]));
+                budget[v] -= piped;
+                put += piped;
+            }
+            return put;
+        }
+        void Draw(Vessel v, string r, double amount)
+        {
+            var took = Take([v], r, amount);
+            if (took < amount && budget[v] > 0.0)
+                budget[v] -= Take(Rest(v), r, Math.Min(amount - took, budget[v]));
+        }
+
+        var drills = group.SelectMany(v => v.Parts.Select(p => p.Module<DrillModule>()).OfType<DrillModule>()
+            .Select(d => (Drill: d, Vessel: v, Ground: ground(v), Powered: powered(v)))).ToList();
+        var converters = group.SelectMany(v => v.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>()
+            .Select(c => (Converter: c, Vessel: v, Powered: powered(v)))).ToList();
         if (drills.Count == 0 && converters.Count == 0)
             return;
 
@@ -228,66 +283,70 @@ public static class ColonyEconomy
         {
             var h = Math.Min(MaxStep, dt - done);
             done += h;
+            foreach (var v in group)
+                budget[v] = group.Count > 1 ? pipeRate(v) * h : 0.0;
 
-            foreach (var d in drills)
+            foreach (var (d, home, under, on) in drills)
             {
                 d.LastRates.Clear();
                 if (!d.On)
                     continue;
-                if (ground is null)
+                if (under is null)
                 {
                     d.State = "pas au sol";
                     continue;
                 }
-                if (!powered)
+                if (!on)
                 {
                     d.State = "pas de courant";
                     continue;
                 }
                 var stored = 0.0;
-                foreach (var (resource, concentration) in ground)
+                foreach (var (resource, concentration) in under)
                 {
-                    var put = Add(v, resource, d.Rate * concentration * h);
+                    var put = Put(home, resource, d.Rate * concentration * h);
                     d.LastRates[resource] = put / h;
                     stored += put;
                 }
                 d.Extracted += stored;
                 moved |= stored > 0.0;
                 d.Dug += d.Rate * h; // matière remuée : elle creuse le trou
-                d.State = stored > 0.0 ? $"{stored / h * 3600.0:0} kg/h" : "stockage plein";
+                d.State = stored > 0.0 ? $"{stored / h * 3600.0:0} kg/h"
+                    : under.Keys.Any(r => Space(group, r) > 1.0) ? "tuyau saturé" : "stockage plein";
             }
 
-            foreach (var c in converters)
+            foreach (var (c, home, on) in converters)
             {
                 c.Load = 0.0;
                 if (!c.On)
                     continue;
-                if (!powered)
+                if (!on)
                 {
                     c.State = "pas de courant";
                     continue;
                 }
                 var f = 1.0;
                 foreach (var (resource, rate) in c.Inputs)
-                    f = Math.Min(f, Available(v, resource) / (rate * h));
+                    f = Math.Min(f, AvailableTo(home, resource) / (rate * h));
                 foreach (var (resource, rate) in c.Outputs)
-                    f = Math.Min(f, Space(v, resource) / (rate * h));
+                    f = Math.Min(f, SpaceFor(home, resource) / (rate * h));
                 if (f <= 1e-6)
                 {
-                    c.State = c.Inputs.Keys.Any(r => Available(v, r) <= 1e-6) ? "en attente d'entrée" : "stockage plein";
+                    c.State = c.Inputs.Keys.Any(r => AvailableTo(home, r) <= 1e-6) ? "en attente d'entrée" : "stockage plein";
                     continue;
                 }
                 foreach (var (resource, rate) in c.Inputs)
-                    Take(v, resource, rate * h * f);
+                    Draw(home, resource, rate * h * f);
                 foreach (var (resource, rate) in c.Outputs)
-                    Add(v, resource, rate * h * f);
+                    Put(home, resource, rate * h * f);
                 c.Load = f;
                 moved = true;
                 c.State = $"{f * 100.0:0} %";
             }
         }
         if (moved)
-            v.Rebuild(); // les masses ont changé
+            foreach (var v in group)
+                v.Rebuild(); // les masses ont changé
     }
 
     /// <summary>Lecture d'une table « ressource : kg/h » du JSON, convertie en kg/s.</summary>
@@ -362,7 +421,7 @@ public sealed class SolarModule : PartModule
 /// </summary>
 public static class Electric
 {
-    public const double ProbeDraw = 30.0, AntennaDraw = 15.0, DrillDraw = 5_000.0, ConverterDraw = 8_000.0;
+    public const double ProbeDraw = 30.0, AntennaDraw = 15.0, DrillDraw = 5_000.0, ConverterDraw = 8_000.0, ScannerDraw = 40.0;
 
     public static double Capacity(Vessel v) => v.Parts.Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>().Sum(b => b.Capacity);
 
@@ -382,6 +441,8 @@ public static class Electric
                 w += AntennaDraw * (a.Power >= 1e10 ? 6.0 : a.Relay ? 3.0 : 1.0);
             if (p.Module<DrillModule>() is { On: true })
                 w += DrillDraw;
+            if (p.Module("scanner") is not null)
+                w += ScannerDraw;
             if (p.Module<ConverterModule>() is { On: true, Load: > 0.0 })
                 w += ConverterDraw;
             if (p.Module<RecyclerModule>() is { } r && v.IsCrewed)
@@ -399,6 +460,14 @@ public static class Electric
     /// </summary>
     public static double Step(Vessel v, double dt, DVec3 toSun, double sunDistance, bool lit)
     {
+        var produced = Produce(v, toSun, sunDistance, lit);
+        Settle([v], produced, dt);
+        return produced;
+    }
+
+    /// <summary>Production (W) des panneaux et générateurs du vaisseau, à cet instant.</summary>
+    public static double Produce(Vessel v, DVec3 toSun, double sunDistance, bool lit)
+    {
         const double au = 1.495978707e11;
         var flux = lit ? Math.Min(au * au / Math.Max(sunDistance * sunDistance, 1.0), 10.0) : 0.0;
         var produced = 0.0;
@@ -410,8 +479,17 @@ public static class Electric
             s.Output = (s.Constant ? s.Power : s.Power * flux * Math.Abs(n.Dot(toSun))) * Math.Clamp(s.Scale, 0.0, 1.0);
             produced += s.Output;
         }
-        var net = (produced - Demand(v)) * dt / 3600.0; // Wh
-        foreach (var b in v.Parts.Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>())
+        return produced;
+    }
+
+    /// <summary>
+    /// Bilan d'un groupe relié par des lignes électriques pendant <paramref name="dt"/> s :
+    /// production moins consommation, l'excédent charge les batteries, le déficit les vide.
+    /// </summary>
+    public static void Settle(IReadOnlyList<Vessel> group, double produced, double dt)
+    {
+        var net = (produced - group.Sum(Demand)) * dt / 3600.0; // Wh
+        foreach (var b in group.SelectMany(v => v.Parts).Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>())
         {
             var room = net > 0.0 ? Math.Min(net, b.Capacity - b.Stored) : Math.Max(net, -b.Stored);
             b.Stored += room;
@@ -419,6 +497,13 @@ public static class Electric
             if (Math.Abs(net) < 1e-9)
                 break;
         }
-        return produced;
     }
+
+    /// <summary>
+    /// Le groupe a du courant pour ses machines : de l'énergie en batterie, ou une
+    /// production qui couvre la consommation. Un module isolé sans l'un ni l'autre est à l'arrêt.
+    /// </summary>
+    public static bool GroupPowered(IReadOnlyList<Vessel> group, double produced) =>
+        group.SelectMany(v => v.Parts).Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>().Sum(b => b.Stored) > 0.01
+        || (produced > 0.0 && produced >= group.Sum(Demand));
 }

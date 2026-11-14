@@ -1,0 +1,31 @@
+{
+	"id": "roue_rt2",
+	"name": "Roue tout-terrain RT-2",
+	"category": "Roues",
+	"description": "Grande roue motorisée de 1,5 m pour les rovers lourds : Z / S pour rouler, Q / D pour tourner, B pour freiner.",
+	"mass": 220,
+	"shape": "box",
+	"size": [
+		0.45,
+		0.6,
+		0.45
+	],
+	"radial": true,
+	"color": [
+		0.7,
+		0.62,
+		0.3
+	],
+	"crash_tolerance": 12,
+	"modules": [
+		{
+			"type": "wheel",
+			"radius": 0.75,
+			"strut": 0.7,
+			"steer": 18,
+			"brake": true,
+			"motor": 15,
+			"max_speed": 10
+		}
+	]
+}

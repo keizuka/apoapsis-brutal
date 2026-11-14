@@ -1,0 +1,93 @@
+{
+	"id": "sonde_prospection",
+	"name": "Sonde de prospection Argos",
+	"version": 2,
+	"description": "Sonde à poser en orbite (polaire de préférence) : son spectromètre relève les gisements sous sa trace et les signale. Carte et gisements dans la fenêtre Colonie (F3).",
+	"parts": [
+		{
+			"part": "probe_core",
+			"pos": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "solar_panel",
+			"pos": [
+				4.0,
+				0.0,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "solar_panel",
+			"pos": [
+				-4.0,
+				0.0,
+				0.0
+			],
+			"rot": [
+				0,
+				1,
+				0,
+				0
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": 0
+		},
+		{
+			"part": "spectro_s1",
+			"pos": [
+				0.0,
+				0.0,
+				-1.2
+			],
+			"rot": [
+				0,
+				0.7071068,
+				0,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "antenne_a1",
+			"pos": [
+				0.0,
+				0.0,
+				1.075
+			],
+			"rot": [
+				0,
+				-0.7071068,
+				0,
+				0.7071068
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

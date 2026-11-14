@@ -2,6 +2,7 @@
 	"id": "usine_u1",
 	"name": "Usine de matériaux U-1",
 	"category": "Colonie",
+	"pattern": "fonderie",
 	"description": "Fonderie : 600 kg/h de régolithe et 300 kg/h de métaux donnent 600 kg/h de matériaux de construction.",
 	"mass": 3500,
 	"height": 3.0,

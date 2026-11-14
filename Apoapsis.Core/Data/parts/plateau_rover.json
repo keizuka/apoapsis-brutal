@@ -1,0 +1,26 @@
+{
+	"id": "plateau_rover",
+	"name": "Plateau de fret PF-4",
+	"category": "Roues",
+	"pattern": "plateau",
+	"description": "Plateau à ridelles : 4 t de matériaux de construction pour ravitailler une colonie.",
+	"mass": 300,
+	"shape": "box",
+	"size": [
+		2.2,
+		2.6,
+		0.6
+	],
+	"color": [
+		0.4,
+		0.5,
+		0.6
+	],
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "materiaux",
+			"capacity": 4000
+		}
+	]
+}

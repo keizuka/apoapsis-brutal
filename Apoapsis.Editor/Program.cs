@@ -78,7 +78,7 @@ public static class Program
         // APOAPSIS_VUE=atelier (VAB) ou hangar (le Faucon) : démarre dans l'éditeur.
         // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
         string[] debugStart = ["APOAPSIS_SITE", "APOAPSIS_VAISSEAU", "APOAPSIS_DEPART", "APOAPSIS_COCKPIT", "APOAPSIS_VUE",
-            "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE", "APOAPSIS_TUTORIEL", "APOAPSIS_VOL"];
+            "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE", "APOAPSIS_TUTORIEL", "APOAPSIS_VOL", "APOAPSIS_PARTIE"];
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "menu" or "options" or "sauvegardes" or "journal" or "jouer" or "construire" or "editeur" or "editeur_moteurs"
             || debugStart.All(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v))))
             game.View = ViewMode.Menu;
@@ -191,6 +191,10 @@ public static class Program
                 };
             }
         }
+
+        // APOAPSIS_PARTIE=fichier.json : reprend cette sauvegarde au démarrage (mise au point, captures).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_PARTIE") is { Length: > 0 } partie && game.Load(partie))
+            MenuUi.FlightStarted = true;
 
         // APOAPSIS_VOL=fichier.json : rejoue ce vol enregistré (mise au point), à mi-parcours.
         if (Environment.GetEnvironmentVariable("APOAPSIS_VOL") is { Length: > 0 } volPath && FlightRecorder.Load(volPath) is { } vol && game.StartReplay(vol))
@@ -419,6 +423,29 @@ public static class Program
                 _rightWasDown = rightDown;
             }
 
+            // Pose d'un tuyau ou d'une ligne à la souris (fenêtre Colonie) : clic gauche sur un module posé.
+            if (game.View == ViewMode.Flight && !inCockpit && ColonyUi.Picking is not null)
+            {
+                var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
+                if (leftDown && !_linkClickWasDown && !ImGui.GetIO().WantCaptureMouse
+                    && CursorRay(renderer, forward, up, tanFov, aspect) is { } linkRay)
+                {
+                    Vessel? hit = null;
+                    var nearest = double.PositiveInfinity;
+                    foreach (var o in new[] { game.Vessel }.Concat(game.Others))
+                    {
+                        if (o.IsDebris || !o.Landed)
+                            continue;
+                        var abs = o == game.Vessel ? game.VesselPosition() : game.System.AbsolutePosition(o.RefBody, ut) + o.Position;
+                        if (PartMenuUi.PickHit(o, abs, camPos, linkRay) is { } h && h.Distance < nearest)
+                            (hit, nearest) = (o, h.Distance);
+                    }
+                    if (hit is not null)
+                        ColonyUi.PickVessel(game, hit);
+                }
+                _linkClickWasDown = leftDown;
+            }
+
             // Jauges d'échauffement sur les pièces chaudes (vue extérieure).
             FlightUi.HeatGauges.Clear();
             if (game.View == ViewMode.Flight && !inCockpit)
@@ -434,6 +461,32 @@ public static class Program
                     if (ScreenPoint(at, forward, up, tanFov, aspect) is { } screen)
                         FlightUi.HeatGauges.Add((screen, ratio, shield is null ? -1.0 : shield.Ablator / Math.Max(shield.Capacity, 1e-9)));
                 }
+            }
+
+            // Cible de surface (carte des gisements, F3) : point au sol et balise de 300 m au-dessus.
+            FlightUi.TargetMark = null;
+            if (game.View == ViewMode.Flight && !inCockpit && game.SurfaceTarget is { } aim && aim.Body == game.Vessel.RefBody.Id
+                && game.TargetBearing() is { } bearing)
+            {
+                var body = game.Vessel.RefBody;
+                var frame = Apoapsis.Game.BodyFrame.At(body, game.System.Ut);
+                var dir = Apoapsis.Game.ResourceSurvey.Direction(aim.Lat, aim.Lon);
+                var field = game.GroundFor(body)?.Field;
+                var surface = field is null ? body.Radius : field.Radius + field.Height(dir);
+                var bodyAbs = game.System.AbsolutePosition(body, game.System.Ut);
+                DVec3 Point(double above) => bodyAbs + frame.ToInertial(dir * (surface + above)) - camPos;
+                var ground = ScreenPoint(Point(0.0), forward, up, tanFov, aspect);
+                var beacon = ScreenPoint(Point(300.0), forward, up, tanFov, aspect);
+                if (ground is null && beacon is null && ScreenPoint(-Point(0.0), forward, up, tanFov, aspect) is { } behind)
+                {
+                    // Derrière la caméra : direction opposée à la projection inversée, loin hors de l'écran
+                    // (la flèche au bord de l'écran la montre).
+                    var display = ImGui.GetIO().DisplaySize;
+                    var away = display * 0.5f - behind;
+                    var length = MathF.Max(MathF.Sqrt(away.X * away.X + away.Y * away.Y), 1e-3f);
+                    ground = display * 0.5f + away / length * (display.X + display.Y);
+                }
+                FlightUi.TargetMark = (ground, beacon, aim.Label, bearing.Distance);
             }
 
             // Centre spatial à pied : noms des lieux à l'écran et cap de la caméra.
@@ -856,6 +909,7 @@ public static class Program
     private static bool _parkingBrake;
     private static bool _rightWasDown;
     private static double _rightPressX, _rightPressY;
+    private static bool _linkClickWasDown;
     private static long _rightPressTime;
 
     private static DVec3? CursorRay(Renderer renderer, DVec3 forward, DVec3 up, double tanFov, double aspect)

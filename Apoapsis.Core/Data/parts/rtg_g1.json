@@ -1,0 +1,28 @@
+{
+	"id": "rtg_g1",
+	"name": "Générateur RTG G-1",
+	"category": "Énergie",
+	"pattern": "rtg",
+	"description": "Générateur au plutonium : 1,5 kW jour et nuit, sans Soleil, pendant des décennies. Pour rovers et modules isolés.",
+	"mass": 350,
+	"shape": "box",
+	"size": [
+		0.7,
+		1.1,
+		0.7
+	],
+	"radial": true,
+	"color": [
+		0.3,
+		0.31,
+		0.33
+	],
+	"metallic": 0.6,
+	"modules": [
+		{
+			"type": "solar",
+			"power": 1500,
+			"constant": true
+		}
+	]
+}

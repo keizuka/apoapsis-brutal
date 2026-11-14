@@ -2,6 +2,7 @@
 	"id": "berceau_orbital",
 	"name": "Berceau orbital",
 	"category": "Colonie",
+	"pattern": "berceau",
 	"description": "Fait d'une colonie orbitale un site de départ : les vaisseaux y sont assemblés en orbite.",
 	"mass": 1500,
 	"height": 1.0,

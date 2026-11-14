@@ -1,0 +1,181 @@
+using System.Text.Json.Nodes;
+using Apoapsis.Core;
+
+namespace Apoapsis.Game;
+
+/// <summary>
+/// Tuyaux et lignes électriques entre nos vaisseaux posés : pose (portée, coût en
+/// matériaux en carrière), démontage, arrachage quand un module décolle ou s'éloigne,
+/// points de raccordement pour le dessin.
+/// </summary>
+public sealed partial class Game
+{
+    /// <summary>Liaisons posées (tuyaux et lignes), toutes colonies confondues.</summary>
+    public List<ColonyLink> Links { get; } = [];
+
+    /// <summary>Liaisons des autres joueurs (multijoueur), par joueur : dessinées, pas simulées ici.</summary>
+    public Dictionary<string, List<ColonyLink>> RemoteLinks { get; } = [];
+
+    public static JsonObject LinkJson(ColonyLink l) => new()
+    {
+        ["kind"] = l.Kind == LinkKind.Pipe ? "tuyau" : "ligne",
+        ["a"] = l.A, ["part_a"] = l.PartA, ["b"] = l.B, ["part_b"] = l.PartB, ["length"] = l.Length,
+    };
+
+    public static ColonyLink? LinkFromJson(JsonNode? node) =>
+        node is JsonObject l && (string?)l["a"] is { } a && (string?)l["b"] is { } b
+            ? new ColonyLink((string?)l["kind"] == "ligne" ? LinkKind.Power : LinkKind.Pipe,
+                a, (int?)l["part_a"] ?? 0, b, (int?)l["part_b"] ?? 0, (double?)l["length"] ?? 0.0)
+            : null;
+
+    /// <summary>Vaisseau d'un identifiant parmi les nôtres (actif ou sur rails).</summary>
+    public Vessel? VesselById(string id) => Vessel.Id == id ? Vessel : Others.FirstOrDefault(o => o.Id == id);
+
+    /// <summary>Pièce raccordée (indice) dans le repère du corps : position par rapport au centre du corps.</summary>
+    public DVec3 PartOnBody(Vessel v, int index)
+    {
+        var part = v.Parts[Math.Clamp(index, 0, v.Parts.Count - 1)];
+        var inertial = v.Position + v.Attitude.Rotate(part.Position - v.CenterOfMassLocal);
+        return BodyFrame.At(v.RefBody, System.Ut).ToBody(inertial);
+    }
+
+    /// <summary>Pièces les plus proches l'une de l'autre entre deux vaisseaux, et leur distance.</summary>
+    public (int A, int B, double Distance) ClosestParts(Vessel a, Vessel b)
+    {
+        var best = (A: 0, B: 0, Distance: double.MaxValue);
+        for (var i = 0; i < a.Parts.Count; i++)
+        {
+            var pa = PartOnBody(a, i);
+            for (var j = 0; j < b.Parts.Count; j++)
+            {
+                var d = (PartOnBody(b, j) - pa).Length();
+                if (d < best.Distance)
+                    best = (i, j, d);
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Nos vaisseaux posés à portée de raccordement de <paramref name="v"/>.</summary>
+    public IEnumerable<(Vessel Other, double Distance)> LinkCandidates(Vessel v)
+    {
+        if (!v.Landed || IsCarried(v))
+            yield break;
+        foreach (var o in new[] { Vessel }.Concat(Others))
+        {
+            if (o == v || o.IsDebris || !o.Landed || IsCarried(o) || o.RefBody != v.RefBody)
+                continue;
+            if ((o.Position - v.Position).Length() > ColonyNetwork.MaxLength + v.BoundingRadius + o.BoundingRadius)
+                continue;
+            var d = ClosestParts(v, o).Distance;
+            if (d <= ColonyNetwork.MaxLength)
+                yield return (o, d);
+        }
+    }
+
+    public ColonyLink? LinkBetween(Vessel a, Vessel b, LinkKind kind) =>
+        Links.FirstOrDefault(l => l.Kind == kind && ((l.A == a.Id && l.B == b.Id) || (l.A == b.Id && l.B == a.Id)));
+
+    /// <summary>Pose un tuyau ou une ligne entre deux vaisseaux posés ; renvoie "" ou la raison du refus.</summary>
+    public string Link(Vessel a, Vessel b, LinkKind kind)
+    {
+        if (a == b)
+            return "Un module ne se raccorde pas à lui-même.";
+        if (!a.Landed || !b.Landed || IsCarried(a) || IsCarried(b) || a.RefBody != b.RefBody)
+            return "Les deux modules doivent être posés.";
+        if (LinkBetween(a, b, kind) is not null)
+            return kind == LinkKind.Pipe ? "Déjà relié par un tuyau." : "Déjà relié par une ligne électrique.";
+        var (pa, pb, length) = ClosestParts(a, b);
+        if (length > ColonyNetwork.MaxLength)
+            return $"Trop loin : {length:0} m (portée {ColonyNetwork.MaxLength:0} m).";
+        var cost = Career ? CostOf(kind, length) : 0.0;
+        if (cost > 0.0)
+        {
+            var group = ColonyNetwork.Groups(Fleet(), Links, LinkKind.Pipe).First(g => g.Contains(a));
+            if (ColonyEconomy.Available(group, Resources.Materials) < cost)
+                return $"Matériaux insuffisants : {cost:0} kg requis.";
+            ColonyEconomy.Take(group, Resources.Materials, cost);
+        }
+        Links.Add(new ColonyLink(kind, a.Id, pa, b.Id, pb, length));
+        Log($"{(kind == LinkKind.Pipe ? "Tuyau" : "Ligne électrique")} posé{(kind == LinkKind.Pipe ? "" : "e")} : {a.Name} - {b.Name} ({length:0} m)");
+        return "";
+    }
+
+    public static double CostOf(LinkKind kind, double length) => ColonyNetwork.CostPerMeter(kind) * length;
+
+    public void Unlink(ColonyLink link)
+    {
+        if (Links.Remove(link))
+            Log($"{(link.Kind == LinkKind.Pipe ? "Tuyau" : "Ligne")} démonté{(link.Kind == LinkKind.Pipe ? "" : "e")}");
+    }
+
+    /// <summary>Arrache les liaisons d'un vaisseau disparu, qui a décollé ou qui s'est éloigné.</summary>
+    private void PruneLinks()
+    {
+        for (var i = Links.Count - 1; i >= 0; i--)
+        {
+            var l = Links[i];
+            var a = VesselById(l.A);
+            var b = VesselById(l.B);
+            var broken = a is null || b is null || a.RefBody != b.RefBody || (!a.Landed && !b.Landed);
+            if (!broken && (!a!.Landed || !b!.Landed))
+            {
+                // Un module qui décolle (ou un rover qui part) tire sur la liaison.
+                var stretch = (PartOnBody(a, l.PartA) - PartOnBody(b!, l.PartB)).Length();
+                broken = stretch > l.Length + 2.0;
+            }
+            if (!broken)
+                continue;
+            Links.RemoveAt(i);
+            Log($"{(l.Kind == LinkKind.Pipe ? "Tuyau arraché" : "Ligne arrachée")} ({a?.Name ?? "?"} - {b?.Name ?? "?"})");
+        }
+    }
+
+    /// <summary>Vaisseaux reliés à <paramref name="v"/> par des liaisons de cette nature (lui compris).</summary>
+    public List<Vessel> NetworkOf(Vessel v, LinkKind kind) =>
+        ColonyNetwork.Groups(Fleet(), Links, kind).FirstOrDefault(g => g.Contains(v)) ?? [v];
+
+    /// <summary>Nos vaisseaux posés ou pas, dans l'ordre (actif d'abord), pour les réseaux.</summary>
+    private List<Vessel> Fleet() => [.. new[] { Vessel }.Concat(Others).Where(v => !v.IsDebris)];
+
+    /// <summary>Modèles des liaisons, refaits quand un bout bouge de plus de 5 cm.</summary>
+    private readonly Dictionary<ColonyLink, (DVec3 A, DVec3 B, PartModel Model)> _linkModels = [];
+
+    /// <summary>Tuyaux et lignes du corps courant à moins de 5 km de la caméra.</summary>
+    private void AppendLinks(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
+    {
+        var body = Vessel.RefBody;
+        if (Links.Count == 0 || GroundFor(body)?.Field is not { } field)
+            return;
+        var frame = BodyFrame.At(body, ut);
+        var bodyAbs = System.AbsolutePosition(body, ut);
+        var turn = DQuat.FromAxisAngle(DVec3.UnitY, Math.Atan2(frame.Sin, frame.Cos));
+        Vessel? Any(string id) => VesselById(id) ?? Remote.FirstOrDefault(r => r.Id == id);
+        var all = Links.Concat(RemoteLinks.Values.SelectMany(l => l)).ToList();
+        foreach (var link in all)
+        {
+            if (Any(link.A) is not { } a || Any(link.B) is not { } b || a.RefBody != body || b.RefBody != body)
+                continue;
+            var from = PartOnBody(a, link.PartA);
+            var to = PartOnBody(b, link.PartB);
+            if ((bodyAbs + frame.ToInertial(from) - camPos).Length() > 5e3)
+                continue;
+            if (!_linkModels.TryGetValue(link, out var cached) || (cached.A - from).Length() > 0.05 || (cached.B - to).Length() > 0.05)
+            {
+                // Chemin au ras du sol tous les 1,5 m, dans le repère du corps, relatif au bout A.
+                var steps = Math.Max(2, (int)Math.Ceiling((to - from).Length() / 1.5));
+                var ground = new List<DVec3>();
+                for (var k = 0; k <= steps; k++)
+                {
+                    var dir = (from + (to - from) * ((double)k / steps)).Normalized();
+                    ground.Add(dir * (field.Radius + field.Height(dir)) - from);
+                }
+                cached = (from, to, PartModel.Link(link.Kind, DVec3.Zero, to - from, ground, from.Normalized()));
+                _linkModels[link] = cached;
+            }
+            VesselMesh.AddModel(scene, cached.Model, bodyAbs + frame.ToInertial(from) - camPos, turn);
+        }
+        foreach (var gone in _linkModels.Keys.Where(l => !all.Contains(l)).ToList())
+            _linkModels.Remove(gone);
+    }
+}

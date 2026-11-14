@@ -1,0 +1,31 @@
+{
+	"id": "cabine_nomade",
+	"name": "Cabine pressurisée Nomade",
+	"category": "Roues",
+	"pattern": "cabine_rover",
+	"description": "Cabine de rover pressurisée deux places : pare-brise, deux scaphandres à l'arrière (suitports), 20 kWh de batteries.",
+	"mass": 1800,
+	"shape": "box",
+	"size": [
+		2.0,
+		2.2,
+		1.7
+	],
+	"color": [
+		0.9,
+		0.9,
+		0.88
+	],
+	"crew_capacity": 2,
+	"crash_tolerance": 12,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 6
+		},
+		{
+			"type": "battery",
+			"capacity": 20000
+		}
+	]
+}

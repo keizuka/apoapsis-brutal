@@ -1,0 +1,20 @@
+{
+	"id": "chassis_c1",
+	"name": "Châssis de rover C-1",
+	"category": "Roues",
+	"pattern": "chassis",
+	"description": "Châssis léger de 3,2 m : longerons, plancher et quatre points de roue. On y fixe roues, cabine ou ordinateur, benne, foreuse, générateur.",
+	"mass": 300,
+	"shape": "box",
+	"size": [
+		1.6,
+		3.2,
+		0.4
+	],
+	"color": [
+		0.85,
+		0.5,
+		0.15
+	],
+	"crash_tolerance": 12
+}

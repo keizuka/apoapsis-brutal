@@ -9,8 +9,101 @@ namespace Apoapsis.Game;
 /// </summary>
 public sealed partial class Game
 {
-    /// <summary>Corps dont les gisements ont été cartographiés (spectromètre en orbite).</summary>
-    public HashSet<string> ScannedBodies { get; } = [];
+    /// <summary>Prospection de chaque corps survolé par un spectromètre (cases relevées et teneurs).</summary>
+    public Dictionary<string, ResourceSurvey> Surveys { get; } = [];
+
+    /// <summary>Lieu visé pour se poser (choisi sur la carte des gisements) : corps, latitude, longitude.</summary>
+    public (string Body, double Lat, double Lon, string Label)? SurfaceTarget { get; set; }
+
+    /// <summary>Gisements déjà annoncés au journal, par corps et ressource (directions dans le repère du corps).</summary>
+    private readonly Dictionary<(string Body, string Resource), List<DVec3>> _announced = [];
+    private readonly Dictionary<string, int> _hotspotVersion = [];
+
+    public ResourceSurvey SurveyOf(CelestialBody body)
+    {
+        if (!Surveys.TryGetValue(body.Id, out var survey))
+            Surveys[body.Id] = survey = new ResourceSurvey();
+        return survey;
+    }
+
+    /// <summary>Distance au sol (m) et cap (degrés, 0 = nord) du vaisseau actif vers la cible de surface.</summary>
+    public (double Distance, double Bearing)? TargetBearing()
+    {
+        if (SurfaceTarget is not { } target || target.Body != Vessel.RefBody.Id)
+            return null;
+        var frame = BodyFrame.At(Vessel.RefBody, System.Ut);
+        var here = frame.ToBody(Vessel.Position).Normalized();
+        var there = ResourceSurvey.Direction(target.Lat, target.Lon);
+        var angle = Math.Acos(Math.Clamp(here.Dot(there), -1.0, 1.0));
+        var north = (DVec3.UnitY - here * here.Y).Normalized();
+        var east = north.Cross(here);
+        var toward = there - here * here.Dot(there);
+        var bearing = Math.Atan2(toward.Dot(east), toward.Dot(north)) * 180.0 / Math.PI;
+        return (angle * Vessel.RefBody.Radius, (bearing + 360.0) % 360.0);
+    }
+
+    /// <summary>
+    /// Spectromètres en orbite (tous nos vaisseaux, même loin et en accéléré) : la bande sous
+    /// la trace au sol est relevée entre deux pas, échantillonnée le long de l'orbite.
+    /// </summary>
+    private void UpdateSurveys(double delta)
+    {
+        foreach (var v in new[] { Vessel }.Concat(Others))
+        {
+            if (v.IsDebris || v.Landed || !HasSurface(v.RefBody) || !v.Parts.Any(p => p.Module("scanner") is not null))
+                continue;
+            if (!Electric.Powered(v))
+                continue;
+            var body = v.RefBody;
+            var floor = body.HasAtmosphere ? body.AtmoHeight : 10_000.0;
+            var orbit = v.OsculatingOrbit;
+            var period = orbit.Period();
+            var survey = SurveyOf(body);
+            var field = GroundFor(body)?.Field;
+            var span = Math.Min(delta, double.IsFinite(period) ? period : delta);
+            var altitudeNow = v.Position.Length() - body.Radius;
+            var swathNow = ResourceSurvey.Swath(Math.Max(altitudeNow, floor), body.Radius);
+            // Pas d'échantillonnage : la trace avance de moins d'une demi-bande.
+            var step = double.IsFinite(period) ? Math.Max(period * swathNow / (2.0 * Math.PI) * 0.5, 0.5) : span;
+            for (var t = System.Ut - span; t <= System.Ut + 1e-6; t += step)
+            {
+                var position = span > 1.0 ? orbit.PositionAt(t) : v.Position;
+                var altitude = position.Length() - body.Radius;
+                if (altitude <= floor || altitude >= body.Radius * 2.0)
+                    continue;
+                var dir = BodyFrame.At(body, t).ToBody(position);
+                survey.Mark(body, dir, ResourceSurvey.Swath(altitude, body.Radius), field);
+                if (span <= 1.0)
+                    break;
+            }
+            AnnounceHotspots(body, survey);
+        }
+    }
+
+    /// <summary>Annonce au journal les gisements remarquables nouvellement relevés.</summary>
+    private void AnnounceHotspots(CelestialBody body, ResourceSurvey survey)
+    {
+        if (_hotspotVersion.GetValueOrDefault(body.Id, -1) == survey.Version)
+            return;
+        _hotspotVersion[body.Id] = survey.Version;
+        var apart = Math.Cos(12.0 * Math.PI / 180.0);
+        foreach (var h in survey.Hotspots(3))
+        {
+            if (!_announced.TryGetValue((body.Id, h.Resource), out var known))
+                _announced[(body.Id, h.Resource)] = known = [];
+            var dir = ResourceSurvey.Direction(h.Lat, h.Lon);
+            if (known.Any(k => k.Dot(dir) > apart))
+                continue; // même gisement, mieux cerné : déjà annoncé
+            known.Add(dir);
+            Log($"Prospection {body.Name} : {Resources.Label(h.Resource)} {Grade(h.Resource, h.Grade)} à {Place(h.Lat, h.Lon)}");
+        }
+    }
+
+    public static string Grade(string resource, double fraction) =>
+        resource == Resources.Helium3 ? $"{fraction * 1e6:0} ppm" : $"{fraction * 100.0:0.0} %";
+
+    public static string Place(double lat, double lon) =>
+        $"{Math.Abs(lat):0}° {(lat >= 0 ? "N" : "S")}, {Math.Abs(lon):0}° {(lon >= 0 ? "E" : "O")}";
 
     /// <summary>Vaisseaux fondés en colonie (actif compris).</summary>
     public IEnumerable<Vessel> Colonies =>
@@ -34,21 +127,38 @@ public sealed partial class Game
     /// <summary>Le vaisseau actif obéit : équipage à bord, ou liaison avec le sol.</summary>
     public bool CanControl => !IsPassenger && (Vessel.IsCrewed || (Network.ConnectionOf(Vessel).Connected && Electric.Powered(Vessel)));
 
-    /// <summary>Électricité de tous nos vaisseaux : Soleil (distance, ombre des corps), panneaux, batteries.</summary>
+    /// <summary>Vaisseaux qui ont eu du courant pour leurs machines au dernier pas (par identifiant).</summary>
+    private readonly Dictionary<string, bool> _powered = [];
+
+    /// <summary>Le vaisseau (ou son réseau électrique) a du courant pour ses foreuses et usines.</summary>
+    public bool MachinesPowered(Vessel v) => _powered.GetValueOrDefault(v.Id, Electric.Powered(v));
+
+    /// <summary>
+    /// Électricité de tous nos vaisseaux : Soleil (distance, ombre des corps), panneaux,
+    /// générateurs, batteries ; production et batteries mises en commun sur chaque réseau
+    /// de lignes électriques.
+    /// </summary>
     private void UpdatePower(double delta)
     {
         if (delta <= 0.0 || System.GetBody("sun") is not { } sun)
             return;
         var sunAbs = System.AbsolutePosition(sun, System.Ut);
-        foreach (var v in new[] { Vessel }.Concat(Others))
+        _powered.Clear();
+        foreach (var group in ColonyNetwork.Groups(Fleet(), Links, LinkKind.Power))
         {
-            if (v.IsDebris)
-                continue;
-            var abs = System.AbsolutePosition(v.RefBody, System.Ut) + v.Position;
-            var toSun = sunAbs - abs;
-            var distance = toSun.Length();
-            var lit = CommNetwork.LineOfSight(System, System.Ut, abs, sunAbs - toSun / distance * (sun.Radius * 1.01));
-            Electric.Step(v, delta, toSun / distance, distance, lit);
+            var produced = 0.0;
+            foreach (var v in group)
+            {
+                var abs = System.AbsolutePosition(v.RefBody, System.Ut) + v.Position;
+                var toSun = sunAbs - abs;
+                var distance = toSun.Length();
+                var lit = CommNetwork.LineOfSight(System, System.Ut, abs, sunAbs - toSun / distance * (sun.Radius * 1.01));
+                produced += Electric.Produce(v, toSun / distance, distance, lit);
+            }
+            Electric.Settle(group, produced, delta);
+            var on = Electric.GroupPowered(group, produced);
+            foreach (var v in group)
+                _powered[v.Id] = on;
         }
     }
 
@@ -56,30 +166,19 @@ public sealed partial class Game
     {
         if (delta <= 0.0)
             return;
+        PruneLinks();
         UpdatePower(delta);
-        foreach (var v in new[] { Vessel }.Concat(Others))
+        foreach (var group in ColonyNetwork.Groups(Fleet(), Links, LinkKind.Pipe))
         {
-            if (v.IsDebris || !v.Parts.Any(p => p.Module<DrillModule>() is not null || p.Module<ConverterModule>() is not null))
+            if (!group.Any(v => v.Parts.Any(p => p.Module<DrillModule>() is not null || p.Module<ConverterModule>() is not null)))
                 continue;
-            var field = GroundFor(v.RefBody)?.Field;
-            var ground = v.Landed ? Deposits.Under(v, System.Ut, field) : null;
-            ColonyEconomy.Step(v, delta, ground);
-            if (field is not null && v.Landed)
-                Dig(v, field);
+            ColonyEconomy.Step(group, delta, v => v.Landed && !IsCarried(v) ? Deposits.Under(v, System.Ut, GroundFor(v.RefBody)?.Field) : null,
+                MachinesPowered, v => Links.Count(l => l.Kind == LinkKind.Pipe && (l.A == v.Id || l.B == v.Id)) * ColonyNetwork.PipeRate);
+            foreach (var v in group)
+                if (v.Landed && !IsCarried(v) && GroundFor(v.RefBody)?.Field is { } field)
+                    Dig(v, field);
         }
-
-        // Spectromètre en orbite (hors atmosphère, à moins de 3 rayons) : carte des gisements.
-        if (!ScannedBodies.Contains(Vessel.RefBody.Id) && !Vessel.Landed
-            && Vessel.Parts.Any(p => p.Module("scanner") is not null))
-        {
-            var altitude = Vessel.Position.Length() - Vessel.RefBody.Radius;
-            var floor = Vessel.RefBody.HasAtmosphere ? Vessel.RefBody.AtmoHeight : 10_000.0;
-            if (altitude > floor && altitude < Vessel.RefBody.Radius * 2.0 && HasSurface(Vessel.RefBody))
-            {
-                ScannedBodies.Add(Vessel.RefBody.Id);
-                Log($"Gisements de {Vessel.RefBody.Name} cartographiés");
-            }
-        }
+        UpdateSurveys(delta);
     }
 
     /// <summary>Les foreuses creusent : le trou sous chacune grandit avec la matière remuée.</summary>

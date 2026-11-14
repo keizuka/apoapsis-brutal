@@ -2,6 +2,7 @@
 	"id": "serre_s1",
 	"name": "Serre hydroponique S-1",
 	"category": "Colonie",
+	"pattern": "serre",
 	"description": "Cultures sous lampes : eau → vivres (≈ 2 astronautes nourris). Gourmande en courant.",
 	"mass": 3500,
 	"height": 3.0,

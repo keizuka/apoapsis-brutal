@@ -8,7 +8,8 @@ namespace Apoapsis.Editor;
 /// <summary>
 /// Fenêtre Colonie (F3) : gisement sous le vaisseau, stocks, foreuses et
 /// convertisseurs (marche / arrêt), fondation, chantier, et carte des gisements du
-/// corps quand un spectromètre l'a cartographié.
+/// corps au fur et à mesure qu'un spectromètre en orbite le balaie : gisements
+/// remarquables, cible d'atterrissage.
 /// </summary>
 public static class ColonyUi
 {
@@ -18,11 +19,52 @@ public static class ColonyUi
     private static readonly ImInputString Name = new(48);
     private static string _status = "";
     private static string _mapResource = Resources.Ice;
-    private static (string Body, string Resource, float[] Cells)? _map;
-    private const int MapW = 120, MapH = 60;
+    private const int MapW = ResourceSurvey.W, MapH = ResourceSurvey.H;
+
+    /// <summary>Pose à la souris en cours : nature de la liaison et premier module choisi.</summary>
+    public static LinkKind? Picking;
+    private static string? _pickFirst;
+
+    /// <summary>Module cliqué dans la scène pendant une pose à la souris.</summary>
+    public static void PickVessel(Apoapsis.Game.Game game, Vessel v)
+    {
+        if (Picking is not { } kind)
+            return;
+        if (_pickFirst is null || game.VesselById(_pickFirst) is not { } first)
+        {
+            _pickFirst = v.Id;
+            return;
+        }
+        if (first == v)
+            return;
+        _status = game.Link(first, v, kind);
+        if (_status.Length == 0)
+            (Picking, _pickFirst) = (null, null);
+    }
+
+    /// <summary>Petite fenêtre de consigne pendant la pose à la souris (même F3 fermée).</summary>
+    private static void BuildPicking(Apoapsis.Game.Game game)
+    {
+        if (Picking is not { } kind)
+            return;
+        var display = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowPos(new float2(display.X * 0.5f, 110f), ImGuiCond.Always, new float2(0.5f, 0f));
+        ImGui.Begin("Raccorder##pose"u8, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove);
+        var what = kind == LinkKind.Pipe ? "Tuyau" : "Ligne électrique";
+        var first = _pickFirst is null ? null : game.VesselById(_pickFirst);
+        ImGui.Text(first is null
+            ? $"{what} : clique un premier module posé."
+            : $"{what} depuis {first.Name} : clique le second module (à {ColonyNetwork.MaxLength:0} m au plus).");
+        if (_status.Length > 0 && first is not null)
+            ImGui.TextColored(new float4(1f, 0.6f, 0.4f, 1f), _status);
+        if (ImGui.Button("Annuler"u8))
+            (Picking, _pickFirst, _status) = (null, null, "");
+        ImGui.End();
+    }
 
     public static void Build(Apoapsis.Game.Game game)
     {
+        BuildPicking(game);
         if (!Open)
             return;
         var v = game.Vessel;
@@ -61,18 +103,19 @@ public static class ColonyUi
         else
             ImGui.TextDisabled("Posé, le vaisseau lit le gisement sous lui."u8);
 
-        // Stocks.
+        // Stocks du vaisseau et de tout ce qui lui est relié par des tuyaux.
+        var pipes = game.NetworkOf(v, LinkKind.Pipe);
         var any = false;
         foreach (var r in Resources.All)
         {
-            var have = ColonyEconomy.Available(v, r);
-            var room = ColonyEconomy.Space(v, r);
+            var have = ColonyEconomy.Available(pipes, r);
+            var room = ColonyEconomy.Space(pipes, r);
             if (have + room <= 0.0)
                 continue;
             if (!any)
             {
                 ImGui.Separator();
-                ImGui.Text("Stocks"u8);
+                ImGui.Text(pipes.Count > 1 ? $"Stocks du réseau ({pipes.Count} modules reliés par tuyaux)" : "Stocks");
                 any = true;
             }
             ImGui.ProgressBar((float)(have / (have + room)), new float2(220f, 0f), $"{have / 1000.0:0.00} / {(have + room) / 1000.0:0.0} t");
@@ -103,18 +146,21 @@ public static class ColonyUi
             }
         }
 
+        DrawLinks(game, v);
+        DrawCrane(game, v);
+
         if (v.Parts.Any(p => p.Module("shipyard") is not null) && core is { Founded: true })
         {
             ImGui.Separator();
             ImGui.TextWrapped("Chantier : au VAB, choisis cette colonie comme départ ; le vaisseau sera construit ici avec ses matériaux et ses ergols."u8);
         }
 
-        // Carte des gisements du corps (après passage d'un spectromètre en orbite).
+        // Carte des gisements du corps (relevée par les spectromètres en orbite).
         ImGui.Separator();
-        if (game.ScannedBodies.Contains(v.RefBody.Id))
-            DrawMap(game, v);
+        if (game.Surveys.TryGetValue(v.RefBody.Id, out var survey) && survey.Count > 0)
+            DrawMap(game, v, survey);
         else
-            ImGui.TextDisabled($"Gisements de {v.RefBody.Name} non cartographiés : survole-le en orbite avec un spectromètre.");
+            ImGui.TextDisabled($"Gisements de {v.RefBody.Name} non relevés : mets un spectromètre en orbite (orbite polaire : toute la surface).");
 
         if (_status.Length > 0)
         {
@@ -124,10 +170,89 @@ public static class ColonyUi
         ImGui.End();
     }
 
+    /// <summary>Grue du rover : module porté (Déposer) ou modules à portée (Soulever).</summary>
+    private static void DrawCrane(Apoapsis.Game.Game game, Vessel v)
+    {
+        if (Apoapsis.Game.Game.CraneOf(v) is not { } crane)
+            return;
+        ImGui.Separator();
+        ImGui.Text($"Grue ({crane.Crane.Capacity / 1000.0:0} t, {crane.Crane.Reach:0} m)");
+        if (game.LoadOf(v) is { } load)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"porte {load.Name} ({load.Mass / 1000.0:0.0} t)");
+            if (ImGui.Button("Déposer"u8))
+                _status = game.Drop(v);
+            return;
+        }
+        var candidates = game.LiftCandidates(v).ToList();
+        if (candidates.Count == 0)
+            ImGui.TextDisabled("Aucun module posé à portée du crochet (recule le rover vers lui)."u8);
+        foreach (var (other, distance) in candidates)
+        {
+            ImGui.Text($"{other.Name,-22} {other.Mass / 1000.0,4:0.0} t  {distance,3:0} m");
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Soulever##{other.Id}"))
+                _status = game.Lift(v, other);
+        }
+    }
+
+    /// <summary>Tuyaux et lignes : modules à portée, liaisons posées, courant du réseau.</summary>
+    private static void DrawLinks(Apoapsis.Game.Game game, Vessel v)
+    {
+        if (!v.Landed)
+            return;
+        var candidates = game.LinkCandidates(v).ToList();
+        var mine = game.Links.Where(l => l.A == v.Id || l.B == v.Id).ToList();
+        if (candidates.Count == 0 && mine.Count == 0)
+            return;
+        ImGui.Separator();
+        var power = game.NetworkOf(v, LinkKind.Power);
+        ImGui.Text("Raccordements"u8);
+        ImGui.SameLine();
+        if (game.MachinesPowered(v))
+            ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), power.Count > 1 ? $"courant : oui ({power.Count} modules en ligne)" : "courant : oui");
+        else
+            ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), "courant : non (ni batterie chargée ni production suffisante)"u8);
+
+        foreach (var (other, distance) in candidates)
+        {
+            ImGui.Text($"{other.Name,-22} {distance,4:0} m");
+            foreach (var kind in new[] { LinkKind.Pipe, LinkKind.Power })
+            {
+                ImGui.SameLine();
+                var label = kind == LinkKind.Pipe ? "Tuyau" : "Ligne";
+                if (game.LinkBetween(v, other, kind) is not null)
+                {
+                    ImGui.TextDisabled($"[{label.ToLowerInvariant()} posé{(kind == LinkKind.Pipe ? "" : "e")}]");
+                    continue;
+                }
+                var cost = game.Career ? $" {Apoapsis.Game.Game.CostOf(kind, distance):0} kg" : "";
+                if (ImGui.SmallButton($"{label}{cost}##{kind}{other.Id}"))
+                    _status = game.Link(v, other, kind);
+            }
+        }
+        foreach (var kind in new[] { LinkKind.Pipe, LinkKind.Power })
+        {
+            if (ImGui.SmallButton(kind == LinkKind.Pipe ? "Tuyau à la souris"u8 : "Ligne à la souris"u8))
+                (Picking, _pickFirst, _status) = (kind, v.Id, "");
+            ImGui.SameLine();
+        }
+        ImGui.TextDisabled("(clic sur le module à relier)"u8);
+        foreach (var link in mine)
+        {
+            var other = game.VesselById(link.A == v.Id ? link.B : link.A);
+            ImGui.TextDisabled($"{(link.Kind == LinkKind.Pipe ? "Tuyau" : "Ligne")} vers {other?.Name ?? "?"} ({link.Length:0} m)");
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Démonter##{link.Kind}{link.A}{link.B}"))
+                game.Unlink(link);
+        }
+    }
+
     private static string Concentration(string resource, double fraction) =>
         resource == Resources.Helium3 ? $"{fraction * 1e6:0} ppm" : $"{fraction * 100.0:0.0} %";
 
-    private static void DrawMap(Apoapsis.Game.Game game, Vessel v)
+    private static void DrawMap(Apoapsis.Game.Game game, Vessel v, ResourceSurvey survey)
     {
         foreach (var r in Resources.Raw)
         {
@@ -138,51 +263,83 @@ public static class ColonyUi
         ImGui.NewLine();
 
         var body = v.RefBody;
-        if (_map is not { } map || map.Body != body.Id || map.Resource != _mapResource)
-        {
-            var field = game.GroundFor(body)?.Field;
-            var cells = new float[MapW * MapH];
-            for (var j = 0; j < MapH; j++)
-            {
-                var lat = (90.0 - (j + 0.5) * 180.0 / MapH) * Math.PI / 180.0;
-                for (var i = 0; i < MapW; i++)
-                {
-                    var lon = (-180.0 + (i + 0.5) * 360.0 / MapW) * Math.PI / 180.0;
-                    var dir = new DVec3(Math.Cos(lat) * Math.Cos(lon), Math.Sin(lat), -Math.Cos(lat) * Math.Sin(lon));
-                    cells[j * MapW + i] = (float)Deposits.At(body, dir, field).GetValueOrDefault(_mapResource);
-                }
-            }
-            map = (body.Id, _mapResource, cells);
-            _map = map;
-        }
-
-        var max = Math.Max(map.Cells.Max(), 1e-9f);
+        var grade = survey.Grade[Array.IndexOf(Resources.Raw, _mapResource)];
+        var max = 1e-9f;
+        for (var k = 0; k < grade.Length; k++)
+            if (survey.Covered[k])
+                max = Math.Max(max, grade[k]);
         var origin = ImGui.GetCursorScreenPos();
-        const float cell = 3.2f;
+        const float cell = 2.2f;
         var dl = ImGui.GetWindowDrawList();
+        var unknown = new ImColor8(28, 28, 32, 255);
         for (var j = 0; j < MapH; j++)
             for (var i = 0; i < MapW; i++)
             {
-                var t = map.Cells[j * MapW + i] / max;
-                var color = new ImColor8((byte)(20 + 235 * t), (byte)(30 + 170 * t * t), (byte)(60 + 40 * (1 - t)), 255);
+                var k = j * MapW + i;
+                var color = unknown;
+                if (survey.Covered[k])
+                {
+                    var t = grade[k] / max;
+                    color = new ImColor8((byte)(20 + 235 * t), (byte)(30 + 170 * t * t), (byte)(60 + 40 * (1 - t)), 255);
+                }
                 var p = origin + new float2(i * cell, j * cell);
                 dl.AddRectFilled(p, p + new float2(cell, cell), color);
             }
 
-        // Position du vaisseau et des colonies de ce corps.
+        float2 At(double lat, double lon) =>
+            origin + new float2((float)((lon + 180.0) / 360.0 * MapW * cell), (float)((90.0 - lat) / 180.0 * MapH * cell));
+
+        // Vaisseau, colonies, gisements remarquables, cible.
         void Mark(Vessel x, ImColor8 color)
         {
-            var d = BodyFrame.At(body, game.System.Ut).ToBody(x.Position).Normalized();
-            var lat = Math.Asin(Math.Clamp(d.Y, -1.0, 1.0)) * 180.0 / Math.PI;
-            var lon = Math.Atan2(-d.Z, d.X) * 180.0 / Math.PI;
-            var p = origin + new float2((float)((lon + 180.0) / 360.0 * MapW * cell), (float)((90.0 - lat) / 180.0 * MapH * cell));
-            dl.AddCircle(p, 5f, color, 12, 2f);
+            var (lat, lon) = ResourceSurvey.LatLon(BodyFrame.At(body, game.System.Ut).ToBody(x.Position));
+            dl.AddCircle(At(lat, lon), 5f, color, 12, 2f);
         }
         foreach (var colony in game.Colonies.Where(c => c.RefBody == body))
             Mark(colony, new ImColor8(90, 240, 120, 255));
         Mark(v, new ImColor8(255, 255, 255, 255));
+        var hotspots = survey.Hotspots();
+        foreach (var h in hotspots.Where(h => h.Resource == _mapResource))
+        {
+            var p = At(h.Lat, h.Lon);
+            dl.AddTriangleFilled(p + new float2(0f, -5f), p + new float2(4.5f, 3f), p + new float2(-4.5f, 3f), new ImColor8(80, 220, 255, 255));
+        }
+        if (game.SurfaceTarget is { } target && target.Body == body.Id)
+        {
+            var p = At(target.Lat, target.Lon);
+            var red = new ImColor8(255, 70, 60, 255);
+            dl.AddLine(p - new float2(6f, 6f), p + new float2(6f, 6f), red, 2f);
+            dl.AddLine(p - new float2(-6f, 6f), p + new float2(-6f, 6f), red, 2f);
+        }
 
-        ImGui.Dummy(new float2(MapW * cell, MapH * cell));
-        ImGui.TextDisabled($"Maximum : {Concentration(_mapResource, max)}   (blanc : toi, vert : colonies)");
+        // Un clic sur la carte vise ce lieu.
+        ImGui.InvisibleButton("##carte"u8, new float2(MapW * cell, MapH * cell));
+        if (ImGui.IsItemClicked())
+        {
+            var m = ImGui.GetMousePos() - origin;
+            var lat = 90.0 - m.Y / (MapH * cell) * 180.0;
+            var lon = m.X / (MapW * cell) * 360.0 - 180.0;
+            game.SurfaceTarget = (body.Id, lat, lon, $"cible {Apoapsis.Game.Game.Place(lat, lon)}");
+        }
+        ImGui.TextDisabled($"Relevé : {survey.Fraction * 100.0:0} % de {body.Name}   max {Concentration(_mapResource, max)}   (blanc : toi, vert : colonies, bleu : gisements, rouge : cible)");
+
+        // Gisements remarquables de la ressource choisie.
+        var listed = hotspots.Where(h => h.Resource == _mapResource).ToList();
+        if (listed.Count == 0)
+            ImGui.TextDisabled(_mapResource == Resources.Regolith ? "Le régolithe est partout."u8 : "Aucun gisement remarquable relevé pour l'instant."u8);
+        foreach (var (h, n) in listed.Select((h, n) => (h, n)))
+        {
+            ImGui.Text($"{Concentration(h.Resource, h.Grade),9}  {Apoapsis.Game.Game.Place(h.Lat, h.Lon)}");
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Viser##g{n}"))
+                game.SurfaceTarget = (body.Id, h.Lat, h.Lon, $"{Resources.Label(h.Resource)} {Concentration(h.Resource, h.Grade)}");
+        }
+        if (game.TargetBearing() is { } bearing && game.SurfaceTarget is { } aim)
+        {
+            ImGui.Text($"Cible ({aim.Label}) : {bearing.Distance / 1000.0:0.0} km, cap {bearing.Bearing:000}°");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Effacer"u8))
+                game.SurfaceTarget = null;
+        }
     }
 }

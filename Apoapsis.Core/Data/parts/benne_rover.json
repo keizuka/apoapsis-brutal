@@ -1,0 +1,26 @@
+{
+	"id": "benne_rover",
+	"name": "Benne de rover BR-3",
+	"category": "Roues",
+	"pattern": "benne",
+	"description": "Benne de 3 t de ressources brutes (glace, régolithe, métaux, hélium-3), à poser sur un châssis.",
+	"mass": 250,
+	"shape": "box",
+	"size": [
+		1.5,
+		2.0,
+		0.6
+	],
+	"color": [
+		0.75,
+		0.55,
+		0.2
+	],
+	"modules": [
+		{
+			"type": "storage",
+			"resource": "brut",
+			"capacity": 3000
+		}
+	]
+}

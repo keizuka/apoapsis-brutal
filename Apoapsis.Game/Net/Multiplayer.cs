@@ -261,6 +261,9 @@ public sealed class Multiplayer : IDisposable
         }
     }
 
+    /// <summary>Nous avons des liaisons à diffuser (ou venons de démonter la dernière).</summary>
+    private bool _sentLinks;
+
     private void Publish(Game game, double dt)
     {
         if (!Connected)
@@ -308,6 +311,16 @@ public sealed class Multiplayer : IDisposable
             {
                 _published.Remove(gone);
                 Broadcast(new JsonObject { ["type"] = "remove", ["id"] = gone });
+            }
+            // Tuyaux et lignes de nos colonies : renvoyés chaque seconde (les arrivants les reçoivent aussi).
+            if (!Dedicated && (game.Links.Count > 0 || _sentLinks))
+            {
+                _sentLinks = game.Links.Count > 0;
+                Broadcast(new JsonObject
+                {
+                    ["type"] = "links", ["from"] = PlayerName,
+                    ["list"] = new JsonArray([.. game.Links.Select(l => (JsonNode)Game.LinkJson(l))]),
+                });
             }
         }
     }
@@ -506,6 +519,12 @@ public sealed class Multiplayer : IDisposable
                     Broadcast(m, except: from);
                     BroadcastPlayers(game);
                 }
+                break;
+            case "links":
+                if ((string?)m["from"] is { } linker && linker != PlayerName)
+                    game.RemoteLinks[linker] = [.. (m["list"]?.AsArray() ?? []).Select(Game.LinkFromJson).OfType<ColonyLink>()];
+                if (IsHost)
+                    Broadcast(m, except: from);
                 break;
             case "docked":
             {

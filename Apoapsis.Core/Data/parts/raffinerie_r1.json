@@ -2,6 +2,7 @@
 	"id": "raffinerie_r1",
 	"name": "Raffinerie ISRU R-1",
 	"category": "Colonie",
+	"pattern": "raffinerie",
 	"description": "Électrolyse et méthanation : 1 000 kg/h de glace d'eau donnent 850 kg/h d'ergols.",
 	"mass": 3000,
 	"height": 2.5,

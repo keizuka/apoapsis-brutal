@@ -134,7 +134,10 @@ public static class PartMenuUi
     /// Pièce du vaisseau sous un rayon (repère racine) : sphères englobantes des pièces,
     /// la plus proche le long du rayon.
     /// </summary>
-    public static Part? Pick(Vessel v, DVec3 vesselAbs, DVec3 camPos, DVec3 ray)
+    public static Part? Pick(Vessel v, DVec3 vesselAbs, DVec3 camPos, DVec3 ray) => PickHit(v, vesselAbs, camPos, ray)?.Part;
+
+    /// <summary>Comme <see cref="Pick"/>, avec la distance le long du rayon (choix entre plusieurs vaisseaux).</summary>
+    public static (Part Part, double Distance)? PickHit(Vessel v, DVec3 vesselAbs, DVec3 camPos, DVec3 ray)
     {
         Part? best = null;
         var bestT = double.PositiveInfinity;
@@ -151,6 +154,6 @@ public static class PartMenuUi
             if (miss < r && t < bestT)
                 (best, bestT) = (part, t);
         }
-        return best;
+        return best is null ? null : (best, bestT);
     }
 }

@@ -1,0 +1,30 @@
+{
+	"id": "ordinateur_rover",
+	"name": "Ordinateur de rover OR-1",
+	"category": "Roues",
+	"pattern": "boitier",
+	"description": "Pilote un rover sans équipage depuis la Terre ou un relais : 3 kWh de batteries.",
+	"mass": 60,
+	"shape": "box",
+	"size": [
+		0.7,
+		0.6,
+		0.35
+	],
+	"color": [
+		0.88,
+		0.88,
+		0.86
+	],
+	"crash_tolerance": 12,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 3
+		},
+		{
+			"type": "battery",
+			"capacity": 3000
+		}
+	]
+}
