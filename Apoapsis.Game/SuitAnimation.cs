@@ -51,12 +51,13 @@ public static class SuitAnimation
         var phase = st.Phase;
         var idle = 1.0 - walk;
 
-        // Repos : bras le long du corps (le fichier est en A-pose, bras à 45°).
+        // Repos : bras le long du corps. Le scaphandre est en A-pose (bras à 46° sous
+        // l'horizontale, 52° de plus les abaissent) ; un personnage en T-pose en demande 46 de plus.
         var armDown = Environment.GetEnvironmentVariable("APOAPSIS_SUIT_ARMS") is { } armText
             && double.TryParse(armText, System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var armValue)
             ? armValue
-            : 52.0 - 34.0 * air;
+            : 98.0 - RestArmDrop(suit) - 34.0 * air;
         var elbow = 12.0 + 6.0 * walk;
 
         void Add(string fragment, double x = 0.0, double y = 0.0, double z = 0.0)
@@ -80,7 +81,7 @@ public static class SuitAnimation
         var kneeR = -(6.0 + 30.0 * Math.Max(0.0, -Math.Sin(phase)) * walk) - 18.0 * air;
 
         // Torse : léger souffle au repos, inclinaison en marche, buste relâché en vol.
-        Add("Spine_", x: 2.0 + breathe * idle + 4.0 * walk + 6.0 * air);
+        Add(suit.Bone("Spine_") >= 0 ? "Spine_" : ":Spine", x: 2.0 + breathe * idle + 4.0 * walk + 6.0 * air);
         Add("Spine1", y: swing * 0.12);
         Add("Neck", x: -1.5 * air);
 
@@ -99,5 +100,18 @@ public static class SuitAnimation
         Add("RightFoot", x: -kneeR * 0.55 - swing * 0.15);
 
         return q;
+    }
+
+    /// <summary>Angle (°) du bras gauche au repos sous l'horizontale, d'après le squelette du fichier (Y haut).</summary>
+    private static double RestArmDrop(SkinnedModel suit)
+    {
+        var arm = suit.Bone("LeftArm");
+        var fore = suit.Bone("LeftForeArm");
+        if (arm < 0 || fore < 0)
+            return 46.0;
+        var a = suit.Rig.RestWorld[arm];
+        var b = suit.Rig.RestWorld[fore];
+        var (dx, dy, dz) = (b[12] - a[12], b[13] - a[13], b[14] - a[14]);
+        return Math.Atan2(-dy, Math.Sqrt(dx * dx + dz * dz)) * 180.0 / Math.PI;
     }
 }

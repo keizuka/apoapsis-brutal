@@ -267,6 +267,12 @@ public sealed class TankModule : PartModule
     /// <summary>Réglage : réservoir verrouillé (rien n'en sort).</summary>
     public bool Locked;
 
+    /// <summary>Ergols contenus (kerolox, hydrolox…) ; vide : réservoir universel (pièces du jeu).</summary>
+    public string Fuel = "";
+
+    /// <summary>Ce réservoir peut-il alimenter des moteurs à <paramref name="fuel"/> ? (vide d'un côté : oui)</summary>
+    public bool Feeds(string fuel) => Fuel.Length == 0 || fuel.Length == 0 || Fuel == fuel;
+
     public override double ExtraMass => Amount;
 
     public override string Status() => $"{Amount / 1000.0:0.0} / {Capacity / 1000.0:0.0} t";
@@ -291,6 +297,9 @@ public sealed class EngineModule : PartModule
     public double GimbalLimit = 1.0;
     public bool Solid;
     public bool AirBreathing;
+
+    /// <summary>Ergols brûlés (kerolox, hydrolox…) ; vide : n'importe quel réservoir (pièces du jeu).</summary>
+    public string Fuel = "";
 
     public bool Active;
     public bool Flameout;

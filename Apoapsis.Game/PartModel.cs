@@ -4,7 +4,7 @@ using Apoapsis.Render;
 namespace Apoapsis.Game;
 
 /// <summary>Finition d'une surface (codée dans l'alpha de la couleur, lue par mesh.frag).</summary>
-public enum Finish { Paint, Metal, Matte, Glass, Emissive }
+public enum Finish { Paint, Metal, Matte, Glass, Emissive, Cutout }
 
 /// <summary>
 /// Modèle 3D détaillé d'une pièce, construit une fois par type de pièce dans son
@@ -98,6 +98,7 @@ public sealed class PartModel
             Finish.Metal => 0.85f,
             Finish.Matte => 0.66f,
             Finish.Glass => 0.55f,
+            Finish.Cutout => 0.70f, // mat, découpé par l'alpha de sa texture (cheveux)
             _ => 0f,
         });
 

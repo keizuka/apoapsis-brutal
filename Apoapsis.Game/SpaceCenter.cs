@@ -51,9 +51,17 @@ public sealed class SpaceCenter : TerrainField.IStructure
         public bool Interior { get; } = interior;
         public PartModel? Mesh;
         public PartModel? GlassMesh;
+
+        /// <summary>Triangles horizontaux opaques (planchers, plafonds, toits), par case de 4 m.</summary>
+        public float[] Flat = [];
+        public Dictionary<(int, int), List<int>> FlatCells = [];
     }
 
     private readonly List<Model> _models = [];
+
+    /// <summary>Modèles du centre (fichier sans dossier ni extension : « mcc », « vab »…) et leurs bornes.</summary>
+    public IEnumerable<(string Name, DVec3 Min, DVec3 Max)> Footprints =>
+        _models.Select(m => (Path.GetFileNameWithoutExtension(m.File), m.Min, m.Max));
     private readonly List<(DVec3 P, float R, float G, float B, double Size)> _lights = [];
 
     // collisions : triangles marchables et pavés, rangés par case de 4 m (X, Z)
@@ -309,9 +317,10 @@ public sealed class SpaceCenter : TerrainField.IStructure
         return best;
     }
 
-    private double? HeightIn(int t, double x, double z)
+    private double? HeightIn(int t, double x, double z) => HeightIn(_walk, t, x, z);
+
+    private static double? HeightIn(float[] w, int t, double x, double z)
     {
-        var w = _walk;
         var i = t * 9;
         double ax = w[i], ay = w[i + 1], az = w[i + 2], bx = w[i + 3], by = w[i + 4], bz = w[i + 5], cx = w[i + 6], cy = w[i + 7], cz = w[i + 8];
         var d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
@@ -337,6 +346,68 @@ public sealed class SpaceCenter : TerrainField.IStructure
     }
 
     // ------------------------------------------------------------------ rendu
+
+    /// <summary>Range les triangles horizontaux opaques du modèle (planchers, plafonds, toits).</summary>
+    private static void IndexFlat(Model m)
+    {
+        var mesh = m.Mesh!;
+        var tris = new List<float>();
+        for (var t = 0; t + 2 < mesh.Indices.Count; t += 3)
+        {
+            var a = mesh.Positions[mesh.Indices[t]];
+            var b = mesh.Positions[mesh.Indices[t + 1]];
+            var c = mesh.Positions[mesh.Indices[t + 2]];
+            var n = (b - a).Cross(c - a);
+            if (n.LengthSquared() < 1e-12 || Math.Abs(n.Y) / n.Length() < 0.7)
+                continue;
+            var index = tris.Count / 9;
+            tris.AddRange([(float)a.X, (float)a.Y, (float)a.Z, (float)b.X, (float)b.Y, (float)b.Z, (float)c.X, (float)c.Y, (float)c.Z]);
+            foreach (var key in CellsOf(Math.Min(a.X, Math.Min(b.X, c.X)), Math.Max(a.X, Math.Max(b.X, c.X)),
+                         Math.Min(a.Z, Math.Min(b.Z, c.Z)), Math.Max(a.Z, Math.Max(b.Z, c.Z))))
+                (m.FlatCells.TryGetValue(key, out var l) ? l : m.FlatCells[key] = []).Add(index);
+        }
+        m.Flat = [.. tris];
+    }
+
+    /// <summary>Le point du centre est-il à l'intérieur d'un bâtiment (sous son toit, sur son plancher) ?</summary>
+    public bool IsIndoors(DVec3 local)
+    {
+        foreach (var m in _models.Where(m => m.Interior))
+        {
+            if (m.Mesh is null && Models.ModelLibrary.File(m.File) is { } source)
+            {
+                m.Mesh = SplitGlass(source.Mesh);
+                m.GlassMesh = m.Mesh.Glass;
+                IndexFlat(m);
+            }
+            if (m.Mesh is not null && Inside(m, local))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Le point est-il dans le bâtiment : un plancher du modèle à moins de 8 m dessous,
+    /// un plafond ou un toit du modèle au-dessus ?</summary>
+    private static bool Inside(Model m, DVec3 p)
+    {
+        if (p.X < m.Min.X || p.X > m.Max.X || p.Y < m.Min.Y || p.Y > m.Max.Y || p.Z < m.Min.Z || p.Z > m.Max.Z)
+            return false;
+        if (!m.FlatCells.TryGetValue(((int)Math.Floor(p.X / Cell), (int)Math.Floor(p.Z / Cell)), out var tris))
+            return false;
+        bool above = false, below = false;
+        foreach (var t in tris)
+        {
+            if (HeightIn(m.Flat, t, p.X, p.Z) is not { } h)
+                continue;
+            if (h > p.Y)
+                above = true;
+            else if (h > p.Y - 8.0)
+                below = true;
+            if (above && below)
+                return true;
+        }
+        return false;
+    }
 
     /// <summary>Copie d'un modèle importé dont les triangles de verre (fini Glass, alpha 0,55)
     /// passent dans <see cref="PartModel.Glass"/> : dessinés à part, transparents (on voit le
@@ -389,14 +460,16 @@ public sealed class SpaceCenter : TerrainField.IStructure
             {
                 m.Mesh = SplitGlass(source.Mesh);
                 m.GlassMesh = m.Mesh.Glass;
+                IndexFlat(m);
             }
             if (m.Mesh is { } mesh)
             {
                 // Vitrages : vus du dehors ; de l'intérieur du bâtiment on les ôte (le verre des
                 // verrières n'est pas une vitre claire) : la salle de contrôle voit le pas de tir.
-                var inside = m.Interior && camLocal.X > m.Min.X && camLocal.X < m.Max.X && camLocal.Y > m.Min.Y
-                             && camLocal.Y < m.Max.Y && camLocal.Z > m.Min.Z && camLocal.Z < m.Max.Z;
-                mesh.Glass = inside ? null : m.GlassMesh;
+                // « Dedans » : sous un toit et sur un plancher du bâtiment ; la boîte englobante ne
+                // suffit pas (celle des liaisons couvre presque tout le centre, celle des antennes
+                // leur champ : dehors, couloirs et façades perdaient leurs vitres).
+                mesh.Glass = m.Interior && Inside(m, camLocal) ? null : m.GlassMesh;
                 VesselMesh.AddModel(scene, mesh, origin - camPos, q);
             }
         }

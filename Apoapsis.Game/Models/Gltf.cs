@@ -156,7 +156,8 @@ public static class Gltf
                             "metal" => Finish.Metal,
                             "glass" => Finish.Glass,
                             "emissive" => Finish.Emissive,
-                            _ => Finish.Matte,
+                            // Découpe alpha (cheveux, feuillages) : les texels transparents sont écartés.
+                            _ => (string?)material["alphaMode"] == "MASK" ? Finish.Cutout : Finish.Matte,
                         };
                     }
                     var rgba = PartModel.Color(color.r, color.g, color.b, finish);

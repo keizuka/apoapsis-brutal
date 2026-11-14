@@ -199,3 +199,10 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
 `data/music/*.ogg` (main_music, earth_to_space, space_to_moon, deep_space, mission_control) :
 musiques générées par IA via Mammouth AI pour le projet, converties en Ogg Vorbis.
 Décodées par NVorbis (licence MIT).
+
+## Visiteur du centre spatial
+
+`data/models/pieton.glb` : personnage « Ch33 » de Mixamo (Adobe, https://www.mixamo.com),
+utilisable dans un jeu selon les conditions de Mixamo. Converti par `tools/convertir_pieton.py` :
+sans animation (marche procédurale), textures de couleur seules, cils ôtés, cheveux en découpe
+alpha.

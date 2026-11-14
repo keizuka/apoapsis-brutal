@@ -602,4 +602,85 @@ public class PartDesignTests(ITestOutputHelper output)
         output.WriteLine($"étape {game.Tutorial.Step}, altitude {game.RadarAltitude:0} m");
         Assert.True(game.Tutorial.Finished);
     }
+
+    // ------------------------------------------------------------- ergols typés
+
+    /// <summary>Pile : réservoir kérosène, réservoir hydrogène, moteur hydrogène (perso).</summary>
+    private static Vessel FuelStack(string engineFuel, out TankModule kero, out TankModule hydro, PartCatalog? catalog = null)
+    {
+        var shape = PartDesign.Presets[0].Points;
+        var k = new PartDesign { Id = PartDesign.Prefix + "essai_kero", Role = "reservoir", Fuel = "kerolox", Diameter = 3.0, Height = 3.0, Profile = [.. shape] };
+        var h = new PartDesign { Id = PartDesign.Prefix + "essai_hydro", Role = "reservoir", Fuel = "hydrolox", Diameter = 3.0, Height = 3.0, Profile = [.. shape] };
+        var e = Engine("centre", 1, 200.0);
+        e.Diameter = 3.0;
+        e.EngineFuel = engineFuel;
+        e.Clamp();
+        catalog ??= new PartCatalog();
+        foreach (var d in new[] { k, h, e })
+            Assert.True(catalog.Put(ToPart(d)));
+        var craft = new Craft
+        {
+            Parts =
+            [
+                new CraftPart { PartId = k.Id },
+                new CraftPart { PartId = h.Id, Parent = 0, Pos = new DVec3(0, -3.0, 0) },
+                new CraftPart { PartId = e.Id, Parent = 1, Pos = new DVec3(0, -1.5 - e.Height * 0.5, 0) },
+            ],
+        };
+        var v = Vessel.FromCraft(craft, catalog)!;
+        v.RefBody = new SolarSystem().GetBody("earth")!;
+        kero = v.Parts[0].Module<TankModule>()!;
+        hydro = v.Parts[1].Module<TankModule>()!;
+        return v;
+    }
+
+    [Fact]
+    public void Custom_Engine_Burns_Only_Its_Own_Propellant()
+    {
+        var v = FuelStack("hydrolox", out var kero, out var hydro);
+        var engine = v.Parts[2].Module<EngineModule>()!;
+        Assert.Equal("hydrolox", engine.Fuel);
+        Assert.Equal("kerolox", kero.Fuel);
+        Assert.Equal(hydro.Amount, v.PropellantIn(engine.Part.Segment, engine.Fuel).Amount, 3);
+
+        // Le prélèvement réel ne touche que l'hydrogène, même au-delà de ce qu'il contient.
+        var keroBefore = kero.Amount;
+        var got = v.DrawPropellant(engine.Part.Segment, hydro.Amount + 500.0, engine.Fuel);
+        Assert.Equal(keroBefore, kero.Amount);
+        Assert.Equal(0.0, hydro.Amount, 3);
+        Assert.True(got < keroBefore + 1.0);
+
+        // Le bilan d'étages aussi : le kérosène reste à bord, inutilisé, et le VAB le signale.
+        var w = FuelStack("hydrolox", out _, out _);
+        var problems = StageStats.FuelProblems(w.Parts);
+        Assert.Single(problems);
+        Assert.Contains("aucun moteur", problems[0]);
+        var mixed = StageStats.Compute(w.Parts).DvVac;
+        var u = FuelStack("hydrolox", out _, out _);
+        u.Parts[0].Module<TankModule>()!.Fuel = "hydrolox"; // tout l'ergol devient brûlable
+        Assert.True(StageStats.Compute(u.Parts).DvVac > mixed * 1.3);
+    }
+
+    [Fact]
+    public void Engine_Without_Its_Propellant_Flames_Out()
+    {
+        var v = FuelStack("methalox", out var kero, out var hydro);
+        var problems = StageStats.FuelProblems(v.Parts);
+        Assert.Contains(problems, p => p.Contains("aucun réservoir LOX / méthane"));
+        Assert.Equal(0.0, StageStats.Compute(v.Parts).DvVac);
+        Assert.Equal(0.0, v.DrawPropellant(v.Parts[2].Segment, 10.0, "methalox"));
+    }
+
+    [Fact]
+    public void Game_Parts_Stay_Universal()
+    {
+        // Un moteur du jeu (non typé) vide un réservoir perso ; un moteur perso vide un réservoir du jeu.
+        var catalog = PartCatalog.LoadEmbedded();
+        Assert.All(catalog.All.Select(p => p.Module<TankModule>()).OfType<TankModule>(), t => Assert.Equal("", t.Fuel));
+        Assert.All(catalog.All.Select(p => p.Module<EngineModule>()).OfType<EngineModule>(), e => Assert.Equal("", e.Fuel));
+        var v = FuelStack("kerolox", out var kero, out _);
+        Assert.True(kero.Feeds(""));
+        Assert.True(new TankModule().Feeds("hydrolox"));
+        Assert.Empty(StageStats.FuelProblems(v.Parts.Where(p => p.Module<TankModule>() is not { Fuel: "hydrolox" }).ToList()));
+    }
 }

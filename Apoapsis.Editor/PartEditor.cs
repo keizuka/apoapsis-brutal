@@ -729,6 +729,7 @@ public sealed class PartEditor
             ImGui.Text($"Isp {sl:0} s au sol, {vac:0} s dans le vide");
             ImGui.Text($"Masse {d.DryMass / 1000.0:0.###} t   poussée / poids {d.TotalThrustSl * 1000.0 / (d.DryMass * 9.80665):0} (sol)");
             ImGui.Text($"Tuyères Ø {d.ExitDiameter:0.##} m, hauteur totale {d.Height:0.##} m");
+            ImGui.Text($"S'alimente aux réservoirs {StageStats.FuelName(d.EngineFuel)} (et à ceux du jeu)");
             ImGui.Text(d.Gimbal ? $"Cardan ±{d.GimbalDeg:0.#}° ({(d.GimbalAll || d.Layout == "anneau" ? "toutes les chambres" : "chambre centrale")}), effectif ±{d.EffectiveGimbal:0.##}°" : "Sans cardan");
             if (d.EngineProblem is { Length: > 0 } problem)
                 ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), problem);
@@ -741,6 +742,9 @@ public sealed class PartEditor
         {
             var fuel = PartDesign.Propellants.First(p => p.Id == d.Fuel);
             ImGui.Text($"Ergols {d.Propellant / 1000.0:0.##} t ({fuel.Name}), pleine {(d.DryMass + d.Propellant) / 1000.0:0.##} t");
+            ImGui.TextDisabled(d.Fuel == "monergol"
+                ? "Réserve du RCS"
+                : $"Alimente les moteurs perso {fuel.Name} et ceux du jeu");
         }
         if (d.Crewed)
         {

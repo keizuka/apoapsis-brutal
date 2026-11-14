@@ -252,5 +252,44 @@ public class SpaceCenterTests(ITestOutputHelper output)
         Assert.InRange(Math.Abs(p.Z - a.Z), 0.0, w / 2);
         Assert.False(game.Vessel.Crashed);
     }
+
+    /// <summary>Vitrages ôtés seulement dedans : la boîte des liaisons et celle des antennes couvrent
+    /// des allées et le champ de paraboles, où couloirs et façades doivent garder leurs vitres.</summary>
+    [Fact]
+    public void Indoors_Is_Under_A_Roof_Not_In_A_Bounding_Box()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        var c = game.CenterOf()!;
+        Assert.True(c.IsIndoors(c.Anchors["Spawn.Lobby"].Position + new DVec3(0, 2.0, 0)));
+        Assert.True(c.IsIndoors(c.Anchors["Hall.ControlRoom"].Position + new DVec3(0, 0.5, 0)));
+        Assert.False(c.IsIndoors(new DVec3(0, 2.0, 70)));     // parvis du centre de contrôle
+        Assert.False(c.IsIndoors(new DVec3(0, 2.0, 200)));    // champ d'antennes
+        Assert.False(c.IsIndoors(new DVec3(-60, 2.0, 40)));   // allée sous la passerelle du hangar
+        Assert.Equal("extérieur", Apoapsis.Game.Game.ZoneOf(c, new DVec3(0, 0, 70)));
+        Assert.Equal("centre de contrôle", Apoapsis.Game.Game.ZoneOf(c, c.Anchors["Spawn.Lobby"].Position));
+        game.PlaceOnFoot(c, new DVec3(0, 0, 70), new DVec3(0, 0, -1));
+        Run(game, 0.5);
+        Assert.NotNull(game.CenterOnFoot());
+    }
+
+    /// <summary>Au centre, l'astronaute est en tenue de ville : personnage articulé, bras le long du corps.</summary>
+    [Fact]
+    public void Visitor_Wears_Street_Clothes()
+    {
+        if (!Present || Apoapsis.Game.Models.ModelLibrary.PathOf("pieton.glb") is null)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        Assert.Same(Apoapsis.Game.Game.Civilian, game.Vessel.Avatar);
+        Assert.True(game.IsEva);
+        var model = Apoapsis.Game.Models.SkinnedModel.For(Apoapsis.Game.Game.Civilian);
+        Assert.NotNull(model);
+        Assert.True(model!.Bone("LeftUpLeg") >= 0 && model.Bone("RightArm") >= 0);
+        // Pieds au bas de la pièce (1,9 m, centrée) : rien sous −1 m.
+        Assert.InRange(model.Mesh.Positions.Min(p => p.Y), -1.0, -0.85);
+    }
 }
 

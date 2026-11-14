@@ -186,6 +186,8 @@ Apoapsis (portage BRUTAL) — licences
 - Saturn V : devPilot (Sketchfab), CC BY 4.0 ; module lunaire Apollo : NINATOR
   (Sketchfab), CC BY 4.0 ; scaphandre d'astronaute : hl_models (Sketchfab),
   CC BY 4.0 — modèles convertis et mis à l'échelle (voir ATTRIBUTION.md).
+- Visiteur du centre spatial (personnage Ch33) : Mixamo (Adobe), utilisable dans un jeu
+  selon les conditions de Mixamo ; converti sans animation (tools/convertir_pieton.py).
 - Poste de pilotage de la navette, intérieurs des capsules, poste du module lunaire :
   générés par le projet (aucune donnée externe ; poste du LM d'après les manuels Grumman
   du domaine public).

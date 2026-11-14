@@ -115,6 +115,35 @@ public static class StageStats
                 parts[i].Stage = sorted.IndexOf(k);
     }
 
+    /// <summary>Nom lisible d'un type d'ergols (« kerolox » → « LOX / kérosène »).</summary>
+    public static string FuelName(string fuel) =>
+        PartDesign.Propellants.FirstOrDefault(p => p.Id == fuel).Name ?? fuel;
+
+    /// <summary>
+    /// Moteurs typés sans réservoir à leurs ergols dans leur segment d'alimentation, et réservoirs
+    /// typés qu'aucun moteur du segment ne peut brûler (segments déjà calculés).
+    /// </summary>
+    public static List<string> FuelProblems(IReadOnlyList<Part> parts)
+    {
+        var problems = new List<string>();
+        var engines = parts.Where(p => p.Module<EngineModule>() is { Solid: false, AirBreathing: false }).ToList();
+        var tanks = parts.Where(p => p.Module<TankModule>() is not null).ToList();
+        foreach (var p in engines)
+        {
+            var e = p.Module<EngineModule>()!;
+            if (e.Fuel.Length > 0 && !tanks.Any(t => t.Segment == p.Segment && t.Module<TankModule>()!.Feeds(e.Fuel)))
+                problems.Add($"{p.Name} : aucun réservoir {FuelName(e.Fuel)} relié");
+        }
+        foreach (var p in tanks)
+        {
+            var t = p.Module<TankModule>()!;
+            var same = engines.Where(q => q.Segment == p.Segment).Select(q => q.Module<EngineModule>()!).ToList();
+            if (t.Fuel.Length > 0 && same.Count > 0 && !same.Any(e => t.Feeds(e.Fuel)))
+                problems.Add($"{p.Name} : {FuelName(t.Fuel)}, aucun moteur ne le brûle");
+        }
+        return problems;
+    }
+
     /// <summary>
     /// Bilan par étage, du premier allumé (numéro le plus haut) au dernier.
     /// Les réservoirs sont consommés en simulation jusqu'à épuisement du groupe
@@ -159,7 +188,7 @@ public static class StageStats
             for (var guard = 0; guard < 16; guard++)
             {
                 var active = Engines(parts, attached, s)
-                    .Where(e => GroupFuel(parts, attached, fuel, e.Part.Segment) > 0.0)
+                    .Where(e => GroupFuel(parts, attached, fuel, e.Part.Segment, e.Fuel) > 0.0)
                     .ToList();
                 if (active.Count == 0)
                     break;
@@ -169,26 +198,28 @@ public static class StageStats
                 if (dropping.Count > 0 && anyDropEngine && !dropHasFuel)
                     break;
 
-                var rate = new Dictionary<int, double>();
+                // Débit par segment et par ergols : un moteur ne vide que les réservoirs qui lui conviennent.
+                var rate = new Dictionary<(int Seg, string Fuel), double>();
                 var f = 0.0;
                 var fAsl = 0.0;
                 var mdot = 0.0;
                 foreach (var e in active)
                 {
                     var md = e.ThrustVac / (e.IspVac * G0);
-                    rate[e.Part.Segment] = rate.GetValueOrDefault(e.Part.Segment) + md;
+                    var key = (e.Part.Segment, e.Fuel);
+                    rate[key] = rate.GetValueOrDefault(key) + md;
                     mdot += md;
                     f += e.ThrustVac;
                     fAsl += e.ThrustVac * e.IspSl / e.IspVac;
                 }
 
                 var t = double.PositiveInfinity;
-                foreach (var (seg, r) in rate)
-                    t = Math.Min(t, GroupFuel(parts, attached, fuel, seg) / r);
+                foreach (var ((seg, type), r) in rate)
+                    t = Math.Min(t, GroupFuel(parts, attached, fuel, seg, type) / r);
 
                 var m0 = Mass(parts, attached, fuel);
-                foreach (var (seg, r) in rate)
-                    Consume(parts, attached, fuel, seg, r * t);
+                foreach (var ((seg, type), r) in rate)
+                    Consume(parts, attached, fuel, seg, type, r * t);
                 var m1 = Mass(parts, attached, fuel);
                 if (m1 <= 0.0 || m0 <= m1 || !double.IsFinite(t))
                     break;
@@ -231,22 +262,24 @@ public static class StageStats
         return m;
     }
 
-    private static double GroupFuel(IReadOnlyList<Part> parts, HashSet<Part> attached, Dictionary<Part, double> fuel, int seg)
+    private static double GroupFuel(IReadOnlyList<Part> parts, HashSet<Part> attached, Dictionary<Part, double> fuel, int seg, string type)
     {
         var f = 0.0;
         foreach (var p in parts)
-            if (attached.Contains(p) && p.Segment == seg)
+            if (attached.Contains(p) && p.Segment == seg && Feeds(p, type))
                 f += fuel.GetValueOrDefault(p);
         return f;
     }
 
-    private static void Consume(IReadOnlyList<Part> parts, HashSet<Part> attached, Dictionary<Part, double> fuel, int seg, double amount)
+    private static bool Feeds(Part p, string type) => p.Module<TankModule>() is not { } t || t.Feeds(type);
+
+    private static void Consume(IReadOnlyList<Part> parts, HashSet<Part> attached, Dictionary<Part, double> fuel, int seg, string type, double amount)
     {
         foreach (var p in parts)
         {
             if (amount <= 0.0)
                 return;
-            if (!attached.Contains(p) || p.Segment != seg)
+            if (!attached.Contains(p) || p.Segment != seg || !Feeds(p, type))
                 continue;
             var have = fuel.GetValueOrDefault(p);
             if (have <= 0.0)

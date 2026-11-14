@@ -127,8 +127,22 @@ public static class Program
         }
 
         // APOAPSIS_VUE=centre_spatial : à pied au centre spatial (APOAPSIS_ANCRE : point d'arrivée).
+        // APOAPSIS_ANCRE=x,y,z,cap : point du centre (m, X est, Y haut, Z sud) et cap (°, 0 = nord).
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "centre_spatial")
-            game.VisitCenter(Environment.GetEnvironmentVariable("APOAPSIS_ANCRE") ?? "Spawn.Lobby");
+        {
+            var spawn = Environment.GetEnvironmentVariable("APOAPSIS_ANCRE") ?? "Spawn.Lobby";
+            var at = spawn.Split(',').Select(t => double.TryParse(t, System.Globalization.CultureInfo.InvariantCulture, out var x) ? x : double.NaN).ToArray();
+            if (at is [var px, var py, var pz, var heading] && !at.Any(double.IsNaN))
+            {
+                if (game.VisitCenter() && game.CenterOf() is { } center)
+                {
+                    var rad = heading * Math.PI / 180.0;
+                    game.PlaceOnFoot(center, new DVec3(px, py, pz), new DVec3(Math.Sin(rad), 0.0, -Math.Cos(rad)));
+                }
+            }
+            else
+                game.VisitCenter(spawn);
+        }
 
         var editorView = Environment.GetEnvironmentVariable("APOAPSIS_VUE");
         if (editorView is "atelier" or "hangar")
@@ -420,6 +434,27 @@ public static class Program
                     if (ScreenPoint(at, forward, up, tanFov, aspect) is { } screen)
                         FlightUi.HeatGauges.Add((screen, ratio, shield is null ? -1.0 : shield.Ablator / Math.Max(shield.Capacity, 1e-9)));
                 }
+            }
+
+            // Centre spatial à pied : noms des lieux à l'écran et cap de la caméra.
+            FlightUi.CenterMarks.Clear();
+            if (game.View == ViewMode.Flight && !inCockpit && game.CenterOnFoot() is { } onFoot)
+            {
+                var center = onFoot.Center;
+                foreach (var (anchor, name, _, far) in Apoapsis.Game.Game.Landmarks)
+                {
+                    if (!center.Anchors.TryGetValue(anchor, out var a))
+                        continue;
+                    var flat = new DVec3(a.Position.X - onFoot.Local.X, 0.0, a.Position.Z - onFoot.Local.Z).Length();
+                    if (flat > (far ? 3000.0 : 60.0) || flat < 2.0)
+                        continue;
+                    var label = a.Position + new DVec3(0.0, far ? 6.0 : 2.5, 0.0);
+                    if (ScreenPoint(game.CenterPoint(center, label) - camPos, forward, up, tanFov, aspect) is { } screen)
+                        FlightUi.CenterMarks.Add((screen, name, flat));
+                }
+                var look = center.ToLocal(center.ToBody(onFoot.Local)
+                    + Apoapsis.Game.BodyFrame.At(game.Vessel.RefBody, game.System.Ut).ToBody(forward)) - onFoot.Local;
+                FlightUi.CenterHeading = (Math.Atan2(look.X, -look.Z) * 180.0 / Math.PI + 360.0) % 360.0;
             }
 
             // Cockpit : manette des gaz saisie à la souris, réticule de visée du nez.

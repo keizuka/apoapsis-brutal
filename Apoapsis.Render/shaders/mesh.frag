@@ -177,6 +177,9 @@ void main()
     if (v_tex.z >= 0.0)
     {
         vec4 t = texture(u_models, v_tex);
+        // Fini « découpe » (alpha 0,70 : cheveux) : les texels transparents n'existent pas.
+        if (abs(v_color.a - 0.70) < 0.015 && t.a < 0.5)
+            discard;
         baseColor = mix(baseColor, baseColor * t.rgb, t.a);
     }
     float shine = 1.0;   // module le reflet

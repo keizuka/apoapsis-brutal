@@ -72,7 +72,7 @@ public static class VesselMesh
             var q = vessel.Attitude * part.Rotation;
             var model = PartModel.For(part);
             var imported = Models.ModelLibrary.ForPart(part);
-            var suit = part.Id == "astronaute" ? Models.SkinnedModel.For(part) : null;
+            var suit = part.Id == "astronaute" ? Models.SkinnedModel.For(vessel.Avatar ?? part) ?? Models.SkinnedModel.For(part) : null;
             var wheel = part.Module<WheelModule>();
             var control = part.Module<AeroSurfaceModule>();
             if (control is { IsControl: true } && model.ControlSurface is null)

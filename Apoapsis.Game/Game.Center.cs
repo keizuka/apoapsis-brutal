@@ -8,6 +8,16 @@ namespace Apoapsis.Game;
 /// </summary>
 public sealed partial class Game
 {
+    /// <summary>
+    /// Tenue de ville de l'astronaute qui visite le centre : personnage Mixamo (Ch33, squelette
+    /// mixamorig comme le scaphandre), pieds à l'origine du fichier, 1,8 m. Pièce d'apparence
+    /// seulement (hors catalogue) : la marche reste celle de la pièce « astronaute ».
+    /// </summary>
+    public static readonly Part Civilian = new()
+    {
+        Id = "pieton", Name = "Visiteur", ModelFile = "pieton.glb", ModelOffset = new DVec3(0.0, -0.95, 0.0),
+    };
+
     /// <summary>Distance (m) à laquelle un hall s'ouvre devant l'astronaute.</summary>
     public const double EntryRange = 4.0;
 
@@ -32,6 +42,7 @@ public sealed partial class Game
             return false;
         if (!Launch("astronaute"))
             return false;
+        Vessel.Avatar = Civilian; // au centre, en tenue de ville (sans scaphandre)
         PlaceOnFoot(center, anchor.Position, anchor.Forward);
         Log($"Centre spatial : {center.Name}, à pied depuis le hall d'entrée");
         return true;
@@ -70,5 +81,67 @@ public sealed partial class Game
                 return (anchor, scene);
         }
         return null;
+    }
+
+    /// <summary>Repères du centre à pied : ancre, nom affiché, nom court (boussole, plan), et s'il se voit de loin (bâtiment)
+    /// ou seulement de près (escaliers, portes de service).</summary>
+    public static readonly (string Anchor, string Name, string Short, bool Far)[] Landmarks =
+    [
+        ("Door.MCC", "Centre de contrôle", "Contrôle", true),
+        ("Hall.ControlRoom", "Salle de contrôle (H)", "", false),
+        ("Hall.VAB", "Atelier d'assemblage, VAB (H)", "VAB", true),
+        ("Door.VAB.Rollout", "Grande porte du VAB", "", false),
+        ("Hall.Hangar", "Hangar des avions (H)", "Hangar", true),
+        ("Hall.Tracking", "Réseau d'antennes (H)", "Antennes", true),
+        ("Pad", "Pas de tir 39", "Pas de tir", true),
+        ("Runway.A", "Piste 09 / 27", "Piste", true),
+        ("Lift.MCC.Core", "Escalier : salle de contrôle", "", false),
+        ("Lift.VAB.StairTower", "Escalier : plateformes", "", false),
+        ("Lift.Tracking.Core", "Escalier : salle des opérations", "", false),
+        ("Hall.Hangar.Mezzanine", "Mezzanine : passerelle", "", false),
+    ];
+
+    /// <summary>Nom d'un modèle du centre, pour « Vous êtes : … ».</summary>
+    public static string ZoneName(string model) => model switch
+    {
+        "mcc" => "centre de contrôle",
+        "vab" => "atelier d'assemblage (VAB)",
+        "hangar" => "hangar des avions",
+        "antennes" => "réseau d'antennes",
+        "pas_de_tir" => "pas de tir 39",
+        "liens" => "couloirs et passerelles",
+        _ => "",
+    };
+
+    /// <summary>
+    /// Astronaute à pied dans le centre spatial du site : le centre, sa position et son cap
+    /// (repère du centre : X est, Y haut, Z sud). Null ailleurs.
+    /// </summary>
+    public (SpaceCenter Center, DVec3 Local, DVec3 Forward)? CenterOnFoot()
+    {
+        if (!IsEva || Site is not { Center: not null } || CenterOf(Site) is not { } center)
+            return null;
+        var frame = BodyFrame.At(Vessel.RefBody, System.Ut);
+        var body = frame.ToBody(Vessel.Position);
+        var here = center.ToLocal(body);
+        var (x0, z0, x1, z1) = center.Ground;
+        if (here.X < x0 - 200 || here.X > x1 + 200 || here.Z < z0 - 200 || here.Z > z1 + 200 || here.Y > center.Top + 50)
+            return null;
+        var forward = center.ToLocal(body + frame.ToBody(Vessel.Attitude.Rotate(DVec3.UnitZ))) - here;
+        return (center, here, forward);
+    }
+
+    /// <summary>Position absolue (inertielle, comme <see cref="VesselPosition"/>) d'un point du centre.</summary>
+    public DVec3 CenterPoint(SpaceCenter center, DVec3 local) =>
+        System.AbsolutePosition(Vessel.RefBody, System.Ut) + BodyFrame.At(Vessel.RefBody, System.Ut).ToInertial(center.ToBody(local));
+
+    /// <summary>Zone où se trouve un point du centre (bâtiment dont il est dans les bornes), « extérieur » sinon.</summary>
+    public static string ZoneOf(SpaceCenter center, DVec3 local)
+    {
+        foreach (var (name, min, max) in center.Footprints)
+            if (name is not ("sol" or "abords" or "liens") && ZoneName(name).Length > 0
+                && local.X > min.X && local.X < max.X && local.Z > min.Z && local.Z < max.Z && local.Y < max.Y)
+                return ZoneName(name);
+        return "extérieur";
     }
 }

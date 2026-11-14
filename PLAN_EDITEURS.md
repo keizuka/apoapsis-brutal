@@ -100,7 +100,12 @@ Export / import (~/apoapsis-pieces, poste compris, renommage si collision). Carr
 au plus tôt après « saut ». Tutoriel « Ta première capsule » (étapes vérifiées aussi en pause).
 Vues editeur_pieces, editeur_moteurs, menu_jouer ajoutées à verif_captures.sh.
 Reste hors plan : le poste aménagé n'est pas embarqué dans les sauvegardes / le réseau (seulement
-dans l'export) ; les ergols des moteurs et des réservoirs ne sont pas typés.
+dans l'export).
+
+Ergols typés (2026-11-14) : `"fuel"` des modules tank / engine (kerolox, hydrolox, methalox,
+hypergolique). Un moteur perso ne tire que des réservoirs à ses ergols ou non typés ; les pièces
+du jeu restent non typées (universelles). Bilan d'étages par ergols, avertissement au VAB
+(StageStats.FuelProblems) : moteur sans réservoir à ses ergols, ergols qu'aucun moteur ne brûle.
 
 
 - Partage : exporter / importer une pièce (fichier), envoi en multijoueur.

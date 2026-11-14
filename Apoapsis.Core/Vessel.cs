@@ -85,6 +85,10 @@ public sealed partial class Vessel
     public int CurrentStage = -1;
     public bool IsDebris;
 
+    /// <summary>Apparence d'un astronaute (modèle articulé d'une autre pièce, ex. tenue de ville
+    /// au centre spatial) ; null : celle de sa pièce. Ne change ni la masse ni le comportement.</summary>
+    public Part? Avatar;
+
     // — Masses / géométrie (recalculées par Rebuild) —
     public double Mass = 1.0;
     public double DryMass;
@@ -326,13 +330,16 @@ public sealed partial class Vessel
 
     // — Ergols ----------------------------------------------------------------
 
-    /// <summary>Prélève dans les réservoirs du segment, les plus extérieurs d'abord.</summary>
-    public double DrawPropellant(int segment, double amount)
+    /// <summary>
+    /// Prélève dans les réservoirs du segment, les plus extérieurs d'abord, seulement ceux dont
+    /// les ergols conviennent (<paramref name="fuel"/> vide : tous).
+    /// </summary>
+    public double DrawPropellant(int segment, double amount, string fuel = "")
     {
         var got = 0.0;
         foreach (var p in _tankOrder)
         {
-            if (p.Segment != segment || p.Module<TankModule>() is not { } t || t.Amount <= 0.0 || t.Locked)
+            if (p.Segment != segment || p.Module<TankModule>() is not { } t || t.Amount <= 0.0 || t.Locked || !t.Feeds(fuel))
                 continue;
             var take = Math.Min(t.Amount, amount - got);
             t.Amount -= take;
@@ -343,12 +350,12 @@ public sealed partial class Vessel
         return got;
     }
 
-    public (double Amount, double Capacity) PropellantIn(int segment)
+    public (double Amount, double Capacity) PropellantIn(int segment, string fuel = "")
     {
         var amount = 0.0;
         var capacity = 0.0;
         foreach (var p in Parts)
-            if (p.Segment == segment && p.Module<TankModule>() is { } t)
+            if (p.Segment == segment && p.Module<TankModule>() is { } t && t.Feeds(fuel))
             {
                 amount += t.Amount;
                 capacity += t.Capacity;
@@ -375,7 +382,7 @@ public sealed partial class Vessel
     {
         var t = 0.0;
         foreach (var e in ActiveEngines)
-            if (PropellantIn(e.Part.Segment).Amount > 0.0)
+            if (PropellantIn(e.Part.Segment, e.Fuel).Amount > 0.0)
                 t += e.ThrustVac * e.ThrustLimit * e.IspAt(PressureAtm) / e.IspVac;
         return t;
     }
@@ -568,7 +575,7 @@ public sealed partial class Vessel
             var isp = e.IspAt(PressureAtm);
             var t = e.ThrustVac * e.ThrustLimit * th * isp / e.IspVac;
             var mdot = t / (isp * G0);
-            var got = DrawPropellant(e.Part.Segment, mdot * h);
+            var got = DrawPropellant(e.Part.Segment, mdot * h, e.Fuel);
             e.Flameout = got < mdot * h * 0.999;
             if (got <= 0.0)
                 continue;

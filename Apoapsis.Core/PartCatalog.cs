@@ -98,7 +98,12 @@ public sealed class PartCatalog
         {
             try
             {
-                if (ParsePart(File.ReadAllText(file)) is { } part)
+                // Refaite depuis son dessin : une pièce enregistrée par une version plus ancienne
+                // gagne ce que l'éditeur sait faire depuis (ergols typés…).
+                var text = File.ReadAllText(file);
+                if (PartDesign.FromJson(text) is { } design)
+                    text = design.ToJsonText();
+                if (ParsePart(text) is { } part)
                     Put(part);
             }
             catch (IOException)
@@ -347,6 +352,7 @@ public sealed class PartCatalog
                 var t = new TankModule
                 {
                     Capacity = Num(m, "propellant", 1000.0),
+                    Fuel = Str(m, "fuel", ""),
                 };
                 t.Amount = Num(m, "amount", t.Capacity);
                 return t;
@@ -362,6 +368,7 @@ public sealed class PartCatalog
                     Solid = Bool(m, "solid", false),
                     AirBreathing = Bool(m, "air_breathing", false),
                     BurnTime = Num(m, "burn_time", 0.0),
+                    Fuel = Str(m, "fuel", ""),
                 };
                 e.IspSl = Num(m, "isp_sl", e.IspVac * 0.85);
                 if (e.AirBreathing)

@@ -24,6 +24,11 @@ public static class FlightUi
     /// <summary>Pièces chaudes à l'écran : position, température / limite, ablateur restant (−1 : pas de bouclier).</summary>
     public static readonly List<(float2 Screen, double Ratio, double Ablator)> HeatGauges = [];
 
+    /// <summary>Centre spatial à pied : repères projetés à l'écran (nom, distance horizontale) et cap de
+    /// la caméra (°, 0 = nord), posés chaque frame par le programme.</summary>
+    public static readonly List<(float2 Screen, string Name, double Distance)> CenterMarks = [];
+    public static double CenterHeading;
+
     private static double _statsAt = double.NaN;
     private static int _statsStage = -2;
     private static double _dvLeft;
@@ -89,10 +94,175 @@ public static class FlightUi
             return;
         }
 
+        // À pied au centre spatial : pas d'orbite ni de boule, de quoi se repérer.
+        if (game.CenterOnFoot() is { } here)
+        {
+            BuildCenterPanel(game, here.Center, here.Local);
+            DrawCenterMarks();
+            DrawCompass(here.Center, here.Local, display);
+            DrawCenterMap(here.Center, here.Local, here.Forward, display);
+            BuildLog(game, display);
+            return;
+        }
+
         BuildOrbitPanel(v, game);
         BuildSystemsPanel(game, v);
         BuildAttitude(v, game.LiveTarget, display);
         BuildLog(game, display);
+    }
+
+    // ---------------------------------------------------------------- centre spatial à pied
+
+    private static readonly ImColor8 MarkColor = new(255, 214, 110, 255);
+    private static readonly ImColor8 Shadow = new(0, 0, 0, 200);
+
+    /// <summary>Cap (°, 0 = nord, 90 = est) d'un vecteur du repère du centre (X est, Z sud).</summary>
+    private static double Bearing(DVec3 d) => (Math.Atan2(d.X, -d.Z) * 180.0 / Math.PI + 360.0) % 360.0;
+
+    private static float TextWidth(string text, float size) => ImGui.CalcTextSize(text).X * size / ImGui.GetFontSize();
+
+    private static void Outlined(ImDrawListPtr dl, float size, float2 at, ImColor8 color, string text)
+    {
+        dl.AddText(ImGui.GetFont(), size, at + new float2(1f, 1f), Shadow, text);
+        dl.AddText(ImGui.GetFont(), size, at, color, text);
+    }
+
+    /// <summary>Panneau du centre : où l'on est, les touches, le hall à portée.</summary>
+    private static void BuildCenterPanel(Apoapsis.Game.Game game, Apoapsis.Game.SpaceCenter center, DVec3 local)
+    {
+        ImGui.SetNextWindowPos(new float2(12f, 120f), ImGuiCond.Always);
+        if (!ImGui.Begin("##centre_pied"u8, Overlay | ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            ImGui.End();
+            return;
+        }
+        static string K(Command c) => Controls.Name(Controls.KeyOf(c));
+        ImGui.TextColored(new float4(1f, 0.84f, 0.43f, 1f), center.Name == center.Id ? "Centre spatial" : center.Name);
+        var level = local.Y > 2.5 ? $", niveau {Math.Round(local.Y / 4.5):0}" : "";
+        ImGui.Text($"Vous êtes : {Apoapsis.Game.Game.ZoneOf(center, local)}{level}");
+        var color = new float4(0.6f, 0.9f, 1f, 1f);
+        ImGui.TextColored(color, $"Marche  {K(Command.PitchUp)}/{K(Command.PitchDown)} avancer   {K(Command.YawLeft)}/{K(Command.YawRight)} tourner");
+        ImGui.TextColored(color, $"        {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter");
+        if (game.NearbyEntry() is { } entry)
+            ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
+        else
+            ImGui.TextDisabled("Les noms marqués (H) s'ouvrent avec H, sur place"u8);
+        ImGui.End();
+    }
+
+    /// <summary>Noms des lieux au-dessus d'eux, avec la distance.</summary>
+    private static void DrawCenterMarks()
+    {
+        var dl = ImGui.GetForegroundDrawList();
+        var taken = new List<(float X0, float X1, float Y)>();
+        foreach (var (anchor, name, distance) in CenterMarks.OrderBy(m => m.Distance))
+        {
+            if (distance < 8.0)
+                continue; // on y est
+            var display = ImGui.GetIO().DisplaySize;
+            var text = $"{name}  {distance:0} m";
+            var size = distance < 80.0 ? 17f : 15f;
+            var w = TextWidth(text, size);
+            var p = new float2(Math.Clamp(anchor.X, w * 0.5f + 8f, display.X - w * 0.5f - 8f), Math.Max(anchor.Y, 150f));
+            var at = p - new float2(w * 0.5f, size + 10f);
+            // Étiquettes voisines décalées vers le bas plutôt que superposées (les plus proches restent en place).
+            for (var k = 0; k < 6 && taken.Any(t => at.X < t.X1 && at.X + w > t.X0 && Math.Abs(t.Y - at.Y) < size + 4f); k++)
+                at.Y += size + 6f;
+            taken.Add((at.X - 5f, at.X + w + 5f, at.Y));
+            dl.AddRectFilled(at - new float2(5f, 2f), at + new float2(w + 5f, size + 2f), new ImColor8(10, 16, 24, 170), 4f);
+            Outlined(dl, size, at, MarkColor, text);
+            dl.AddLine(p - new float2(0f, 8f), p, MarkColor, 1.5f);
+            dl.AddCircleFilled(p, 3f, MarkColor);
+        }
+    }
+
+    /// <summary>Boussole en bandeau (120° de champ) : points cardinaux et lieux du centre.</summary>
+    private static void DrawCompass(Apoapsis.Game.SpaceCenter center, DVec3 local, float2 display)
+    {
+        var dl = ImGui.GetForegroundDrawList();
+        var width = Math.Min(560f, display.X - 40f);
+        var c = new float2(display.X * 0.5f, 76f);
+        const double field = 120.0;
+        float X(double bearing)
+        {
+            var d = (bearing - CenterHeading + 540.0) % 360.0 - 180.0;
+            return c.X + (float)(d / field) * width;
+        }
+        dl.AddRectFilled(c - new float2(width * 0.5f + 6f, 14f), c + new float2(width * 0.5f + 6f, 40f), new ImColor8(10, 16, 24, 170), 4f);
+        string[] names = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+        for (var b = 0; b < 360; b += 15)
+        {
+            var x = X(b);
+            if (Math.Abs(x - c.X) > width * 0.5f)
+                continue;
+            var major = b % 45 == 0;
+            dl.AddLine(new float2(x, c.Y - 12f), new float2(x, c.Y - (major ? 2f : 7f)), new ImColor8(200, 210, 220, 200), 1f);
+            if (major)
+            {
+                var n = names[b / 45];
+                Outlined(dl, 14f, new float2(x - TextWidth(n, 14f) * 0.5f, c.Y), b == 0 ? new ImColor8(255, 110, 90, 255) : new ImColor8(220, 230, 240, 255), n);
+            }
+        }
+        dl.AddTriangleFilled(new float2(c.X, c.Y - 4f), new float2(c.X - 6f, c.Y - 14f), new float2(c.X + 6f, c.Y - 14f), new ImColor8(255, 255, 255, 230));
+        // Lieux : flèche au bord quand ils sont hors du champ.
+        // Lieux : un point chacun ; nom court sous les points, sans chevauchement (le plus près du cap d'abord).
+        var placed = new List<(float X0, float X1)>();
+        foreach (var (_, _, label, x) in Apoapsis.Game.Game.Landmarks
+                     .Where(l => l.Far && center.Anchors.ContainsKey(l.Anchor))
+                     .Select(l => (l.Anchor, l.Name, l.Short, X: X(Bearing(center.Anchors[l.Anchor].Position - local))))
+                     .Where(l => Math.Abs(l.X - c.X) <= width * 0.5f)
+                     .OrderBy(l => Math.Abs(l.X - c.X)))
+        {
+            dl.AddCircleFilled(new float2(x, c.Y + 20f), 3f, MarkColor);
+            var w = TextWidth(label, 12f);
+            if (placed.Any(t => x - w * 0.5f < t.X1 && x + w * 0.5f > t.X0))
+                continue;
+            placed.Add((x - w * 0.5f - 4f, x + w * 0.5f + 4f));
+            Outlined(dl, 12f, new float2(x - w * 0.5f, c.Y + 24f), MarkColor, label);
+        }
+    }
+
+    /// <summary>Plan du centre, nord en haut, autour de l'astronaute (rayon 300 m).</summary>
+    private static void DrawCenterMap(Apoapsis.Game.SpaceCenter center, DVec3 local, DVec3 forward, float2 display)
+    {
+        var dl = ImGui.GetForegroundDrawList();
+        const float size = 230f;
+        const double radius = 300.0;
+        var o = new float2(display.X - size - 16f, display.Y - size - 16f);
+        var mid = o + new float2(size * 0.5f, size * 0.5f);
+        var k = size * 0.5f / (float)radius;
+        float2 P(double x, double z) => mid + new float2((float)(x - local.X) * k, (float)(z - local.Z) * k);
+        dl.AddRectFilled(o, o + new float2(size, size), new ImColor8(14, 30, 22, 205), 6f);
+        dl.PushClipRect(o, o + new float2(size, size), true);
+        if (center.Runway is { } rw)
+            dl.AddLine(P(rw.A.X, rw.A.Z), P(rw.B.X, rw.B.Z), new ImColor8(70, 70, 75, 255), (float)(rw.Width * k));
+        if (center.Pad is { } pad)
+            dl.AddCircleFilled(P(pad.Position.X, pad.Position.Z), Math.Max(4f, (float)(pad.Radius * k)), new ImColor8(120, 110, 95, 255), 24);
+        foreach (var (name, min, max) in center.Footprints)
+        {
+            if (name is "sol" or "abords" or "liens" or "pas_de_tir")
+                continue;
+            var inside = local.X > min.X && local.X < max.X && local.Z > min.Z && local.Z < max.Z;
+            dl.AddRectFilled(P(min.X, min.Z), P(max.X, max.Z), inside ? new ImColor8(110, 140, 175, 255) : new ImColor8(85, 100, 120, 255));
+            dl.AddRect(P(min.X, min.Z), P(max.X, max.Z), new ImColor8(170, 185, 200, 255));
+        }
+        foreach (var (anchor, _, label, far) in Apoapsis.Game.Game.Landmarks)
+        {
+            if (!far || !center.Anchors.TryGetValue(anchor, out var a))
+                continue;
+            var p = P(a.Position.X, a.Position.Z);
+            dl.AddCircleFilled(p, 3f, MarkColor);
+            Outlined(dl, 12f, p + new float2(5f, -7f), MarkColor, label);
+        }
+        dl.PopClipRect();
+        // Astronaute : flèche vers son cap.
+        var h = Bearing(forward) * Math.PI / 180.0;
+        var f = new float2((float)Math.Sin(h), (float)-Math.Cos(h));
+        var r = new float2(-f.Y, f.X);
+        dl.AddTriangleFilled(mid + f * 9f, mid - f * 6f + r * 6f, mid - f * 6f - r * 6f, new ImColor8(90, 240, 120, 255));
+        dl.AddRect(o, o + new float2(size, size), new ImColor8(200, 210, 220, 180), 6f);
+        Outlined(dl, 13f, o + new float2(6f, 4f), new ImColor8(255, 110, 90, 255), "N");
+        Outlined(dl, 12f, o + new float2(size - 52f, size - 18f), new ImColor8(200, 210, 220, 220), "300 m");
     }
 
     /// <summary>
@@ -235,7 +405,7 @@ public static class FlightUi
             }
             // Centre spatial : un hall à portée s'ouvre avec H.
             if (game.IsEva && game.BoardableShip() is null && game.NearbyEntry() is { } entry)
-                ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer — {Program.SceneLabel(entry.Scene)}");
+                ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
             else if (v.RadioBlackout)
                 ImGui.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée"u8);
             else if (link.Connected)

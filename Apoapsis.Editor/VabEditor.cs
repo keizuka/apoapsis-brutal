@@ -48,6 +48,7 @@ public sealed class VabEditor
 
     private int _statsRevision = -1;
     private (double Mass, double Height, double DvVac, double DvAsl, double Twr, List<StageInfo> Stages, int Count) _stats;
+    private List<string> _fuelProblems = [];
     private string _status = "";
 
     /// <summary>Message affiché sous le bouton de lancement (erreur de construction…).</summary>
@@ -759,6 +760,8 @@ public sealed class VabEditor
         }
         var twrColor = _stats.Twr >= 1.15 || Hangar ? new float4(0.6f, 1f, 0.6f, 1f) : new float4(1f, 0.45f, 0.35f, 1f);
         ImGui.TextColored(twrColor, $"TWR au décollage {_stats.Twr:0.00}");
+        foreach (var problem in _fuelProblems)
+            ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), problem);
 
         if (ImGui.CollapsingHeader("Étages"u8, ImGuiTreeNodeFlags.DefaultOpen))
         {
@@ -913,11 +916,13 @@ public sealed class VabEditor
         if (Craft.Preview() is not { } v)
         {
             _stats = (0, 0, 0, 0, 0, [], 0);
+            _fuelProblems = [];
             return;
         }
         var (stages, dv, dvAsl) = StageStats.Compute(v.Parts);
         var (minY, maxY, _, _) = Craft.Bounds();
         var first = stages.Count > 0 ? stages[0].TwrAsl : 0.0; // le premier étage allumé est en tête
         _stats = (v.Mass, maxY - minY, dv, dvAsl, first, stages, Craft.Parts.Count);
+        _fuelProblems = StageStats.FuelProblems(v.Parts);
     }
 }

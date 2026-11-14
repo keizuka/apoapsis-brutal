@@ -100,6 +100,7 @@ public sealed class PartDesign
     [
         ("kerolox", "LOX / kérosène", 1030.0, 0.06),
         ("hydrolox", "LOX / hydrogène", 360.0, 0.12),
+        ("methalox", "LOX / méthane", 830.0, 0.08),
         ("hypergolique", "Hypergoliques (N2O4 / UDMH)", 1180.0, 0.07),
         ("monergol", "Monergol (hydrazine, RCS)", 1010.0, 0.10),
     ];
@@ -487,7 +488,7 @@ public sealed class PartDesign
                 // Le monergol nourrit le RCS (réserve commune) ; les autres, les moteurs.
                 modules.Add(Fuel == "monergol"
                     ? new JsonObject { ["type"] = "rcs", ["thrust"] = 0.0, ["isp"] = 230, ["propellant"] = Propellant }
-                    : new JsonObject { ["type"] = "tank", ["propellant"] = Propellant });
+                    : new JsonObject { ["type"] = "tank", ["propellant"] = Propellant, ["fuel"] = Fuel });
                 break;
         }
         if (Crewed)
@@ -511,7 +512,7 @@ public sealed class PartDesign
             modules.Add(new JsonObject
             {
                 ["type"] = "engine", ["thrust_vac"] = Math.Round(TotalThrust, 1), ["isp_vac"] = vac, ["isp_sl"] = sl,
-                ["gimbal"] = EffectiveGimbal,
+                ["gimbal"] = EffectiveGimbal, ["fuel"] = EngineFuel,
             });
             // Une flamme par tuyère, à la sortie (bas de la pièce) ; la plaque pour le dessin.
             var exit = ExitDiameter * 0.5;
