@@ -195,6 +195,10 @@ public sealed class PartCatalog
                 CrashTolerance = Num(r, "crash_tolerance", 8.0),
                 Leg = Bool(r, "leg", false),
                 Pattern = Str(r, "pattern", ""),
+                Options = r.TryGetProperty("options", out var options) && options.ValueKind == JsonValueKind.Object
+                    ? options.EnumerateObject().Where(o => o.Value.ValueKind == JsonValueKind.Number)
+                        .ToDictionary(o => o.Name, o => o.Value.GetDouble())
+                    : [],
                 Profile = Str(r, "profile", ""),
                 Metallic = Num(r, "metallic", 0.2),
                 TipChord = Num(r, "tip_chord", -1.0),

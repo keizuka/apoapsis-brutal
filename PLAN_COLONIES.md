@@ -96,7 +96,15 @@ voie sans physique, conduite, navette, échange par rôle de gare, sauvegarde), 
 « Train », voies en multijoueur. Plans : gare_seule, avant_poste_minier, train_minerai,
 train_mixte ; gare ajoutée à la base Séléné. Le chantier construit les plans du hangar à plat.
 Tests : TrainTests (navette 1,5 km : 10 t de minerai livrées ; conduite à la main).
-Reste : aiguillages au milieu d'une voie, signaux (deux trains sur la même voie se traversent).
+Aiguillages et signaux (Game.Rail.cs) : F3 « Embranchement » coupe une voie proche par un
+aiguillage et la relie à la gare ; position réglable à la main (« Basculer »), les navettes
+suivent leur itinéraire. Chaque voie est un canton (un train à la fois) : signal rouge à
+l'entrée tant qu'il est occupé, arrêt avant l'aiguillage ou attente en gare ; freinage
+automatique en conduite ; distance gardée derrière un train sur la même voie. Signaux et
+moteurs d'aiguille dessinés. Tests : Two_Shuttles_…, Driver_Sets_The_Switch_….
+Pose à la souris : F3 « Voie à la souris » depuis une gare, puis clic sur une autre gare (voie)
+ou sur une voie (aiguillage et embranchement au point visé ; Game.PickTrack).
+Limite : deux trains qui veulent chacun la voie de l'autre s'attendent (pas d'évitement).
 
 
 - Gare G-1 (module `rail_station`) : sur un module de colonie ou seule ; elle sert le réseau
@@ -113,3 +121,14 @@ Reste : aiguillages au milieu d'une voie, signaux (deux trains sur la même voie
   le train décharge ce que la gare consomme (entrée d'une usine) ou ne produit pas (dépôt),
   puis charge ce qu'elle produit (foreuse en marche, sortie d'usine) sans le consommer.
 - Sauvegarde, multijoueur (voies), dessin des voies (ballast, traverses, rails) près de la caméra.
+
+## Phase 7 — Gares où l'on veut (faite le 2026-11-14)
+
+Fait : StationDesign (Core) : gare dessinée = pièce perso perso_gare_… (quai, abri aucun / auvent /
+halle, bâtiment aucun / guichet / voyageurs, stockage brut / matériaux / ergols et capacité,
+couleur), options du modèle dans Part.Options ; modèle unique PartModel.Station d'après ces
+options ; gares du jeu : G-1 (quai), GV-30 (voyageurs, halle), GM-24 (marchandises, 40 t de brut).
+Fenêtre « Construire une gare » (F3 « Construire une gare… ») : choix, nom, orientation, éditeur,
+pose à la souris (fantôme sous le curseur, Game.PickGround, Game.BuildStation à 10 km au plus
+du vaisseau actif, payée en matériaux en carrière). Renommer une gare dans F3 ; noms des gares
+affichés au-dessus d'elles en vol (3 km). Tests : StationTests. Mise au point : APOAPSIS_GARES=1.

@@ -173,6 +173,12 @@ public sealed partial class Game
                 ["vessel"] = kv.Key, ["track"] = kv.Value.Track, ["s"] = kv.Value.S, ["speed"] = kv.Value.Speed,
                 ["facing"] = kv.Value.Facing, ["auto"] = kv.Value.Auto, ["next"] = kv.Value.NextStop, ["dwell"] = kv.Value.Dwell,
                 ["stops"] = new JsonArray([.. kv.Value.Stops.Select(x => (JsonNode)x)]),
+                ["route"] = new JsonArray([.. kv.Value.Route.Select(x => (JsonNode)x)]),
+            })]),
+            ["junctions"] = new JsonArray([.. Junctions.Select(j => (JsonNode)new JsonObject
+            {
+                ["id"] = j.Id, ["body"] = j.Body, ["pos"] = VesselSnapshot.Vec(j.Position), ["name"] = j.Name,
+                ["set"] = SwitchSet.TryGetValue(j.Id, out var set) ? set : null,
             })]),
             ["surface_target"] = SurfaceTarget is { } aim
                 ? new JsonObject { ["body"] = aim.Body, ["lat"] = aim.Lat, ["lon"] = aim.Lon, ["label"] = aim.Label }
@@ -315,7 +321,18 @@ public sealed partial class Game
                         Facing = (int?)t["facing"] ?? 1, Auto = (bool?)t["auto"] ?? false, NextStop = (int?)t["next"] ?? 0,
                         Dwell = (double?)t["dwell"] ?? 0.0,
                         Stops = [.. (t["stops"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
+                        Route = [.. (t["route"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
                     };
+            Junctions.Clear();
+            SwitchSet.Clear();
+            foreach (var j in (o["junctions"]?.AsArray() ?? []).OfType<JsonObject>())
+                if ((string?)j["id"] is { } jid && j["pos"] is JsonArray jp && jp.Count >= 3)
+                {
+                    Junctions.Add(new Junction(jid, (string?)j["body"] ?? "moon",
+                        new DVec3((double?)jp[0] ?? 0.0, (double?)jp[1] ?? 0.0, (double?)jp[2] ?? 0.0), (string?)j["name"] ?? "Aiguillage"));
+                    if ((string?)j["set"] is { } jset)
+                        SwitchSet[jid] = jset;
+                }
             SurfaceTarget = o["surface_target"] is JsonObject aim && (string?)aim["body"] is { } aimBody
                 ? (aimBody, (double?)aim["lat"] ?? 0.0, (double?)aim["lon"] ?? 0.0, (string?)aim["label"] ?? "cible")
                 : null;

@@ -6,6 +6,8 @@ using Xunit.Abstractions;
 namespace Apoapsis.Tests;
 
 /// <summary>Éditeur de pièces (phase 1) : fichier relu à l'identique, pièces du jeu protégées, dessin, vol.</summary>
+// Même collection que les autres tests qui changent PartDesign.FolderOverride (StationTests) : jamais en parallèle.
+[Collection("XDG_DATA_HOME")]
 public class PartDesignTests(ITestOutputHelper output)
 {
     private static PartDesign Capsule(string name = "Essai capsule") => new()

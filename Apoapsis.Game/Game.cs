@@ -1202,6 +1202,7 @@ public sealed partial class Game
             }
             AppendLinks(scene, camPos, ut);
             AppendTracks(scene, camPos, ut);
+            AppendStationGhost(scene, camPos, ut);
             // Vitrages puis fumée et vapeur : passe transparente, après tous les maillages opaques.
             VesselMesh.FlushGlass(scene);
             Smoke.Append(scene, System.AbsolutePosition(Vessel.RefBody, ut), camPos);

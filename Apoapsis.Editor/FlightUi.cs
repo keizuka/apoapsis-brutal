@@ -86,6 +86,8 @@ public static class FlightUi
         var display = ImGui.GetIO().DisplaySize;
         DrawHeatGauges();
         DrawTargetMark();
+        if (game.CenterOnFoot() is null)
+            DrawCenterMarks(); // noms des gares proches
         CrashPanel(game);
         BuildDeckInfo(game, display);
 

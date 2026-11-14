@@ -13,42 +13,196 @@ public sealed partial class PartModel
 
     private static readonly uint Rail = Color(0.6, 0.6, 0.62, Finish.Metal);
 
-    /// <summary>Gare : quai sur dalle, abri sur poteaux, panneau, butoirs, lampadaires.</summary>
+    /// <summary>
+    /// Gare d'après ses options (gare du jeu ou dessinée par le joueur ; repère du VAB, +Y en
+    /// haut, quai le long de X, voie côté +Z) : dalle et bordure, butoirs, lampadaires, panneaux,
+    /// abri (auvent ou halle en arc), bâtiment (guichet ou bâtiment voyageurs à horloge), stockage
+    /// à l'arrière (silos à minerai, entrepôt à matériaux, citernes d'ergols).
+    /// </summary>
     private void Station(Part p, uint body)
     {
         var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
         var top = sy * 0.5;
-        Material = Mat.Plain;
-        Box(new DVec3(0.0, 0.0, 0.0), Axes, new DVec3(sx, sy, sz), Color(0.55, 0.54, 0.5, Finish.Matte));
-        Box(new DVec3(0.0, top + 0.004, sz * 0.45), Axes, new DVec3(sx * 0.98, 0.008, 0.2), Yellow); // bord du quai
-        Material = Mat.Panels;
-        Box(new DVec3(0.0, top - 0.03, 0.0), Axes, new DVec3(sx * 0.96, 0.06, sz * 0.86), Color(0.45, 0.46, 0.48, Finish.Matte));
+        var ground = -sy * 0.5;
+        double Opt(string key, double fallback) => p.Options.TryGetValue(key, out var v) ? v : fallback;
+        var shelter = (int)Opt("abri", 1);
+        var building = (int)Opt("batiment", 0);
+        var storage = (int)Opt("stockage", 0);
+        var capacity = Opt("capacite", 20.0);
 
-        // Abri : poteaux, toit incliné, banc.
-        Material = Mat.Brushed;
-        foreach (var x in new[] { -0.35, 0.0, 0.35 })
-            Strut(new DVec3(x * sx, top, -sz * 0.3), new DVec3(x * sx, top + 2.6, -sz * 0.3), 0.06, DarkSteel);
-        Material = Mat.Panels;
-        var roof = DQuat.FromAxisAngle(DVec3.UnitX, 0.12);
-        Box(new DVec3(0.0, top + 2.7, -sz * 0.1), (DVec3.UnitX, roof.Rotate(DVec3.UnitY), roof.Rotate(DVec3.UnitZ)), new DVec3(sx * 0.8, 0.08, sz * 0.7), body);
-        Box(new DVec3(0.0, top + 0.25, -sz * 0.36), Axes, new DVec3(sx * 0.4, 0.06, 0.4), Color(0.6, 0.4, 0.25));
-
-        // Panneau de gare et lampadaires.
         Material = Mat.Plain;
-        Box(new DVec3(0.0, top + 2.2, -sz * 0.3 + 0.05), Axes, new DVec3(1.6, 0.4, 0.04), Color(0.15, 0.3, 0.6));
-        Box(new DVec3(0.0, top + 2.2, -sz * 0.3 + 0.075), Axes, new DVec3(1.4, 0.06, 0.01), WhitePaint);
-        var lamp = Color(1.0, 0.95, 0.8, Finish.Emissive);
-        foreach (var x in new[] { -0.45, 0.45 })
-        {
-            Strut(new DVec3(x * sx, top, sz * 0.3), new DVec3(x * sx, top + 3.2, sz * 0.3), 0.04, DarkSteel);
-            Box(new DVec3(x * sx, top + 3.2, sz * 0.3), Axes, new DVec3(0.3, 0.08, 0.2), DarkSteel);
-            Box(new DVec3(x * sx, top + 3.15, sz * 0.3), Axes, new DVec3(0.24, 0.01, 0.14), lamp);
-        }
-        // Butoirs rouges aux deux bouts.
+        Box(DVec3.Zero, Axes, new DVec3(sx, sy, sz), Color(0.55, 0.54, 0.5, Finish.Matte));
+        Box(new DVec3(0.0, top + 0.004, sz * 0.5 - 0.2), Axes, new DVec3(sx * 0.98, 0.008, 0.2), Yellow); // bord du quai
+        Material = Mat.Panels;
+        Box(new DVec3(0.0, top - 0.03, -0.1), Axes, new DVec3(sx * 0.97, 0.06, sz * 0.86), Color(0.45, 0.46, 0.48, Finish.Matte));
+
+        // Butoirs, lampadaires le long de la bordure, panneaux de gare aux deux bouts.
         foreach (var x in new[] { -1.0, 1.0 })
         {
-            Box(new DVec3(x * sx * 0.47, top + 0.4, sz * 0.25), Axes, new DVec3(0.3, 0.8, 1.2), Color(0.8, 0.15, 0.1));
-            Box(new DVec3(x * sx * 0.47, top + 0.85, sz * 0.25), Axes, new DVec3(0.32, 0.1, 1.22), WhitePaint);
+            Box(new DVec3(x * (sx * 0.5 - 0.2), top + 0.4, sz * 0.5 - 0.7), Axes, new DVec3(0.3, 0.8, 1.0), Color(0.8, 0.15, 0.1));
+            Box(new DVec3(x * (sx * 0.5 - 0.2), top + 0.85, sz * 0.5 - 0.7), Axes, new DVec3(0.32, 0.1, 1.02), WhitePaint);
+            Material = Mat.Brushed;
+            foreach (var px in new[] { -0.6, 0.6 })
+                Strut(new DVec3(x * sx * 0.42 + px, top, -sz * 0.35), new DVec3(x * sx * 0.42 + px, top + 2.6, -sz * 0.35), 0.04, DarkSteel);
+            Material = Mat.Plain;
+            Box(new DVec3(x * sx * 0.42, top + 2.4, -sz * 0.35), Axes, new DVec3(1.6, 0.45, 0.06), Color(0.15, 0.3, 0.6));
+            Box(new DVec3(x * sx * 0.42, top + 2.4, -sz * 0.35 + 0.035), Axes, new DVec3(1.3, 0.07, 0.01), WhitePaint);
+            Box(new DVec3(x * sx * 0.42, top + 2.4, -sz * 0.35 - 0.035), Axes, new DVec3(1.3, 0.07, 0.01), WhitePaint);
+        }
+        var lamp = Color(1.0, 0.95, 0.8, Finish.Emissive);
+        var lamps = Math.Max(2, (int)(sx / 8.0));
+        for (var k = 0; k < lamps; k++)
+        {
+            var x = -sx * 0.42 + sx * 0.84 * k / (lamps - 1);
+            Material = Mat.Brushed;
+            Strut(new DVec3(x, top, sz * 0.5 - 0.5), new DVec3(x, top + 3.4, sz * 0.5 - 0.5), 0.045, DarkSteel);
+            Box(new DVec3(x, top + 3.4, sz * 0.5 - 0.65), Axes, new DVec3(0.25, 0.08, 0.4), DarkSteel);
+            Material = Mat.Plain;
+            Box(new DVec3(x, top + 3.35, sz * 0.5 - 0.65), Axes, new DVec3(0.2, 0.01, 0.32), lamp);
+        }
+
+        // Abri.
+        if (shelter == 1)
+        {
+            Material = Mat.Brushed;
+            var posts = Math.Max(2, (int)(sx * 0.6 / 4.0) + 1);
+            for (var k = 0; k < posts; k++)
+            {
+                var x = -sx * 0.3 + sx * 0.6 * k / (posts - 1);
+                Strut(new DVec3(x, top, -sz * 0.2), new DVec3(x, top + 2.75, -sz * 0.2), 0.07, DarkSteel);
+            }
+            Material = Mat.Panels;
+            var roof = DQuat.FromAxisAngle(DVec3.UnitX, 0.12);
+            Box(new DVec3(0.0, top + 2.85, -sz * 0.05), (DVec3.UnitX, roof.Rotate(DVec3.UnitY), roof.Rotate(DVec3.UnitZ)),
+                new DVec3(sx * 0.66, 0.08, sz * 0.75), body);
+            foreach (var x in new[] { -sx * 0.15, sx * 0.15 })
+                Box(new DVec3(x, top + 0.25, -sz * 0.32), Axes, new DVec3(2.0, 0.06, 0.45), Color(0.6, 0.4, 0.25));
+        }
+        else if (shelter == 2)
+        {
+            // Halle : voûte en demi-cylindre le long du quai, fermes métalliques, piliers.
+            var r = sz * 0.62;
+            var axis = DQuat.FromTo(DVec3.UnitY, DVec3.UnitX);
+            var center = new DVec3(0.0, top + 3.2, 0.0);
+            Material = Mat.Panels;
+            Lathe([(r, -sx * 0.48), (r, sx * 0.48)], body, segs: 24, rotation: axis, offset: center, start: Math.PI * 0.5, sweep: Math.PI);
+            Lathe([(r * 0.99, -sx * 0.48), (r * 0.99, sx * 0.48)], Color(0.35, 0.35, 0.37), segs: 24, rotation: axis, offset: center,
+                start: Math.PI * 0.5, sweep: Math.PI, inward: true);
+            Material = Mat.Brushed;
+            var ribs = Math.Max(2, (int)(sx / 5.0));
+            for (var k = 0; k <= ribs; k++)
+            {
+                var x = -sx * 0.48 + sx * 0.96 * k / ribs;
+                Lathe([(r * 1.02, x - 0.1), (r * 1.02, x + 0.1)], DarkSteel, segs: 24, rotation: axis, offset: center,
+                    start: Math.PI * 0.5, sweep: Math.PI);
+                foreach (var z in new[] { -r, r })
+                    Strut(new DVec3(x, top, z * 0.98), new DVec3(x, center.Y, z * 0.98), 0.1, DarkSteel, segs: 8);
+            }
+        }
+
+        // Bâtiment.
+        if (building == 1)
+        {
+            var depth = Math.Min(3.0, sz * 0.45);
+            var at = new DVec3(-sx * 0.5 + 2.2, top + 1.4, -sz * 0.5 + depth * 0.5 + 0.2);
+            Material = Mat.Panels;
+            Box(at, Axes, new DVec3(3.0, 2.8, depth), body);
+            Material = Mat.Plain;
+            Box(at + new DVec3(0.0, 1.5, 0.0), Axes, new DVec3(3.4, 0.2, depth + 0.4), DarkSteel);
+            Box(at + new DVec3(0.6, -0.4, depth * 0.5 + 0.01), Axes, new DVec3(0.9, 2.0, 0.02), Color(0.3, 0.22, 0.15));
+            Box(at + new DVec3(-0.7, 0.3, depth * 0.5 + 0.01), Axes, new DVec3(1.0, 0.8, 0.02), Color(1.0, 0.85, 0.55, Finish.Emissive));
+            Box(at + new DVec3(0.0, 1.15, depth * 0.5 + 0.02), Axes, new DVec3(2.0, 0.35, 0.02), Color(0.15, 0.3, 0.6));
+        }
+        else if (building == 2)
+        {
+            // Bâtiment voyageurs derrière le quai, rangée de fenêtres éclairées, marquise, tour de l'horloge.
+            var length = Math.Max(10.0, sx * 0.6);
+            var (depth, height) = (6.0, 5.5);
+            var at = new DVec3(0.0, ground + height * 0.5, -sz * 0.5 - depth * 0.5);
+            Material = Mat.Panels;
+            Box(at, Axes, new DVec3(length, height, depth), body);
+            Material = Mat.Plain;
+            Box(at + new DVec3(0.0, height * 0.5 + 0.15, 0.0), Axes, new DVec3(length + 0.4, 0.3, depth + 0.4), DarkSteel);
+            var light = Color(1.0, 0.85, 0.55, Finish.Emissive);
+            var windows = (int)(length / 2.0);
+            for (var k = 0; k < windows; k++)
+            {
+                var x = -length * 0.45 + length * 0.9 * k / Math.Max(windows - 1, 1);
+                foreach (var y in new[] { -0.6, 1.4 })
+                    Box(at + new DVec3(x, y, depth * 0.5 + 0.01), Axes, new DVec3(1.0, 1.2, 0.02), light);
+            }
+            Box(at + new DVec3(0.0, -height * 0.5 + 1.4, depth * 0.5 + 0.02), Axes, new DVec3(2.4, 2.8, 0.02), Color(0.3, 0.22, 0.15));
+            Box(at + new DVec3(0.0, -height * 0.5 + 3.0, depth * 0.5 + 1.0), Axes, new DVec3(4.0, 0.15, 2.0), DarkSteel); // marquise
+            var tower = at + new DVec3(length * 0.5 - 1.6, 2.0, 0.0);
+            Material = Mat.Panels;
+            Box(tower, Axes, new DVec3(2.6, height + 4.0, 2.6), body);
+            Material = Mat.Plain;
+            Box(tower + new DVec3(0.0, (height + 4.0) * 0.5 + 0.6, 0.0), Axes, new DVec3(3.0, 1.2, 3.0), DarkSteel);
+            foreach (var z in new[] { -1.0, 1.0 })
+            {
+                var face = tower + new DVec3(0.0, height * 0.5 + 1.0, z * 1.31);
+                var toward = DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ * z);
+                Lathe([(0.9, 0.0), (0.9, 0.02)], WhitePaint, segs: 24, caps: true, rotation: toward, offset: face);
+                Box(face + new DVec3(0.0, 0.3, z * 0.03), Axes, new DVec3(0.06, 0.6, 0.02), Black);   // grande aiguille
+                Box(face + new DVec3(0.2, 0.0, z * 0.03), Axes, new DVec3(0.4, 0.06, 0.02), Black);   // petite aiguille
+            }
+        }
+
+        // Stockage à l'arrière (après le bâtiment s'il y en a un).
+        var back = -sz * 0.5 - (building == 2 ? 6.0 : 0.0) - 1.0;
+        if (storage == 1)
+        {
+            // Silos à minerai sur pieds, trémie en bas, goulotte vers le quai.
+            var silos = Math.Clamp((int)Math.Round(capacity / 15.0), 1, 4);
+            var height = 4.0 + capacity / silos / 4.0;
+            for (var k = 0; k < silos; k++)
+            {
+                var c = new DVec3(-sx * 0.35 + sx * 0.7 * (k + 0.5) / silos, ground + 2.0, back - 1.8);
+                Material = Mat.Panels;
+                Lathe([(0.3, 0.0), (1.6, 1.2), (1.6, height), (1.2, height + 0.6), (0.0, height + 0.8)], body, segs: 24, caps: true, offset: c);
+                Material = Mat.Brushed;
+                foreach (var a in new[] { 0.25, 0.75, 1.25, 1.75 })
+                {
+                    var leg = new DVec3(Math.Cos(a * Math.PI) * 1.3, 0.0, Math.Sin(a * Math.PI) * 1.3);
+                    Strut(new DVec3(c.X, ground, c.Z) + leg, c + leg + DVec3.UnitY * 1.2, 0.08, DarkSteel, segs: 6);
+                }
+                Strut(c, new DVec3(c.X, top + 1.2, sz * 0.2), 0.15, DarkSteel, segs: 8);
+            }
+        }
+        else if (storage == 2)
+        {
+            // Entrepôt à matériaux : hangar, porte roulante, caisses et poutrelles devant.
+            var length = Math.Min(sx * 0.8, 6.0 + capacity / 2.0);
+            var at = new DVec3(0.0, ground + 2.5, back - 3.5);
+            Material = Mat.Panels;
+            Box(at, Axes, new DVec3(length, 5.0, 7.0), body);
+            Lathe([(3.6, -length * 0.5), (3.6, length * 0.5)], body, segs: 16, rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitX),
+                offset: at + DVec3.UnitY * 2.5 - DVec3.UnitY * 0.0, start: Math.PI * 0.5, sweep: Math.PI, caps: true);
+            Material = Mat.Plain;
+            Box(at + new DVec3(0.0, -0.6, 3.51), Axes, new DVec3(Math.Min(4.0, length * 0.5), 3.8, 0.02), Color(0.4, 0.42, 0.45));
+            for (var k = 0; k < 6; k++)
+                Box(at + new DVec3(0.0, -2.4 + k * 0.6, 3.52), Axes, new DVec3(Math.Min(4.0, length * 0.5), 0.04, 0.01), DarkSteel);
+            Box(at + new DVec3(-length * 0.3, -1.9, 4.6), Axes, new DVec3(1.2, 1.2, 1.2), Color(0.85, 0.5, 0.15));
+            Box(at + new DVec3(-length * 0.3 + 1.4, -2.1, 4.6), Axes, new DVec3(1.0, 0.8, 1.0), Color(0.25, 0.45, 0.7));
+        }
+        else if (storage == 3)
+        {
+            // Citernes d'ergols couchées sur berceaux, bandes de danger, conduite vers le quai.
+            var tanks = Math.Clamp((int)Math.Round(capacity / 20.0), 1, 3);
+            var along = DQuat.FromTo(DVec3.UnitY, DVec3.UnitX);
+            for (var k = 0; k < tanks; k++)
+            {
+                var c = new DVec3(0.0, ground + 1.9, back - 1.6 - k * 3.2);
+                var length = Math.Min(sx * 0.7, 10.0);
+                Material = Mat.Plain;
+                Lathe([(0.0, -length * 0.5 - 0.6), (1.0, -length * 0.5 - 0.3), (1.4, -length * 0.5), (1.4, length * 0.5),
+                        (1.0, length * 0.5 + 0.3), (0.0, length * 0.5 + 0.6)], WhitePaint, segs: 24, smooth: true, rotation: along, offset: c);
+                Lathe([(1.42, -0.15), (1.42, 0.15)], Color(0.95, 0.6, 0.15), segs: 24, rotation: along, offset: c);
+                Material = Mat.Brushed;
+                foreach (var x in new[] { -length * 0.3, length * 0.3 })
+                    Box(new DVec3(x, ground + 0.4, c.Z), Axes, new DVec3(0.4, 0.8, 2.4), DarkSteel);
+                Strut(c + new DVec3(length * 0.4, 0.8, 0.0), new DVec3(sx * 0.4, top + 0.6, sz * 0.2), 0.1, Copper, segs: 8);
+            }
         }
     }
 
@@ -251,5 +405,43 @@ public sealed partial class PartModel
             run += length;
         }
         return m;
+    }
+
+    private static PartModel? _signalRed, _signalGreen, _pointMachine;
+
+    /// <summary>
+    /// Signal de canton (repère local : +Y en haut, +Z face aux trains qui arrivent) : mât,
+    /// cible noire à deux feux, celui du haut rouge, celui du bas vert ; seul l'un est allumé.
+    /// </summary>
+    public static PartModel Signal(bool green)
+    {
+        ref var cached = ref green ? ref _signalGreen : ref _signalRed;
+        if (cached is not null)
+            return cached;
+        var m = new PartModel { Material = Mat.Brushed };
+        m.Box(new DVec3(0.0, 0.1, 0.0), Axes, new DVec3(0.5, 0.2, 0.5), Color(0.45, 0.45, 0.45, Finish.Matte));
+        m.Strut(DVec3.Zero, new DVec3(0.0, 3.6, 0.0), 0.06, DarkSteel, segs: 8);
+        m.Material = Mat.Plain;
+        m.Box(new DVec3(0.0, 3.4, 0.05), Axes, new DVec3(0.45, 0.9, 0.12), Black);
+        m.Box(new DVec3(0.0, 3.4, 0.0), Axes, new DVec3(0.6, 1.05, 0.04), WhitePaint); // cible à liseré blanc
+        var off = Color(0.12, 0.1, 0.1, Finish.Matte);
+        m.Lathe([(0.13, 0.0), (0.13, 0.03)], green ? off : Color(1.0, 0.12, 0.08, Finish.Emissive), segs: 16, caps: true,
+            rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ), offset: new DVec3(0.0, 3.62, 0.11));
+        m.Lathe([(0.13, 0.0), (0.13, 0.03)], green ? Color(0.15, 1.0, 0.35, Finish.Emissive) : off, segs: 16, caps: true,
+            rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ), offset: new DVec3(0.0, 3.18, 0.11));
+        return cached = m;
+    }
+
+    /// <summary>Moteur d'aiguille (boîtier jaune, tringle, voyant) posé à côté d'un aiguillage.</summary>
+    public static PartModel PointMachine()
+    {
+        if (_pointMachine is not null)
+            return _pointMachine;
+        var m = new PartModel { Material = Mat.Panels };
+        m.Box(new DVec3(0.0, 0.3, 0.0), Axes, new DVec3(0.6, 0.5, 1.0), Yellow);
+        m.Material = Mat.Brushed;
+        m.Box(new DVec3(-0.8, 0.12, 0.0), Axes, new DVec3(1.2, 0.06, 0.08), Steel);
+        m.Box(new DVec3(0.0, 0.6, 0.0), Axes, new DVec3(0.12, 0.08, 0.12), Color(1.0, 0.75, 0.1, Finish.Emissive));
+        return _pointMachine = m;
     }
 }

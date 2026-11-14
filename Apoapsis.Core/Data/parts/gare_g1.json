@@ -1,6 +1,6 @@
 {
 	"id": "gare_g1",
-	"name": "Gare G-1",
+	"name": "Gare G-1 (quai)",
 	"category": "Colonie",
 	"pattern": "gare",
 	"description": "Quai de gare de 8 m : point de départ et d'arrivée des voies ferrées (F3 « Poser une voie »). Les trains y chargent et déchargent les stocks du réseau de tuyaux de son module.",
@@ -21,5 +21,10 @@
 		{
 			"type": "rail_station"
 		}
-	]
+	],
+	"options": {
+		"abri": 1,
+		"batiment": 0,
+		"stockage": 0
+	}
 }

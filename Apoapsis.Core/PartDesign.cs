@@ -546,6 +546,8 @@ public sealed class PartDesign
         {
             if (JsonNode.Parse(text) is not JsonObject o || o["editor"] is not JsonObject e)
                 return null;
+            if ((string?)e["role"] == StationDesign.Role)
+                return null; // gare : StationDesign
             var id = (string?)o["id"] ?? "";
             if (!id.StartsWith(Prefix, StringComparison.Ordinal))
                 return null;

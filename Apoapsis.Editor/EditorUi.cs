@@ -95,6 +95,7 @@ public static class EditorUi
         if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
         {
             ColonyUi.Build(game);
+            StationUi.Build(game);
             MissionControlUi.Pad(game);
             MissionControlUi.AirGround(game);
             MultiplayerUi.Build(game);

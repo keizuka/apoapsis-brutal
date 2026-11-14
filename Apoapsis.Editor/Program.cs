@@ -423,8 +423,20 @@ public static class Program
                 _rightWasDown = rightDown;
             }
 
+            // Pose d'une gare à la souris : fantôme sous le curseur, clic gauche pour construire.
+            if (game.View == ViewMode.Flight && !inCockpit && StationUi.Placing)
+            {
+                var overUi = ImGui.GetIO().WantCaptureMouse;
+                var ground = !overUi && CursorRay(renderer, forward, up, tanFov, aspect) is { } stationRay ? game.PickGround(camPos, stationRay) : null;
+                StationUi.Hover(game, ground);
+                var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
+                if (leftDown && !_linkClickWasDown && ground is { } at)
+                    StationUi.Place(game, at);
+                _linkClickWasDown = leftDown;
+            }
+
             // Pose d'un tuyau ou d'une ligne à la souris (fenêtre Colonie) : clic gauche sur un module posé.
-            if (game.View == ViewMode.Flight && !inCockpit && ColonyUi.Picking is not null)
+            if (game.View == ViewMode.Flight && !inCockpit && (ColonyUi.Picking is not null || ColonyUi.PickingTrackFrom is not null))
             {
                 var leftDown = Glfw.PInvoke.GetMouseButton(renderer.Window, Glfw.Constants.GLFW_MOUSE_BUTTON_LEFT) == Glfw.Constants.GLFW_PRESS;
                 if (leftDown && !_linkClickWasDown && !ImGui.GetIO().WantCaptureMouse
@@ -440,7 +452,16 @@ public static class Program
                         if (PartMenuUi.PickHit(o, abs, camPos, linkRay) is { } h && h.Distance < nearest)
                             (hit, nearest) = (o, h.Distance);
                     }
-                    if (hit is not null)
+                    if (ColonyUi.PickingTrackFrom is not null)
+                    {
+                        // Voie : la gare ou la voie la plus proche le long du rayon.
+                        var track = game.PickTrack(camPos, linkRay);
+                        if (track is { } t && t.Distance < nearest)
+                            ColonyUi.PickRail(game, null, (t.Track, t.S));
+                        else
+                            ColonyUi.PickRail(game, hit, null);
+                    }
+                    else if (hit is not null)
                         ColonyUi.PickVessel(game, hit);
                 }
                 _linkClickWasDown = leftDown;
@@ -491,6 +512,21 @@ public static class Program
 
             // Centre spatial à pied : noms des lieux à l'écran et cap de la caméra.
             FlightUi.CenterMarks.Clear();
+            if (game.View == ViewMode.Flight && !inCockpit && game.CenterOnFoot() is null)
+            {
+                // Noms des gares à moins de 3 km, au-dessus d'elles.
+                foreach (var st in new[] { game.Vessel }.Concat(game.Others))
+                {
+                    if (st.RefBody != game.Vessel.RefBody || Apoapsis.Game.Game.StationPart(st) is null)
+                        continue;
+                    var abs = st == game.Vessel ? game.VesselPosition() : game.System.AbsolutePosition(st.RefBody, ut) + st.Position;
+                    var distance = (abs - camPos).Length();
+                    if (distance > 3000.0)
+                        continue;
+                    if (ScreenPoint(abs + st.Position.Normalized() * 8.0 - camPos, forward, up, tanFov, aspect) is { } screen)
+                        FlightUi.CenterMarks.Add((screen, st.Name, distance));
+                }
+            }
             if (game.View == ViewMode.Flight && !inCockpit && game.CenterOnFoot() is { } onFoot)
             {
                 var center = onFoot.Center;

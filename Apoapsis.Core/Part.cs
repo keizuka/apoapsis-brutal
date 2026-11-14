@@ -49,6 +49,8 @@ public sealed class Part
     public float Ar = -1f, Ag, Ab;
     public string Pattern = "";
     public string Profile = "";
+    /// <summary>Réglages du modèle (gare : longueur du quai, abri, bâtiment, stockage…), lus de « options ».</summary>
+    public Dictionary<string, double> Options = [];
     /// <summary>Profil radial optionnel, couples (rayon normalisé, hauteur normalisée) de −0,5 à +0,5.</summary>
     public List<(double Radius, double Height)> RadialProfile = [];
 
