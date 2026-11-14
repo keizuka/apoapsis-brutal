@@ -92,6 +92,76 @@ public static class CockpitEditorUi
     private static int _dragIndex = -1;
     private static double _grabU, _grabV;
 
+    /// <summary>
+    /// Mode joueur (éditeur de pièces → « Aménager le poste ») : pièce perso éditée, null en
+    /// mode atelier de développement (APOAPSIS_VUE=poste). En mode joueur, seule la planche de
+    /// cette pièce (perso/…, dossier du joueur) s'enregistre ; les planches du jeu ne servent
+    /// que de modèles à copier.
+    /// </summary>
+    public static string? PlayerPart { get; private set; }
+
+    /// <summary>Le joueur a fini d'aménager son poste (branché par Program).</summary>
+    public static Action? Closed;
+
+    private static List<CockpitDeck>? _gameDecks;
+
+    /// <summary>Ouvre l'éditeur sur la planche d'une pièce perso, devant son poste 3D.</summary>
+    public static void OpenForPlayer(PartDesign design)
+    {
+        PlayerPart = design.Id;
+        _partId = design.Id;
+        _partFile = "";
+        InitialPart = "";
+        Preview3D = true;
+        LargeView = false;
+        Open = true;
+        if (!File.Exists(design.DeckPath))
+            new CockpitDeck { Id = design.DeckId, Version = 1, Controls = [] }.Save(design.DeckPath);
+        Load(design.DeckPath);
+        _deckId = design.DeckId;
+        _status = Controls.Count == 0 && Shapes.Count == 0
+            ? "Poste vide : ajoute des contrôles, ou pars d'une copie d'un poste du jeu."
+            : $"Poste de {design.Name}";
+    }
+
+    /// <summary>Planche ouverte modifiable : en mode joueur, seulement celle de sa pièce perso.</summary>
+    private static bool Writable =>
+        PlayerPart is null
+        || (CockpitDeck.IsPlayerDeck(_deckId)
+            && Path.GetFullPath(Path.GetDirectoryName(_path) ?? "") == Path.GetFullPath(PartDesign.DeckFolder));
+
+    /// <summary>Copie d'une planche du jeu par son identifiant (captures : APOAPSIS_POSTE_COPIE).</summary>
+    public static bool CopyFromId(string id)
+    {
+        if (CockpitDeck.AllEmbedded().FirstOrDefault(d => d.Id == id) is not { } deck)
+            return false;
+        CopyFrom(deck);
+        return true;
+    }
+
+    /// <summary>Enregistre et reconstruit le poste 3D (« Appliquer au poste 3D »).</summary>
+    public static void ApplyForCapture()
+    {
+        Save();
+        Reload3D?.Invoke();
+    }
+
+    /// <summary>Reprend contrôles, formes et plis d'une planche du jeu, sans toucher à son fichier.</summary>
+    private static void CopyFrom(CockpitDeck source)
+    {
+        Snapshot();
+        Controls.Clear();
+        Shapes.Clear();
+        Controls.AddRange(source.Controls);
+        Shapes.AddRange(source.Shapes);
+        (_fold, _foldAngle) = (source.Fold, source.FoldAngle);
+        (_backing, _backingW, _backingH) = (source.Backing, source.BackingWidth, source.BackingHeight);
+        _selected = Controls.Count > 0 ? 0 : -1;
+        _shapeSelected = -1;
+        SyncLabelField();
+        _status = $"Copie de {source.Id} : Enregistrer pour la garder dans ton poste (l'original ne change pas).";
+    }
+
     /// <summary>Fenêtre ouverte (APOAPSIS_VUE=poste).</summary>
     public static bool Open { get; set; }
 
@@ -186,6 +256,11 @@ public static class CockpitEditorUi
         ImGui.SameLine();
         if (ImGui.Button("Annuler"u8))
             UndoLast();
+        if (PlayerPart is not null)
+        {
+            PlayerToolbar();
+            return;
+        }
         // Deuxième rangée : planche courante, création, puis les actions de fichier.
         ImGui.SetNextItemWidth(260f);
         if (ImGui.BeginCombo("##planche"u8, DeckName()))
@@ -337,6 +412,96 @@ public static class CockpitEditorUi
         var angleValue = (float)_foldAngle;
         if (ImGui.SliderFloat("angle"u8, ref angleValue, 0f, 60f, "%.0f"u8))
             _foldAngle = Math.Round(angleValue);
+    }
+
+    /// <summary>Mode joueur : copie d'un poste du jeu, enregistrer, appliquer, terminer, plis.</summary>
+    private static void PlayerToolbar()
+    {
+        // Planches du jeu qui ont des contrôles (les postes modélisés, Mercury, Gemini, LM, ne
+        // sont pas des planches : on les choisit comme intérieur dans l'éditeur de pièces).
+        _gameDecks ??= [.. CockpitDeck.AllEmbedded().Where(d => d.Controls.Count + d.Shapes.Count > 0 && !d.Id.StartsWith("test", StringComparison.Ordinal))];
+        ImGui.SetNextItemWidth(260f);
+        if (ImGui.BeginCombo("##copie"u8, "Partir d'une copie de..."u8))
+        {
+            foreach (var deck in _gameDecks)
+                if (ImGui.Selectable($"{deck.Id}  ({deck.Controls.Count} contrôles)##{deck.Id}"))
+                    CopyFrom(deck);
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Vider"u8))
+        {
+            Snapshot();
+            Controls.Clear();
+            Shapes.Clear();
+            _selected = -1;
+            _shapeSelected = -1;
+        }
+        if (ImGui.Button("Enregistrer"u8))
+            Save();
+        ImGui.SameLine();
+        if (ImGui.Button("Appliquer au poste 3D"u8))
+        {
+            Save();
+            Reload3D?.Invoke();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Revenir à l'enregistré"u8))
+            Load(_path);
+        ImGui.SameLine();
+        if (ImGui.Button(LargeView ? "Éditeur large"u8 : "Voir le poste en grand"u8))
+            LargeView = !LargeView;
+        ImGui.SameLine();
+        if (ImGui.Button("Terminer"u8))
+        {
+            Save();
+            Open = false;
+            Preview3D = false;
+            PlayerPart = null;
+            Closed?.Invoke();
+        }
+
+        ImGui.Text("Outil :"u8);
+        ImGui.SameLine();
+        if (ImGui.Button(_tool == 0 ? "[Sélection]"u8 : "Sélection"u8)) _tool = 0;
+        ImGui.SameLine();
+        if (ImGui.Button(_tool == 1 ? "[Plaque]"u8 : "Plaque"u8)) _tool = 1;
+        ImGui.SameLine();
+        if (ImGui.Button(_tool == 2 ? "[Trait]"u8 : "Trait"u8)) _tool = 2;
+        ImGui.SameLine();
+        if (ImGui.Button("Effacer la dernière forme"u8) && Shapes.Count > 0)
+            Shapes.RemoveAt(Shapes.Count - 1);
+        ImGui.SameLine();
+        if (ImGui.Button(_multiMode ? "[Multi]"u8 : "Multi"u8)) _multiMode = !_multiMode;
+        ImGui.SameLine();
+        if (ImGui.Button("Aligner U"u8)) Align("u");
+        ImGui.SameLine();
+        if (ImGui.Button("Aligner V"u8)) Align("v");
+        ImGui.SameLine();
+        if (ImGui.Checkbox("fond"u8, ref _backing))
+            _status = _backing ? "Fond de planche activé" : "Fond de planche retiré";
+        ImGui.SetNextItemWidth(100f);
+        var foldValue = (float)_fold;
+        if (ImGui.SliderFloat("plis"u8, ref foldValue, 0f, 0.60f, "%.2f"u8))
+            _fold = Math.Round(foldValue, 3);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(110f);
+        var angleValue = (float)_foldAngle;
+        if (ImGui.SliderFloat("angle"u8, ref angleValue, 0f, 60f, "%.0f"u8))
+            _foldAngle = Math.Round(angleValue);
+        if (_backing)
+        {
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(90f);
+            var bw = (float)_backingW;
+            if (ImGui.SliderFloat("larg"u8, ref bw, 0.2f, 1.6f, "%.2f"u8))
+                _backingW = Math.Round(bw, 3);
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(90f);
+            var bh = (float)_backingH;
+            if (ImGui.SliderFloat("haut"u8, ref bh, 0.2f, 1.0f, "%.2f"u8))
+                _backingH = Math.Round(bh, 3);
+        }
     }
 
     /// <summary>Sélectionne un contrôle depuis l'aperçu 3D (clic sur un interrupteur).</summary>
@@ -1034,6 +1199,11 @@ public static class CockpitEditorUi
 
     private static void Save()
     {
+        if (!Writable)
+        {
+            _status = "Ce poste est celui d'une pièce du jeu : il ne se modifie pas (pars d'une copie).";
+            return;
+        }
         // Garde-fou : ne pas écraser une planche remplie par une planche vide (un
         // changement de pièce vide l'éditeur ; il faut confirmer).
         if (Controls.Count == 0 && Shapes.Count == 0 && File.Exists(_path) && new FileInfo(_path).Length > 40)

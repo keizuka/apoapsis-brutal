@@ -14,9 +14,22 @@ namespace Apoapsis.Editor;
 /// </summary>
 public static class MenuUi
 {
-    private enum Page { Main, QuickFlight, Options, Multiplayer, Tutorials, Saves, Journal }
+    // Au lancement, le choix jeu / éditeur (Launch) ; côté jeu, l'accueil (reprendre, Jouer,
+    // Construire, Sauvegardes, Options, Quitter) et ses sous-menus ; côté éditeur, ses outils.
+    private enum Page { Launch, Main, Editor, Play, Build, Archives, QuickFlight, Options, Multiplayer, Tutorials, Saves, Journal }
 
-    private static Page _page = Page.Main;
+    private static Page _page = Page.Launch;
+    private static Page _optionsBack = Page.Main;
+
+    /// <summary>Page où ramène « Retour ».</summary>
+    private static Page Parent(Page page) => page switch
+    {
+        Page.QuickFlight or Page.Multiplayer or Page.Tutorials => Page.Play,
+        Page.Saves or Page.Journal => Page.Archives,
+        Page.Main or Page.Editor => Page.Launch,
+        Page.Options => _optionsBack,
+        _ => Page.Main,
+    };
 
     /// <summary>Ouvre la page Options (mise au point : APOAPSIS_VUE=options).</summary>
     public static void ShowOptions() => _page = Page.Options;
@@ -26,6 +39,21 @@ public static class MenuUi
 
     /// <summary>Ouvre la page Journal de bord (mise au point : APOAPSIS_VUE=journal).</summary>
     public static void ShowJournal() => _page = Page.Journal;
+
+    /// <summary>Ouvre un sous-menu (mise au point : APOAPSIS_VUE=jouer|construire).</summary>
+    public static void ShowSubmenu(string name) => _page = name switch
+    {
+        "construire" => Page.Build,
+        "editeur" => Page.Editor,
+        _ => Page.Play,
+    };
+
+    /// <summary>Retour au menu de l'éditeur (depuis un outil de l'éditeur).</summary>
+    public static void ShowEditor(Apoapsis.Game.Game game)
+    {
+        _page = Page.Editor;
+        game.View = ViewMode.Menu;
+    }
     private static string _craftId = "aurore";
 
     /// <summary>Un vol est en cours (lancé ou chargé) : « Reprendre » est proposé.</summary>
@@ -33,8 +61,15 @@ public static class MenuUi
 
     private static readonly ImColor8 Accent = new(110, 170, 255, 255);
 
+    private static int _lastFrame = -10;
+
     public static void Build(Apoapsis.Game.Game game, Renderer renderer, FlightAudio audio)
     {
+        // Menu ouvert depuis une partie en cours (Échap) : l'accueil du jeu, pas le choix de départ.
+        var frame = ImGui.GetFrameCount();
+        if (frame != _lastFrame + 1 && FlightStarted && _page == Page.Launch)
+            _page = Page.Main;
+        _lastFrame = frame;
         var display = ImGui.GetIO().DisplaySize;
         ImGui.SetNextWindowPos(new float2(0f, 0f), ImGuiCond.Always);
         ImGui.SetNextWindowSize(display, ImGuiCond.Always);
@@ -69,8 +104,23 @@ public static class MenuUi
         ImGui.BeginGroup();
         switch (_page)
         {
+            case Page.Launch:
+                LaunchPage(game, renderer, left);
+                break;
             case Page.Main:
                 MainPage(game, renderer, left);
+                break;
+            case Page.Editor:
+                EditorPage(game, renderer);
+                break;
+            case Page.Play:
+                PlayPage(game);
+                break;
+            case Page.Build:
+                BuildPage(game);
+                break;
+            case Page.Archives:
+                ArchivesPage(game);
                 break;
             case Page.QuickFlight:
                 QuickFlightPage(game, left);
@@ -85,7 +135,7 @@ public static class MenuUi
                     _page = Page.Main;
                 }
                 if (Big("Retour"))
-                    _page = Page.Main;
+                    _page = Parent(_page);
                 break;
             case Page.Saves:
                 SavesPage(game, left);
@@ -96,7 +146,7 @@ public static class MenuUi
             case Page.Multiplayer:
                 MultiplayerUi.MenuPage(game, left);
                 if (Big("Retour"))
-                    _page = Page.Main;
+                    _page = Parent(_page);
                 break;
         }
         ImGui.EndGroup();
@@ -154,22 +204,74 @@ public static class MenuUi
         return ImGui.Button(label, new float2(330f, ImGui.GetIO().DisplaySize.Y < 1200f ? 34f : 46f));
     }
 
+    /// <summary>Titre d'un sous-menu, au-dessus de ses boutons.</summary>
+    private static void Heading(string title)
+    {
+        ImGui.SetCursorPosX(56f);
+        ImGui.TextColored(new float4(0.43f, 0.67f, 1f, 1f), title);
+    }
+
     private static void MainPage(Apoapsis.Game.Game game, Renderer renderer, float left)
     {
         DataPackBanner(renderer, left);
 
         if (FlightStarted && Big("Reprendre le vol"))
             game.View = ViewMode.Flight;
+        if (Big("Jouer"))
+            _page = Page.Play;
+        if (Big("Construire"))
+            _page = Page.Build;
+        if (Big("Sauvegardes et journal"))
+            _page = Page.Archives;
+        if (Big("Options"))
+            (_page, _optionsBack) = (Page.Options, Page.Main);
+        if (Big("Jeu ou éditeur"))
+            _page = Page.Launch;
+        if (Big("Quitter"))
+            renderer.RequestClose();
+    }
 
-        if (File.Exists(Apoapsis.Game.Game.QuickSavePath) && Big("Charger la sauvegarde rapide"))
-        {
-            if (game.Load(Apoapsis.Game.Game.QuickSavePath))
-            {
-                FlightStarted = true;
-                game.View = ViewMode.Flight;
-            }
-        }
+    /// <summary>Au lancement : le jeu ou l'éditeur (pièces, moteurs, postes de pilotage).</summary>
+    private static void LaunchPage(Apoapsis.Game.Game game, Renderer renderer, float left)
+    {
+        DataPackBanner(renderer, left);
+        if (Big("Jeu"))
+            _page = Page.Main;
+        Note("Carrière, vol rapide, centre spatial, tutoriels, multijoueur.");
+        if (Big("Éditeur"))
+            _page = Page.Editor;
+        Note("Tes propres pièces : capsules, cockpits d'avion, réservoirs, moteurs.");
+        if (Big("Options"))
+            (_page, _optionsBack) = (Page.Options, Page.Launch);
+        if (Big("Quitter"))
+            renderer.RequestClose();
+    }
 
+    /// <summary>Ligne d'explication sous un bouton.</summary>
+    private static void Note(string text)
+    {
+        ImGui.SetCursorPosX(64f);
+        ImGui.TextColored(new float4(0.62f, 0.68f, 0.76f, 1f), text);
+    }
+
+    /// <summary>Éditeur : outils de création de pièces (les suivants arrivent au fil des phases).</summary>
+    private static void EditorPage(Apoapsis.Game.Game game, Renderer renderer)
+    {
+        Heading("Éditeur");
+        if (Big("Éditeur de pièces"))
+            PartEditor.Show(game, engines: false);
+        Note("Capsules, cockpits d'avion, réservoirs, structures ; postes de pilotage.");
+        if (Big("Éditeur de moteurs"))
+            PartEditor.Show(game, engines: true);
+        Note("Plaque de poussée, nombre de moteurs, tuyères, ergols, cardan.");
+        if (Big("Retour"))
+            _page = Page.Launch;
+    }
+
+    /// <summary>Jouer : carrière, vol rapide, centre spatial, centre de mission, tutoriels, multijoueur.</summary>
+    private static void PlayPage(Apoapsis.Game.Game game)
+    {
+        Heading("Jouer");
         if (!game.Career && Big("Nouvelle carrière"))
         {
             game.StartCareer();
@@ -178,8 +280,40 @@ public static class MenuUi
             vab.Frame();
             game.Site ??= LaunchSite.Find("canaveral");
             game.View = ViewMode.Vab;
+            _page = Page.Main;
         }
+        if (Big("Vol rapide"))
+            _page = Page.QuickFlight;
 
+        // Centre spatial d'un seul tenant (projet space_center) : visite à pied depuis le hall.
+        if (Apoapsis.Game.Models.ModelLibrary.PathOf($"{SpaceCenter.Folder}/centre_principal/center.json") is not null
+            && Big("Visiter le centre spatial"))
+        {
+            if (game.VisitCenter())
+            {
+                FlightStarted = true;
+                game.View = ViewMode.Flight;
+                _page = Page.Main;
+            }
+        }
+        if (Big("Centre de mission"))
+        {
+            FlightStarted = true;
+            game.View = ViewMode.MissionControl;
+            _page = Page.Main;
+        }
+        if (Big("Tutoriels"))
+            _page = Page.Tutorials;
+        if (Big(game.Session is null ? "Multijoueur" : $"Multijoueur ({game.Session.Players.Count} joueurs)"))
+            _page = Page.Multiplayer;
+        if (Big("Retour"))
+            _page = Page.Main;
+    }
+
+    /// <summary>Construire : fusées (VAB) et avions (hangar).</summary>
+    private static void BuildPage(Apoapsis.Game.Game game)
+    {
+        Heading("Construire");
         if (Big("Assembler une fusée (VAB)"))
         {
             var vab = EditorUi.Vab(game);
@@ -187,6 +321,7 @@ public static class MenuUi
                 vab.Craft.Mode = "";
             vab.Frame();
             game.View = ViewMode.Vab;
+            _page = Page.Main;
         }
 
         if (Big("Construire un avion (hangar)"))
@@ -201,39 +336,31 @@ public static class MenuUi
             vab.Frame();
             game.Site ??= LaunchSite.Find("kourou");
             game.View = ViewMode.Vab;
+            _page = Page.Main;
         }
+        if (Big("Retour"))
+            _page = Page.Main;
+    }
 
-        // Centre spatial d'un seul tenant (projet space_center) : visite à pied depuis le hall.
-        if (Apoapsis.Game.Models.ModelLibrary.PathOf($"{SpaceCenter.Folder}/centre_principal/center.json") is not null
-            && Big("Visiter le centre spatial"))
+    /// <summary>Sauvegardes et journal : sauvegarde rapide, sauvegardes nommées et vols enregistrés, journal de bord.</summary>
+    private static void ArchivesPage(Apoapsis.Game.Game game)
+    {
+        Heading("Sauvegardes et journal");
+        if (File.Exists(Apoapsis.Game.Game.QuickSavePath) && Big("Charger la sauvegarde rapide"))
         {
-            if (game.VisitCenter())
+            if (game.Load(Apoapsis.Game.Game.QuickSavePath))
             {
                 FlightStarted = true;
                 game.View = ViewMode.Flight;
+                _page = Page.Main;
             }
         }
-
-        if (Big("Journal de bord"))
-            _page = Page.Journal;
         if (Big("Sauvegardes"))
             _page = Page.Saves;
-        if (Big("Tutoriels"))
-            _page = Page.Tutorials;
-
-        if (Big("Vol rapide"))
-            _page = Page.QuickFlight;
-        if (Big(game.Session is null ? "Multijoueur" : $"Multijoueur ({game.Session.Players.Count} joueurs)"))
-            _page = Page.Multiplayer;
-        if (Big("Centre de mission"))
-        {
-            FlightStarted = true;
-            game.View = ViewMode.MissionControl;
-        }
-        if (Big("Options"))
-            _page = Page.Options;
-        if (Big("Quitter"))
-            renderer.RequestClose();
+        if (Big("Journal de bord"))
+            _page = Page.Journal;
+        if (Big("Retour"))
+            _page = Page.Main;
     }
 
     private static string? _journalSaved;
@@ -298,7 +425,7 @@ public static class MenuUi
         }
 
         if (Big("Retour"))
-            _page = Page.Main;
+            _page = Parent(_page);
     }
 
     /// <summary>Texte du journal (export).</summary>
@@ -431,7 +558,7 @@ public static class MenuUi
         }
         ImGui.EndChild();
         if (Big("Retour"))
-            _page = Page.Main;
+            _page = Parent(_page);
     }
 
     private static void QuickFlightPage(Apoapsis.Game.Game game, float left)
@@ -489,7 +616,7 @@ public static class MenuUi
             }
         }
         if (Big("Retour"))
-            _page = Page.Main;
+            _page = Parent(_page);
     }
 
     private static void OptionsPage(Apoapsis.Game.Game game, FlightAudio audio, float left)

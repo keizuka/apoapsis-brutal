@@ -51,6 +51,17 @@ public sealed class Part
     public string Profile = "";
     /// <summary>Profil radial optionnel, couples (rayon normalisé, hauteur normalisée) de −0,5 à +0,5.</summary>
     public List<(double Radius, double Height)> RadialProfile = [];
+
+    /// <summary>Pièce du joueur (éditeur de pièces, <see cref="PartDesign"/>) : dessinée d'après son profil.</summary>
+    public bool Custom;
+    /// <summary>Pièce perso : hauteur / largeur de la section (cockpit d'avion aplati).</summary>
+    public double Flatten = 1.0;
+    /// <summary>Pièce perso : verrière (centre le long de l'axe, longueur, hauteur en m), longueur 0 = aucune.</summary>
+    public (double Y, double Length, double Height) Canopy;
+    /// <summary>Moteur perso : épaisseur de la plaque de poussée (m) ; les chambres sont dans <see cref="Nozzles"/>.</summary>
+    public double Plate;
+    /// <summary>Pièce perso : son JSON d'origine, embarqué dans les plans, sauvegardes et messages réseau.</summary>
+    public string? SourceJson;
     public double Metallic = 0.2;
     public double TipChord = -1.0;
     public double Sweep;

@@ -237,6 +237,19 @@ public sealed class PartModel
             return m;
         }
 
+        // Moteur du joueur (éditeur de moteurs) : plaque de poussée et ses chambres.
+        if (p.Custom && p.Plate > 0.0 && p.Nozzles.Count > 0 && p.Module<EngineModule>() is not null)
+        {
+            m.CustomEngine(p, body);
+            return m;
+        }
+        // Pièce du joueur (éditeur de pièces) : son profil, sa section, sa verrière.
+        if (p.Custom && p.RadialProfile.Count >= 2)
+        {
+            m.CustomShape(p, body);
+            return m;
+        }
+
         var engine = p.Module<EngineModule>();
         if (engine is { AirBreathing: true })
             m.JetEngine(p, body);
@@ -317,6 +330,154 @@ public sealed class PartModel
             Lathe([(0.09, -h + band), (0.09, h - band)], Color(0.6, 0.6, 0.62, Finish.Metal), segs: 10,
                 offset: new DVec3(r, 0.0, 0.0));
         }
+    }
+
+    /// <summary>Oublie le modèle d'une pièce (pièce perso réenregistrée : il sera refait).</summary>
+    public static void Forget(string id)
+    {
+        lock (CacheLock)
+            Cache.Remove(id);
+    }
+
+    /// <summary>
+    /// Pièce perso : révolution de son profil, section aplatie en hauteur (+Z, le dos d'un
+    /// cockpit d'avion) et verrière en demi-ellipsoïde posée sur le dos.
+    /// </summary>
+    private void CustomShape(Part p, uint body)
+    {
+        var start = Positions.Count;
+        CustomRadial(p, body);
+        var f = p.Flatten;
+        if (f < 0.999)
+            for (var i = start; i < Positions.Count; i++)
+            {
+                var (q, n) = (Positions[i], Normals[i]);
+                Positions[i] = new DVec3(q.X, q.Y, q.Z * f);
+                Normals[i] = new DVec3(n.X, n.Y, n.Z / f).Normalized();
+            }
+        CustomFittings(p, f);
+        if (p.Canopy.Length <= 0.0)
+            return;
+
+        double RadiusAt(double y)
+        {
+            var t = y / p.Height;
+            var pr = p.RadialProfile;
+            if (t <= pr[0].Height)
+                return pr[0].Radius * p.Radius;
+            for (var i = 1; i < pr.Count; i++)
+                if (t <= pr[i].Height)
+                {
+                    var k = pr[i].Height - pr[i - 1].Height > 1e-9 ? (t - pr[i - 1].Height) / (pr[i].Height - pr[i - 1].Height) : 1.0;
+                    return Lerp(pr[i - 1].Radius, pr[i].Radius, k) * p.Radius;
+                }
+            return pr[^1].Radius * p.Radius;
+        }
+        var (cy, length, height) = p.Canopy;
+        var half = Math.Min(RadiusAt(cy) * 0.62, 0.9);
+        var glass = Color(0.16, 0.2, 0.26, Finish.Glass);
+        var keep = Material;
+        Material = Mat.Plain;
+        var bubble = Glass ??= new PartModel { Material = Mat.Canopy };
+        const int nu = 16, nv = 12;
+        DVec3 Point(int i, int j)
+        {
+            var t = -1.0 + 2.0 * i / nu;                    // −1 arrière … +1 avant
+            var a = Math.PI * j / nv;
+            var s = Math.Sqrt(Math.Max(0.0, 1.0 - t * t));
+            var y = cy + t * length * 0.5;
+            var rail = RadiusAt(y) * f * 0.55;
+            var top = RadiusAt(cy) * f + height;
+            return new DVec3(Math.Cos(a) * half * s, y, rail + Math.Sin(a) * (top - rail) * s);
+        }
+        for (var i = 0; i < nu; i++)
+            for (var j = 0; j < nv; j++)
+            {
+                var (a, b, c, d) = (Point(i, j), Point(i + 1, j), Point(i + 1, j + 1), Point(i, j + 1));
+                var n = (b - a).Cross(d - a);
+                if (n.LengthSquared() < 1e-12)
+                    n = (c - a).Cross(d - b);
+                n = n.Normalized();
+                if (n.Z < 0.0 && Math.Abs(n.Z) > Math.Abs(n.X))
+                    n = -n;
+                var k = bubble.Positions.Count;
+                bubble.Vertex(a, n, glass); bubble.Vertex(b, n, glass); bubble.Vertex(c, n, glass); bubble.Vertex(d, n, glass);
+                bubble.Quad(k, k + 1, k + 2, k + 3);
+            }
+        Material = keep;
+    }
+
+    /// <summary>
+    /// Équipements visibles d'une pièce perso : bouclier ablatif sous le fond, blocs RCS à
+    /// 45° sur le flanc, couvercle du parachute au sommet.
+    /// </summary>
+    private void CustomFittings(Part p, double flatten)
+    {
+        var h = p.Height * 0.5;
+        var pr = p.RadialProfile;
+        var keep = Material;
+        if (p.Module<HeatshieldModule>() is { } shield)
+        {
+            var r = pr[0].Radius * p.Radius;
+            var thick = Math.Clamp(shield.Capacity / Math.Max(Math.PI * r * r * 1500.0, 1e-6), 0.01, 0.1);
+            Material = Mat.Ablator;
+            Lathe([(r * 0.98, -h - thick), (r * 1.01, -h - thick * 0.4), (r * 1.01, -h + 0.01)], Color(0.32, 0.24, 0.16, Finish.Matte),
+                segs: 48, caps: true);
+        }
+        if (p.Module<RcsModule>() is { Thrust: > 0.0 })
+        {
+            // Aux trois quarts de la hauteur, sur le profil.
+            var t = 0.25;
+            var k = 1;
+            while (k < pr.Count - 1 && pr[k].Height < t)
+                k++;
+            var (a, b) = (pr[k - 1], pr[k]);
+            var u = b.Height - a.Height > 1e-9 ? (t - a.Height) / (b.Height - a.Height) : 0.0;
+            var r = Lerp(a.Radius, b.Radius, Math.Clamp(u, 0.0, 1.0)) * p.Radius;
+            var size = Math.Clamp(p.Radius * 0.12, 0.08, 0.3);
+            Material = Mat.Brushed;
+            for (var i = 0; i < 4; i++)
+            {
+                var ang = Math.PI / 4.0 + i * Math.PI / 2.0;
+                var dir = new DVec3(Math.Cos(ang), 0.0, Math.Sin(ang) * flatten).Normalized();
+                var at = new DVec3(Math.Cos(ang) * r, t * p.Height, Math.Sin(ang) * r * flatten) + dir * size * 0.25;
+                Box(at, (DVec3.UnitY.Cross(dir), DVec3.UnitY, dir), new DVec3(size, size, size * 0.5), Color(0.55, 0.56, 0.58, Finish.Metal));
+            }
+        }
+        if (p.Module<ParachuteModule>() is not null && pr[^1].Radius * p.Radius > 0.12)
+        {
+            var r = pr[^1].Radius * p.Radius * 0.8;
+            Material = Mat.Plain;
+            Lathe([(r, h), (r, h + 0.06), (r * 0.6, h + 0.12)], Color(0.85, 0.5, 0.15, Finish.Matte), segs: 32, caps: true);
+        }
+        Material = keep;
+    }
+
+    /// <summary>
+    /// Moteur perso : plaque de poussée en haut, puis sous elle, pour chaque tuyère de
+    /// <see cref="Part.Nozzles"/>, une chambre, son col et sa cloche jusqu'à la sortie (bas de la pièce).
+    /// </summary>
+    private void CustomEngine(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var plate = Math.Min(p.Plate, p.Height * 0.5);
+        var metalDark = Color(0.24, 0.24, 0.26, Finish.Metal);
+        Lathe([(p.Radius * 0.98, h), (p.Radius, h - 0.03), (p.Radius, h - plate + 0.03), (p.Radius * 0.96, h - plate)], body, caps: true, segs: 48);
+        var length = p.Height - plate;
+        var keep = Material;
+        foreach (var (exitPos, exit) in p.Nozzles)
+        {
+            var offset = new DVec3(exitPos.X, 0.0, exitPos.Z);
+            var top = h - plate;
+            var chamberR = Math.Max(exit * 0.32, 0.05);
+            var throat = top - length * 0.3;
+            Material = Mat.Brushed;
+            Lathe([(chamberR * 0.8, top), (chamberR, top - length * 0.05), (chamberR, throat + length * 0.06), (chamberR * 0.55, throat)],
+                metalDark, segs: 18, offset: offset);
+            Material = keep;
+            Bell(offset, throat, -h, chamberR * 0.55, exit, body, p.Nozzles.Count > 6 ? 16 : 24);
+        }
+        Material = keep;
     }
 
     /// <summary>Révolution d'un profil normalisé déclaré dans le JSON de la pièce.</summary>

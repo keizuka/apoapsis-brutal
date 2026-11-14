@@ -85,6 +85,72 @@ public sealed class PartCatalog
         return Directory.Exists(fromCwd) ? fromCwd : null;
     }
 
+    /// <summary>
+    /// Ajoute les pièces du joueur (<see cref="PartDesign.Folder"/>) : seulement des pièces perso
+    /// (identifiant perso_…), qui ne peuvent donc jamais remplacer une pièce du jeu.
+    /// </summary>
+    public PartCatalog WithCustom(string? folder = null)
+    {
+        folder ??= PartDesign.Folder;
+        if (!Directory.Exists(folder))
+            return this;
+        foreach (var file in Directory.EnumerateFiles(folder, PartDesign.Prefix + "*.json"))
+        {
+            try
+            {
+                if (ParsePart(File.ReadAllText(file)) is { } part)
+                    Put(part);
+            }
+            catch (IOException)
+            {
+            }
+        }
+        return this;
+    }
+
+    /// <summary>Ajoute ou remplace une pièce perso (refusé pour une pièce du jeu).</summary>
+    public bool Put(Part part)
+    {
+        if (!part.Id.StartsWith(PartDesign.Prefix, StringComparison.Ordinal))
+            return false;
+        part.Custom = true;
+        part.Category = PartDesign.Category;
+        _templates[part.Id] = part;
+        return true;
+    }
+
+    /// <summary>
+    /// Définitions des pièces perso utilisées par ces pièces (une par identifiant), à embarquer
+    /// dans un plan, une sauvegarde ou un message réseau ; null s'il n'y en a pas.
+    /// </summary>
+    public static System.Text.Json.Nodes.JsonArray? Embedded(IEnumerable<Part> parts)
+    {
+        var defs = parts.Where(p => p.Custom && p.SourceJson is not null).DistinctBy(p => p.Id)
+            .Select(p => System.Text.Json.Nodes.JsonNode.Parse(p.SourceJson!)).OfType<System.Text.Json.Nodes.JsonObject>()
+            .Select(o => (System.Text.Json.Nodes.JsonNode)o).ToArray();
+        return defs.Length == 0 ? null : new System.Text.Json.Nodes.JsonArray(defs);
+    }
+
+    /// <summary>
+    /// Pièces perso embarquées (plan, sauvegarde, vaisseau d'un autre joueur) : ajoutées au
+    /// catalogue quand on ne les a pas ; une pièce qu'on a déjà garde notre version.
+    /// </summary>
+    public int Embed(System.Text.Json.Nodes.JsonNode? defs)
+    {
+        var added = 0;
+        foreach (var def in (defs as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>())
+        {
+            if ((string?)def["id"] is not { } id || !id.StartsWith(PartDesign.Prefix, StringComparison.Ordinal) || Template(id) is not null)
+                continue;
+            if (ParsePart(def.ToJsonString()) is { } part && Put(part))
+                added++;
+        }
+        return added;
+    }
+
+    /// <summary>Retire une pièce perso du catalogue.</summary>
+    public bool Remove(string id) => id.StartsWith(PartDesign.Prefix, StringComparison.Ordinal) && _templates.Remove(id);
+
     public Part? Template(string id) => _templates.GetValueOrDefault(id);
 
     /// <summary>Instancie une pièce (réservoirs pleins). Null si l'id est inconnu.</summary>
@@ -196,6 +262,13 @@ public sealed class PartCatalog
                     && hinge.GetArrayLength() == 6)
                     part.ModelCut = new SurfaceCut(Str(cut, "host", ""), V(box, 0), V(box, 3), V(hinge, 0), V(hinge, 3));
             }
+            part.Custom = Bool(r, "custom", false);
+            if (part.Custom)
+                part.SourceJson = json;
+            part.Flatten = Math.Clamp(Num(r, "flatten", 1.0), 0.3, 1.0);
+            part.Plate = Num(r, "plate", 0.0);
+            if (r.TryGetProperty("canopy", out var canopy) && canopy.ValueKind == JsonValueKind.Array && canopy.GetArrayLength() >= 3)
+                part.Canopy = (canopy[0].GetDouble(), canopy[1].GetDouble(), canopy[2].GetDouble());
             part.Hidden = Bool(r, "hidden", false);
             part.Shroud = Bool(r, "shroud", false);
             part.HideRetracted = Bool(r, "hide_retracted", false);

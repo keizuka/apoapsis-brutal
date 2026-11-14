@@ -79,7 +79,7 @@ public static class Program
         // Menu principal au lancement, sauf départ imposé pour la mise au point (APOAPSIS_VUE=menu le force).
         string[] debugStart = ["APOAPSIS_SITE", "APOAPSIS_VAISSEAU", "APOAPSIS_DEPART", "APOAPSIS_COCKPIT", "APOAPSIS_VUE",
             "APOAPSIS_STATION", "APOAPSIS_CAMERA", "APOAPSIS_MFD", "APOAPSIS_TETE", "APOAPSIS_HEBERGER", "APOAPSIS_REJOINDRE", "APOAPSIS_TUTORIEL", "APOAPSIS_VOL"];
-        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "menu" or "options" or "sauvegardes" or "journal"
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "menu" or "options" or "sauvegardes" or "journal" or "jouer" or "construire" or "editeur" or "editeur_moteurs"
             || debugStart.All(v => string.IsNullOrEmpty(Environment.GetEnvironmentVariable(v))))
             game.View = ViewMode.Menu;
         else
@@ -90,6 +90,41 @@ public static class Program
             MenuUi.ShowJournal();
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "sauvegardes")
             MenuUi.ShowSaves();
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") is "jouer" or "construire" or "editeur")
+            MenuUi.ShowSubmenu(Environment.GetEnvironmentVariable("APOAPSIS_VUE")!);
+        // APOAPSIS_VUE=editeur_moteurs : éditeur de moteurs (APOAPSIS_MOTEUR=disposition,nombre,poussée kN,vide 0/1).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "editeur_moteurs")
+        {
+            PartEditor.Show(game, engines: true);
+            if (Environment.GetEnvironmentVariable("APOAPSIS_MOTEUR")?.Split(',') is [var layout, var count, var thrust, var vac])
+                PartEditor.Engines(game).SetEngineForCapture(layout, int.Parse(count),
+                    double.Parse(thrust, System.Globalization.CultureInfo.InvariantCulture), vac == "1");
+        }
+
+        // APOAPSIS_VUE=editeur_pieces : éditeur de pièces ouvert (APOAPSIS_PIECE=perso_… : cette pièce ; APOAPSIS_PIECE_ROLE=cockpit… : une neuve de ce rôle).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "editeur_pieces")
+        {
+            var editor = PartEditor.Of(game);
+            if (PartDesign.LoadAll().FirstOrDefault(d => d.Id == Environment.GetEnvironmentVariable("APOAPSIS_PIECE")) is { } design)
+                editor.Open(design);
+            else if (Environment.GetEnvironmentVariable("APOAPSIS_PIECE_ROLE") is { Length: > 0 } role)
+                editor.NewOfRole(role);
+            game.View = ViewMode.PartEditor;
+            // APOAPSIS_POSTE_PERSO=1 : « Aménager le poste » aussitôt (APOAPSIS_POSTE_COPIE=id : copie de ce poste du jeu).
+            if (Environment.GetEnvironmentVariable("APOAPSIS_POSTE_PERSO") == "1")
+            {
+                // APOAPSIS_PIECE_INTERIEUR=capsules/friendship7… : intérieur modélisé repris.
+                editor.Design.Interior = Environment.GetEnvironmentVariable("APOAPSIS_PIECE_INTERIEUR") ?? "";
+                editor.FitOut();
+                if (PartEditor.DeckRequest is { } fitOut)
+                {
+                    PartEditor.DeckRequest = null;
+                    OpenPlayerDeck(game, flightCamera, fitOut);
+                    if (Environment.GetEnvironmentVariable("APOAPSIS_POSTE_COPIE") is { Length: > 0 } copy && CockpitEditorUi.CopyFromId(copy))
+                        CockpitEditorUi.ApplyForCapture();
+                }
+            }
+        }
 
         // APOAPSIS_VUE=centre_spatial : à pied au centre spatial (APOAPSIS_ANCRE : point d'arrivée).
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "centre_spatial")
@@ -244,7 +279,7 @@ public static class Program
             }
 
             // En multijoueur l'univers ne s'arrête pas quand un joueur est au menu ou au VAB.
-            game.Paused = game.Session is null && game.View is ViewMode.Vab or ViewMode.Menu;
+            game.Paused = game.Session is null && game.View is ViewMode.Vab or ViewMode.Menu or ViewMode.PartEditor;
             game.Session?.Update(game, dt);
             // APOAPSIS_EVA=1 : sortie extravéhiculaire dès que le vaisseau est posé (captures).
             if (evaDebug && game.Vessel.Landed && game.StartEva())
@@ -407,6 +442,13 @@ public static class Program
                 game.Session?.SendRoom(room.Position, room.Yaw, room.Seat?.Role);
                 renderer.SetScene(room.BuildScene(renderer, game));
             }
+            else if (game.View == ViewMode.PartEditor)
+            {
+                // Éditeur de pièces : la pièce seule dans le VAB ou le hangar.
+                var parts = PartEditor.Active(game);
+                parts.Update(renderer);
+                renderer.SetScene(parts.BuildScene(renderer, Stopwatch.GetElapsedTime(started).TotalSeconds));
+            }
             else if (game.View == ViewMode.Vab)
             {
                 // VAB / hangar : bâtiment et vaisseau en cours d'assemblage, sa propre caméra.
@@ -421,6 +463,17 @@ public static class Program
                 CockpitEditorUi.Build();
             else if (game.View == ViewMode.Menu)
                 MenuUi.Build(game, renderer, audio);
+            else if (game.View == ViewMode.PartEditor)
+            {
+                if (PartEditor.Active(game).BuildUi())
+                    MenuUi.ShowEditor(game);
+                TutorialUi.Build(game);
+                if (PartEditor.DeckRequest is { } fitOut)
+                {
+                    PartEditor.DeckRequest = null;
+                    OpenPlayerDeck(game, flightCamera, fitOut);
+                }
+            }
             else
                 EditorUi.Build(renderer, game, mapCamera, flightCamera);
 
@@ -811,6 +864,31 @@ public static class Program
     // ------------------------------------------------------------------ entrées
 
     /// <summary>Cadre la caméra derrière les épaules à la sortie extravéhiculaire.</summary>
+    /// <summary>
+    /// Éditeur de pièces → « Aménager le poste » : la pièce perso seule sur le pas de tir,
+    /// vue de l'intérieur, et l'éditeur de poste en mode joueur par-dessus. « Terminer »
+    /// ramène à l'éditeur de pièces.
+    /// </summary>
+    private static void OpenPlayerDeck(Apoapsis.Game.Game game, FlightCamera camera, PartDesign design)
+    {
+        game.Site ??= LaunchSite.Find("kourou");
+        if (!game.Launch(new Craft { Name = design.Name, Parts = [new CraftPart { PartId = design.Id }] }))
+            return;
+        game.View = ViewMode.Flight;
+        camera.Cockpit = true;
+        CockpitEditorUi.OpenForPlayer(design);
+        game.CockpitPartOverride = null;
+        game.RebuildCockpit(design.DeckPath);
+        CockpitEditorUi.Reload3D = () => game.RebuildCockpit(design.DeckPath);
+        CockpitEditorUi.Closed = () =>
+        {
+            camera.Cockpit = false;
+            game.CockpitDeckOverride = null;
+            game.RebuildCockpit();
+            game.View = ViewMode.PartEditor;
+        };
+    }
+
     private static void FrameOnFoot(FlightCamera camera)
     {
         camera.Distance = 4.0;
@@ -839,8 +917,14 @@ public static class Program
         // Échap : menu principal (pause) ; depuis le menu, retour au vol en cours. Au VAB, Échap lâche la pièce.
         if (Edge(window, Glfw.Constants.GLFW_KEY_ESCAPE) && !io.WantCaptureKeyboard)
         {
-            if (game.View is ViewMode.Flight or ViewMode.Map)
+            if (CockpitEditorUi.PlayerPart is not null)
+            {
+                // Aménagement d'un poste perso : Échap ne quitte pas l'éditeur de poste.
+            }
+            else if (game.View is ViewMode.Flight or ViewMode.Map)
                 game.View = ViewMode.Menu;
+            else if (game.View == ViewMode.PartEditor)
+                MenuUi.ShowEditor(game);
             else if (game.View == ViewMode.Menu && MenuUi.FlightStarted)
                 game.View = ViewMode.Flight;
         }
@@ -918,7 +1002,7 @@ public static class Program
                 game.System.WarpIndex = Math.Min(game.System.WarpIndex + 1, SolarSystem.WarpRails.Length - 1);
         }
 
-        if (game.View is ViewMode.Vab or ViewMode.MissionControl)
+        if (game.View is ViewMode.Vab or ViewMode.MissionControl or ViewMode.PartEditor)
         {
             game.Vessel.UserControl = DVec3.Zero;
             game.Vessel.Translate = DVec3.Zero;

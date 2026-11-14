@@ -37,6 +37,9 @@ public sealed class Craft
 
     public List<CraftPart> Parts = [];
 
+    /// <summary>Définitions des pièces perso du plan (format des pièces), pour le partager tel quel.</summary>
+    public List<System.Text.Json.Nodes.JsonObject> CustomParts = [];
+
     public static Craft? Parse(string json, string? fallbackId = null)
     {
         try
@@ -55,6 +58,10 @@ public sealed class Craft
             };
             if (!r.TryGetProperty("parts", out var parts) || parts.ValueKind != JsonValueKind.Array)
                 return null;
+            if (r.TryGetProperty("custom_parts", out var customs) && customs.ValueKind == JsonValueKind.Array)
+                foreach (var c in customs.EnumerateArray())
+                    if (System.Text.Json.Nodes.JsonNode.Parse(c.GetRawText()) is System.Text.Json.Nodes.JsonObject def)
+                        craft.CustomParts.Add(def);
 
             foreach (var e in parts.EnumerateArray())
             {
@@ -117,6 +124,8 @@ public sealed class Craft
         if (!GearDown)
             sb.Append("  \"gear\": false,\n");
         sb.Append("  \"version\": 2,\n");
+        if (CustomParts.Count > 0)
+            sb.Append("  \"custom_parts\": " + new System.Text.Json.Nodes.JsonArray([.. CustomParts.Select(c => (System.Text.Json.Nodes.JsonNode)c.DeepClone())]).ToJsonString() + ",\n");
         sb.Append("  \"parts\": [\n");
         for (var i = 0; i < Parts.Count; i++)
         {

@@ -17,6 +17,8 @@ public enum ViewMode
     Vab,
     Menu,
     MissionControl,
+    /// <summary>Éditeur de pièces du joueur (hors partie).</summary>
+    PartEditor,
 }
 
 /// <summary>
@@ -35,7 +37,7 @@ public sealed partial class Game
 
     public SolarSystem System { get; } = new();
 
-    public PartCatalog Catalog { get; } = PartCatalog.LoadEmbedded();
+    public PartCatalog Catalog { get; } = PartCatalog.LoadEmbedded().WithCustom();
 
     public Vessel Vessel { get; private set; } = null!;
 
@@ -868,7 +870,12 @@ public sealed partial class Game
             return;
         }
         if (Paused || dt <= 0.0)
+        {
+            // Éditeurs (pause) : un tutoriel peut y avoir des étapes (première capsule).
+            if (dt > 0.0)
+                Tutorial.Update(this, dt);
             return;
+        }
 
         // Animation des scaphandres : marche, souffle et flottement.
         foreach (var v in Others.Append(Vessel))

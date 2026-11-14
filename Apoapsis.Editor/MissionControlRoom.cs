@@ -11,7 +11,8 @@ namespace Apoapsis.Editor;
 /// Le joueur dans la salle de contrôle (vue « Centre ») : marche à pied en vue subjective
 /// (ZQSD sur AZERTY — touches physiques WASD —, Maj pour courir, clic droit maintenu pour
 /// regarder), monte les gradins, et s'assoit au pupitre qu'il regarde (E) ; assis, les
-/// consoles de ce poste s'ouvrent (<see cref="MissionControlUi"/>). E ou Échap pour se lever.
+/// consoles de ce poste s'ouvrent (<see cref="MissionControlUi"/>). E ou Échap pour se lever ;
+/// debout, Échap, H ou les portes vitrées du hall pour sortir.
 /// </summary>
 public sealed class MissionControlRoom
 {
@@ -76,6 +77,13 @@ public sealed class MissionControlRoom
             game.Control.TrackedId = list[(i + 1) % list.Count].Id;
         }
         var escape = Edge(window, Glfw.Constants.GLFW_KEY_ESCAPE);
+        // H : la touche partagée avec le vol (Controls), pour qu'en sortant elle ne rouvre pas le hall.
+        var leave = !io.WantCaptureKeyboard && Controls.Edge(window, Command.Eva);
+        if (Seat is null && (escape || leave))
+        {
+            Leave(game);
+            return;
+        }
         if (Seat is { } seat)
         {
             if (sit || escape)
@@ -122,6 +130,12 @@ public sealed class MissionControlRoom
                 _x += dx;
             if (Ok(_x, _z + dz))
                 _z += dz;
+            // Les portes vitrées du hall (au bout, sur le paillasson) ramènent dehors.
+            if (dz < 0.0 && _z < MissionControlScene.HallEnd + 0.8 && Math.Abs(_x - MissionControlScene.Entrance.X) < 1.6)
+            {
+                Leave(game);
+                return;
+            }
             if (fwd != 0.0 || side != 0.0)
                 _bob += dt * (speed / dt) * 5.0;
         }
@@ -139,6 +153,18 @@ public sealed class MissionControlRoom
             Seat = desk;
             game.Log($"Assis au poste {desk.Role} ({desk.Title})");
         }
+    }
+
+    /// <summary>
+    /// Quitte la salle (Échap ou H debout, ou les portes vitrées du hall) : retour au vol, à pied
+    /// au centre spatial quand on y était ; la prochaine visite repart de l'entrée.
+    /// </summary>
+    public void Leave(Apoapsis.Game.Game game)
+    {
+        Seat = null;
+        (_x, _z, _yaw, _pitch) = (MissionControlScene.Entrance.X, MissionControlScene.Entrance.Z + 1.2, 0.0, -0.08);
+        game.View = ViewMode.Flight;
+        game.Log("Sortie de la salle de contrôle");
     }
 
     public void StandUp()
@@ -227,7 +253,7 @@ public sealed class MissionControlRoom
             var text = $"E : s'asseoir au poste {desk.Role}  ({desk.Title})";
             dl.AddText(font, 20f, c + new float2(-text.Length * 5f, 30f), new ImColor8(255, 210, 90, 255), text);
         }
-        const string help = "ZQSD marcher   Maj courir   clic droit regarder   E s'asseoir   U quitter la salle";
+        const string help = "ZQSD marcher   Maj courir   clic droit regarder   E s'asseoir   Échap/H sortir";
         dl.AddText(font, 15f, new float2(16f, display.Y - 28f), new ImColor8(170, 190, 200, 255), help);
     }
 }

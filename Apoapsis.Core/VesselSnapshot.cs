@@ -104,6 +104,7 @@ public static class VesselSnapshot
             ["landed"] = v.Landed,
             ["crashed"] = v.Crashed,
             ["parts"] = parts,
+            ["custom_parts"] = PartCatalog.Embedded(v.Parts),
             ["samples"] = new JsonArray([.. v.Samples.Select(s => (JsonNode)s)]),
             ["science"] = new JsonArray([.. v.ScienceData.Select(s => (JsonNode)s)]),
         };
@@ -114,6 +115,7 @@ public static class VesselSnapshot
     {
         if (system.GetBody((string?)o["body"] ?? "") is not { } body)
             return null;
+        catalog.Embed(o["custom_parts"]);
 
         var v = new Vessel
         {

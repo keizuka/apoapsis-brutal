@@ -195,6 +195,11 @@ public sealed class CockpitInterior
         PanelAxes = (py.Cross(pz), py, pz);
         Box(PanelCenter - pz * 0.025, PanelAxes, new DVec3(PanelWidth, PanelHeight, 0.05), Rgb(0.2, 0.21, 0.23));
         PanelFace();
+        // Pièce perso au poste aménagé (éditeur de poste) : sa planche se pose sur le panneau.
+        if (CockpitDeck.IsPlayerDeck(c.Deck) && LoadDeck() is { } playerDeck && (playerDeck.Controls.Count > 0 || playerDeck.Shapes.Count > 0))
+            BuildGenericConsole(playerDeck, backing: playerDeck.Backing,
+                width: playerDeck.BackingWidth > 0.0 ? playerDeck.BackingWidth : PanelWidth,
+                height: playerDeck.BackingHeight > 0.0 ? playerDeck.BackingHeight : PanelHeight);
 
         // Console de droite (manette des gaz).
         _consoleCenter = Eye + x * 0.36 - yv * 0.12 + z * 0.18;
@@ -2925,6 +2930,8 @@ public sealed class CockpitInterior
         PanelAxes = (py.Cross(pz), py, pz);
         Box(PanelCenter - pz * 0.03, PanelAxes, new DVec3(PanelWidth * PanelScale + 0.1, PanelHeight * PanelScale + 0.08, 0.05), panelGrey);
         PanelFace();
+        if (CockpitDeck.IsPlayerDeck(c.Deck) && LoadDeck() is { } playerDeck && (playerDeck.Controls.Count > 0 || playerDeck.Shapes.Count > 0))
+            BuildGenericConsole(playerDeck);   // cockpit perso aménagé
         // Casquette au-dessus du tableau, et viseur tête haute (vitre inclinée) sur le dessus.
         var hood = PanelCenter + py * (PanelHeight * PanelScale * 0.5 + 0.05) - pz * 0.08;
         Box(hood, (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(PanelWidth * PanelScale + 0.12, 0.22, 0.03), dark);

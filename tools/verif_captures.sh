@@ -43,6 +43,9 @@ vues=(
     "carte|10|APOAPSIS_VUE=carte APOAPSIS_DEPART=terre:33000000 APOAPSIS_CARTE_DISTANCE=150000"
     "tutoriel|10|APOAPSIS_TUTORIEL=orbite"
     "journal|6|APOAPSIS_VUE=journal $isole"
+    "menu_jouer|6|APOAPSIS_VUE=jouer $isole"
+    "editeur_pieces|8|APOAPSIS_VUE=editeur_pieces $isole"
+    "editeur_moteurs|8|APOAPSIS_VUE=editeur_moteurs APOAPSIS_MOTEUR=grappe,9,845,0 $isole"
     "cockpit_navette|12|APOAPSIS_VAISSEAU=navette APOAPSIS_COCKPIT=1 $isole"
     "cockpit_apollo|12|APOAPSIS_VAISSEAU=csm_essai APOAPSIS_COCKPIT=1 $isole"
 )

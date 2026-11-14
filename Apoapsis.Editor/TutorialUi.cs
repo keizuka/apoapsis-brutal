@@ -20,7 +20,12 @@ public static partial class TutorialUi
         {
             ImGui.SetCursorPosX(left);
             if (ImGui.Button(tutorial.Title, new float2(330f, 46f)) && game.Tutorial.Begin(game, tutorial))
+            {
                 started = true;
+                // Tutoriel qui commence dans l'éditeur de pièces (première capsule).
+                if (game.View == Apoapsis.Game.ViewMode.PartEditor)
+                    PartEditor.Show(game, engines: false);
+            }
             ImGui.SetCursorPosX(left + 8f);
             ImGui.PushTextWrapPos(left + 330f);
             ImGui.TextDisabled(tutorial.Summary);

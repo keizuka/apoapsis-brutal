@@ -62,6 +62,7 @@ public static class EditorUi
                 break;
 
             case Apoapsis.Game.ViewMode.Vab:
+                TutorialUi.Build(game);
                 Vab(game).BuildUi(out var launch);
                 if (launch)
                 {

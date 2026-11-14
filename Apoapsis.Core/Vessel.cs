@@ -167,6 +167,7 @@ public sealed partial class Vessel
     /// <summary>Construit le vaisseau depuis un plan ; les pièces inconnues sont remplacées.</summary>
     public static Vessel FromCraft(Craft craft, PartCatalog catalog)
     {
+        catalog.Embed(new System.Text.Json.Nodes.JsonArray([.. craft.CustomParts.Select(c => (System.Text.Json.Nodes.JsonNode)c.DeepClone())]));
         craft.Normalize(catalog);
         var v = new Vessel
         {

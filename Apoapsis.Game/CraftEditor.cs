@@ -164,6 +164,7 @@ public sealed class CraftEditor
 
     public void Load(Craft craft)
     {
+        _catalog.Embed(new System.Text.Json.Nodes.JsonArray([.. craft.CustomParts.Select(c => (System.Text.Json.Nodes.JsonNode)c.DeepClone())]));
         Clear();
         Name = craft.Name;
         Description = craft.Description;
@@ -226,6 +227,8 @@ public sealed class CraftEditor
                 Fuel = p.Template.Module<TankModule>() is { } t && t.Amount < t.Capacity - 1e-6 ? t.Amount : null,
             });
         }
+        if (PartCatalog.Embedded(order.Select(p => p.Template)) is { } defs)
+            craft.CustomParts = [.. defs.OfType<System.Text.Json.Nodes.JsonObject>().Select(d => (System.Text.Json.Nodes.JsonObject)d.DeepClone())];
         return craft;
     }
 

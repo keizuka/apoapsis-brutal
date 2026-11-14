@@ -91,6 +91,28 @@ public sealed class Tutorials
         return true;
     }
 
+    // Première capsule : pièces perso déjà là au départ, et celle que le joueur dessine.
+    private static HashSet<string> _knownCustom = [];
+    private static string _capsule = "";
+
+    /// <summary>Première capsule : l'éditeur de pièces s'ouvre, à Cap Canaveral par défaut.</summary>
+    private static bool FirstCapsule(Game game)
+    {
+        _knownCustom = [.. game.Catalog.All.Where(p => p.Custom).Select(p => p.Id)];
+        _capsule = "";
+        game.Site ??= LaunchSite.Find("canaveral");
+        game.View = ViewMode.PartEditor;
+        return true;
+    }
+
+    /// <summary>Capsule perso enregistrée depuis le début du tutoriel (null : pas encore).</summary>
+    private static string? NewCapsule(Game game)
+    {
+        if (game.Catalog.All.FirstOrDefault(p => p.Custom && p.CrewCapacity > 0 && !_knownCustom.Contains(p.Id)) is not { } part)
+            return null;
+        return _capsule = part.Id;
+    }
+
     // Rover : point et cap de départ, dans le repère du corps (le sol tourne).
     private static DVec3 _roverStart, _roverHeading;
 
@@ -256,5 +278,18 @@ public sealed class Tutorials
                     g => g.Vessel.Landed && !g.Vessel.Crashed),
             ],
             "Posée ! L'équipage est rentré. Les parachutes se larguent seuls une fois au sol."),
+
+        new("capsule", "Ta première capsule",
+            "Dessiner sa propre capsule dans l'éditeur de pièces, la poser sur une fusée et la faire voler.",
+            FirstCapsule,
+            [
+                new("Voici l'éditeur de pièces. Garde le rôle Capsule ; règle diamètre, hauteur et places, glisse les points du profil, choisis une couleur. Puis « Enregistrer ».",
+                    g => NewCapsule(g) is not null),
+                new("Clique « Essayer au VAB » : ta capsule est en main. Pose-la au sommet d'une fusée (par exemple Aurore, à la place de sa capsule Mistral), puis lance.",
+                    g => g.View == ViewMode.Flight && g.Vessel.Parts.Any(p => p.Id == _capsule)),
+                new("Plein gaz ({Z}) et SAS ({T}) : monte au-dessus de 5 km avec ta capsule.",
+                    g => g.Vessel.Parts.Any(p => p.Id == _capsule) && g.RadarAltitude > 5_000.0),
+            ],
+            "Ta capsule vole ! Dans l'éditeur, « Aménager le poste » dessine son tableau de bord, et « Exporter » la partage avec d'autres joueurs."),
     ];
 }

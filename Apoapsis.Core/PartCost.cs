@@ -5,6 +5,7 @@ namespace Apoapsis.Core;
 /// Sans « cost » dans son JSON, le prix découle de la pièce : masse sèche, poussée,
 /// ergols, places, équipements. Le palier suit le prix : petites pièces d'emblée,
 /// puis débloquées par les contrats « saut », « karman », « orbite » et « lune_survol ».
+/// Les pièces perso (éditeurs) coûtent 25 % de plus et arrivent au plus tôt avec « saut ».
 /// </summary>
 public static class PartCost
 {
@@ -33,6 +34,9 @@ public static class PartCost
                 FlagModule => 30_000.0,
                 _ => 0.0,
             };
+        // Pièce perso : un prototype, 25 % plus cher qu'une pièce de série.
+        if (p.Custom)
+            cost *= 1.25;
         return Math.Round(cost / 50.0) * 50.0;
     }
 
@@ -40,6 +44,9 @@ public static class PartCost
     public static string? UnlockedBy(Part p)
     {
         var cost = Of(p);
+        // Les pièces perso demandent un bureau d'études : au plus tôt après le premier saut.
+        if (p.Custom && cost <= 60_000.0)
+            return "saut";
         return cost <= 12_000.0 && p.CrewCapacity <= 1 ? null
             : cost <= 60_000.0 ? "saut"
             : cost <= 250_000.0 ? "karman"

@@ -131,6 +131,28 @@ public sealed class CockpitDeck
         File.WriteAllText(path, ToJson() + "\n");
     }
 
+    /// <summary>Planche d'une pièce du joueur (éditeur de pièces) : identifiant perso/….</summary>
+    public static bool IsPlayerDeck(string id) => id.StartsWith("perso/", StringComparison.Ordinal);
+
+    /// <summary>Planches du jeu (copies compilées) : points de départ en lecture seule pour le joueur.</summary>
+    public static List<CockpitDeck> AllEmbedded()
+    {
+        var list = new List<CockpitDeck>();
+        var asm = typeof(CockpitDeck).Assembly;
+        foreach (var name in asm.GetManifestResourceNames())
+        {
+            if (!name.Contains(".cockpit.", StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal))
+                continue;
+            using var stream = asm.GetManifestResourceStream(name);
+            if (stream is null)
+                continue;
+            using var reader = new StreamReader(stream);
+            if (Parse(reader.ReadToEnd()) is { } deck && !IsPlayerDeck(deck.Id))
+                list.Add(deck);
+        }
+        return [.. list.OrderBy(d => d.Id, StringComparer.Ordinal)];
+    }
+
     public static CockpitDeck? LoadEmbedded(string id)
     {
         var asm = typeof(CockpitDeck).Assembly;
@@ -175,6 +197,10 @@ public sealed class CockpitDeck
     {
         if (directory is not null)
             return FindIn(id, directory);
+        // Planches des pièces du joueur (perso/…) : seulement dans son dossier, et ce dossier
+        // ne sert jamais pour une planche du jeu (Mercury, Gemini, Apollo, orbiteur…).
+        if (IsPlayerDeck(id))
+            return FindIn(id, PartDesign.DeckFolder);
         foreach (var candidate in SourceDirectories())
             if (FindIn(id, candidate) is { } found)
                 return found;
