@@ -12,7 +12,8 @@ namespace Apoapsis.Editor;
 /// (ZQSD sur AZERTY — touches physiques WASD —, Maj pour courir, clic droit maintenu pour
 /// regarder), monte les gradins, et s'assoit au pupitre qu'il regarde (E) ; assis, les
 /// consoles de ce poste s'ouvrent (<see cref="MissionControlUi"/>). E ou Échap pour se lever ;
-/// debout, Échap, H ou les portes vitrées du hall pour sortir.
+/// debout, Échap ou H pour revenir au vaisseau, les portes vitrées du hall pour sortir à pied
+/// devant le centre de contrôle.
 /// </summary>
 public sealed class MissionControlRoom
 {
@@ -130,10 +131,13 @@ public sealed class MissionControlRoom
                 _x += dx;
             if (Ok(_x, _z + dz))
                 _z += dz;
-            // Les portes vitrées du hall (au bout, sur le paillasson) ramènent dehors.
+            // Les portes vitrées du hall (au bout, sur le paillasson) mènent dehors, à pied devant le
+            // centre de contrôle, même venu d'une fusée (elle reste où elle est).
             if (dz < 0.0 && _z < MissionControlScene.HallEnd + 0.8 && Math.Abs(_x - MissionControlScene.Entrance.X) < 1.6)
             {
                 Leave(game);
+                if (!game.WalkOutOfMissionControl())
+                    game.Log("Pas de centre spatial sur ce site : retour au vaisseau");
                 return;
             }
             if (fwd != 0.0 || side != 0.0)
@@ -253,7 +257,7 @@ public sealed class MissionControlRoom
             var text = $"E : s'asseoir au poste {desk.Role}  ({desk.Title})";
             dl.AddText(font, 20f, c + new float2(-text.Length * 5f, 30f), new ImColor8(255, 210, 90, 255), text);
         }
-        const string help = "ZQSD marcher   Maj courir   clic droit regarder   E s'asseoir   Échap/H sortir";
+        const string help = "ZQSD marcher   Maj courir   clic droit regarder   E s'asseoir   Échap/H retour au vaisseau   portes du hall : dehors";
         dl.AddText(font, 15f, new float2(16f, display.Y - 28f), new ImColor8(170, 190, 200, 255), help);
     }
 }

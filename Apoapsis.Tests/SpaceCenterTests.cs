@@ -291,5 +291,62 @@ public class SpaceCenterTests(ITestOutputHelper output)
         // Pieds au bas de la pièce (1,9 m, centrée) : rien sous −1 m.
         Assert.InRange(model.Mesh.Positions.Min(p => p.Y), -1.0, -0.85);
     }
+
+    /// <summary>Escalier du noyau du centre de contrôle, du rez-de-chaussée au dernier niveau (13,5 m) :
+    /// deux volées par étage (nord jusqu'au palier, puis sud). La dalle du toit au-dessus de la
+    /// dernière volée bloquait la tête (prise pour un sol à moins de 90 cm).</summary>
+    [Fact]
+    public void Astronaut_Climbs_The_Control_Center_Stairs_To_The_Top()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        var c = game.CenterOf()!;
+        game.PlaceOnFoot(c, new DVec3(-2.6, 0.2, -3.2), new DVec3(0, 0, -1));
+        Run(game, 0.5);
+        void Go(DVec3 heading, double seconds)
+        {
+            var feet = Local(game, c) - new DVec3(0, 0.95, 0);
+            game.PlaceOnFoot(c, feet, heading);
+            Run(game, seconds, () => game.Vessel.Translate = new DVec3(0, 1, 0));
+        }
+        for (var floor = 1; floor <= 3; floor++)
+        {
+            Go(new DVec3(0, 0, -1), 4.0);   // première volée, vers le nord, jusqu'au palier
+            Go(new DVec3(1, 0, 0), 1.5);    // palier : vers l'est
+            Go(new DVec3(0, 0, 1), 4.0);    // seconde volée, vers le sud
+            var p = Local(game, c);
+            output.WriteLine($"étage {floor} : {p}");
+            Assert.True(p.Y - 0.95 > floor * 4.5 - 0.3, $"étage {floor} : pieds à {p.Y - 0.95:0.00} m");
+            Go(new DVec3(-1, 0, 0), 1.6);   // retour au pied de la volée suivante
+        }
+    }
+
+    /// <summary>Venu d'une fusée dans la salle de contrôle, on sort à pied par les portes : un visiteur
+    /// debout devant l'entrée, dehors ; la fusée reste sur le pas de tir.</summary>
+    [Fact]
+    public void Walking_Out_Of_Mission_Control_From_A_Rocket()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.Launch("aurore"));
+        var rocket = game.Vessel;
+        Assert.True(game.WalkOutOfMissionControl());
+        Assert.True(game.IsEva);
+        Assert.Same(Apoapsis.Game.Game.Civilian, game.Vessel.Avatar);
+        Assert.Contains(rocket, game.Others);
+        Run(game, 2.0);
+        var c = game.CenterOf()!;
+        var p = Local(game, c);
+        Assert.Equal("extérieur", Apoapsis.Game.Game.ZoneOf(c, p));
+        Assert.InRange(p.Y - 0.95, -0.2, 0.6);   // debout sur le parvis
+        Assert.False(game.Vessel.Crashed);
+        // Déjà visiteur : il est seulement reposé devant l'entrée.
+        var count = game.Others.Count;
+        Assert.True(game.WalkOutOfMissionControl());
+        Assert.Equal(count, game.Others.Count);
+    }
 }
 

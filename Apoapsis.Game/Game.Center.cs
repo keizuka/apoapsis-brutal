@@ -48,6 +48,46 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>
+    /// Sortie à pied par les portes du centre de contrôle : le visiteur se retrouve dehors, devant
+    /// l'entrée. Venu d'un vaisseau (fusée sur le pas de tir, en vol…), un visiteur est créé et le
+    /// vaisseau reste dans la partie (on y revient en changeant de vaisseau). False sans centre.
+    /// </summary>
+    public bool WalkOutOfMissionControl()
+    {
+        var site = Site is { Center: not null } chosen ? chosen : LaunchSite.All.FirstOrDefault(s => s.Center is not null);
+        if (site is null || CenterOf(site) is not { } center)
+            return false;
+        var door = center.Anchors.TryGetValue("Door.MCC", out var d) ? d : center.Anchors.GetValueOrDefault("Spawn.Lobby");
+        if (!(IsEva && Vessel.Avatar == Civilian))
+        {
+            var entry = Craft.Catalog().FirstOrDefault(c => c.Id == "astronaute");
+            if (entry.Craft is null || Vessel.FromCraft(entry.Craft, Catalog) is not { } visitor
+                || System.GetBody(site.BodyId) is not { } body)
+                return false;
+            Site = site;
+            visitor.Name = "Visiteur";
+            visitor.RefBody = body;
+            visitor.Ground = GroundFor(body);
+            visitor.Ut = System.Ut;
+            visitor.CurrentStage = -1;
+            visitor.Avatar = Civilian;
+            var ship = Vessel;
+            ship.Throttle = 0.0;
+            ship.UserControl = DVec3.Zero;
+            Autopilot.Stop(ship);
+            Others.Add(ship);
+            Vessel = visitor;
+            Maneuvers.Nodes.Clear();
+            System.WarpIndex = 0;
+        }
+        // Dehors : sur le parvis, 8 m devant la porte (son « avant » regarde vers l'intérieur), dos au bâtiment.
+        var forward = door.Forward.LengthSquared() > 1e-9 ? door.Forward.Normalized() : new DVec3(0, 0, -1);
+        PlaceOnFoot(center, door.Position - forward * 8.0, -forward);
+        Log($"Sortie du centre de contrôle : à pied devant l'entrée ({center.Name})");
+        return true;
+    }
+
     /// <summary>Pose l'astronaute actif debout en un point du centre, tourné vers forward.</summary>
     public void PlaceOnFoot(SpaceCenter center, DVec3 local, DVec3 forward)
     {

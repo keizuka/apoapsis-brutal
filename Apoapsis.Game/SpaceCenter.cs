@@ -66,6 +66,7 @@ public sealed class SpaceCenter : TerrainField.IStructure
 
     // collisions : triangles marchables et pavés, rangés par case de 4 m (X, Z)
     private float[] _walk = [];
+    private bool[] _walkUp = []; // face tournée vers le haut (plancher) ; sinon sous-face (plafond)
     private readonly Dictionary<(int, int), List<int>> _walkCells = [];
     private readonly List<(DVec3 Min, DVec3 Max)> _boxes = [];
     private readonly Dictionary<(int, int), List<int>> _boxCells = [];
@@ -140,6 +141,7 @@ public sealed class SpaceCenter : TerrainField.IStructure
         if (Models.ModelLibrary.File(walkFile)?.Mesh is { } walk)
         {
             var tris = new List<float>();
+            var up = new List<bool>();
             for (var t = 0; t + 2 < walk.Indices.Count; t += 3)
             {
                 var a = walk.Positions[walk.Indices[t]];
@@ -148,6 +150,8 @@ public sealed class SpaceCenter : TerrainField.IStructure
                 var n = (b - a).Cross(c - a);
                 if (n.LengthSquared() < 1e-12 || Math.Abs(n.Y) / n.Length() < 0.5)
                     continue;                                   // surfaces verticales : pas un sol
+                // Sens d'après les normales du fichier (l'ordre des sommets peut être retourné à l'import).
+                up.Add(walk.Normals[walk.Indices[t]].Y + walk.Normals[walk.Indices[t + 1]].Y + walk.Normals[walk.Indices[t + 2]].Y > 0.0);
                 var index = tris.Count / 9;
                 tris.AddRange([(float)a.X, (float)a.Y, (float)a.Z, (float)b.X, (float)b.Y, (float)b.Z, (float)c.X, (float)c.Y, (float)c.Z]);
                 foreach (var key in CellsOf(Math.Min(a.X, Math.Min(b.X, c.X)), Math.Max(a.X, Math.Max(b.X, c.X)),
@@ -155,6 +159,7 @@ public sealed class SpaceCenter : TerrainField.IStructure
                     (_walkCells.TryGetValue(key, out var l) ? l : _walkCells[key] = []).Add(index);
             }
             _walk = [.. tris];
+            _walkUp = [.. up];
         }
     }
 
@@ -304,9 +309,28 @@ public sealed class SpaceCenter : TerrainField.IStructure
         var best = double.PositiveInfinity;
         if (_walkCells.TryGetValue(key, out var tris))
         {
+            // Un point coiffé d'une sous-face (dalle, volée d'escalier) et à plus d'un mètre du
+            // premier sol sous lui est à l'air libre : il ne s'appuie que sur ce qui est dessous.
+            // Sans ça, la dalle du toit au-dessus de la dernière volée de l'escalier du centre de
+            // contrôle passait pour un sol à moins de 90 cm de la poitrine et de la tête, et
+            // arrêtait la marche. Un pied, lui, a toujours un sol tout près : il garde l'appui à
+            // 90 cm qui le fait monter sur une dalle abordée par en dessous (paliers, mezzanine).
+            var above = double.PositiveInfinity;
+            var aboveUp = false;
+            var below = double.NegativeInfinity;
+            foreach (var t in tris)
+            {
+                if (HeightIn(t, p.X, p.Z) is not { } h)
+                    continue;
+                if (h > p.Y && h < above)
+                    (above, aboveUp) = (h, _walkUp[t]);
+                else if (h <= p.Y && _walkUp[t] && h > below)
+                    below = h;
+            }
+            var reach = !aboveUp && p.Y - below > 1.0 ? 0.0 : SupportReach;
             var support = double.NegativeInfinity;
             foreach (var t in tris)
-                if (HeightIn(t, p.X, p.Z) is { } h && h <= p.Y + SupportReach && h > support)
+                if (HeightIn(t, p.X, p.Z) is { } h && h <= p.Y + reach && h > support)
                     support = h;
             if (!double.IsNegativeInfinity(support))
                 best = p.Y - support;

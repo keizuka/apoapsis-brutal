@@ -73,11 +73,16 @@ public sealed partial class Vessel
                 continue;
             }
 
+            // Astronaute debout : il ne touche le sol que par les pieds (les murs arrêtent la marche
+            // par ses sondes au genou et à la poitrine). L'anneau de tête prenait pour un sol une
+            // dalle à moins de 90 cm au-dessus de lui (toit au-dessus de la dernière volée d'escalier).
+            var walker = Parts.Count == 1 && p.Id == "astronaute";
             for (var i = 0; i < RimPoints; i++)
             {
                 var (s, c) = Math.SinCos(i * 2.0 * Math.PI / RimPoints);
                 _contactPoints.Add((p.Position + p.Rotation.Rotate(new DVec3(c * p.Radius, -p.Height * 0.5, s * p.Radius)), p));
-                _contactPoints.Add((p.Position + p.Rotation.Rotate(new DVec3(c * p.RadiusTop, p.Height * 0.5, s * p.RadiusTop)), p));
+                if (!walker)
+                    _contactPoints.Add((p.Position + p.Rotation.Rotate(new DVec3(c * p.RadiusTop, p.Height * 0.5, s * p.RadiusTop)), p));
             }
         }
 
