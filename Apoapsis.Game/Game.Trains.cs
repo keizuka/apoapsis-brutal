@@ -148,6 +148,7 @@ public sealed partial class Game
         ["b"] = t.B, ["part_b"] = t.PartB, ["end_b"] = VesselSnapshot.Vec(t.EndB),
         ["offset"] = t.Offset, ["open_b"] = t.OpenAtB,
         ["tan_a"] = t.Curved ? VesselSnapshot.Vec(t.TanA) : null, ["tan_b"] = t.Curved ? VesselSnapshot.Vec(t.TanB) : null,
+        ["quai"] = t.Platform,
     };
 
     public static Track? TrackFromJson(JsonNode? node)
@@ -158,7 +159,8 @@ public sealed partial class Game
         static DVec3 V(JsonArray x) => new((double?)x[0] ?? 0.0, (double?)x[1] ?? 0.0, (double?)x[2] ?? 0.0);
         return new Track(id, (string?)o["body"] ?? "moon", a, (int?)o["part_a"] ?? 0, V(ea), b, (int?)o["part_b"] ?? 0, V(eb),
             (double?)o["offset"] ?? 0.0, (bool?)o["open_b"] ?? false,
-            o["tan_a"] is JsonArray { Count: >= 3 } ta ? V(ta) : default, o["tan_b"] is JsonArray { Count: >= 3 } tb ? V(tb) : default);
+            o["tan_a"] is JsonArray { Count: >= 3 } ta ? V(ta) : default, o["tan_b"] is JsonArray { Count: >= 3 } tb ? V(tb) : default,
+            (int?)o["quai"] ?? 0);
     }
 
     public static int? StationPart(Vessel v)
@@ -225,13 +227,61 @@ public sealed partial class Game
     /// Axe du quai d'une gare (repère du corps, horizontal) : le grand côté de sa dalle. Les voies
     /// partent et arrivent dans cet axe, et les trains s'y alignent à quai.
     /// </summary>
-    public DVec3 StationAxis(Vessel v, int part)
+    public DVec3 StationAxis(Vessel v, int part) => StationFrame(v, part).Axis;
+
+    /// <summary>Distance de l'axe de la voie à quai au bord de la dalle (m) : le modèle de la gare et la rotonde du dépôt l'y attendent.</summary>
+    public const double PlatformTrack = 2.7;
+
+    /// <summary>
+    /// Repère du quai d'une gare (repère du corps) : centre de la dalle, axe du quai (grand côté),
+    /// côté de la voie (+Z du modèle), longueur et largeur de la dalle.
+    /// </summary>
+    public (DVec3 Center, DVec3 Axis, DVec3 Side, double Length, double Width) StationFrame(Vessel v, int part)
     {
         var p = v.Parts[Math.Clamp(part, 0, v.Parts.Count - 1)];
-        var local = p.Shape == "box" && p.SizeZ > p.SizeX ? DVec3.UnitZ : DVec3.UnitX;
         var frame = BodyFrame.At(v.RefBody, System.Ut);
-        var axis = frame.ToBody(v.Attitude.Rotate(p.Rotation.Rotate(local)));
-        return TrackCurve.Horizontal(PartOnBody(v, part), axis);
+        var center = PartOnBody(v, part);
+        var up = center.Normalized();
+        // Axes de la pièce dans le repère du corps : le plus vertical est la hauteur de la dalle (+Y
+        // pour une gare posée droite), le plus long des deux autres le quai, le dernier le côté de la
+        // voie (+Z du modèle, ou +X pour une dalle plus longue en Z).
+        var box = p.Shape == "box";
+        (DVec3 Dir, double Size, int Rank)[] axes =
+        [
+            (frame.ToBody(v.Attitude.Rotate(p.Rotation.Rotate(DVec3.UnitX))), box ? p.SizeX : p.Radius * 2.0, 1),
+            (frame.ToBody(v.Attitude.Rotate(p.Rotation.Rotate(DVec3.UnitY))), box ? p.SizeY : p.Height, 0),
+            (frame.ToBody(v.Attitude.Rotate(p.Rotation.Rotate(DVec3.UnitZ))), box ? p.SizeZ : p.Radius * 2.0, 2),
+        ];
+        var flat = axes.OrderBy(a => Math.Abs(a.Dir.Dot(up))).Take(2).OrderByDescending(a => a.Size).ThenBy(a => a.Rank).ToArray();
+        var (along, side) = (flat[0], flat[1]);
+        return (center, TrackCurve.Horizontal(center, along.Dir), TrackCurve.Horizontal(center, side.Dir), along.Size, side.Size);
+    }
+
+    /// <summary>
+    /// Bout de la voie du quai n° <paramref name="platform"/> d'une gare (repère du corps) : le long
+    /// de la dalle côté voie, au bout du quai opposé à <paramref name="toward"/> (d'où vient la ligne),
+    /// pour que le train à quai longe tout le quai.
+    /// </summary>
+    public DVec3 PlatformEnd(Vessel v, int part, DVec3 toward, int platform = 0)
+    {
+        var (center, axis, side, length, width) = StationFrame(v, part);
+        var outward = Oriented(axis, center, toward);
+        var at = center - outward * (length * 0.5) + side * (width * 0.5 + PlatformTrack + platform * LoopSpacing);
+        return at.Normalized() * center.Length();
+    }
+
+    /// <summary>Cap du quai d'une gare (degrés, 0 = est, 90 = nord), comme à la pose.</summary>
+    public double StationHeading(Vessel v)
+    {
+        if (StationPart(v) is not { } part)
+            return 0.0;
+        var (center, axis, _, _, _) = StationFrame(v, part);
+        var up = center.Normalized();
+        var east = DVec3.UnitY.Cross(up);
+        east = east.LengthSquared() < 1e-12 ? DVec3.UnitX : east.Normalized();
+        var north = up.Cross(east);
+        var deg = Math.Atan2(axis.Dot(north), axis.Dot(east)) * 180.0 / Math.PI;
+        return (deg + 360.0) % 360.0;
     }
 
     /// <summary>Nombre de quais de la gare du vaisseau (option « quais » de la pièce, 1 par défaut).</summary>
@@ -432,13 +482,28 @@ public sealed partial class Game
         return "";
     }
 
+    /// <summary>
+    /// Le bout de voie <paramref name="end"/> est bien à sa place à la gare : au bout du quai n° <paramref name="platform"/>,
+    /// côté voie (ou au milieu de la dalle pour une voie d'une ancienne partie), à 3 m près.
+    /// </summary>
+    private bool AtPlatform(Vessel station, int part, DVec3 end, int platform)
+    {
+        var (center, axis, side, length, width) = StationFrame(station, part);
+        var d = end.Normalized() * center.Length() - center;
+        if (d.Length() <= 3.0)
+            return true;
+        var lateral = d.Dot(side) - (width * 0.5 + PlatformTrack + platform * LoopSpacing);
+        var along = Math.Abs(d.Dot(axis)) - length * 0.5;
+        return Math.Sqrt(lateral * lateral + along * along) <= 3.0;
+    }
+
     /// <summary>Démonte les voies dont une gare a disparu ou bougé (grue, décollage).</summary>
     private void PruneTracks()
     {
         foreach (var t in Tracks.ToList())
         {
             bool Gone(string id, int part, DVec3 end) => !IsJunction(id)
-                && (VesselById(id) is not { } station || (PartOnBody(station, part) - end).Length() > 3.0);
+                && (VesselById(id) is not { } station || !AtPlatform(station, part, end, t.Platform));
             var moved = Gone(t.A, t.PartA, t.EndA) || Gone(t.B, t.PartB, t.EndB);
             if (moved)
             {

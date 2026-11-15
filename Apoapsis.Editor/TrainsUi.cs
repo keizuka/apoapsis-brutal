@@ -1,0 +1,194 @@
+using Apoapsis.Core;
+using Brutal.ImGuiApi;
+using Brutal.Numerics;
+
+namespace Apoapsis.Editor;
+
+/// <summary>
+/// Fenêtre « Gares et trains » : toutes les locomotives de l'astre (état, vitesse, où elles sont, usure ;
+/// commandes, navette, dépôt, voie, démantèlement, nom) et toutes les gares (déplacer, relier à
+/// n'importe quelle autre par un tracé automatique), où que soit le joueur.
+/// </summary>
+public static class TrainsUi
+{
+    public static bool Open = Environment.GetEnvironmentVariable("APOAPSIS_TRAINS") == "1";
+
+    private static string _status = "";
+    private static string? _renaming;
+    private static string? _scrapping;
+    private static readonly ImInputString Name = new(48);
+
+    public static void Build(Apoapsis.Game.Game game)
+    {
+        if (!Open)
+            return;
+        ImGui.SetNextWindowSize(new float2(720f, 460f), ImGuiCond.FirstUseEver);
+        if (!ImGui.Begin("Gares et trains"u8, ref Open, ImGuiWindowFlags.HorizontalScrollbar))
+        {
+            ImGui.End();
+            return;
+        }
+        if (ImGui.BeginTabBar("##garestrains"u8))
+        {
+            if (ImGui.BeginTabItem("Trains"u8))
+            {
+                Trains(game);
+                ImGui.EndTabItem();
+            }
+            if (ImGui.BeginTabItem("Gares"u8))
+            {
+                Stations(game);
+                ImGui.EndTabItem();
+            }
+            ImGui.EndTabBar();
+        }
+        if (_status.Length > 0)
+            ImGui.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);
+        ImGui.End();
+    }
+
+    private static IEnumerable<Vessel> OnBody(Apoapsis.Game.Game game) =>
+        new[] { game.Vessel }.Concat(game.Others).Where(o => !o.IsDebris && o.RefBody == game.Vessel.RefBody);
+
+    private static string Km(double m) => m >= 1000.0 ? $"{m / 1000.0:0.0} km" : $"{m:0} m";
+
+    /// <summary>Champ de saisie du nouveau nom, sous la ligne du vaisseau qu'on renomme.</summary>
+    private static void Rename(Vessel v)
+    {
+        if (_renaming != v.Id)
+            return;
+        ImGui.SetNextItemWidth(200f);
+        if (ImGui.InputText($"##nom{v.Id}", Name.Buffer, ImGuiInputTextFlags.None))
+            Name.EvaluateLength();
+        ImGui.SameLine();
+        if (ImGui.SmallButton($"OK##nom{v.Id}"))
+        {
+            var name = System.Text.Encoding.UTF8.GetString(Name.ValueSpan).Trim();
+            if (name.Length > 0)
+                v.Name = name;
+            _renaming = null;
+        }
+    }
+
+    private static void StartRename(Vessel v)
+    {
+        _renaming = v.Id;
+        Name.SetValue(v.Name);
+    }
+
+    /// <summary>Locomotives de l'astre : une ligne chacune, et ses commandes.</summary>
+    private static void Trains(Apoapsis.Game.Game game)
+    {
+        var trains = OnBody(game).Where(v => Apoapsis.Game.Game.Locomotive(v) is not null).OrderBy(v => v.Name).ToList();
+        if (trains.Count == 0)
+        {
+            ImGui.TextDisabled("Aucune locomotive sur cet astre : construis un train dans un dépôt (fenêtre Colonie, F3)."u8);
+            return;
+        }
+        var moving = trains.Count(v => game.Trains.TryGetValue(v.Id, out var s) && Math.Abs(s.Speed) > 0.1);
+        ImGui.TextDisabled($"{trains.Count} train{(trains.Count > 1 ? "s" : "")}, {moving} en marche");
+        foreach (var v in trains)
+        {
+            var loco = Apoapsis.Game.Game.Locomotive(v)!;
+            game.Trains.TryGetValue(v.Id, out var s);
+            ImGui.Separator();
+            ImGui.TextColored(new float4(0.95f, 0.8f, 0.5f, 1f), v == game.Vessel ? $"{v.Name} (aux commandes)" : v.Name);
+            ImGui.SameLine();
+            if (loco.Broken)
+                ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), "en panne"u8);
+            else
+                ImGui.Text(s is null ? "hors de la voie" : $"{(s.Auto ? "navette" : "à la main")}, {s.State}, {Math.Abs(s.Speed) * 3.6:0} km/h");
+            if (s is not null && game.TrackById(s.Track) is { } t && game.StationAt(v) is null)
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled($"entre {game.NodeName(t.A)} et {game.NodeName(t.B)}");
+            }
+            ImGui.SameLine();
+            var worn = loco.Wear > TrainModule.ServiceHours;
+            ImGui.TextColored(worn ? new float4(1f, 0.55f, 0.35f, 1f) : new float4(0.6f, 0.65f, 0.7f, 1f),
+                $"usure {loco.Wear:0} / {TrainModule.ServiceHours:0} h");
+            Rename(v);
+            ImGui.Indent();
+            Actions(game, v, s);
+            ImGui.Unindent();
+        }
+    }
+
+    private static void Actions(Apoapsis.Game.Game game, Vessel v, Apoapsis.Game.Game.TrainState? s)
+    {
+        if (v != game.Vessel && ImGui.SmallButton($"Commandes##cmd{v.Id}"))
+            game.SwitchTo(v);
+        if (s is not null)
+        {
+            if (v != game.Vessel)
+                ImGui.SameLine();
+            if (ImGui.SmallButton(s.Auto ? $"Arrêter la navette##auto{v.Id}" : $"Navette##auto{v.Id}"))
+            {
+                if (!s.Auto && s.Stops.Count == 0)
+                    _status = $"{v.Name} n'a pas d'arrêts : choisis-les dans sa fenêtre Colonie (prends les commandes).";
+                else
+                    s.Auto = !s.Auto;
+            }
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Au dépôt##depot{v.Id}"))
+                _status = game.SendToDepot(v);
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Quitter la voie##quitter{v.Id}"))
+                game.LeaveTrack(v);
+        }
+        else if (game.NearestTrackEnd(v) is not null)
+        {
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Sur la voie##voie{v.Id}"))
+                _status = game.PutOnTrack(v);
+        }
+        ImGui.SameLine();
+        if (ImGui.SmallButton($"Renommer##ren{v.Id}"))
+            StartRename(v);
+        ImGui.SameLine();
+        if (_scrapping != v.Id)
+        {
+            if (ImGui.SmallButton($"Démanteler##dem{v.Id}"))
+                _scrapping = v.Id;
+        }
+        else
+        {
+            if (ImGui.SmallButton($"Confirmer##dem{v.Id}"))
+                (_status, _scrapping) = (game.ScrapTrain(v), null);
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Annuler##dem{v.Id}"))
+                _scrapping = null;
+        }
+    }
+
+    /// <summary>Gares de l'astre : voies, trains à quai, déplacer, relier.</summary>
+    private static void Stations(Apoapsis.Game.Game game)
+    {
+        var stations = OnBody(game).Where(v => v.Landed && Apoapsis.Game.Game.StationPart(v) is not null).OrderBy(v => v.Name).ToList();
+        if (stations.Count == 0)
+        {
+            ImGui.TextDisabled("Aucune gare sur cet astre : « Construire une gare... » dans la fenêtre Colonie (F3)."u8);
+            return;
+        }
+        ImGui.TextDisabled("Relier : la voie se trace toute seule sur le relief, même vers une gare hors de vue."u8);
+        foreach (var v in stations)
+        {
+            var tracks = game.Tracks.Count(t => t.A == v.Id || t.B == v.Id);
+            var docked = game.Trains.Keys.Count(id => game.VesselById(id) is { } t && game.StationAt(t) == v);
+            var kind = Apoapsis.Game.Game.IsDepot(v) ? "dépôt" : $"gare, {Apoapsis.Game.Game.Platforms(v)} quai{(Apoapsis.Game.Game.Platforms(v) > 1 ? "s" : "")}";
+            var open = ImGui.TreeNode($"{v.Name}  ({kind}, {tracks} voie{(tracks > 1 ? "s" : "")}, {docked} train{(docked > 1 ? "s" : "")} à quai)##gare{v.Id}");
+            ImGui.SameLine();
+            if (v.Parts.Count == 1 && ImGui.SmallButton($"Déplacer##dep{v.Id}"))
+                StationUi.StartMove(game, v);
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Renommer##rengare{v.Id}"))
+                StartRename(v);
+            Rename(v);
+            if (!open)
+                continue;
+            if (ColonyUi.LinkList(game, v) is { } linked)
+                _status = linked;
+            ImGui.TreePop();
+        }
+    }
+}

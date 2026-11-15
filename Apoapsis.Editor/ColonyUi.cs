@@ -173,6 +173,9 @@ public static partial class ColonyUi
             ImGui.SameLine();
             if (ImGui.Button("Évitement"u8))
                 (PickingLoop, PickingTrackFrom, Picking, _status) = (true, null, null, "");
+            ImGui.SameLine();
+            if (ImGui.Button("Gares et trains"u8))
+                TrainsUi.Open = !TrainsUi.Open;
             // Caisse de pièces portée à la main : pour réparer loin d'un réseau (train en panne en ligne).
             if (game.HeldCrate is { } crate)
             {
@@ -339,6 +342,9 @@ public static partial class ColonyUi
             ImGui.Separator();
             if (ImGui.Button("Construire une gare..."u8))
                 StationUi.Show(game);
+            ImGui.SameLine();
+            if (ImGui.Button("Gares et trains"u8))
+                TrainsUi.Open = !TrainsUi.Open;
             ImGui.SameLine();
             ImGui.TextDisabled("(où tu veux, à la souris ; ou dessine la tienne)"u8);
         }

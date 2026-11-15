@@ -360,8 +360,13 @@ public sealed partial class Game
         var list = Controllable;
         if (list.Count < 2)
             return;
-        var next = list[((list.IndexOf(Vessel) + step) % list.Count + list.Count) % list.Count];
-        if (next == Vessel)
+        SwitchTo(list[((list.IndexOf(Vessel) + step) % list.Count + list.Count) % list.Count]);
+    }
+
+    /// <summary>Prend les commandes de <paramref name="next"/> (un vaisseau pilotable) : l'actuel passe sur rails et devient la cible.</summary>
+    public void SwitchTo(Vessel next)
+    {
+        if (next == Vessel || !Controllable.Contains(next))
             return;
 
         var previous = Vessel;

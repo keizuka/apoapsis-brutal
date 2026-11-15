@@ -96,10 +96,8 @@ public sealed partial class Game
         if (!Unlocked(part))
             return $"{part.Name} n'est pas encore débloquée (contrat « {Missions.All.FirstOrDefault(c => c.Id == PartCost.UnlockedBy(part))?.Title} »).";
         var body = Vessel.RefBody;
-        var here = BodyFrame.At(body, System.Ut).ToBody(Vessel.Position);
-        var distance = Math.Acos(Math.Clamp(here.Normalized().Dot(ground.Normalized()), -1.0, 1.0)) * body.Radius;
-        if (distance > StationBuildRange)
-            return $"Trop loin : {distance / 1000.0:0.0} km (portée {StationBuildRange / 1000.0:0} km autour de {Vessel.Name}).";
+        if (OutOfReach(ground) is { Length: > 0 } far)
+            return far;
         if (PaysColonies)
         {
             var group = ConstructionSupply();

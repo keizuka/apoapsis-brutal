@@ -5,10 +5,11 @@ namespace Apoapsis.Core;
 /// positions dans le repère du corps à la pose (la voie suit l'arc de grand cercle entre les
 /// deux, posée sur le relief) et sa longueur. <paramref name="Offset"/> : décalage latéral (m,
 /// côté de la normale du grand cercle A × B), nul aux deux bouts et atteint en 30 m (voie
-/// d'évitement parallèle à la voie principale).
+/// d'évitement parallèle à la voie principale). <paramref name="Platform"/> : quai de la gare où la voie
+/// aboutit (0 le long de la dalle, puis un quai de plus tous les 4,5 m).
 /// </summary>
 public sealed record Track(string Id, string Body, string A, int PartA, DVec3 EndA, string B, int PartB, DVec3 EndB, double Offset = 0.0,
-    bool OpenAtB = false, DVec3 TanA = default, DVec3 TanB = default)
+    bool OpenAtB = false, DVec3 TanA = default, DVec3 TanB = default, int Platform = 0)
 {
     /// <summary>
     /// Voie courbe : direction de départ en A et d'arrivée en B (repère du corps, horizontales, dans le

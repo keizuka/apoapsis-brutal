@@ -151,9 +151,11 @@ public sealed partial class Game
             return "Une voie relie deux gares différentes.";
 
         // Points du tracé et longueur de chaque tronçon.
-        var points = new List<DVec3> { PartOnBody(from, partFrom) };
+        // Aux gares, la voie aboutit au bout du quai, côté voie de la dalle.
+        var last = to is not null ? PartOnBody(to, partTo) : TrackPoint(onTrack!.Value.Track, onTrack.Value.S);
+        var points = new List<DVec3> { PlatformEnd(from, partFrom, waypoints.Count > 0 ? waypoints[0] : last) };
         points.AddRange(waypoints);
-        points.Add(to is not null ? PartOnBody(to, partTo) : TrackPoint(onTrack!.Value.Track, onTrack.Value.S));
+        points.Add(to is not null ? PlatformEnd(to, partTo, waypoints.Count > 0 ? waypoints[^1] : PartOnBody(from, partFrom)) : last);
         double Arc(DVec3 a, DVec3 b) => Math.Acos(Math.Clamp(a.Normalized().Dot(b.Normalized()), -1.0, 1.0)) * a.Length();
         var total = 0.0;
         for (var i = 0; i + 1 < points.Count; i++)
@@ -207,21 +209,14 @@ public sealed partial class Game
             if (station is not null && Platforms(station) > 1 && segment > 300.0)
             {
                 var (s0, s1) = stationEnd == 1 ? (n0, n1) : (n1, n0); // s1 = la gare
-                // Gorge d'entrée à 140 m dans l'axe du quai, du côté de la ligne ; les voies à quai sont droites.
-                var outward = Oriented(StationAxis(station, s1.Part), s1.At, s0.At);
-                var throat = (s1.At.Normalized() + outward * (140.0 / s1.At.Length())).Normalized() * s0.At.Length();
-                var entry = new Junction($"aig-{Guid.NewGuid():N}", from.RefBody.Id, throat, $"Entrée de {station.Name}");
+                var (entry, outward) = StationThroat(station, s1.Part, s0.At);
                 Junctions.Add(entry);
-                var s0Heading = Oriented(heading[stationEnd == 1 ? i : i + 1], s0.At, throat);
-                Tracks.Add(new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, s0.Id, s0.Part, s0.At, entry.Id, -1, throat,
+                var s0Heading = Oriented(heading[stationEnd == 1 ? i : i + 1], s0.At, entry.Position);
+                Tracks.Add(new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, s0.Id, s0.Part, s0.At, entry.Id, -1, entry.Position,
                     TanA: s0Heading, TanB: -outward));
-                var count = Platforms(station);
-                for (var q = 0; q < count; q++)
-                {
-                    var offset = (q - (count - 1) * 0.5) * LoopSpacing;
-                    Tracks.Add(new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, entry.Id, -1, throat, s1.Id, s1.Part, s1.At, offset, OpenAtB: true,
-                        TanA: -outward, TanB: -outward));
-                }
+                for (var q = 0; q < Platforms(station); q++)
+                    Tracks.Add(new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, entry.Id, -1, entry.Position, s1.Id, s1.Part,
+                        PlatformEnd(station, s1.Part, s0.At, q), TanA: -outward, TanB: -outward, Platform: q));
                 continue;
             }
             var curve = new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, n0.Id, n0.Part, n0.At, n1.Id, n1.Part, n1.At,
@@ -235,6 +230,23 @@ public sealed partial class Game
             ? $"Voie posée : {from.Name} - {end} par {waypoints.Count} jalon{(waypoints.Count > 1 ? "s" : "")} ({Distance(total)})"
             : to is not null ? $"Voie posée : {from.Name} - {end} ({Distance(total)})" : $"{end} posé : embranchement vers {from.Name} ({Distance(total)})");
         return "";
+    }
+
+    /// <summary>Distance de la gorge d'entrée d'une gare à plusieurs quais au bout du quai côté ligne (m).</summary>
+    public const double ThroatDistance = 140.0;
+
+    /// <summary>
+    /// Gorge d'entrée d'une gare à plusieurs quais (aiguillage pas encore ajouté au réseau) : dans
+    /// l'axe du faisceau des quais, à <see cref="ThroatDistance"/> du quai du côté de <paramref name="toward"/>.
+    /// Renvoie aussi le sens de la gare vers la ligne.
+    /// </summary>
+    private (Junction Entry, DVec3 Outward) StationThroat(Vessel station, int part, DVec3 toward, string? id = null)
+    {
+        var (center, axis, side, length, width) = StationFrame(station, part);
+        var outward = Oriented(axis, center, toward);
+        var middle = width * 0.5 + PlatformTrack + (Platforms(station) - 1) * 0.5 * LoopSpacing;
+        var at = center + outward * (length * 0.5 + ThroatDistance) + side * middle;
+        return (new Junction(id ?? $"aig-{Guid.NewGuid():N}", station.RefBody.Id, at.Normalized() * center.Length(), $"Entrée de {station.Name}"), outward);
     }
 
     /// <summary>Rayon (m) sous lequel un virage est signalé au journal (les trains y passent à moins de 20 km/h).</summary>
@@ -267,7 +279,9 @@ public sealed partial class Game
     {
         if (StationPart(from) is not { } partFrom)
             return [];
-        List<DVec3> at = [PartOnBody(from, partFrom), .. waypoints, end];
+        if (to is not null && StationPart(to) is { } toPart)
+            end = PlatformEnd(to, toPart, waypoints.Count > 0 ? waypoints[^1] : PartOnBody(from, partFrom));
+        List<DVec3> at = [PlatformEnd(from, partFrom, waypoints.Count > 0 ? waypoints[0] : end), .. waypoints, end];
         var endAxis = to is not null && StationPart(to) is { } partTo ? StationAxis(to, partTo)
             : onTrack is { } o ? TangentAt(o.Track, o.S) : DVec3.Zero;
         var heading = RouteHeadings(at, StationAxis(from, partFrom), endAxis);
@@ -280,7 +294,7 @@ public sealed partial class Game
     }
 
     /// <summary><paramref name="tangent"/> dans le sens de <paramref name="from"/> vers <paramref name="to"/>.</summary>
-    private static DVec3 Oriented(DVec3 tangent, DVec3 from, DVec3 to) => tangent.Dot(to - from) < 0.0 ? -tangent : tangent;
+    internal static DVec3 Oriented(DVec3 tangent, DVec3 from, DVec3 to) => tangent.Dot(to - from) < 0.0 ? -tangent : tangent;
 
     /// <summary>Tangente horizontale de la voie à l'abscisse <paramref name="s"/> (sens A → B).</summary>
     public DVec3 TangentAt(Track t, double s)

@@ -25,6 +25,16 @@ public static class StationUi
     private static string _status = "";
     private static StationDesign? _editing;
 
+    /// <summary>Gare ou dépôt en cours de déplacement (identifiant du vaisseau), sinon null.</summary>
+    public static string? Moving;
+
+    /// <summary>Déplacement d'une gare posée : fantôme à la souris, cap actuel du quai, clic pour la mettre là.</summary>
+    public static void StartMove(Apoapsis.Game.Game game, Vessel station)
+    {
+        (Open, Placing, Moving, _editing, _status) = (true, true, station.Id, null, "");
+        _heading = Math.Round(game.StationHeading(station));
+    }
+
     /// <summary>Identifiant de la pièce d'aperçu de l'éditeur (jamais enregistrée).</summary>
     private const string PreviewId = "perso_gare_apercu";
 
@@ -41,7 +51,11 @@ public static class StationUi
 
     /// <summary>Pièce choisie pour la pose : l'aperçu de l'éditeur s'il est ouvert, sinon la gare choisie.</summary>
     private static Part? Chosen(Apoapsis.Game.Game game) =>
-        _editing is { } d ? Preview(game, d) : game.Catalog.Templates.GetValueOrDefault(_selected);
+        MovingStation(game) is { } m ? m.Parts[Apoapsis.Game.Game.StationPart(m)!.Value]
+        : _editing is { } d ? Preview(game, d) : game.Catalog.Templates.GetValueOrDefault(_selected);
+
+    private static Vessel? MovingStation(Apoapsis.Game.Game game) =>
+        Moving is { } id && game.VesselById(id) is { } v && Apoapsis.Game.Game.StationPart(v) is not null ? v : null;
 
     private static Part? _preview;
 
@@ -66,6 +80,13 @@ public static class StationUi
     {
         if (!Placing)
             return;
+        if (MovingStation(game) is { } moving)
+        {
+            _status = game.MoveStation(moving, ground, _heading);
+            if (_status.Length == 0)
+                (Placing, Moving, game.StationGhost, _status) = (false, null, null, $"{moving.Name} déplacée.");
+            return;
+        }
         if (_editing is { } d)
         {
             // Une gare dessinée s'enregistre avant d'être construite (elle doit être au catalogue).
@@ -104,7 +125,7 @@ public static class StationUi
     {
         if (!Open)
         {
-            (Placing, game.StationGhost) = (false, null);
+            (Placing, Moving, game.StationGhost) = (false, null, null);
             return;
         }
         ImGui.SetNextWindowSize(new float2(430f, 0f), ImGuiCond.FirstUseEver);
@@ -114,14 +135,17 @@ public static class StationUi
             return;
         }
 
-        if (_editing is { } d)
+        var moving = MovingStation(game);
+        if (moving is not null)
+            ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Déplacer {moving.Name} : ses voies suivront.");
+        else if (_editing is { } d)
             BuildEditor(game, d);
         else
             BuildChoice(game);
 
         ImGui.Separator();
         ImGui.SetNextItemWidth(220f);
-        if (ImGui.InputTextWithHint("Nom de la gare"u8, "Nom"u8, Name.Buffer, ImGuiInputTextFlags.None))
+        if (moving is null && ImGui.InputTextWithHint("Nom de la gare"u8, "Nom"u8, Name.Buffer, ImGuiInputTextFlags.None))
             Name.EvaluateLength();
         var heading = (float)_heading;
         ImGui.SetNextItemWidth(220f);
@@ -132,7 +156,9 @@ public static class StationUi
             _heading = (_heading + 90.0) % 360.0;
 
         var part = Chosen(game);
-        if (part is not null)
+        if (moving is not null)
+            ImGui.TextDisabled(game.PaysColonies ? "Gratuit, sauf les mètres de voie en plus (matériaux)." : "Gratuit (bac à sable).");
+        else if (part is not null)
             ImGui.TextDisabled(game.PaysColonies
                 ? $"Coût : {part.DryMass / 1000.0:0.0} t de matériaux (réseau de {game.Vessel.Name})"
                 : $"Masse : {part.DryMass / 1000.0:0.0} t (bac à sable : gratuit)");
@@ -146,7 +172,7 @@ public static class StationUi
             ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f),
                 $"Clique sur le sol (à {Apoapsis.Game.Game.StationBuildRange / 1000.0:0} km au plus de {game.Vessel.Name}).");
             if (ImGui.Button("Annuler la pose"u8))
-                (Placing, game.StationGhost) = (false, null);
+                (Placing, Moving, game.StationGhost) = (false, null, null);
         }
         if (_status.Length > 0)
             ImGui.TextWrapped(_status);

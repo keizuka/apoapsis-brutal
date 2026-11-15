@@ -111,6 +111,31 @@ public sealed partial class Game
         return "";
     }
 
+    /// <summary>Part des matériaux d'un train rendue quand il est démantelé au dépôt.</summary>
+    public const double ScrapShare = 0.5;
+
+    /// <summary>
+    /// Démantèle un train arrêté (pas celui qu'on conduit) : il disparaît ; à quai d'un dépôt, la moitié de
+    /// ses matériaux revient au réseau du dépôt. "" ou la raison du refus.
+    /// </summary>
+    public string ScrapTrain(Vessel train)
+    {
+        if (Locomotive(train) is null)
+            return "Ce n'est pas un train.";
+        if (train == Vessel)
+            return "Prends d'abord les commandes d'un autre vaisseau.";
+        if (Trains.TryGetValue(train.Id, out var state) && Math.Abs(state.Speed) > 0.1)
+            return "Arrête d'abord le train.";
+        var depot = StationAt(train) is { } st && IsDepot(st) ? st : null;
+        Trains.Remove(train.Id);
+        Others.Remove(train);
+        if (Target == train)
+            Target = null;
+        var back = depot is not null ? ColonyEconomy.Add(NetworkOf(depot, LinkKind.Pipe), Resources.Materials, train.DryMass * ScrapShare) : 0.0;
+        Log(back > 0.0 ? $"{train.Name} démantelé au dépôt {depot!.Name} : {back / 1000.0:0.0} t de matériaux récupérées" : $"{train.Name} démantelé");
+        return "";
+    }
+
     /// <summary>Dépôt le plus proche d'un train par les voies (null sans dépôt relié).</summary>
     public Vessel? NearestDepot(Vessel train)
     {

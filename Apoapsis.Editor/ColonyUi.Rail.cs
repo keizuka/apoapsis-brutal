@@ -167,17 +167,10 @@ public static partial class ColonyUi
             if (ImGui.SmallButton($"Démonter##voie{t.Id}"))
                 game.RemoveTrack(t);
         }
-        var candidates = game.TrackCandidates(v).ToList();
-        if (candidates.Count == 0 && !game.Tracks.Any(t => t.A == v.Id || t.B == v.Id))
-            ImGui.TextDisabled($"Aucune autre gare posée à moins de {Km(RailNetwork.MaxLength)}.");
-        foreach (var (other, distance) in candidates)
-        {
-            ImGui.Text($"{other.Name,-22} {Km(distance)}");
-            ImGui.SameLine();
-            var cost = game.PaysColonies ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
-            if (ImGui.SmallButton($"Poser une voie{cost}##pose{other.Id}"))
-                _status = game.LayTrack(v, other);
-        }
+        if (v.Parts.Count == 1 && ImGui.SmallButton(Apoapsis.Game.Game.IsDepot(v) ? "Déplacer le dépôt"u8 : "Déplacer la gare"u8))
+            StationUi.StartMove(game, v);
+        if (LinkList(game, v) is { } linked)
+            _status = linked;
         if (ImGui.SmallButton("Voie à la souris"u8))
             (PickingTrackFrom, Picking, PickingLoop, _status) = (v.Id, null, false, "");
         ImGui.SameLine();
@@ -198,6 +191,33 @@ public static partial class ColonyUi
             if (ImGui.SmallButton($"Embranchement{cost}##emb{track.Id}"))
                 _status = game.Branch(v, track, at);
         }
+    }
+
+    /// <summary>
+    /// Gares à relier à <paramref name="v"/>, à n'importe quelle distance (même hors de vue) : tracé
+    /// automatique sur le relief, ou voie directe en une courbe quand elles sont assez proches.
+    /// </summary>
+    internal static string? LinkList(Apoapsis.Game.Game game, Vessel v)
+    {
+        string? status = null;
+        var candidates = game.StationsToLink(v).OrderBy(c => c.Distance).ToList();
+        if (candidates.Count == 0 && !game.Tracks.Any(t => t.A == v.Id || t.B == v.Id))
+            ImGui.TextDisabled("Aucune autre gare posée sur cet astre : construis-en une ailleurs, puis relie-les d'ici."u8);
+        foreach (var (other, distance) in candidates)
+        {
+            ImGui.Text($"{other.Name,-22} {Km(distance)}");
+            ImGui.SameLine();
+            var cost = game.PaysColonies ? $" (~{distance * 1.15 * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
+            if (ImGui.SmallButton($"Relier (tracé auto){cost}##relier{v.Id}{other.Id}"))
+                status = game.LinkStations(v, other);
+            if (distance <= RailNetwork.MaxLength)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Voie directe##pose{v.Id}{other.Id}"))
+                    status = game.LayTrack(v, other);
+            }
+        }
+        return status;
     }
 
     private static string _trainCraft = "";

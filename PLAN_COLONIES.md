@@ -269,3 +269,22 @@ tangente à la voie existante sur un aiguillage ; gorge d'entrée des gares à p
 l'axe ; coupures, évitements et jalons déplacés gardent les courbes ; vitesse limitée par le rayon
 (v² / R ≤ 1,2 m/s²) ; aperçu de pose en courbes jusqu'au curseur (Game.PlanRoute, RailPreview).
 Les anciennes voies (sans tangentes) restent en ligne droite.
+
+## Phase 13 — Quais, gares déplaçables, tracé automatique, gestion des trains (2026-11-15)
+
+- Voies au bord des quais : une voie aboutit au bout du quai opposé à la ligne, côté voie de la
+  dalle, à 2,7 m du bord (là où le modèle de la gare et la rotonde du dépôt l'attendent), dans
+  l'axe du quai (Game.StationFrame, PlatformEnd). Gare à plusieurs quais : chaque voie à quai
+  a son propre bout (Track.Platform, enregistré « quai »), la gorge d'entrée dans l'axe du faisceau.
+- Gares et dépôts déplaçables (Game.MoveStation, bouton « Déplacer » ; fantôme et cap du quai à la
+  souris) : leurs voies, la gorge d'entrée et les trains à quai suivent ; en carrière, les mètres de
+  voie en plus se paient. Pas les bases entières.
+- Liaison automatique (Game.LinkStations) : n'importe quelle gare de l'astre, jusqu'à 300 km, même
+  hors de vue. Sortie dans l'axe des quais (300 m au-delà de la gorge), puis A* sur une grille du
+  relief (16 directions, coût doublé à 4 % de pente, prohibitif au-delà de 10 %), simplifié en
+  jalons (Douglas-Peucker), tronçons de 40 km au plus. Deux gares sont « reliées » si une ligne va
+  de l'une à l'autre par des jalons et des aiguillages seulement (Game.Linked).
+- Fenêtre « Gares et trains » (TrainsUi) : toutes les locomotives de l'astre (état, vitesse, où,
+  usure ; commandes via Game.SwitchTo, navette, dépôt, voie, renommer, démanteler : Game.ScrapTrain,
+  moitié des matériaux rendue au dépôt) et toutes les gares (déplacer, renommer, relier).
+- Tests : RailRouteTests (bord du quai, quais multiples, déplacement, liaison à 23 km, gestion).

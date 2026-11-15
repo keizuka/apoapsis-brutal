@@ -104,6 +104,7 @@ public static class EditorUi
             ColonyUi.Build(game);
             StationUi.Build(game);
             RailMapUi.Build(game);
+            TrainsUi.Build(game);
             StatsUi.Build(game);
             ResearchUi.Build(game);
             TradeUi.Build(game);
