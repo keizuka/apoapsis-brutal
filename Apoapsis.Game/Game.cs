@@ -1006,6 +1006,7 @@ public sealed partial class Game
         {
             Walk(dt);
             UpdateStamina(dt);
+            UpdateTrip(dt);
             Vessel.StepPhysics(dt);
         }
         else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0 || Vessel.GroundedWheels > 0)
@@ -1083,6 +1084,12 @@ public sealed partial class Game
     /// Remplit la vue de scène : corps, lignes d'orbite, vaisseau et — en vue vol
     /// — le maillage des pièces en mètres relatifs à la caméra.
     /// </summary>
+    /// <summary>Repère de la dernière carte d'ombre rendue (absolu), pour la réutiliser l'image suivante.</summary>
+    private DVec3 _shadowAnchor, _shadowToSun = DVec3.UnitX;
+    private string _shadowBodyId = "";
+    private double _shadowExtent;
+    private bool _shadowRendered;
+
     public SceneView BuildScene(DVec3 camPos, DVec3 camForward, DVec3 camUp, float tanFov, float aspect, float pixelAngle, bool cockpitView = false)
     {
         var scene = _scene;
@@ -1138,6 +1145,11 @@ public sealed partial class Game
                 CloudLayer = ExtraLayer(body, "clouds.jpg"),
                 NightLayer = ExtraLayer(body, "night.jpg"),
                 CloudHeight = 8f,
+                // Tempête de poussière : celle du corps (son ciel), ou, pour le Soleil, celle de
+                // l'atmosphère où se trouve le vaisseau (lumière voilée au sol).
+                Dust = body.IsStar
+                    ? (Vessel.RefBody.Atmosphere is { } here && Vessel.AltitudeM < here.Height * 0.4 ? (float)DustLevel(Vessel.RefBody, ut) : 0f)
+                    : (float)DustLevel(body, ut),
             };
         }
 
@@ -1174,10 +1186,25 @@ public sealed partial class Game
             if (Shadows && System.GetBody("sun") is { } shadowSun)
             {
                 var toSun = System.AbsolutePosition(shadowSun, ut) - VesselPosition();
-                var center = (VesselPosition() - camPos) * km;
                 var extent = Vessel.Landed || RadarAltitude < 200.0 ? 0.13 : Math.Max(Vessel.BoundingRadius * 1.4, 25.0) / 1000.0;
+                // Une image sur deux, la carte de la précédente sert encore si son centre a bougé de
+                // moins de 50 cm (repère du corps : le sol tourne avec lui) et que le Soleil n'a pas
+                // tourné : seul son repère suit la caméra.
+                var shadowBody = Vessel.RefBody;
+                var shadowFrame = BodyFrame.At(shadowBody, ut);
+                var shadowBodyAbs = System.AbsolutePosition(shadowBody, ut);
+                var anchor = shadowFrame.ToBody(VesselPosition() - shadowBodyAbs);
+                var reuse = _shadowRendered && _shadowBodyId == shadowBody.Id && (anchor - _shadowAnchor).Length() < 0.5
+                            && extent == _shadowExtent && toSun.Normalized().Dot(_shadowToSun.Normalized()) > 0.99999;
+                if (reuse)
+                    (anchor, toSun) = (_shadowAnchor, _shadowToSun);
+                else
+                    (_shadowAnchor, _shadowToSun, _shadowExtent, _shadowBodyId) = (anchor, toSun, extent, shadowBody.Id);
+                _shadowRendered = !reuse;
+                var center = (shadowBodyAbs + shadowFrame.ToInertial(anchor) - camPos) * km;
                 scene.SetShadow(new System.Numerics.Vector3((float)center.X, (float)center.Y, (float)center.Z),
                     new System.Numerics.Vector3((float)toSun.X, (float)toSun.Y, (float)toSun.Z), (float)extent);
+                scene.ShadowReuse = reuse;
             }
             var tComplex = global::System.Diagnostics.Stopwatch.GetTimestamp();
 
@@ -1215,6 +1242,7 @@ public sealed partial class Game
             AppendTracks(scene, camPos, ut);
             AppendStationGhost(scene, camPos, ut);
             AppendStationSigns(scene, camPos, ut);
+            AppendProps(scene, camPos, ut);
             AppendElevators(scene, camPos, ut);
             // Salle du centre de mission (pupitres opaques : avant les vitrages) et câbles vus de loin.
             AppendMissionRoom(scene, camPos, ut);
@@ -1501,6 +1529,9 @@ public sealed partial class Game
         scene.TerrainHaze = new System.Numerics.Vector4(scene.TerrainHaze.X * thick, scene.TerrainHaze.Y * thick, scene.TerrainHaze.Z * thick, scene.TerrainHaze.W);
         TerrainVisible = true;
     }
+
+    /// <summary>Poussière d'une tempête (0 clair … 1 au plus fort), d'après le Soleil laissé passer.</summary>
+    public static double DustLevel(CelestialBody body, double ut) => Math.Clamp((1.0 - DustStorm(body, ut)) / 0.65, 0.0, 1.0);
 
     /// <summary>Épaississement de l'air par la poussière (1 hors tempête, jusqu'à ~6 au plus fort d'une tempête martienne).</summary>
     public static double DustThickening(CelestialBody body, double ut) => 1.0 + 7.0 * (1.0 - DustStorm(body, ut));

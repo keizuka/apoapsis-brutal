@@ -171,7 +171,9 @@ void main()
     vec3 camBody = v_bodyPos - vec3(v.x * c - v.z * sn, v.y, v.x * sn + v.z * c);
     float cloudLayer = u.haze.a;
     float nightLayer = floor(u.body.w / 2.0) - 1.0;
-    vec3 lit = albedo * (0.04 + 0.96 * ndl) * mix(0.25, 1.0, day);
+    // Tempête de poussière où l'on se trouve : Soleil direct voilé, lumière diffuse ocre.
+    float dust = u_scene.bodies[0].extra.w;
+    vec3 lit = albedo * (0.04 + 0.96 * ndl * (1.0 - 0.65 * dust) + vec3(0.2, 0.13, 0.07) * dust) * mix(0.25, 1.0, day);
 
     // Ombre du vaisseau : sa sphère englobante (u.vessel, rayon négatif = ombre seule)
     // entre ce point du sol et le Soleil.

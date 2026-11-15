@@ -1,0 +1,23 @@
+{
+	"id": "abri_radiations_ar1",
+	"name": "Abri anti-radiations AR-1",
+	"category": "Colonie",
+	"pattern": "abri",
+	"description": "Module enterré sous 3 m de régolithe : 6 places à l'abri des éruptions solaires. On y entre à pied (casque ouvert, le scaphandre s'y recharge) ; une colonie qui en a un ne voit pas son moral baisser pendant une éruption.",
+	"mass": 9000,
+	"height": 3.0,
+	"radius": 3.5,
+	"color": [
+		0.5,
+		0.47,
+		0.43
+	],
+	"crew_capacity": 6,
+	"crew_start": 0,
+	"crash_tolerance": 20,
+	"modules": [
+		{
+			"type": "shelter"
+		}
+	]
+}

@@ -399,7 +399,7 @@ public static partial class Program
                                   $"upSuit ({suitUp.X:0.00},{suitUp.Y:0.00},{suitUp.Z:0.00}) posé={vv.Landed}");
             }
             // Assis à un pupitre de la salle du centre de contrôle : œil fixe face à ses écrans.
-            var seated = game.View == ViewMode.Flight ? game.CentreSeatView() : null;
+            var seated = game.View == ViewMode.Flight ? game.CentreSeatView() ?? game.TripView() : null;
             if (seated is { } seat)
                 (camPos, forward, up) = (seat.Eye, seat.Forward, (seat.Up - seat.Forward * seat.Up.Dot(seat.Forward)).Normalized());
             var inCockpit = flightCamera.Cockpit && game.View == ViewMode.Flight && game.Cockpit is not null;
@@ -583,10 +583,17 @@ public static partial class Program
 
             if (capturePath is not null)
             {
-                if (renderer.LastCapture is not null)
+                // APOAPSIS_CAPTURE_SERIE=n : n images consécutives (chemin_000.png…), pour voir ce qui
+                // change d'une image à l'autre (scintillement, objets qui sautent).
+                if (renderer.LastCapture == SeriesPath(capturePath, _seriesDone))
+                    _seriesDone++;
+                if (_seriesDone >= SeriesCount)
                     renderer.RequestClose();
-                else if (Stopwatch.GetElapsedTime(started).TotalSeconds > captureDelay)
-                    renderer.RequestCapture(capturePath);
+                else if (Stopwatch.GetElapsedTime(started).TotalSeconds > captureDelay && _seriesRequested != _seriesDone)
+                {
+                    renderer.RequestCapture(SeriesPath(capturePath, _seriesDone));
+                    _seriesRequested = _seriesDone;
+                }
             }
 
             // Contrat « life-span of one frame » des ImString interpolés.
@@ -635,6 +642,12 @@ public static partial class Program
     private static readonly bool Profile = Environment.GetEnvironmentVariable("APOAPSIS_PROFIL") == "1";
     private static (int Frames, double Scene, double Ui, double Render, double Update, double Vessel, double Complexes, double Terrain, double Physics, double Worst, string WorstWhat) _profile;
     private static double _updateMs;
+
+    private static readonly int SeriesCount = int.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE_SERIE"), out var n) ? Math.Max(n, 1) : 1;
+    private static int _seriesDone, _seriesRequested = -1;
+
+    private static string SeriesPath(string path, int index) =>
+        SeriesCount <= 1 ? path : Path.ChangeExtension(path, null) + $"_{index:000}.png";
 
     private static readonly double[] _dtHistory = new double[8];
     private static int _dtIndex, _dtFilled;
@@ -1269,8 +1282,8 @@ public static partial class Program
         }
 
         // À pied, le lacet fait pivoter l'astronaute (Game.Walk), pas le SAS.
-        // Assis à un pupitre : on ne marche plus (H ou Échap pour se lever).
-        if (onFoot && game.CentreSeat is not null)
+        // Assis à un pupitre ou en cabine d'ascenseur : on ne marche plus.
+        if (game.CentreSeat is not null || game.Trip is not null)
         {
             v.Translate = DVec3.Zero;
             v.UserControl = DVec3.Zero;

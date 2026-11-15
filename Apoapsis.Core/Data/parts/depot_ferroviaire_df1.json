@@ -3,7 +3,7 @@
 	"name": "Dépôt ferroviaire DF-1",
 	"category": "Colonie",
 	"pattern": "depot",
-	"description": "Rotonde couverte au bout d'une voie : fabrique les trains des plans (payés en matériaux en carrière) et les met sur la voie ; les locomotives qui s'y arrêtent sont révisées et rechargées. Se pose et se relie comme une gare.",
+	"description": "Rotonde couverte et trois voies de garage au bout d'une voie : fabrique les trains des plans ou des rames composées (payés en matériaux en carrière) et les met sur la voie ; les locomotives qui s'y arrêtent sont révisées et rechargées. Se pose et se relie comme une gare.",
 	"mass": 18000,
 	"shape": "box",
 	"size": [
@@ -22,7 +22,7 @@
 		"batiment": 0,
 		"stockage": 2,
 		"capacite": 20,
-		"quais": 1
+		"quais": 3
 	},
 	"modules": [
 		{

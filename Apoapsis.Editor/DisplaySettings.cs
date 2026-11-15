@@ -26,6 +26,11 @@ public static class DisplaySettings
 
     public static readonly string[] QualityNames = ["Basse", "Moyenne", "Haute"];
 
+    /// <summary>Résolution du rendu de la scène (%) : 100, 75 ou 50 ; l'interface reste nette.</summary>
+    public static int RenderPercent { get; set; } = 100;
+
+    public static readonly int[] RenderPercents = [100, 75, 50];
+
     /// <summary>
     /// Applique la qualité : détail du relief tout de suite, taille de la carte d'ombre au prochain
     /// démarrage (le moteur de rendu la crée une fois). Basse : relief plus grossier au loin,
@@ -35,6 +40,9 @@ public static class DisplaySettings
     {
         Apoapsis.Game.VoxelTerrain.SplitFactor = Quality switch { 0 => 1.35, 1 => 1.7, _ => 2.0 };
         Apoapsis.Render.Renderer.ShadowSize = Quality >= 2 ? 2048 : 1024;
+        // APOAPSIS_ECHELLE=75 : résolution du rendu imposée (captures).
+        var percent = int.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_ECHELLE"), out var forced) ? forced : RenderPercent;
+        Apoapsis.Render.Renderer.RenderScale = Math.Clamp(percent, 50, 100) / 100f;
     }
 
     public static int Width { get; set; } = 1600;
@@ -57,6 +65,8 @@ public static class DisplaySettings
                 Height = Math.Max(MinHeight, (int)json["hauteur"]!);
             if (json["qualite"]?.GetValueKind() == JsonValueKind.Number)
                 Quality = Math.Clamp((int)json["qualite"]!, 0, 2);
+            if (json["rendu"]?.GetValueKind() == JsonValueKind.Number)
+                RenderPercent = Math.Clamp((int)json["rendu"]!, 50, 100);
 
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -67,7 +77,7 @@ public static class DisplaySettings
 
     public static void Save()
     {
-        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height, ["ombres"] = Shadows, ["qualite"] = Quality };
+        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height, ["ombres"] = Shadows, ["qualite"] = Quality, ["rendu"] = RenderPercent };
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(File_)!);

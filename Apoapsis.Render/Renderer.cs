@@ -129,6 +129,7 @@ public unsafe sealed partial class Renderer : IDisposable
         CreateRenderPass();
         CreateDepthResources();
         CreateSwapchainViews();
+        CreateScaleResources();
         CreateFrameResources();
         CreateBodiesResources();
         CreateTextureResources();
@@ -156,6 +157,9 @@ public unsafe sealed partial class Renderer : IDisposable
         _glfwBackend?.Dispose();
         ImGui.DestroyContext(_imguiContext);
 
+        DestroyScaleResources();
+        if (_uiPassReady)
+            _device.DestroyRenderPass(_uiPass, null);
         DestroySwapchainViews();
         DestroyDepthResources();
         _device.DestroySwapchainKHR(_swapchain, null);
@@ -263,30 +267,48 @@ public unsafe sealed partial class Renderer : IDisposable
         RenderCanvas(cb);
         UploadFrame(slot);
         // Pas de repère d'ombre cette image (ombres coupées) : la passe ne sert à rien.
-        if (_scene is null || _scene.ShadowExtent > 0f)
+        if (_scene is null || (_scene.ShadowExtent > 0f && !_scene.ShadowReuse))
             RecordShadow(cb, slot);
 
         VkClearValue* clears = stackalloc VkClearValue[2];
         clears[0].Color = new VkClearColorValue { Float32 = new float4(0.015f, 0.015f, 0.04f, 1f) };
         clears[1].DepthStencil = new VkClearDepthStencilValue { Depth = 0f, Stencil = 0 }; // profondeur inversée : 0 = infini
+        RefreshScaleResources();
+        var scaled = Scaled;
+        _passExtent = scaled ? _scaledExtent : _extent;
         var renderPassInfo = new VkRenderPassBeginInfo
         {
             RenderPass = _renderPass,
-            Framebuffer = _framebuffers[imageIndex],
-            RenderArea = new VkRect2D { Extent = _extent },
+            Framebuffer = scaled ? _scaledFramebuffer : _framebuffers[imageIndex],
+            RenderArea = new VkRect2D { Extent = _passExtent },
             ClearValueCount = 2,
             ClearValues = clears,
         };
         cb.BeginRenderPass(in renderPassInfo, VkSubpassContents.Inline);
 
         cb.BindPipeline(VkPipelineBindPoint.Graphics, _scenePipeline);
-        cb.SetViewport(0, [new VkViewport { Width = _extent.Width, Height = _extent.Height, MaxDepth = 1f }]);
-        cb.SetScissor(0, [new VkRect2D { Extent = _extent }]);
+        cb.SetViewport(0, [new VkViewport { Width = _passExtent.Width, Height = _passExtent.Height, MaxDepth = 1f }]);
+        cb.SetScissor(0, [new VkRect2D { Extent = _passExtent }]);
         RecordScene(cb, slot);
         RecordTerrain(cb);
         RecordMesh(cb, slot);
         RecordCockpit(cb, slot);
         RecordOrbitLines(cb, slot);
+
+        if (scaled)
+        {
+            // Rendu réduit : agrandi sur l'écran, puis l'interface à pleine résolution.
+            cb.EndRenderPass();
+            RecordUpscale(cb, imageIndex);
+            cb.BeginRenderPass(new VkRenderPassBeginInfo
+            {
+                RenderPass = _uiPass,
+                Framebuffer = _framebuffers[imageIndex],
+                RenderArea = new VkRect2D { Extent = _extent },
+                ClearValueCount = 2,
+                ClearValues = clears,
+            }, VkSubpassContents.Inline);
+        }
 
         // ImGui se dessine en dernier dans le render pass : il repasse pipeline,
         // viewport, scissor et descripteurs par les siens.
@@ -435,6 +457,7 @@ public unsafe sealed partial class Renderer : IDisposable
     private void CreateSwapchain()
     {
         var caps = _physicalDevice.GetSurfaceCapabilitiesKHR(_surface);
+        _swapCanBlit = caps.SupportedUsageFlags.HasFlag(VkImageUsageFlags.TransferDstBit);
         _surfaceFormat = SelectSurfaceFormat();
         var presentMode = SelectPresentMode();
 
@@ -475,8 +498,10 @@ public unsafe sealed partial class Renderer : IDisposable
                 ImageExtent = _extent,
                 ImageArrayLayers = 1,
                 // TransferSrc : la capture PNG (RequestCapture) copie l'image rendue.
+                // TransferDst : le rendu réduit agrandit son image sur celle de l'écran.
                 ImageUsage = VkImageUsageFlags.ColorAttachmentBit
-                    | (caps.SupportedUsageFlags.HasFlag(VkImageUsageFlags.TransferSrcBit) ? VkImageUsageFlags.TransferSrcBit : 0),
+                    | (caps.SupportedUsageFlags.HasFlag(VkImageUsageFlags.TransferSrcBit) ? VkImageUsageFlags.TransferSrcBit : 0)
+                    | (caps.SupportedUsageFlags.HasFlag(VkImageUsageFlags.TransferDstBit) ? VkImageUsageFlags.TransferDstBit : 0),
                 ImageSharingMode = VkSharingMode.Exclusive,
                 PreTransform = caps.SupportedTransforms.HasFlag(VkSurfaceTransformFlagsKHR.IdentityBitKHR)
                     ? VkSurfaceTransformFlagsKHR.IdentityBitKHR
@@ -725,6 +750,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.WaitIdle();
 
         // Vues/framebuffers/semaphores dépendent des images : à détruire avant la swapchain.
+        DestroyScaleResources();
         DestroySwapchainViews();
         DestroyDepthResources();
 
@@ -739,9 +765,12 @@ public unsafe sealed partial class Renderer : IDisposable
             _device.DestroyRenderPass(_renderPass, null);
             CreateRenderPass();
             CreatePipelines();
+            _device.DestroyRenderPass(_uiPass, null);
+            _uiPassReady = false;
         }
 
         CreateSwapchainViews();
+        CreateScaleResources();
 
         // La taille du swapchain est figée dans le backend ImGui dès la 2ᵉ frame :
         // si le nombre d'images a changé, on reconstruit le backend.
@@ -1203,7 +1232,7 @@ public unsafe sealed partial class Renderer : IDisposable
             EvictStatics();
             for (var k = 0; k < Math.Min(scene.StaticDraws.Count, SceneView.MaxStatics); k++)
             {
-                var (mesh, origin, ax, ay, az, _) = scene.StaticDraws[k];
+                var (mesh, origin, ax, ay, az, _, _) = scene.StaticDraws[k];
                 StaticBuffers(mesh);
                 var t = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.StaticSlot + k, 1));
                 (t[0], t[1], t[2], t[3], t[4]) = (new(origin, 0f), new(ax, 0f), new(ay, 0f), new(az, 0f), default);

@@ -274,7 +274,8 @@ public sealed partial class Game
         // En ligne : vitesse de pointe, freinage pour s'arrêter au signal ou au bout de l'itinéraire.
         var next = s.Route.Count > 0 ? TrackById(s.Route[0]) : null;
         var ahead = s.Facing > 0 ? track.B : track.A;
-        if (next is not null && Blocked(next.Id, ahead, v) && FreeParallel(next, ahead, v) is { } free)
+        // Signal d'entrée : voie occupée, ou quai réservé par un autre train qui arrive → un quai parallèle libre.
+        if (next is not null && (Blocked(next.Id, ahead, v) || Reserved(next.Id, v)) && FreeParallel(next, ahead, v) is { } free)
         {
             next = free; // voie d'évitement libre : l'aiguillage y envoie le train
             s.Route[0] = free.Id;

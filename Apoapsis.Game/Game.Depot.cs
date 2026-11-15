@@ -79,10 +79,10 @@ public sealed partial class Game
         var train = Vessel.FromCraft(craft, Catalog);
         if (train is null || Locomotive(train) is null)
             return "Ce plan n'a pas de locomotive.";
-        if (Career)
+        if (!Researched("rail"))
+            return "Il faut d'abord la recherche « Chemin de fer » (fenêtre Recherche).";
+        if (PaysColonies)
         {
-            if (!Researched("rail"))
-                return "Il faut d'abord la recherche « Chemin de fer » (fenêtre Recherche).";
             var group = NetworkOf(depot, LinkKind.Pipe);
             if (ColonyEconomy.Available(group, Resources.Materials) < train.DryMass)
                 return $"Matériaux insuffisants : {train.DryMass / 1000.0:0.0} t requises au dépôt.";

@@ -154,6 +154,10 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>Cap de l'astronaute à pied (repère du corps), et l'astronaute qu'il concerne.</summary>
+    private DVec3? _footHeading;
+    private string _footHeadingOf = "";
+
     /// <summary>
     /// Marche au sol (avant la physique) : Translate = direction (x droite, y devant), z &gt; 0,5
     /// = saut ; <see cref="WalkTurn"/> fait pivoter autour de la verticale.
@@ -171,8 +175,27 @@ public sealed partial class Game
         }
         var up = v.Position.Normalized();
         var ground = Vessel.SurfaceVelocity(v.RefBody, v.Position);
+        // Cap tenu : les contacts (marches, rambardes) faisaient pivoter le corps, et l'astronaute
+        // déviait en marchant tout droit. Le cap, gardé dans le repère du corps (il tourne avec le
+        // sol), ne change qu'avec les touches de rotation.
+        var bodyFrame = BodyFrame.At(v.RefBody, v.Ut);
+        if (_footHeading is { } held && _footHeadingOf == v.Id)
+        {
+            var face = bodyFrame.ToInertial(held);
+            face -= up * face.Dot(up);
+            var now = v.Attitude.Rotate(DVec3.UnitZ);
+            now -= up * now.Dot(up);
+            // Petite dérive (contacts) : corrigée ; grand écart : réorientation voulue (pose, scène).
+            if (face.LengthSquared() > 1e-9 && now.LengthSquared() > 1e-9 && face.Normalized().Dot(now.Normalized()) > Math.Cos(0.2))
+            {
+                face = face.Normalized();
+                v.Attitude = DQuat.FromBasis(up.Cross(face), up, face).Normalized();
+            }
+        }
         if (Math.Abs(WalkTurn) > 1e-6)
             v.Attitude = DQuat.FromAxisAngle(up, Math.Clamp(WalkTurn, -1.0, 1.0) * WalkTurnRate * dt) * v.Attitude;
+        var heading = v.Attitude.Rotate(DVec3.UnitZ);
+        (_footHeading, _footHeadingOf) = (bodyFrame.ToBody(heading - up * heading.Dot(up)), v.Id);
         var forward = v.Attitude.Rotate(DVec3.UnitZ);
         // +Y tête, +Z devant : +X est la gauche
         var right = -v.Attitude.Rotate(DVec3.UnitX);
@@ -226,17 +249,29 @@ public sealed partial class Game
 
         // Marches et rampes : les pieds sous la surface qui les porte (moins de 50 cm) montent
         // dessus d'un coup ; le ressort de contact serait trop lent à la vitesse de marche.
+        // Debout, les pieds sont recalés sur le sol à chaque image dès qu'ils s'y enfoncent (même de
+        // quelques millimètres) : sinon l'astronaute s'enfonçait puis remontait d'un coup d'un
+        // centimètre, et la caméra qui le suit faisait sautiller toute l'image.
+        var standing = false;
         if (v.Ground is { } floor)
         {
             var under = floor.Distance(v.Position - up * 0.95, v.Ut);
-            if (under is < -0.01 and > -0.5)
+            if (under is < 0.0 and > -0.5)
                 v.Position += up * -under;
+            standing = under is <= 0.0 and > -0.5;
         }
         var vertical = (v.Velocity - ground).Dot(up);
         if (v.Translate.Z > 0.5 && vertical < 0.5)
             vertical = 2.0; // saut (1,2 m sur la Lune)
         if (wish.LengthSquared() > 1e-6 || v.Translate.Z > 0.5)
             v.Velocity = ground + wish * FootSpeed + up * Math.Max(vertical, 0.0);
+        else if (standing && vertical < 0.5)
+        {
+            // À l'arrêt, les pieds touchant le sol : immobile, ni glissade sur les gradins ni rebond
+            // (2 mm sous la surface : le contact reste établi, l'astronaute reste « posé »).
+            v.Position -= up * 0.002;
+            v.Velocity = ground;
+        }
         // Debout : le nez suit la verticale.
         v.Attitude = DQuat.FromTo(v.Attitude.Rotate(DVec3.UnitY), up) * v.Attitude;
         v.AngularVelocity = DVec3.Zero;
@@ -314,7 +349,10 @@ public sealed partial class Game
     /// </summary>
     public bool Pressurized(Vessel astronaut)
     {
-        if (!astronaut.Landed && astronaut.ContactCount == 0)
+        // Debout ou presque (pieds à moins de 30 cm du sol) : pas en plein saut, ni en vol.
+        var feet = astronaut.Position - astronaut.Position.Normalized() * 0.95;
+        if (!astronaut.Landed && astronaut.ContactCount == 0
+            && !(astronaut.Ground is { } support && support.Distance(feet, astronaut.Ut) < 0.3))
             return false;
         var at = astronaut.Position;
         foreach (var o in Others.Append(Vessel))
@@ -323,7 +361,7 @@ public sealed partial class Game
                 continue;
             foreach (var p in o.Parts)
             {
-                if (p.Module("dome") is null)
+                if (p.Module("dome") is null && p.Module("shelter") is null)
                     continue;
                 var center = o.Position + o.Attitude.Rotate(p.Position - o.CenterOfMassLocal);
                 var floor = center - at.Normalized() * (p.Height * 0.5);

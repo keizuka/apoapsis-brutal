@@ -100,7 +100,7 @@ public sealed partial class Game
         var distance = Math.Acos(Math.Clamp(here.Normalized().Dot(ground.Normalized()), -1.0, 1.0)) * body.Radius;
         if (distance > StationBuildRange)
             return $"Trop loin : {distance / 1000.0:0.0} km (portée {StationBuildRange / 1000.0:0} km autour de {Vessel.Name}).";
-        if (Career)
+        if (PaysColonies)
         {
             var group = ConstructionSupply();
             if (ColonyEconomy.Available(group, Resources.Materials) < part.DryMass)
@@ -229,6 +229,9 @@ public sealed partial class Game
                 var top = abs + up * (p.Height * 0.5);
                 VesselMesh.AddModel(scene, PartModel.ElevatorTether(ElevatorDrawn), top - camPos, q);
                 VesselMesh.AddModel(scene, PartModel.ElevatorClimber(), top + up * (4.0 + md.Climber * ElevatorDrawn) - camPos, q, md.Active ? 0.4 : 0.0);
+                // Cabine des passagers pendant un trajet.
+                if (Trip is { } trip && trip.Anchor == v)
+                    VesselMesh.AddModel(scene, PartModel.ElevatorClimber(), top + up * TripHeight(trip) - camPos, q, 0.4);
             }
         }
     }
@@ -282,13 +285,77 @@ public sealed partial class Game
         return null;
     }
 
-    /// <summary>Monte en cabine jusqu'à la colonie orbitale (une place libre) ; "" ou la raison.</summary>
+    /// <summary>Trajet en cabine en cours : ancrage, colonie orbitale, sens, avancement (0 … 1).</summary>
+    public sealed class CabinTrip(Vessel anchor, Vessel station, bool up)
+    {
+        public Vessel Anchor { get; } = anchor;
+        public Vessel Station { get; } = station;
+        public bool Up { get; } = up;
+        public double Progress;
+    }
+
+    public CabinTrip? Trip { get; private set; }
+
+    /// <summary>Durée d'un trajet en cabine (s de jeu à vitesse normale) : le voyage, en accéléré.</summary>
+    public const double TripSeconds = 30.0;
+
+    /// <summary>Monte en cabine jusqu'à la colonie orbitale (une place libre) : 30 s de trajet, puis à bord ; "" ou la raison.</summary>
     public string RideElevatorUp()
     {
+        if (Trip is not null)
+            return "Déjà en cabine.";
         if (NearbyElevator() is not { } ride)
             return "Approche-toi de l'ancrage d'un ascenseur orbital (25 m), avec une colonie orbitale fondée.";
-        if (ride.Station.Parts.FirstOrDefault(s => s.Crew < s.CrewCapacity) is not { } seat)
+        if (!ride.Station.Parts.Any(s => s.Crew < s.CrewCapacity))
             return $"Plus de place à bord de {ride.Station.Name}.";
+        Trip = new CabinTrip(ride.Anchor, ride.Station, up: true);
+        Log($"En cabine : montée vers {ride.Station.Name}");
+        return "";
+    }
+
+    /// <summary>Fait avancer le trajet en cabine ; à l'arrivée, à bord de la station ou au pied du câble.</summary>
+    private void UpdateTrip(double dt)
+    {
+        if (Trip is not { } trip)
+            return;
+        trip.Progress = Math.Min(1.0, trip.Progress + dt / TripSeconds);
+        if (trip.Progress < 1.0)
+            return;
+        Trip = null;
+        var why = trip.Up ? ArriveUp(trip) : ArriveDown(trip);
+        if (why.Length > 0)
+            Log(why);
+    }
+
+    /// <summary>Hauteur de la cabine au-dessus du haut de l'ancrage (m) pendant le trajet (départ et arrivée en douceur).</summary>
+    public double TripHeight(CabinTrip trip)
+    {
+        var height = trip.Station.Position.Length() - trip.Anchor.Position.Length();
+        var p = trip.Progress * trip.Progress * (3.0 - 2.0 * trip.Progress);
+        return 4.0 + (trip.Up ? p : 1.0 - p) * height;
+    }
+
+    /// <summary>Caméra pendant le trajet : à 9 m de la cabine, tournée vers elle et l'horizon.</summary>
+    public (DVec3 Eye, DVec3 Forward, DVec3 Up)? TripView()
+    {
+        if (Trip is not { } trip || ElevatorAnchors().FirstOrDefault(a => a.Anchor == trip.Anchor) is not ({ } anchor, { } part, _))
+            return null;
+        var ut = System.Ut;
+        var up = anchor.Position.Normalized();
+        var abs = System.AbsolutePosition(anchor.RefBody, ut) + anchor.Position + anchor.Attitude.Rotate(part.Position - anchor.CenterOfMassLocal);
+        var cabin = abs + up * (part.Height * 0.5 + TripHeight(trip));
+        var side = up.AnyPerpendicular().Normalized();
+        var eye = cabin + side * 9.0 + up * 2.0;
+        var forward = (cabin - eye).Normalized();
+        var camUp = (up - forward * up.Dot(forward)).Normalized();
+        return (eye, forward, camUp);
+    }
+
+    private string ArriveUp(CabinTrip trip)
+    {
+        var ride = (Anchor: trip.Anchor, Station: trip.Station);
+        if (ride.Station.Parts.FirstOrDefault(s => s.Crew < s.CrewCapacity) is not { } seat)
+            return $"Plus de place à bord de {ride.Station.Name} : la cabine redescend.";
         seat.Crew++;
         Others.Remove(ride.Station);
         Vessel = ride.Station;
@@ -297,16 +364,37 @@ public sealed partial class Game
         return "";
     }
 
-    /// <summary>Descend par le câble : un astronaute de la colonie orbitale active sort au pied de l'ancrage ; "" ou la raison.</summary>
+    /// <summary>Descend par le câble : 30 s de trajet, puis un astronaute de la colonie orbitale sort au pied de l'ancrage ; "" ou la raison.</summary>
     public string RideElevatorDown()
     {
         var station = Vessel;
+        if (Trip is not null)
+            return "Déjà en cabine.";
         if (IsEva || station.Landed || OrbitalColony(station.RefBody) != station)
             return "Il faut être à bord de la colonie orbitale.";
-        if (ElevatorAnchors().FirstOrDefault() is not ({ } anchor, { } part, _))
+        if (ElevatorAnchors().FirstOrDefault() is not ({ } anchor, _, _))
             return "Aucun ascenseur orbital posé sous la station.";
+        if (!station.Parts.Any(p => p.Crew > 0))
+            return "Personne à bord pour descendre.";
+        Trip = new CabinTrip(anchor, station, up: false);
+        Log($"En cabine : descente vers {anchor.Name}");
+        return "";
+    }
+
+    private string ArriveDown(CabinTrip trip)
+    {
+        var station = trip.Station;
+        var anchor = trip.Anchor;
+        if (ElevatorAnchors().FirstOrDefault(a => a.Anchor == anchor) is not (_, { } part, _))
+            return "L'ancrage a disparu.";
         if (station.Parts.FirstOrDefault(p => p.Crew > 0) is not { } cabin)
             return "Personne à bord pour descendre.";
+        if (Vessel != station)
+        {
+            Others.Remove(station);
+            Others.Add(Vessel);
+            Vessel = station;
+        }
         var entry = Craft.Catalog().FirstOrDefault(c => c.Id == "astronaute");
         if (entry.Craft is null || Vessel.FromCraft(entry.Craft, Catalog) is not { } eva)
             return "Astronaute introuvable.";
@@ -349,6 +437,19 @@ public sealed partial class Game
             if (night <= 0.0)
                 continue;
             lamps.Add((distance, abs + up * 20.0, 0.8 * night));
+        }
+        // Lampe frontale de l'astronaute à pied, la nuit : 2 m devant lui, à hauteur de poitrine (prioritaire).
+        if (OnFoot)
+        {
+            var abs = VesselPosition();
+            var up = Vessel.Position.Normalized();
+            var night = NightAt(up, abs);
+            if (night > 0.0)
+            {
+                var face = Vessel.Attitude.Rotate(DVec3.UnitZ);
+                face = (face - up * face.Dot(up)).Normalized();
+                lamps.Add((-1.0, abs + face * 2.0 + up * 0.4, 0.9 * night));
+            }
         }
         foreach (var (_, at, power) in lamps.OrderBy(l => l.Distance).Take(Apoapsis.Render.SceneView.MaxLights))
         {

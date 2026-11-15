@@ -354,12 +354,7 @@ public sealed partial class PartModel
             for (var k = 0; k < 7; k++)
                 foreach (var x in new[] { -1.0, 1.0 })
                     Box(new DVec3(x * (sx * 0.46 + 0.04), -sy * 0.4 + k * sy * 0.133, deck + height * 0.5), Axes, new DVec3(0.03, 0.08, height), DarkSteel);
-            Material = Mat.Plain;
-            var heap = DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ);
-            foreach (var y in new[] { -0.28, 0.0, 0.28 })
-                Lathe([(sx * 0.42, 0.0), (sx * 0.3, height * 0.4), (sx * 0.12, height * 0.75), (0.0, height * 0.85)], Color(0.45, 0.4, 0.36, Finish.Matte),
-                    segs: 12, smooth: true, rotation: heap, offset: new DVec3(0.0, y * sy, deck + 0.1));
-            return;
+            return; // le minerai : voir Cargo, selon le remplissage
         }
         // Wagon plat : plancher, ranchers, piles de plaques et caisses.
         Material = Mat.Brushed;
@@ -367,10 +362,44 @@ public sealed partial class PartModel
         for (var k = 0; k < 5; k++)
             foreach (var x in new[] { -1.0, 1.0 })
                 Strut(new DVec3(x * sx * 0.46, -sy * 0.4 + k * sy * 0.2, deck + 0.1), new DVec3(x * sx * 0.46, -sy * 0.4 + k * sy * 0.2, deck + height * 0.7), 0.03, DarkSteel);
-        Material = Mat.Panels;
-        for (var i = 0; i < 6; i++)
-            Box(new DVec3(0.0, -sy * 0.2, deck + 0.15 + i * 0.09), Axes, new DVec3(sx * 0.8, sy * 0.4, 0.08), i % 2 == 0 ? Color(0.55, 0.62, 0.7, Finish.Metal) : Color(0.45, 0.52, 0.6, Finish.Metal));
-        Box(new DVec3(0.0, sy * 0.25, deck + 0.12 + height * 0.25), Axes, new DVec3(sx * 0.7, sy * 0.3, height * 0.5), Color(0.85, 0.5, 0.15));
+        // Plaques et caisses : voir Cargo, selon le remplissage.
+    }
+
+    private static readonly Dictionary<(string Part, int Level), PartModel> Cargos = [];
+
+    /// <summary>
+    /// Chargement visible d'un wagon (repère de la pièce) au niveau <paramref name="level"/> (1 … 8) :
+    /// trois tas de minerai qui montent dans la trémie, ou des plaques empilées puis une caisse sur
+    /// le wagon plat. Rien pour les citernes et les voitures.
+    /// </summary>
+    public static PartModel Cargo(Part p, int level)
+    {
+        if (Cargos.TryGetValue((p.Id, level), out var cached))
+            return cached;
+        var m = new PartModel { Material = Mat.Plain };
+        var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
+        var deck = -sz * 0.5 + 0.42 * 2.0 + 0.25;
+        var height = sz * 0.5 - deck;
+        var fill = level / 8.0;
+        if (p.Module<StorageModule>() is { Kind: "brut" })
+        {
+            var heap = DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ);
+            var h = height * (0.15 + 0.7 * fill);
+            foreach (var y in new[] { -0.28, 0.0, 0.28 })
+                m.Lathe([(sx * 0.42, 0.0), (sx * 0.3, h * 0.47), (sx * 0.12, h * 0.88), (0.0, h)], Color(0.45, 0.4, 0.36, Finish.Matte),
+                    segs: 12, smooth: true, rotation: heap, offset: new DVec3(0.0, y * sy, deck + 0.1));
+        }
+        else
+        {
+            m.Material = Mat.Panels;
+            var plates = (int)Math.Ceiling(fill * 6.0);
+            for (var i = 0; i < plates; i++)
+                m.Box(new DVec3(0.0, -sy * 0.2, deck + 0.15 + i * 0.09), Axes, new DVec3(sx * 0.8, sy * 0.4, 0.08),
+                    i % 2 == 0 ? Color(0.55, 0.62, 0.7, Finish.Metal) : Color(0.45, 0.52, 0.6, Finish.Metal));
+            if (level >= 5)
+                m.Box(new DVec3(0.0, sy * 0.25, deck + 0.12 + height * 0.25), Axes, new DVec3(sx * 0.7, sy * 0.3, height * 0.5), Color(0.85, 0.5, 0.15));
+        }
+        return Cargos[(p.Id, level)] = m;
     }
 
     /// <summary>

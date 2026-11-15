@@ -152,4 +152,39 @@ public sealed partial class PartModel
         m.Box(new DVec3(0.0, 1.6, 0.0), Axes, new DVec3(0.3, 0.2, 0.3), Color(0.3, 1.0, 0.4, Finish.Emissive));
         return _climber = m;
     }
+
+    private static PartModel? _crate, _impact;
+
+    /// <summary>Caisse de pièces de rechange portée à la main (0,4 × 0,3 × 0,3 m) : orange, bandeau, poignée.</summary>
+    public static PartModel SparesCrate()
+    {
+        if (_crate is not null)
+            return _crate;
+        var m = new PartModel { Material = Mat.Panels };
+        m.Box(DVec3.Zero, Axes, new DVec3(0.28, 0.3, 0.4), Color(0.9, 0.48, 0.12));
+        m.Material = Mat.Plain;
+        m.Box(new DVec3(0.0, 0.0, 0.0), Axes, new DVec3(0.285, 0.06, 0.405), WhitePaint);
+        m.Material = Mat.Brushed;
+        m.Box(new DVec3(0.0, 0.17, 0.0), Axes, new DVec3(0.04, 0.03, 0.2), DarkSteel);
+        return _crate = m;
+    }
+
+    /// <summary>Impact de micrométéorite (repère : +Y la verticale) : tache noircie, cratère, éclats.</summary>
+    public static PartModel ImpactMark()
+    {
+        if (_impact is not null)
+            return _impact;
+        var m = new PartModel { Material = Mat.Plain };
+        m.Lathe([(0.0, 0.0), (0.45, 0.0), (0.45, 0.01)], Color(0.08, 0.07, 0.06, Finish.Matte), segs: 16, caps: true);
+        m.Lathe([(0.18, 0.0), (0.22, 0.05), (0.12, 0.02), (0.0, 0.0)], Color(0.25, 0.22, 0.2, Finish.Matte), segs: 12, smooth: true);
+        var rng = new Random(7);
+        for (var k = 0; k < 7; k++)
+        {
+            var a = rng.NextDouble() * Math.PI * 2.0;
+            var r = 0.25 + rng.NextDouble() * 0.35;
+            m.Box(new DVec3(Math.Cos(a) * r, 0.02, Math.Sin(a) * r), Axes, new DVec3(0.05, 0.03, 0.04), Color(0.55, 0.55, 0.58, Finish.Metal));
+        }
+        m.Box(new DVec3(0.0, 0.03, 0.0), Axes, new DVec3(0.06, 0.04, 0.06), Color(1.0, 0.45, 0.1, Finish.Emissive)); // fil arraché qui grésille
+        return _impact = m;
+    }
 }

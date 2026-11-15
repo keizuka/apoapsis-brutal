@@ -156,7 +156,16 @@ vec3 atmosphere(BodyGpu b, vec3 dir, float tMax, vec3 sunPos, out vec3 trans)
     float cosTheta = dot(dir, normalize(sunPos));
     float phase = 0.75 * (1.0 + cosTheta * cosTheta);
     vec3 light = SUN * beta * sum * phase;
-    return 1.0 - exp(-light); // compression douce : pas de blanc brûlé à l'horizon
+    vec3 sky = 1.0 - exp(-light); // compression douce : pas de blanc brûlé à l'horizon
+    // Tempête de poussière : voile ocre (la poussière absorbe le bleu), Soleil et astres voilés.
+    float dust = b.extra.w;
+    if (dust > 0.0)
+    {
+        float l = max(max(sky.r, sky.g), sky.b);
+        sky = mix(sky, vec3(0.62, 0.42, 0.25) * (0.25 + 1.1 * l), dust * 0.85);
+        trans *= vec3(1.0 - 0.8 * dust);
+    }
+    return sky;
 }
 
 float hash(vec3 p)

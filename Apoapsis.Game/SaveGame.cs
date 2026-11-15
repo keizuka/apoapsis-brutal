@@ -219,6 +219,7 @@ public sealed partial class Game
                 ["done"] = new JsonArray([.. Missions.Done.Select(d => (JsonNode)d)]),
                 ["funds"] = Missions.Funds,
                 ["career"] = Career,
+                ["free_colonies"] = FreeColonies,
                 ["visits"] = new JsonArray([.. Missions.CrewedVisits.Select(d => (JsonNode)d)]),
                 ["flags"] = new JsonArray([.. Missions.Flags.Select(d => (JsonNode)d)]),
                 ["samples"] = new JsonArray([.. Missions.Samples.Select(d => (JsonNode)d)]),
@@ -419,6 +420,7 @@ public sealed partial class Game
                     SurveyOf(body).MarkAll(body, GroundFor(body)?.Field);
             Missions = new Missions { Funds = (double?)o["missions"]?["funds"] ?? 0.0 };
             Career = (bool?)o["missions"]?["career"] ?? false;
+            FreeColonies = (bool?)o["missions"]?["free_colonies"] ?? true;
             foreach (var d in (o["missions"]?["done"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
                 Missions.Done.Add(d);
             foreach (var d in (o["missions"]?["visits"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())

@@ -60,10 +60,13 @@ vues=(
     "pose_a_pied|13|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_EVA=1 APOAPSIS_CAMERA=30,150,25 APOAPSIS_POSE=gare:gare_g1 APOAPSIS_CLICS=10:0.5,0.85 $isole|Gare construite|20"
     "pose_depot|13|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_CAMERA=90,200,30 APOAPSIS_POSE=gare:depot_ferroviaire_df1 APOAPSIS_CLICS=9:0.5,0.8 $isole|Gare construite"
     # Centre de mission dans la salle vitrée du centre de contrôle : debout derrière FLIGHT, puis assis.
-    "centre_salle|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-12.6,0 $isole"
-    "centre_pupitre|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-12.6,0 APOAPSIS_PUPITRE=FLIGHT $isole"
+    "centre_salle|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-13.4,0 $isole"
+    "centre_pupitre|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-13.4,0 APOAPSIS_PUPITRE=FLIGHT $isole"
     "colonie_dome|8|APOAPSIS_VUE=atelier APOAPSIS_VAISSEAU=dome_habitat APOAPSIS_CAMERA=40,210,30 $isole"
     "mars_tempete|10|APOAPSIS_SITE=jezero APOAPSIS_VAISSEAU=base_jezero APOAPSIS_UT=6400000 APOAPSIS_TEMPETE=1 APOAPSIS_CAMERA=60,150,10 $isole"
+    "course|10|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=0,0.2,60,180 APOAPSIS_FOULEE=0.25 $isole"
+    "rendu_reduit|10|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-13.4,0 APOAPSIS_ECHELLE=50 $isole"
+    "colonie_abri|8|APOAPSIS_VUE=atelier APOAPSIS_VAISSEAU=abri_radiations APOAPSIS_CAMERA=25,210,25 $isole"
     "eruption|10|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_ERUPTION=1 APOAPSIS_EVA=1 APOAPSIS_CAMERA=30,150,25 $isole|Éruption solaire|20"
 )
 
@@ -71,14 +74,22 @@ vues=(
 # prévisible (1280x800 en 1920x1200 à l'échelle 1,5), indépendante du reste de
 # l'écran. Sans Hyprland, on ne fait rien.
 plein_ecran() {
-    local sig essai
+    local sig essai adresse
     sig="$(ls "/run/user/$(id -u)/hypr" 2>/dev/null | head -1)"
     [[ -n "$sig" ]] || return 0
     # La fenêtre n'apparaît qu'après l'init de Vulkan : on l'attend un peu. Selon la version de
-    # GLFW, elle a la classe « Apoapsis » ou seulement ce titre.
+    # GLFW, elle a la classe « Apoapsis » ou seulement ce titre. On la cherche parmi toutes les
+    # fenêtres (pas seulement l'active : l'utilisateur peut travailler ailleurs), on lui donne le
+    # focus, puis plein écran.
     for essai in $(seq 1 30); do
-        if HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl activewindow -j 2>/dev/null \
-                | grep -qE '"(class|title)": "Apoapsis"'; then
+        adresse="$(HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl clients -j 2>/dev/null | python3 -I -c '
+import json, sys
+for c in json.load(sys.stdin):
+    if c.get("class") == "Apoapsis" or c.get("title") == "Apoapsis":
+        print(c["address"]); break' 2>/dev/null)"
+        if [[ -n "$adresse" ]]; then
+            HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl dispatch focuswindow "address:$adresse" >/dev/null 2>&1 || true
+            sleep 0.2
             HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl dispatch 'hl.dsp.window.fullscreen(0)' >/dev/null 2>&1 \
                 || HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl dispatch fullscreen 0 >/dev/null 2>&1 || true
             return 0

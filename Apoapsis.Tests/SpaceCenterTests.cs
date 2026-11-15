@@ -247,6 +247,40 @@ public class SpaceCenterTests(ITestOutputHelper output)
         Assert.InRange(Local(game, c).Y, 0.0, 1.5);
     }
 
+    /// <summary>
+    /// Debout, l'astronaute ne tremble pas : il s'enfonçait de quelques millimètres puis remontait
+    /// d'un centimètre d'un coup (la caméra qui le suit faisait sautiller l'image) et glissait sur
+    /// les gradins ; en marchant, sa hauteur reste lisse.
+    /// </summary>
+    [Fact]
+    public void Astronaut_Stands_Still_Without_Jitter()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        var c = game.CenterOf()!;
+        foreach (var (name, p, walk) in new[] { ("gradin", new DVec3(-1.3, 14.8, -12.6), false), ("dehors", new DVec3(0.0, 0.2, 60.0), false), ("marche", new DVec3(0.0, 0.2, 60.0), true) })
+        {
+            game.PlaceOnFoot(c, p, new DVec3(0, 0, -1));
+            Run(game, 2.0);
+            var prev = Local(game, c);
+            var (maxStep, maxRise) = (0.0, 0.0);
+            for (var i = 0; i < 60; i++)
+            {
+                game.Vessel.Translate = walk ? new DVec3(0, 1, 0) : DVec3.Zero;
+                game.Update(1.0 / 60.0);
+                var now = Local(game, c);
+                (maxStep, maxRise) = (Math.Max(maxStep, (now - prev).Length()), Math.Max(maxRise, Math.Abs(now.Y - prev.Y)));
+                prev = now;
+            }
+            output.WriteLine($"{name} : pas max {maxStep * 1000.0:0.0} mm, saut vertical max {maxRise * 1000.0:0.0} mm");
+            Assert.True(maxRise < 0.003, "la hauteur ne sautille pas");
+            if (!walk)
+                Assert.True(maxStep < 0.001, "immobile à l'arrêt");
+        }
+    }
+
     /// <summary>Course (Maj) : plus vite qu'en marchant, jusqu'à bout de souffle ; on récupère en marchant.</summary>
     [Fact]
     public void Running_Is_Faster_Until_Out_Of_Breath()

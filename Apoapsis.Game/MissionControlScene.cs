@@ -228,13 +228,30 @@ public sealed class MissionControlScene
                 VesselMesh.AddModel(s, DoorPanel, frame.Rotate(at - camRoom), frame);
             }
             // Collègues aux trois quarts des postes, et les joueurs assis (multijoueur) ; pas à ma place.
+            // Ils vivent un peu : le buste tourne doucement (écrans voisins), et de temps en temps
+            // l'un se lève quelques secondes à côté de son siège.
             var mine = game.CentreSeat?.Role;
             var players = game.Session?.RoomWalkers(game) ?? [];
+            var clock = Environment.TickCount64 / 1000.0;
             for (var i = 0; i < _layout.Desks.Length; i++)
             {
                 var d = _layout.Desks[i];
-                if (d.Role != mine && (i % 4 != 3 || players.Any(w => w.Seat == d.Role)))
-                    VesselMesh.AddModel(s, _seated, frame.Rotate(SeatOf(d) - camRoom), frame);
+                var player = players.Any(w => w.Seat == d.Role);
+                if (d.Role == mine || (i % 4 == 3 && !player))
+                    continue;
+                var cycle = (clock + i * 17.0) / 50.0;
+                var standing = !player && cycle - Math.Floor(cycle) < 0.12 && (int)Math.Floor(cycle) % 3 == i % 3;
+                var turn = DQuat.FromAxisAngle(DVec3.UnitY, 0.18 * Math.Sin(clock * 0.37 + i * 1.7) * Math.Sin(clock * 0.11 + i));
+                if (standing)
+                    VesselMesh.AddModel(s, _person, frame.Rotate(SeatOf(d) + new DVec3(-0.55, 0.0, -0.3) - camRoom), (frame * turn).Normalized());
+                else
+                    VesselMesh.AddModel(s, _seated, frame.Rotate(SeatOf(d) - camRoom), (frame * turn).Normalized());
+            }
+            // Joueurs debout dans la salle d'origine (multijoueur) : reportés dans celle-ci (gradins de 40 cm).
+            foreach (var w in players.Where(w => w.Seat is null && w.Position.Z > Back))
+            {
+                var at = new DVec3(w.Position.X, w.Position.Y * 0.4 / 0.45, w.Position.Z);
+                VesselMesh.AddModel(s, _person, frame.Rotate(at - camRoom), (frame * DQuat.FromAxisAngle(DVec3.UnitY, w.Yaw)).Normalized());
             }
             Screens(game, s, camRoom);
         }
@@ -557,6 +574,20 @@ public sealed class MissionControlScene
                 if (!live && i == 0)
                 {
                     L(-0.6, 0.0, 0.6, 0.0, amber);   // LOS : un trait seul
+                    continue;
+                }
+                // De près (3,5 m), l'écran central se lit : la télémétrie en clair.
+                if (i == 0 && t is not null && (d.Center - camPos).Length() < 3.5)
+                {
+                    string[] rows =
+                    [
+                        $"ALT {t.AltitudeM / 1000.0:0.0} KM",
+                        $"VIT {t.Speed:0} M/S",
+                        $"AP {t.Apoapsis / 1000.0:0} PE {t.Periapsis / 1000.0:0}",
+                        $"ERGOLS {fuel * 100.0:0} %",
+                    ];
+                    for (var k = 0; k < rows.Length; k++)
+                        Text(s, camPos, sc + ay * (0.12 - k * 0.08), ax, ay, 0.04, rows[k], k == 3 && fuel < 0.1 ? amber : green);
                     continue;
                 }
                 switch (i)

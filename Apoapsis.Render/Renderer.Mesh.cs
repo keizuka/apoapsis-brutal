@@ -128,7 +128,9 @@ public unsafe sealed partial class Renderer
         for (var k = 0; k < n; k++)
         {
             var mesh = scene.StaticDraws[k].Mesh;
-            if (mesh.Indices.Length == 0 || (shadowPass && !scene.StaticDraws[k].Shadow) || !_statics.TryGetValue(mesh, out var b))
+            // Passe principale : seulement ce qui est dans le champ ; passe d'ombre : tout ce qui projette.
+            var draw = scene.StaticDraws[k];
+            if (mesh.Indices.Length == 0 || (shadowPass ? !draw.Shadow : !draw.Visible) || !_statics.TryGetValue(mesh, out var b))
                 continue;
             cb.BindVertexBuffers(0, [b.Vertices], [(ByteSize64)0]);
             cb.BindIndexBuffer(b.Indices, (ByteSize64)0, VkIndexType.UInt32);

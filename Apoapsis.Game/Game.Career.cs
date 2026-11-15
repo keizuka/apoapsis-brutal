@@ -19,8 +19,34 @@ public sealed partial class Game
     {
         Career = true;
         Missions = new Missions { Funds = CareerStartFunds };
-        Log($"Nouvelle carrière : {CareerStartFunds:N0} crédits");
+        Research.Clear();
+        Log($"Nouvelle carrière : {CareerStartFunds:N0} crédits ; pièces à débloquer par les contrats et la recherche");
     }
+
+    /// <summary>
+    /// Partie bac à sable : toutes les pièces et recherches disponibles, rien ne se paie (lancements,
+    /// gares, voies, trains, chantiers des colonies, réparations) ; les contrats restent proposés.
+    /// </summary>
+    public void StartSandbox()
+    {
+        Career = false;
+        FreeColonies = true;
+        Missions = new Missions();
+        Research.Clear();
+        Log("Nouvelle partie bac à sable : tout est débloqué et gratuit");
+    }
+
+    /// <summary>
+    /// Triche du bac à sable : colonies sans coût (gares, voies, liaisons, trains, chantiers,
+    /// réparations). Décochée, on paie matériaux et pièces comme en carrière, sans crédits ni recherche.
+    /// </summary>
+    public bool FreeColonies { get; set; } = true;
+
+    /// <summary>Les constructions et réparations des colonies se paient (carrière, ou bac à sable sans la triche).</summary>
+    public bool PaysColonies => Career || !FreeColonies;
+
+    /// <summary>Nom du mode de la partie, pour l'affichage.</summary>
+    public string ModeName => Career ? "Carrière" : "Bac à sable";
 
     public bool Unlocked(Part template) =>
         !Career || ((PartCost.UnlockedBy(template) is not { } contract || Missions.Done.Contains(contract))
@@ -31,7 +57,7 @@ public sealed partial class Game
 
     public static readonly Tech[] Techs =
     [
-        new("industrie", "Industrie lunaire", 30, ["usine_u1", "raffinerie_r1", "usine_vie", "serre_s1", "reserve_vie_rv1"],
+        new("industrie", "Industrie lunaire", 30, ["usine_u1", "raffinerie_r1", "usine_vie", "serre_s1", "reserve_vie_rv1", "abri_radiations_ar1"],
             "Fonderie, raffinerie ISRU, eau et oxygène, serre, réserve de vie."),
         new("rail", "Chemin de fer", 60, ["gare_g1", "gare_voyageurs", "gare_marchandises", "depot_ferroviaire_df1", "locomotive_l1", "wagon_minerai", "wagon_plat", "wagon_citerne", "voiture_passagers"],
             "Gares, locomotive, wagons ; voies, aiguillages et signaux."),

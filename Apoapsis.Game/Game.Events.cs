@@ -104,6 +104,7 @@ public sealed partial class Game
                 if (machines.Count == 0)
                     continue;
                 var hit = machines[_meteors.Next(machines.Count)];
+                Impacts.Add((v.Id, v.Parts.IndexOf(hit)));
                 if (hit.Module<DrillModule>() is { } d)
                     d.Broken = true;
                 if (hit.Module<ConverterModule>() is { } c)

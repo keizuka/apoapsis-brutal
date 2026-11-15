@@ -16,7 +16,11 @@ public struct SceneBody
     public float BetaR, BetaG, BetaB, AtmoScale;
 
     /// <summary>Couche des nuages et des lumières nocturnes (−1 : aucune), altitude des nuages (km).</summary>
-    public float CloudLayer, NightLayer, CloudHeight, _pad;
+    public float CloudLayer, NightLayer, CloudHeight;
+
+    /// <summary>Poussière (0 … 1) : sur un corps, sa tempête (ciel ocre) ; sur l'étoile, celle que
+    /// subit l'observateur (Soleil voilé sur le sol et les modules).</summary>
+    public float Dust;
 
     public const int Stride = 80;
 }
@@ -336,7 +340,7 @@ public sealed class SceneView
     /// rangée dans les emplacements <see cref="StaticSlot"/>… du tampon des corps.
     /// </summary>
     public const int StaticSlot = 32, MaxStatics = LightSlot - StaticSlot;
-    public readonly List<(StaticMesh Mesh, System.Numerics.Vector3 Origin, System.Numerics.Vector3 X, System.Numerics.Vector3 Y, System.Numerics.Vector3 Z, bool Shadow)> StaticDraws = [];
+    public readonly List<(StaticMesh Mesh, System.Numerics.Vector3 Origin, System.Numerics.Vector3 X, System.Numerics.Vector3 Y, System.Numerics.Vector3 Z, bool Shadow, bool Visible)> StaticDraws = [];
 
     /// <summary>Os des peaux déformées sur le GPU, par dessin statique (index dans <see cref="StaticDraws"/>) : lignes 3 × 4 à la suite.</summary>
     public readonly Dictionary<int, System.Numerics.Vector4[]> StaticBones = [];
@@ -359,6 +363,9 @@ public sealed class SceneView
     /// </summary>
     public SceneBody ShadowFrame;
     public float ShadowExtent;
+
+    /// <summary>La carte d'ombre de l'image précédente sert encore (repère seulement recentré) : pas de passe d'ombre.</summary>
+    public bool ShadowReuse;
 
     /// <summary>Pose le repère d'ombre (km relatifs à la caméra) autour de <paramref name="center"/>.</summary>
     public void SetShadow(System.Numerics.Vector3 center, System.Numerics.Vector3 toSun, float extentKm)
@@ -397,6 +404,7 @@ public sealed class SceneView
         MeshBlendStart = -1;
         ShadowExtent = 0f;
         ShadowFrame = default;
+        ShadowReuse = false;
         CanvasOrigin = null;
         TerrainDraws.Clear();
         VesselRadius = 0f;
@@ -411,4 +419,8 @@ public sealed class StaticMesh
 {
     public required MeshVertex[] Vertices { get; init; }
     public required uint[] Indices { get; init; }
+
+    /// <summary>Sphère englobante (repère du modèle, mètres), pour écarter ce qui est hors du champ.</summary>
+    public System.Numerics.Vector3 BoundsCenter { get; init; }
+    public float BoundsRadius { get; init; }
 }

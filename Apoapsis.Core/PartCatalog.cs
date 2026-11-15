@@ -577,6 +577,7 @@ public sealed class PartCatalog
             case "scanner":
             case "rail_station":
             case "depot":
+            case "shelter":
             case "dome":
                 return new FlagModule(type);
             default:

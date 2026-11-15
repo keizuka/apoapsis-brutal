@@ -302,13 +302,17 @@ public sealed partial class Game
         var (materials, propellant) = BuildCost(craft);
         var haveMaterials = ColonyEconomy.Available(colony, Resources.Materials);
         var haveProp = ColonyEconomy.Available(colony, Resources.Propellant);
-        if (haveMaterials < materials)
+        if (PaysColonies && haveMaterials < materials)
             return $"Matériaux insuffisants : {materials / 1000.0:0.0} t requises, {haveMaterials / 1000.0:0.0} t en stock.";
 
         var vessel = Vessel.FromCraft(craft, Catalog) ?? throw new InvalidOperationException("plan vide");
-        ColonyEconomy.Take(colony, Resources.Materials, materials);
-        // Ergols : ce que la colonie peut fournir, réparti dans les réservoirs.
-        var fuel = ColonyEconomy.Take(colony, Resources.Propellant, Math.Min(propellant, haveProp));
+        // Matériaux et ergols pris à la colonie (carrière, ou bac à sable sans la triche) ; sinon gratuit, réservoirs pleins.
+        var fuel = propellant;
+        if (PaysColonies)
+        {
+            ColonyEconomy.Take(colony, Resources.Materials, materials);
+            fuel = ColonyEconomy.Take(colony, Resources.Propellant, Math.Min(propellant, haveProp));
+        }
         var tanks = vessel.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>().ToList();
         foreach (var t in tanks)
             t.Amount = propellant > 0.0 ? t.Capacity * fuel / propellant : 0.0;

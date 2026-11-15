@@ -112,7 +112,7 @@ public sealed partial class Game
         var (pa, pb, length) = ClosestParts(a, b);
         if (length > ColonyNetwork.MaxLength)
             return $"Trop loin : {length:0} m (portée {ColonyNetwork.MaxLength:0} m).";
-        var cost = Career ? CostOf(kind, length) : 0.0;
+        var cost = PaysColonies ? CostOf(kind, length) : 0.0;
         if (cost > 0.0)
         {
             var group = ColonyNetwork.Groups(Fleet(), Links, LinkKind.Pipe).First(g => g.Contains(a));

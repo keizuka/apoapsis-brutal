@@ -268,20 +268,41 @@ public static class MenuUi
             _page = Page.Launch;
     }
 
-    /// <summary>Jouer : carrière, vol rapide, centre spatial, centre de mission, tutoriels, multijoueur.</summary>
+    /// <summary>Nouvelle partie : l'atelier d'assemblage, au centre du site choisi.</summary>
+    private static void OpenVab(Apoapsis.Game.Game game)
+    {
+        var vab = EditorUi.Vab(game);
+        vab.Craft.Mode = "";
+        vab.Frame();
+        game.Site ??= LaunchSite.Find("canaveral");
+        game.View = ViewMode.Vab;
+        _page = Page.Main;
+    }
+
+    /// <summary>Jouer : bac à sable ou carrière, vol rapide, centre spatial, centre de mission, tutoriels, multijoueur.</summary>
     private static void PlayPage(Apoapsis.Game.Game game)
     {
         Heading("Jouer");
-        if (!game.Career && Big("Nouvelle carrière"))
+        ImGui.TextDisabled($"Partie en cours : {game.ModeName}");
+        // Deux types de partie : bac à sable (tout libre et gratuit) ou carrière (crédits, contrats, recherche, matériaux).
+        if (Big("Nouvelle partie bac à sable"))
+        {
+            game.StartSandbox();
+            OpenVab(game);
+        }
+        ImGui.TextDisabled("    Toutes les pièces, aucun coût de lancement ; colonies gratuites ou non (triche à cocher)."u8);
+        if (!game.Career)
+        {
+            var free = game.FreeColonies;
+            if (ImGui.Checkbox("    Triche : colonies sans coût"u8, ref free))
+                game.FreeColonies = free;
+        }
+        if (Big("Nouvelle carrière"))
         {
             game.StartCareer();
-            var vab = EditorUi.Vab(game);
-            vab.Craft.Mode = "";
-            vab.Frame();
-            game.Site ??= LaunchSite.Find("canaveral");
-            game.View = ViewMode.Vab;
-            _page = Page.Main;
+            OpenVab(game);
         }
+        ImGui.TextDisabled("    Crédits des contrats, pièces à débloquer, recherche, constructions payées en matériaux."u8);
         if (Big("Vol rapide"))
             _page = Page.QuickFlight;
 
@@ -674,6 +695,20 @@ public static class MenuUi
         }
         ImGui.SameLine();
         ImGui.TextDisabled("(relief : tout de suite ; ombres : au prochain démarrage)"u8);
+        ImGui.SetCursorPosX(left);
+        ImGui.Text("Résolution du rendu :"u8);
+        foreach (var percent in DisplaySettings.RenderPercents)
+        {
+            ImGui.SameLine();
+            if (ImGui.RadioButton($"{percent} %##rendu{percent}", DisplaySettings.RenderPercent == percent))
+            {
+                DisplaySettings.RenderPercent = percent;
+                DisplaySettings.ApplyQuality();
+                DisplaySettings.Save();
+            }
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled("(75 % ou 50 % : bien plus fluide sur une petite carte graphique)"u8);
         ImGui.SetCursorPosX(left);
         var shadows = DisplaySettings.Shadows;
         if (ImGui.Checkbox("Ombres projetées (coûteuses sur petite carte)"u8, ref shadows))

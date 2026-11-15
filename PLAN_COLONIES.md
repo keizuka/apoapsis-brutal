@@ -220,3 +220,20 @@ des tempêtes martiennes (APOAPSIS_TEMPETE=1), éruptions solaires (Game.Events.
 abri à bord / sous dôme / dans un couloir ; APOAPSIS_ERUPTION=1) et micrométéorites.
 Outils : FluidityTests (image médiane, pire image, à-coups), vues pose_depot, centre_salle,
 centre_pupitre, colonie_dome, mars_tempete, eruption ; APOAPSIS_UT=secondes (date de départ).
+
+## Phase 11 — Deux types de partie et 20 améliorations (faite le 2026-11-15, non publiée)
+
+Parties : « Nouvelle partie bac à sable » (tout débloqué, lancements gratuits) et « Nouvelle
+carrière » (crédits, contrats, recherche) dans Jouer ; mode affiché dans la barre du haut. En bac à
+sable, triche « colonies sans coût » (Game.FreeColonies, enregistrée) : gares, voies, liaisons,
+trains, chantiers et réparations gratuits ; décochée, on paie comme en carrière (Game.PaysColonies).
+Fluidité : rendu de la scène à 100/75/50 % (Renderer.Scale.cs : image réduite agrandie, interface
+nette ; APOAPSIS_ECHELLE), maillages statiques hors champ écartés (passe d'ombre gardée), modèles
+simplifiés au loin (grille, en tâche de fond), carte d'ombre réutilisée une image sur deux.
+Salle du MCC : collègues qui bougent et se lèvent, joueurs debout reportés, télémétrie lisible de près.
+À pied : montée d'escalier, lampe frontale la nuit, caisse de pièces portée (réparation hors réseau).
+Trains : trois voies de garage au dépôt, quais réservés à l'approche, chargement visible des wagons.
+Colonies : vrai ciel de tempête martienne (voile ocre, Soleil voilé : SceneBody.Dust), abri
+anti-radiations AR-1, impacts de micrométéorites visibles, trajet en cabine d'ascenseur animé (30 s).
+Outils : verif_captures cherche la fenêtre par son adresse (plein écran même sans le focus),
+AgcGuidanceTests seuls (plus d'intermittence), vues course (APOAPSIS_FOULEE), rendu_reduit, colonie_abri.

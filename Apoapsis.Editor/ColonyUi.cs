@@ -82,7 +82,7 @@ public static partial class ColonyUi
             ImGui.Text("Clique sur une voie : la voie d'évitement est centrée sur ce point."u8);
             ImGui.SetNextItemWidth(220f);
             ImGui.SliderFloat("Longueur"u8, ref _loopLength, 120f, 2000f, "%.0f m"u8);
-            ImGui.TextDisabled(game.Career
+            ImGui.TextDisabled(game.PaysColonies
                 ? $"Coût : {_loopLength * RailNetwork.CostPerMeter / 1000.0:0.0} t de matériaux. Prévois-la plus longue que tes trains."
                 : "Prévois-la plus longue que tes trains (un train de 4 voitures fait 30 m).");
             if (_status.Length > 0)
@@ -146,6 +146,15 @@ public static partial class ColonyUi
             ImGui.End();
             return;
         }
+        // Bac à sable : triche « colonies sans coût », à cocher ou non.
+        if (!game.Career)
+        {
+            var free = game.FreeColonies;
+            if (ImGui.Checkbox("Triche : colonies sans coût"u8, ref free))
+                game.FreeColonies = free;
+            ImGui.SameLine();
+            ImGui.TextDisabled(free ? "(gares, voies, trains, chantiers, réparations gratuits)"u8 : "(on paie matériaux et pièces)"u8);
+        }
 
         if (game.IsEva && v.Landed)
         {
@@ -168,6 +177,11 @@ public static partial class ColonyUi
             ImGui.SameLine();
             if (ImGui.Button("Évitement"u8))
                 (PickingLoop, PickingTrackFrom, Picking, _status) = (true, null, null, "");
+            // Caisse de pièces portée à la main : pour réparer loin d'un réseau (train en panne en ligne).
+            if (game.HeldSpares > 0.0)
+                ImGui.TextColored(new float4(0.95f, 0.65f, 0.3f, 1f), $"Caisse de pièces à la main : {game.HeldSpares:0} kg");
+            else if (ImGui.SmallButton($"Prendre une caisse de pièces ({ColonyEconomy.RepairSpares:0} kg)"))
+                _status = game.TakeSparesCrate();
             foreach (var (broken, part) in game.RepairCandidates().ToList())
             {
                 ImGui.TextColored(new float4(1f, 0.55f, 0.35f, 1f), $"En panne : {part.Name} ({broken.Name})");
@@ -175,7 +189,7 @@ public static partial class ColonyUi
                 if (ImGui.SmallButton($"Réparer ({ColonyEconomy.RepairSpares:0} kg de pièces)##rep{part.GetHashCode()}"))
                     _status = game.Repair(broken, part);
             }
-            ImGui.TextDisabled(game.Career
+            ImGui.TextDisabled(game.PaysColonies
                 ? "Payé en matériaux par la colonie la plus proche (500 m)."
                 : "Tuyau et ligne : clique les deux modules ; voie : la gare de départ, puis l'arrivée.");
             if (game.NearbyDepot() is { } depot)
@@ -407,7 +421,7 @@ public static partial class ColonyUi
                     ImGui.TextDisabled($"[{label.ToLowerInvariant()} posé{ColonyNetwork.Agree(kind)}]");
                     continue;
                 }
-                var cost = game.Career ? $" {Apoapsis.Game.Game.CostOf(kind, distance):0} kg" : "";
+                var cost = game.PaysColonies ? $" {Apoapsis.Game.Game.CostOf(kind, distance):0} kg" : "";
                 if (ImGui.SmallButton($"{label}{cost}##{kind}{other.Id}"))
                     _status = game.Link(v, other, kind);
             }

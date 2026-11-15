@@ -133,7 +133,7 @@ public static class StationUi
 
         var part = Chosen(game);
         if (part is not null)
-            ImGui.TextDisabled(game.Career
+            ImGui.TextDisabled(game.PaysColonies
                 ? $"Coût : {part.DryMass / 1000.0:0.0} t de matériaux (réseau de {game.Vessel.Name})"
                 : $"Masse : {part.DryMass / 1000.0:0.0} t (bac à sable : gratuit)");
         if (!Placing)

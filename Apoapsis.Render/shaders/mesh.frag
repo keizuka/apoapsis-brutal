@@ -418,7 +418,10 @@ void main()
         flood = vec3(1.0, 0.9, 0.72) * fall * (0.35 + 0.65 * max(dot(n, normalize(toLamp)), 0.0));
     }
     flood = min(flood + colonyLamps(v_viewPos, n), vec3(1.2));
-    vec3 lit = baseColor * (0.06 + 0.9 * ndl + skyLight + flood) + env + specColor * spec;
+    // Tempête de poussière où l'on se trouve : Soleil direct voilé, lumière diffuse ocre.
+    float dust = u_scene.bodies[0].extra.w;
+    vec3 lit = baseColor * (0.06 + 0.9 * ndl * (1.0 - 0.65 * dust) + skyLight + flood + vec3(0.2, 0.13, 0.07) * dust)
+               + env + specColor * spec * (1.0 - 0.8 * dust);
     // Verrière (passe transparente) : on voit au travers, le reflet monte en incidence rasante.
     if (mat == M_CANOPY)
     {

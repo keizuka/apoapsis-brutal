@@ -27,6 +27,7 @@ public class ColonyTests(ITestOutputHelper output)
     public void Lunar_Base_Mines_Converts_Digs_And_Builds()
     {
         var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        game.FreeColonies = false; // bac à sable sans la triche : la colonie paie (matériaux, pièces)
         Assert.True(game.Launch("base_selene"));
         for (var t = 0.0; t < 4.0; t += 1.0 / 50.0)
             game.Update(1.0 / 50.0);
@@ -365,6 +366,7 @@ public class ColonyTests(ITestOutputHelper output)
     public void Broken_Drill_Is_Repaired_On_Foot()
     {
         var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        game.FreeColonies = false; // bac à sable sans la triche : la colonie paie (matériaux, pièces)
         Assert.True(game.Launch("base_selene"));
         for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
             game.Update(1.0 / 50.0);
@@ -679,9 +681,21 @@ public class ColonyTests(ITestOutputHelper output)
         habitat.Crew--; // une place libre
         var crew = station.Parts.Sum(p => p.Crew);
         Assert.Equal("", game.RideElevatorUp());
+        Assert.NotNull(game.Trip);
+        var mid = 0.0;
+        for (var t = 0.0; t < Apoapsis.Game.Game.TripSeconds + 1.0; t += 0.1)
+        {
+            game.Update(0.1);
+            if (game.Trip is { Progress: > 0.45 and < 0.55 } trip)
+                mid = game.TripHeight(trip);
+        }
+        output.WriteLine($"cabine à mi-trajet : {mid / 1000.0:0.0} km");
+        Assert.True(mid > 20_000.0, "la cabine monte le long du câble");
         Assert.Same(station, game.Vessel);
         Assert.Equal(crew + 1, station.Parts.Sum(p => p.Crew));
         Assert.Equal("", game.RideElevatorDown());
+        for (var t = 0.0; t < Apoapsis.Game.Game.TripSeconds + 1.0; t += 0.1)
+            game.Update(0.1);
         Assert.True(game.IsEva);
         output.WriteLine($"redescendu à {(game.Vessel.Position - anchor.Position).Length():0} m de l'ancrage");
         Assert.True((game.Vessel.Position - anchor.Position).Length() < 30.0);

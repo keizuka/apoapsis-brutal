@@ -135,6 +135,9 @@ public static class VesselMesh
                 else
                 {
                     var drawn = (split is { } s && part == host ? s.Base : null) ?? visual;
+                    // Wagon de marchandises : son chargement, selon le remplissage (huit niveaux).
+                    if (part.Pattern == "wagon" && part.CrewCapacity == 0 && part.Module<StorageModule>() is { Capacity: > 0.0 } hold && hold.Total > 1.0)
+                        AddModel(scene, PartModel.Cargo(part, Math.Clamp((int)Math.Ceiling(hold.Total / hold.Capacity * 8.0), 1, 8)), drawAt, q);
                     // Pièce d'un vaisseau posé, froide, sans peau d'orbiteur : chargée une fois sur le GPU.
                     if (vessel.Landed && !thrusting.Contains(part) && Glow(part) <= 0.0 && StaticOk(drawn))
                         AddStatic(scene, drawn, drawAt, q);
@@ -527,7 +530,13 @@ public static class VesselMesh
             DeferredGlass.Add((glassModel, center, q, null));
         var mesh = Statics.GetValue(model, BuildStatic);
         static System.Numerics.Vector3 F(DVec3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
-        scene.StaticDraws.Add((mesh, F(center * 1e-3), F(q.Rotate(DVec3.UnitX)), F(q.Rotate(DVec3.UnitY)), F(q.Rotate(DVec3.UnitZ)), castsShadow));
+        var bounds = center + q.Rotate(new DVec3(mesh.BoundsCenter.X, mesh.BoundsCenter.Y, mesh.BoundsCenter.Z));
+        // Taille à l'écran (pixels) : modèle simplifié au loin, rien sous 1,5 pixel.
+        var distance = bounds.Length();
+        var pixels = distance > mesh.BoundsRadius && scene.PixelAngle > 0f ? mesh.BoundsRadius / distance / scene.PixelAngle : double.PositiveInfinity;
+        var drawn = Lod(mesh, pixels);
+        scene.StaticDraws.Add((drawn, F(center * 1e-3), F(q.Rotate(DVec3.UnitX)), F(q.Rotate(DVec3.UnitY)), F(q.Rotate(DVec3.UnitZ)), castsShadow,
+            pixels >= 1.5 && InView(scene, bounds, mesh.BoundsRadius)));
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, object> StaticVerdicts = new();
@@ -535,6 +544,90 @@ public static class VesselMesh
     /// <summary>Le modèle peut-il être statique ? Pas s'il a la peau d'orbiteur (ventre ombré selon l'assiette).</summary>
     private static bool StaticOk(PartModel model) =>
         (bool)StaticVerdicts.GetValue(model, m => !m.Frozen().Materials.Contains(PartModel.Mat.Orbiter));
+
+    /// <summary>Versions simplifiées, calculées en tâche de fond (pas d'à-coup) : maillage et niveau.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(StaticMesh Mesh, int Level), Task<StaticMesh>> Lods = new();
+
+    /// <summary>
+    /// Niveau de détail d'un gros maillage statique selon sa taille à l'écran : complet au-delà de
+    /// 300 pixels, simplifié (grille de 1/60 du rayon) jusqu'à 80, très simplifié (1/18) en deçà ;
+    /// le complet tant que la version simplifiée n'est pas prête.
+    /// </summary>
+    private static StaticMesh Lod(StaticMesh mesh, double pixels)
+    {
+        if (pixels >= 300.0 || mesh.Vertices.Length < 4000)
+            return mesh;
+        var level = pixels >= 80.0 ? 1 : 2;
+        var task = Lods.GetOrAdd((mesh, level), k => Task.Run(() => Decimate(k.Mesh, k.Mesh.BoundsRadius / (k.Level == 1 ? 60f : 18f))));
+        return task.IsCompletedSuccessfully ? task.Result : mesh;
+    }
+
+    /// <summary>
+    /// Simplification par regroupement : les sommets d'une même case de la grille fusionnent en un
+    /// (le premier rencontré) ; les triangles devenus plats disparaissent.
+    /// </summary>
+    private static StaticMesh Decimate(StaticMesh mesh, float cell)
+    {
+        cell = Math.Max(cell, 0.05f);
+        var map = new int[mesh.Vertices.Length];
+        var cells = new Dictionary<(int, int, int, uint), int>();
+        var kept = new List<MeshVertex>();
+        for (var i = 0; i < mesh.Vertices.Length; i++)
+        {
+            var v = mesh.Vertices[i];
+            // Une case par matériau et par couleur : les arêtes entre teintes restent nettes.
+            var key = ((int)MathF.Floor(v.X / cell), (int)MathF.Floor(v.Y / cell), (int)MathF.Floor(v.Z / cell), v.Color ^ (v.Material << 24));
+            if (!cells.TryGetValue(key, out var index))
+            {
+                cells[key] = index = kept.Count;
+                kept.Add(v);
+            }
+            map[i] = index;
+        }
+        var indices = new List<uint>(mesh.Indices.Length / 2);
+        for (var t = 0; t + 2 < mesh.Indices.Length; t += 3)
+        {
+            var (a, b, c) = (map[mesh.Indices[t]], map[mesh.Indices[t + 1]], map[mesh.Indices[t + 2]]);
+            if (a != b && b != c && a != c)
+                indices.AddRange([(uint)a, (uint)b, (uint)c]);
+        }
+        return new StaticMesh { Vertices = [.. kept], Indices = [.. indices], BoundsCenter = mesh.BoundsCenter, BoundsRadius = mesh.BoundsRadius };
+    }
+
+    /// <summary>
+    /// La sphère (centre en mètres relatif à la caméra, rayon) touche-t-elle le champ de vision ?
+    /// Cône englobant la pyramide de vue : test prudent (dans le doute, on dessine).
+    /// </summary>
+    public static bool InView(SceneView scene, DVec3 center, double radius)
+    {
+        var d = center.Length();
+        if (d <= radius || scene.TanFov <= 0f)
+            return true;
+        var forward = new DVec3(scene.Fx, scene.Fy, scene.Fz);
+        var half = Math.Atan(scene.TanFov * Math.Sqrt(1.0 + scene.Aspect * scene.Aspect));
+        var angle = Math.Acos(Math.Clamp(center.Dot(forward) / (d * Math.Max(forward.Length(), 1e-9)), -1.0, 1.0));
+        return angle <= half + Math.Asin(Math.Min(radius / d, 1.0)) + 0.02;
+    }
+
+    /// <summary>Sphère englobante d'un modèle figé (positions en mètres) : centre de la boîte, rayon maximal.</summary>
+    private static (System.Numerics.Vector3 Center, float Radius) Bounds(PartModel.FrozenModel frozen)
+    {
+        var n = frozen.Positions.Length / 3;
+        if (n == 0)
+            return (default, 0f);
+        float x0 = float.MaxValue, y0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue, z1 = float.MinValue;
+        for (var i = 0; i < n; i++)
+        {
+            float x = frozen.Positions[i * 3], y = frozen.Positions[i * 3 + 1], z = frozen.Positions[i * 3 + 2];
+            (x0, y0, z0) = (Math.Min(x0, x), Math.Min(y0, y), Math.Min(z0, z));
+            (x1, y1, z1) = (Math.Max(x1, x), Math.Max(y1, y), Math.Max(z1, z));
+        }
+        var c = new System.Numerics.Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f);
+        var r = 0f;
+        for (var i = 0; i < n; i++)
+            r = Math.Max(r, System.Numerics.Vector3.Distance(c, new(frozen.Positions[i * 3], frozen.Positions[i * 3 + 1], frozen.Positions[i * 3 + 2])));
+        return (c, r);
+    }
 
     private static StaticMesh BuildStatic(PartModel model)
     {
@@ -554,7 +647,8 @@ public static class VesselMesh
                 U = frozen.Tex[i * 3], V = frozen.Tex[i * 3 + 1], Layer = frozen.Tex[i * 3 + 2],
             };
         }
-        return new StaticMesh { Vertices = vertices, Indices = [.. frozen.Indices.Select(i => (uint)i)] };
+        var (bc, br) = Bounds(frozen);
+        return new StaticMesh { Vertices = vertices, Indices = [.. frozen.Indices.Select(i => (uint)i)], BoundsCenter = bc, BoundsRadius = br };
     }
 
     public static void AddModel(SceneView scene, PartModel model, DVec3 center, DQuat q, double glow = 0.0, DQuat? partFrame = null)
@@ -705,7 +799,7 @@ public static class VesselMesh
         }
         var index = scene.StaticDraws.Count;
         static System.Numerics.Vector3 F(DVec3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
-        scene.StaticDraws.Add((Skins.GetValue(suit, BuildSkin), F(center * 1e-3), F(q.Rotate(DVec3.UnitX)), F(q.Rotate(DVec3.UnitY)), F(q.Rotate(DVec3.UnitZ)), true));
+        scene.StaticDraws.Add((Skins.GetValue(suit, BuildSkin), F(center * 1e-3), F(q.Rotate(DVec3.UnitX)), F(q.Rotate(DVec3.UnitY)), F(q.Rotate(DVec3.UnitZ)), true, true));
         scene.StaticBones[index] = rows;
         scene.BoneSlotsUsed += bones;
         return true;

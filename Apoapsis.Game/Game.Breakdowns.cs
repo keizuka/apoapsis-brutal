@@ -14,6 +14,36 @@ public sealed partial class Game
 
     public const double RepairRange = 20.0;
 
+    /// <summary>Pièces de rechange portées à la main par les astronautes (kg), par vaisseau.</summary>
+    public Dictionary<string, double> CarriedSpares { get; } = [];
+
+    /// <summary>Pièces portées par l'astronaute actif (kg).</summary>
+    public double HeldSpares => IsEva ? CarriedSpares.GetValueOrDefault(Vessel.Id) : 0.0;
+
+    /// <summary>
+    /// Prend une caisse de pièces (10 kg) dans la colonie la plus proche (500 m) : payée par son
+    /// réseau en carrière (ou sans la triche), gratuite sinon ; "" ou la raison du refus.
+    /// </summary>
+    public string TakeSparesCrate()
+    {
+        if (!IsEva || !OnFoot)
+            return "Il faut être à pied.";
+        if (HeldSpares > 0.0)
+            return "Tu portes déjà une caisse.";
+        var group = ConstructionSupply();
+        if (group is [{ } only] && only == Vessel)
+            return "Aucune colonie à moins de 500 m.";
+        if (PaysColonies)
+        {
+            if (ColonyEconomy.Available(group, Resources.Spares) < ColonyEconomy.RepairSpares - 1e-6)
+                return $"La colonie n'a pas {ColonyEconomy.RepairSpares:0} kg de pièces de rechange.";
+            ColonyEconomy.Take(group, Resources.Spares, ColonyEconomy.RepairSpares);
+        }
+        CarriedSpares[Vessel.Id] = ColonyEconomy.RepairSpares;
+        Log($"Caisse de pièces de rechange prise ({ColonyEconomy.RepairSpares:0} kg)");
+        return "";
+    }
+
     private void UpdateBreakdowns(double delta)
     {
         if (delta <= 0.0)
@@ -58,8 +88,16 @@ public sealed partial class Game
         if (!RepairCandidates().Any(c => c.Part == p))
             return "Approche-toi à pied de la machine en panne (20 m).";
         var group = NetworkOf(v, LinkKind.Pipe);
-        if (ColonyEconomy.Take(group, Resources.Spares, ColonyEconomy.RepairSpares) < ColonyEconomy.RepairSpares - 1e-6)
-            return $"Il faut {ColonyEconomy.RepairSpares:0} kg de pièces de rechange dans la colonie.";
+        // 10 kg de pièces de rechange (carrière, ou bac à sable sans la triche) : la caisse portée
+        // d'abord (réparation loin de tout réseau : train en ligne), sinon celles de la colonie.
+        if (HeldSpares >= ColonyEconomy.RepairSpares - 1e-6)
+            CarriedSpares.Remove(Vessel.Id);
+        else if (PaysColonies)
+        {
+            if (ColonyEconomy.Available(group, Resources.Spares) < ColonyEconomy.RepairSpares - 1e-6)
+                return $"Il faut {ColonyEconomy.RepairSpares:0} kg de pièces de rechange dans la colonie (ou une caisse à la main).";
+            ColonyEconomy.Take(group, Resources.Spares, ColonyEconomy.RepairSpares);
+        }
         if (p.Module<DrillModule>() is { } d)
             (d.Broken, d.Wear) = (false, 0.0);
         if (p.Module<ConverterModule>() is { } c)

@@ -43,6 +43,7 @@ public sealed partial class PartModel
             case "electronique": ElectronicsPlant(p, body); break;
             case "atmospherique": AtmosphereProcessor(p, body); break;
             case "dome": Dome(p); break;
+            case "abri": Shelter(p); break;
             case "ascenseur": ElevatorAnchor(p); break;
             case "atelier": Workshop(p, body); break;
             case "chassis": Chassis(p, body); break;
@@ -844,6 +845,27 @@ public sealed partial class PartModel
             HullPlate(r * 0.86, az + 22.5, 0.35, 0.35, 0.25, 0.02, glow);
         foreach (var x in new[] { -0.35, 0.35 })
             Fan(new DVec3(x, h - 0.12, 0.3), 0.18, 10.0);
+    }
+
+    /// <summary>
+    /// Abri anti-radiations (pièce : centre à mi-hauteur) : butte de régolithe sur le module enterré,
+    /// sas d'entrée en tranchée au nord, porte jaune et voyant, sacs de sable.
+    /// </summary>
+    private void Shelter(Part p)
+    {
+        var h = p.Height * 0.5;
+        var r = p.Radius;
+        var regolith = Color(0.5, 0.47, 0.43, Finish.Matte);
+        Material = Mat.Plain;
+        Lathe([(r, -h), (r * 0.85, -h + p.Height * 0.45), (r * 0.5, -h + p.Height * 0.85), (0.0, h)], regolith, segs: 24, smooth: true, caps: true);
+        // Sas en tranchée : tube, porte, voyant, sacs.
+        Material = Mat.Panels;
+        Strut(new DVec3(0.0, -h + 1.0, -r * 0.5), new DVec3(0.0, -h + 1.0, -r - 1.2), 1.0, Color(0.8, 0.8, 0.78), segs: 16);
+        Material = Mat.Plain;
+        Box(new DVec3(0.0, -h + 0.95, -r - 1.22), Axes, new DVec3(0.9, 1.7, 0.05), Yellow);
+        Box(new DVec3(0.0, -h + 2.0, -r - 1.25), Axes, new DVec3(0.15, 0.1, 0.05), Color(0.3, 1.0, 0.4, Finish.Emissive));
+        for (var k = 0; k < 6; k++)
+            Box(new DVec3((k % 3 - 1) * 0.7 + (k / 3) * 0.35, -h + 0.15 + (k / 3) * 0.3, -r - 1.6), Axes, new DVec3(0.6, 0.28, 0.4), Color(0.6, 0.55, 0.45, Finish.Matte));
     }
 
     /// <summary>

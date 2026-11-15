@@ -451,7 +451,7 @@ public unsafe sealed partial class Renderer
             AspectMask = VkImageAspectFlags.DepthBit,
             ClearValue = new VkClearValue { DepthStencil = new VkClearDepthStencilValue { Depth = 0f } },
         };
-        var rect = new VkClearRect { Rect = new VkRect2D { Extent = _extent }, LayerCount = 1 };
+        var rect = new VkClearRect { Rect = new VkRect2D { Extent = _passExtent }, LayerCount = 1 };
         cb.ClearAttachments([clear], [rect]);
 
         cb.BindPipeline(VkPipelineBindPoint.Graphics, _cockpitPipeline);

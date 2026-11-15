@@ -1,0 +1,25 @@
+{
+	"id": "abri_radiations",
+	"name": "Abri anti-radiations",
+	"version": 2,
+	"description": "Abri enterré seul, à poser près d'une colonie (et à relier par un couloir pressurisé).",
+	"parts": [
+		{
+			"part": "abri_radiations_ar1",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

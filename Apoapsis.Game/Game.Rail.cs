@@ -164,7 +164,7 @@ public sealed partial class Game
         }
         if (to is not null && waypoints.Count == 0 && Tracks.Any(t => (t.A == from.Id && t.B == to.Id) || (t.A == to.Id && t.B == from.Id)))
             return "Ces deux gares sont déjà reliées.";
-        if (Career)
+        if (PaysColonies)
         {
             var cost = total * RailNetwork.CostPerMeter;
             var group = NetworkOf(from, LinkKind.Pipe);
@@ -238,7 +238,7 @@ public sealed partial class Game
         if (s1 < 40.0 || s2 > track.Length - 40.0)
             return $"Pas la place : il faut {length:0} m de voie et 40 m de marge à chaque bout (voie de {track.Length:0} m).";
         var cost = length * RailNetwork.CostPerMeter;
-        if (Career)
+        if (PaysColonies)
         {
             var group = ConstructionSupply();
             if (ColonyEconomy.Available(group, Resources.Materials) < cost)
@@ -278,7 +278,15 @@ public sealed partial class Game
     /// par <paramref name="node"/>, assez longue pour le train ; sinon null.
     /// </summary>
     public Track? FreeParallel(Track track, string node, Vessel v) =>
-        Tracks.FirstOrDefault(t => t.Parallel(track) && !Blocked(t.Id, node, v) && t.Length >= 2.0 * HalfLength(v) + 20.0);
+        Tracks.FirstOrDefault(t => t.Parallel(track) && !Blocked(t.Id, node, v) && !Reserved(t.Id, v) && t.Length >= 2.0 * HalfLength(v) + 20.0);
+
+    /// <summary>
+    /// Quai réservé : la voie est la prochaine (ou la dernière) de l'itinéraire d'un autre train qui
+    /// arrive ; deux trains n'y visent plus le même quai libre en même temps.
+    /// </summary>
+    public bool Reserved(string trackId, Vessel v) =>
+        Trains.Any(kv => kv.Key != v.Id && kv.Value.Track != trackId && kv.Value.Route.Count > 0
+                         && (kv.Value.Route[0] == trackId || kv.Value.Route[^1] == trackId));
 
     /// <summary>Voies qui partent d'un nœud.</summary>
     public List<Track> TracksAt(string node) => [.. Tracks.Where(t => t.A == node || t.B == node)];

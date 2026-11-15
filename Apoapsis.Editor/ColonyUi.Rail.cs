@@ -166,7 +166,7 @@ public static partial class ColonyUi
         {
             ImGui.Text($"{other.Name,-22} {Km(distance)}");
             ImGui.SameLine();
-            var cost = game.Career ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
+            var cost = game.PaysColonies ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
             if (ImGui.SmallButton($"Poser une voie{cost}##pose{other.Id}"))
                 _status = game.LayTrack(v, other);
         }
@@ -186,7 +186,7 @@ public static partial class ColonyUi
         {
             ImGui.Text($"Voie {game.NodeName(track.A)} - {game.NodeName(track.B)} à {Km(distance)}");
             ImGui.SameLine();
-            var cost = game.Career ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
+            var cost = game.PaysColonies ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
             if (ImGui.SmallButton($"Embranchement{cost}##emb{track.Id}"))
                 _status = game.Branch(v, track, at);
         }
@@ -218,7 +218,7 @@ public static partial class ColonyUi
             ImGui.EndCombo();
         }
         ImGui.SameLine();
-        var cost = game.Career ? $" ({chosen.Mass / 1000.0:0.0} t de matériaux)" : "";
+        var cost = game.PaysColonies ? $" ({chosen.Mass / 1000.0:0.0} t de matériaux)" : "";
         if (ImGui.Button($"Construire le train{cost}"))
             _status = game.BuildTrain(depot, _trainCraft);
         // Composer une rame : la locomotive puis les voitures choisies.
@@ -242,7 +242,7 @@ public static partial class ColonyUi
         }
         var rake = game.ComposeTrain(_compose);
         var rakeMass = rake.Parts.Sum(p => game.Catalog.Templates.GetValueOrDefault(p.PartId)?.DryMass ?? 0.0);
-        if (ImGui.Button(game.Career ? $"Construire cette rame ({rakeMass / 1000.0:0.0} t de matériaux)" : "Construire cette rame"))
+        if (ImGui.Button(game.PaysColonies ? $"Construire cette rame ({rakeMass / 1000.0:0.0} t de matériaux)" : "Construire cette rame"))
             _status = game.BuildTrain(depot, rake);
 
         // Locomotives du réseau : usure et passage au dépôt.

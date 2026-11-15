@@ -184,6 +184,9 @@ public static class EditorUi
                 _smoothedFps += (1f / delta - _smoothedFps) * 0.05f;
             ImGui.SameLine();
             ImGui.Text($"   {_smoothedFps:0} FPS   {SolarSystem.UtcDate(game.System.Ut):HH:mm:ss}");
+            ImGui.SameLine();
+            ImGui.TextColored(game.Career ? new float4(1f, 0.82f, 0.4f, 1f) : new float4(0.55f, 0.9f, 0.6f, 1f),
+                game.Career ? $"  Carrière {game.Missions.Funds:N0} cr" : "  Bac à sable");
             if (game.Session is { } session)
             {
                 ImGui.SameLine();
