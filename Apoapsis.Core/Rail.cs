@@ -52,6 +52,11 @@ public sealed class TrainModule : PartModule
     public double Power;
     /// <summary>Puissance que la locomotive tire de sa pile à combustible quand la batterie est vide (W).</summary>
     public double ReservePower = 5_000.0;
+    /// <summary>Heures de roulage depuis le dernier passage au dépôt ; au-delà de <see cref="ServiceHours"/>, traction réduite.</summary>
+    public double Wear;
+    public const double ServiceHours = 300.0;
+    /// <summary>Effort de traction tenu : 60 % seulement pour une locomotive usée.</summary>
+    public double EffectiveForce => Wear > ServiceHours ? Force * 0.6 : Force;
     public override PartModule Clone() => (TrainModule)MemberwiseClone();
 }
 

@@ -53,6 +53,7 @@ public sealed partial class PartModel
             case "plateau": Flatbed(p, body); break;
             case "grue": Crane(p, body); break;
             case "gare": Station(p, body); break;
+            case "depot": Station(p, body); DepotShed(p); break;
             case "locomotive": Locomotive(p, body); break;
             case "wagon": Wagon(p, body); break;
             default: return false;

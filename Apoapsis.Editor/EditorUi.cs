@@ -42,7 +42,14 @@ public static class EditorUi
         switch (game.View)
         {
             case Apoapsis.Game.ViewMode.Flight:
-                FlightUi.Build(game, flightCamera);
+                // Assis à un pupitre de la salle du centre de contrôle : les consoles de ce poste.
+                if (game.CentreSeat is { } centreSeat)
+                {
+                    if (MissionControlUi.Build(game, centreSeat))
+                        game.StandUpFromCentreDesk();
+                }
+                else
+                    FlightUi.Build(game, flightCamera);
                 break;
 
             case Apoapsis.Game.ViewMode.Map:

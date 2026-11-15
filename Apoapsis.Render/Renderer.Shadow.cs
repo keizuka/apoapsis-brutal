@@ -214,7 +214,7 @@ public unsafe sealed partial class Renderer
         }, VkSubpassContents.Inline);
 
         var indexCount = scene?.MeshOpaqueCount ?? 0;
-        if (scene is not null && scene.ShadowExtent > 0f && indexCount > 0)
+        if (scene is not null && scene.ShadowExtent > 0f && (indexCount > 0 || scene.StaticDraws.Count > 0))
         {
             cb.BindPipeline(VkPipelineBindPoint.Graphics, _shadowPipeline);
             cb.SetViewport(0, [new VkViewport { Width = ShadowSize, Height = ShadowSize, MaxDepth = 1f }]);
@@ -226,7 +226,9 @@ public unsafe sealed partial class Renderer
             var push = BuildPush(scene);
             cb.PushConstants(_sceneLayout, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, 0,
                 MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
-            cb.DrawIndexed(indexCount, 1, 0, 0, 0);
+            if (indexCount > 0)
+                cb.DrawIndexed(indexCount, 1, 0, 0, 0);
+            DrawStatics(cb, scene);
         }
         cb.EndRenderPass();
     }

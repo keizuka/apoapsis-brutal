@@ -19,6 +19,58 @@ public sealed partial class PartModel
     /// abri (auvent ou halle en arc), bâtiment (guichet ou bâtiment voyageurs à horloge), stockage
     /// à l'arrière (silos à minerai, entrepôt à matériaux, citernes d'ergols).
     /// </summary>
+    /// <summary>
+    /// Rotonde du dépôt au-dessus de la voie (côté +Z du quai) : mur du fond, pignons ouverts en
+    /// grandes portes, toit en sheds vitrés, pont roulant jaune, fosse de visite éclairée, enseigne.
+    /// </summary>
+    private void DepotShed(Part p)
+    {
+        var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
+        var top = sy * 0.5;
+        var ground = -sy * 0.5;
+        var (z0, z1) = (-sz * 0.5, sz * 0.5 + 5.5); // du fond du quai au-delà de la voie
+        const double height = 7.0;
+        var brick = Color(0.55, 0.3, 0.22, Finish.Matte);
+        var steel = Color(0.3, 0.33, 0.36, Finish.Metal);
+        Material = Mat.Panels;
+        Box(new DVec3(0.0, ground + height * 0.5, z0 - 0.2), Axes, new DVec3(sx, height, 0.4), brick);          // mur du fond
+        Box(new DVec3(0.0, ground + height * 0.5, z1 + 0.2), Axes, new DVec3(sx, height, 0.4), brick);          // mur côté champ
+        foreach (var x in new[] { -1.0, 1.0 })
+        {
+            // Pignons : linteau au-dessus de la grande porte (5 m de passage pour la voie).
+            Box(new DVec3(x * sx * 0.5, ground + height - 1.0, (z0 + z1) * 0.5), Axes, new DVec3(0.4, 2.0, z1 - z0), brick);
+            Box(new DVec3(x * sx * 0.5, ground + (height - 2.0) * 0.5, (z0 + sz * 0.5) * 0.5), Axes, new DVec3(0.4, height - 2.0, sz * 0.5 - z0), brick);
+            Box(new DVec3(x * (sx * 0.5 + 0.05), ground + height - 2.4, sz * 0.5 + 2.7), Axes, new DVec3(0.1, 0.5, 5.0), Yellow);
+        }
+        // Toit plat débordant et lanterneaux vitrés en travers, un par travée.
+        var glass = Glass ??= new PartModel { Material = Mat.Canopy };
+        var bays = Math.Max(3, (int)(sx / 6.0));
+        Box(new DVec3(0.0, ground + height + 0.15, (z0 + z1) * 0.5), Axes, new DVec3(sx + 0.8, 0.3, z1 - z0 + 1.0), Color(0.35, 0.36, 0.38, Finish.Matte));
+        for (var k = 0; k < bays; k++)
+        {
+            var x = -sx * 0.5 + sx * (k + 0.5) / bays;
+            Box(new DVec3(x, ground + height + 0.95, (z0 + z1) * 0.5), Axes, new DVec3(1.6, 0.1, z1 - z0 - 1.0), Color(0.3, 0.31, 0.33, Finish.Matte));
+            foreach (var side in new[] { -0.75, 0.75 })
+                glass.Box(new DVec3(x + side, ground + height + 0.62, (z0 + z1) * 0.5), Axes, new DVec3(0.05, 0.65, z1 - z0 - 1.0), Color(0.5, 0.6, 0.65, Finish.Glass));
+        }
+        // Pont roulant au-dessus de la voie.
+        Material = Mat.Brushed;
+        foreach (var z in new[] { sz * 0.5 + 0.6, z1 - 0.6 })
+            Box(new DVec3(0.0, ground + height - 0.6, z), Axes, new DVec3(sx * 0.95, 0.3, 0.3), steel);
+        Box(new DVec3(sx * 0.15, ground + height - 0.9, sz * 0.5 + 2.7), Axes, new DVec3(0.5, 0.5, z1 - sz * 0.5 - 1.0), Yellow);
+        Box(new DVec3(sx * 0.15, ground + height - 1.4, sz * 0.5 + 2.7), Axes, new DVec3(0.8, 0.5, 0.8), steel);
+        Strut(new DVec3(sx * 0.15, ground + height - 1.6, sz * 0.5 + 2.7), new DVec3(sx * 0.15, ground + 4.0, sz * 0.5 + 2.7), 0.02, DarkSteel, segs: 6);
+        // Fosse de visite sous la voie : liseré lumineux.
+        Material = Mat.Plain;
+        foreach (var dz in new[] { -0.8, 0.8 })
+            Box(new DVec3(0.0, ground + 0.03, sz * 0.5 + 2.7 + dz), Axes, new DVec3(sx * 0.8, 0.02, 0.08), Color(1.0, 0.9, 0.6, Finish.Emissive));
+        // Lampes suspendues et enseigne « DÉPÔT ».
+        for (var k = 0; k < bays; k++)
+            Box(new DVec3(-sx * 0.5 + sx * (k + 0.5) / bays, ground + height - 0.2, (z0 + z1) * 0.5), Axes, new DVec3(0.8, 0.06, 0.3), Color(1.0, 0.95, 0.8, Finish.Emissive));
+        Box(new DVec3(0.0, ground + height - 0.9, z1 + 0.45), Axes, new DVec3(6.0, 1.0, 0.1), Color(0.12, 0.25, 0.45));
+        Box(new DVec3(0.0, ground + height - 0.9, z1 + 0.51), Axes, new DVec3(5.2, 0.12, 0.02), WhitePaint);
+    }
+
     private void Station(Part p, uint body)
     {
         var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);

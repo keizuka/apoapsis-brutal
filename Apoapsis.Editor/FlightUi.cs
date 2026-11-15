@@ -148,8 +148,10 @@ public static class FlightUi
         ImGui.Text($"Vous êtes : {Apoapsis.Game.Game.ZoneOf(center, local)}{level}");
         var color = new float4(0.6f, 0.9f, 1f, 1f);
         ImGui.TextColored(color, $"Marche  {K(Command.PitchUp)}/{K(Command.PitchDown)} avancer   {K(Command.YawLeft)}/{K(Command.YawRight)} tourner");
-        ImGui.TextColored(color, $"        {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter");
-        if (game.NearbyEntry() is { } entry)
+        ImGui.TextColored(color, $"        {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter   {K(Command.ThrottleUp)} courir");
+        if (game.CentreDeskInFront() is { } desk)
+            ImGui.TextColored(new float4(1f, 0.82f, 0.35f, 1f), $"H : s'asseoir au poste {desk.Role} ({desk.Title})");
+        else if (game.NearbyEntry() is { } entry)
             ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
         else
             ImGui.TextDisabled("Les noms marqués (H) s'ouvrent avec H, sur place"u8);
@@ -450,10 +452,12 @@ public static class FlightUi
                 static string K(Command c) => Controls.Name(Controls.KeyOf(c));
                 var color = new float4(0.6f, 0.9f, 1f, 1f);
                 ImGui.TextColored(color, $"Marche      {K(Command.PitchUp)}/{K(Command.PitchDown)} avancer   {K(Command.YawLeft)}/{K(Command.YawRight)} tourner");
-                ImGui.TextColored(color, $"            {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter");
+                ImGui.TextColored(color, $"            {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter   {K(Command.ThrottleUp)} courir");
             }
             // Centre spatial : un hall à portée s'ouvre avec H.
-            if (game.IsEva && game.BoardableShip() is null && game.NearbyEntry() is { } entry)
+            if (game.IsEva && game.CentreDeskInFront() is { } desk)
+                ImGui.TextColored(new float4(1f, 0.82f, 0.35f, 1f), $"H : s'asseoir au poste {desk.Role} ({desk.Title})");
+            else if (game.IsEva && game.BoardableShip() is null && game.NearbyEntry() is { } entry)
                 ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
             else if (v.RadioBlackout)
                 ImGui.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée"u8);

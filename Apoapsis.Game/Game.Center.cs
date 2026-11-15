@@ -114,6 +114,8 @@ public sealed partial class Game
         var here = center.ToLocal(frame.ToBody(Vessel.Position));
         foreach (var (anchor, scene) in center.Entries)
         {
+            if (scene == "centre")
+                continue; // la salle vitrée a ses pupitres : on s'y assoit sur place (H devant un pupitre)
             if (!center.Anchors.TryGetValue(anchor, out var a))
                 continue;
             var d = a.Position - here;
@@ -183,5 +185,79 @@ public sealed partial class Game
                 && local.X > min.X && local.X < max.X && local.Z > min.Z && local.Z < max.Z && local.Y < max.Y)
                 return ZoneName(name);
         return "extérieur";
+    }
+
+    /// <summary>Centre de mission meublé dans la salle vitrée du centre de contrôle (pupitres, écrans en direct).</summary>
+    public MissionControlScene CentreRoom { get; } = new(MissionControlScene.Centre);
+
+    /// <summary>Poste où l'astronaute s'est assis dans la salle du centre de contrôle (null : debout).</summary>
+    public MissionDesk? CentreSeat { get; set; }
+
+    /// <summary>Repère de la salle du centre de mission : centre spatial, rotation salle → inertiel, position absolue de son origine.</summary>
+    private (SpaceCenter Centre, DQuat Turn, DVec3 Origin)? MissionRoomFrame(double ut)
+    {
+        if (Site is not { Center: not null } site || CenterOf(site) is not { } centre || Vessel.RefBody.Id != site.BodyId)
+            return null;
+        var frame = BodyFrame.At(Vessel.RefBody, ut);
+        var origin = System.AbsolutePosition(Vessel.RefBody, ut) + frame.ToInertial(centre.ToBody(MissionControlScene.RoomOrigin));
+        return (centre, (centre.Rotation(frame) * MissionControlScene.RoomTurn).Normalized(), origin);
+    }
+
+    /// <summary>Point absolu (inertiel) → repère de la salle du centre de mission.</summary>
+    private DVec3 RoomPoint((SpaceCenter Centre, DQuat Turn, DVec3 Origin) room, DVec3 absolute) =>
+        room.Turn.Conjugate().Rotate(absolute - room.Origin);
+
+    /// <summary>Pupitres et écrans du centre de mission, quand la caméra est à moins de 400 m de la salle.</summary>
+    private void AppendMissionRoom(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
+    {
+        if (MissionRoomFrame(ut) is not { } room)
+            return;
+        var camRoom = RoomPoint(room, camPos);
+        if (camRoom.Length() > 400.0)
+            return;
+        CentreRoom.AppendTo(this, scene, camRoom, room.Turn);
+    }
+
+    /// <summary>Pupitre devant lequel se tient l'astronaute à pied dans la salle du centre de contrôle, ou null.</summary>
+    public MissionDesk? CentreDeskInFront()
+    {
+        if (!IsEva || CentreSeat is not null || MissionRoomFrame(System.Ut) is not { } room)
+            return null;
+        var feet = VesselPosition() - Vessel.Position.Normalized() * 0.95;
+        var eye = RoomPoint(room, feet) + new DVec3(0.0, 1.65, 0.0);
+        if (eye.Length() > 40.0)
+            return null;
+        var forward = room.Turn.Conjugate().Rotate(Vessel.Attitude.Rotate(DVec3.UnitZ));
+        return CentreRoom.DeskFacing(eye, forward);
+    }
+
+    /// <summary>Œil de l'astronaute assis au poste (absolu, inertiel), regard vers ses écrans, et la verticale.</summary>
+    public (DVec3 Eye, DVec3 Forward, DVec3 Up)? CentreSeatView()
+    {
+        if (CentreSeat is not { } seat || MissionRoomFrame(System.Ut) is not { } room
+            || MissionControlScene.Centre.Desks.FirstOrDefault(d => d.Role == seat.Role) is not { } desk)
+            return null;
+        var eye = desk.Center + new DVec3(0.0, 1.22, -0.95);
+        var look = (desk.Center + new DVec3(0.0, 1.05, 0.1) - eye).Normalized();
+        return (room.Origin + room.Turn.Rotate(eye), room.Turn.Rotate(look), room.Turn.Rotate(DVec3.UnitY));
+    }
+
+    /// <summary>S'assoit au pupitre visé (H) : les consoles de ce poste s'ouvrent ; false sans pupitre devant soi.</summary>
+    public bool SitAtCentreDesk()
+    {
+        if (CentreDeskInFront() is not { } desk)
+            return false;
+        // Le poste de la salle d'origine du même rôle : c'est lui que les consoles connaissent.
+        CentreSeat = MissionControlScene.Desks.First(d => d.Role == desk.Role);
+        Log($"Assis au poste {desk.Role} ({desk.Title})");
+        return true;
+    }
+
+    public void StandUpFromCentreDesk()
+    {
+        if (CentreSeat is null)
+            return;
+        CentreSeat = null;
+        Log("Debout dans la salle de contrôle");
     }
 }

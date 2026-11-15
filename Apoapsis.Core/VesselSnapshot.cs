@@ -44,6 +44,9 @@ public static class VesselSnapshot
                     case BatteryModule bt:
                         modules["battery"] = bt.Stored;
                         break;
+                    case TrainModule tr:
+                        modules["train_wear"] = tr.Wear;
+                        break;
                     case SuitModule su:
                         modules["oxygen"] = su.Oxygen;
                         break;
@@ -213,6 +216,9 @@ public static class VesselSnapshot
                             dr.Wear = (double?)drill["wear"] ?? 0.0;
                             dr.Broken = (bool?)drill["broken"] ?? false;
                         }
+                        break;
+                    case TrainModule tr:
+                        tr.Wear = (double?)modules?["train_wear"] ?? 0.0;
                         break;
                     case ConverterModule cv:
                         cv.On = (bool?)modules?["converter"] ?? true;

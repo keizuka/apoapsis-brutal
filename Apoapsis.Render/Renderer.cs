@@ -1126,7 +1126,7 @@ public unsafe sealed partial class Renderer : IDisposable
                     Binding = 0,
                     DescriptorType = VkDescriptorType.StorageBuffer,
                     DescriptorCount = 1,
-                    StageFlags = VkShaderStageFlags.FragmentBit,
+                    StageFlags = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
                 },
             ],
         }, null);
@@ -1198,7 +1198,15 @@ public unsafe sealed partial class Renderer : IDisposable
         {
             var bodies = _bodiesMapped[slot].AsSpan(SceneView.MaxBodies);
             if (count > 0)
-                scene.Bodies.AsSpan(0, Math.Min(count, SceneView.LightSlot)).CopyTo(bodies);
+                scene.Bodies.AsSpan(0, Math.Min(count, SceneView.StaticSlot)).CopyTo(bodies);
+            // Maillages statiques : tampons GPU (première apparition) et transformation de la frame.
+            for (var k = 0; k < Math.Min(scene.StaticDraws.Count, SceneView.MaxStatics); k++)
+            {
+                var (mesh, origin, ax, ay, az) = scene.StaticDraws[k];
+                StaticBuffers(mesh);
+                var t = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.StaticSlot + k, 1));
+                (t[0], t[1], t[2], t[3], t[4]) = (new(origin, 0f), new(ax, 0f), new(ay, 0f), new(az, 0f), default);
+            }
             var lights = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.LightSlot, 2));
             for (var i = 0; i < SceneView.MaxLights; i++)
                 lights[i] = i < scene.LightCount ? scene.Lights[i] : default;
@@ -1241,17 +1249,26 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.FlushMappedMemoryRanges(
             [new VkMappedMemoryRange { Memory = _linesMemory[slot], Size = VK.WHOLE_SIZE }]);
 
-        cb.BindPipeline(VkPipelineBindPoint.Graphics, scene.LinesDepthTested ? _linesDepthPipeline : _linesPipeline);
+        var split = scene.LinesDepthTested || scene.DepthLinesStart < 0 ? count : Math.Clamp(scene.DepthLinesStart, 0, count);
         VkBuffer lineBuffer = _linesBuffers[slot];
-        cb.BindVertexBuffers(0, [lineBuffer], [(ByteSize64)0]);
-
         var push = BuildPush(scene);
-        cb.PushConstants(
-            _sceneLayout,
-            VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
-            0,
-            MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
-        cb.Draw(count, 1, 0, 0);
+        foreach (var (pipeline, first, n) in new[]
+                 {
+                     (scene.LinesDepthTested ? _linesDepthPipeline : _linesPipeline, 0, split),
+                     (_linesDepthPipeline, split, count - split),
+                 })
+        {
+            if (n <= 0)
+                continue;
+            cb.BindPipeline(VkPipelineBindPoint.Graphics, pipeline);
+            cb.BindVertexBuffers(0, [lineBuffer], [(ByteSize64)0]);
+            cb.PushConstants(
+                _sceneLayout,
+                VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit,
+                0,
+                MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
+            cb.Draw(n, 1, first, 0);
+        }
     }
 
     /// <summary>Taille du bloc de push constants (le minimum garanti par Vulkan).</summary>

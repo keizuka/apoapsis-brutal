@@ -129,6 +129,8 @@ public static partial class ColonyUi
     {
         if (Apoapsis.Game.Game.StationPart(v) is null)
             return;
+        if (Apoapsis.Game.Game.IsDepot(v))
+            DrawDepot(game, v);
         ImGui.Separator();
         if (ImGui.SmallButton("Carte du réseau"u8))
             RailMapUi.Open = !RailMapUi.Open;
@@ -188,6 +190,49 @@ public static partial class ColonyUi
             if (ImGui.SmallButton($"Embranchement{cost}##emb{track.Id}"))
                 _status = game.Branch(v, track, at);
         }
+    }
+
+    private static string _trainCraft = "";
+
+    /// <summary>Dépôt : fabrication d'un train d'après un plan, posé sur la voie du dépôt ; état des locomotives.</summary>
+    private static void DrawDepot(Apoapsis.Game.Game game, Vessel depot)
+    {
+        ImGui.Separator();
+        ImGui.TextColored(new float4(0.95f, 0.75f, 0.4f, 1f), $"Dépôt {depot.Name}");
+        var crafts = game.TrainCrafts();
+        if (crafts.Count == 0)
+        {
+            ImGui.TextDisabled("Aucun plan de train (un plan avec une locomotive, fait à l'atelier)."u8);
+            return;
+        }
+        if (!crafts.Any(c => c.Id == _trainCraft))
+            _trainCraft = crafts[0].Id;
+        var chosen = crafts.First(c => c.Id == _trainCraft);
+        ImGui.SetNextItemWidth(220f);
+        if (ImGui.BeginCombo("##plantrain"u8, chosen.Name))
+        {
+            foreach (var c in crafts)
+                if (ImGui.Selectable($"{c.Name}  ({c.Mass / 1000.0:0.0} t)##{c.Id}", c.Id == _trainCraft))
+                    _trainCraft = c.Id;
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        var cost = game.Career ? $" ({chosen.Mass / 1000.0:0.0} t de matériaux)" : "";
+        if (ImGui.Button($"Construire le train{cost}"))
+            _status = game.BuildTrain(depot, _trainCraft);
+        // Locomotives du réseau : usure et passage au dépôt.
+        foreach (var (id, _) in game.Trains)
+        {
+            if (game.VesselById(id) is not { } t || Apoapsis.Game.Game.Locomotive(t) is not { } loco)
+                continue;
+            var worn = loco.Wear > TrainModule.ServiceHours;
+            var text = $"{t.Name} : {loco.Wear:0} h / {TrainModule.ServiceHours:0} h{(worn ? "  usée : passer au dépôt" : "")}";
+            if (worn)
+                ImGui.TextColored(new float4(1f, 0.55f, 0.35f, 1f), text);
+            else
+                ImGui.TextDisabled(text);
+        }
+        ImGui.TextDisabled("Un train arrêté au quai du dépôt y est révisé et rechargé."u8);
     }
 
     /// <summary>Train : mise sur la voie, conduite à la main ou navette automatique entre gares.</summary>

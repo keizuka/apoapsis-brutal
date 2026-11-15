@@ -23,6 +23,24 @@ layout(push_constant) uniform Scene
     vec4 vessel;
 } u;
 
+struct BodyGpu
+{
+    vec4 pos_radius;
+    vec4 color;
+    vec4 tex;
+    vec4 atmo;
+    vec4 extra;
+};
+
+layout(set = 0, binding = 0, std430) readonly buffer Bodies
+{
+    BodyGpu bodies[];
+} u_scene;
+
+// Maillage statique (instance > 0) : sommets en mètres dans le repère du modèle, transformés
+// par l'emplacement 160 + instance − 1 du tampon des corps (origine en km, axes).
+const int STATIC0 = 160;
+
 const float NEAR = 0.0005; // km (50 cm)
 
 void main()
@@ -31,16 +49,26 @@ void main()
     vec3 r = normalize(cross(f, u.up.xyz));
     vec3 up = cross(r, f);
 
-    float z = dot(in_pos, f);
+    vec3 pos = in_pos;
+    vec3 normal = in_normal;
+    if (gl_InstanceIndex > 0)
+    {
+        BodyGpu t = u_scene.bodies[STATIC0 + gl_InstanceIndex - 1];
+        mat3 m = mat3(t.color.xyz, t.tex.xyz, t.atmo.xyz);
+        pos = t.pos_radius.xyz + m * (in_pos * 0.001);
+        normal = m * in_normal;
+    }
+
+    float z = dot(pos, f);
     gl_Position = vec4(
-        dot(in_pos, r) / (u.forward.w * u.up.w),
-        -dot(in_pos, up) / u.forward.w,
+        dot(pos, r) / (u.forward.w * u.up.w),
+        -dot(pos, up) / u.forward.w,
         NEAR,
         z);
 
-    v_normal = in_normal;
+    v_normal = normal;
     v_color = in_color;
-    v_viewPos = in_pos;
+    v_viewPos = pos;
     v_local = in_local;
     v_material = in_material;
     v_tex = in_tex;

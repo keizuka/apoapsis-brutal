@@ -113,8 +113,45 @@ public class SpaceCenterTests(ITestOutputHelper output)
             var a = c.Anchors[anchor];
             game.PlaceOnFoot(c, a.Position with { Y = a.Position.Y - 1.6 > 0 ? a.Position.Y - 1.6 : a.Position.Y }, a.Forward);
             Run(game, 0.5);
-            Assert.Equal(scene, game.NearbyEntry()?.Scene);
+            // La salle de contrôle n'ouvre plus de scène : ses pupitres sont sur place.
+            Assert.Equal(scene == "centre" ? null : scene, game.NearbyEntry()?.Scene);
         }
+    }
+
+    /// <summary>
+    /// Centre de mission dans la salle vitrée du centre de contrôle : debout derrière le pupitre
+    /// FLIGHT, face à la baie (nord), on s'y assoit ; le regard assis va vers le nord, les écrans.
+    /// </summary>
+    [Fact]
+    public void Mission_Desks_Stand_In_The_Control_Room()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        var c = game.CenterOf()!;
+        var flight = MissionControlScene.Centre.Desks.First(d => d.Role == "FLIGHT");
+        var behind = MissionControlScene.ToCentre(flight.Center + new DVec3(0.0, 0.0, -1.5));
+        output.WriteLine($"pupitre FLIGHT : salle {flight.Center}, centre {MissionControlScene.ToCentre(flight.Center)}, debout en {behind}");
+        game.PlaceOnFoot(c, behind, new DVec3(0.0, 0.0, -1.0)); // face au nord
+        Run(game, 1.0);
+        var desk = game.CentreDeskInFront();
+        output.WriteLine($"pupitre visé : {desk?.Role}, astronaute en {Local(game, c)}");
+        Assert.Equal("FLIGHT", desk?.Role);
+        Assert.True(game.SitAtCentreDesk());
+        var view = game.CentreSeatView()!.Value;
+        var frame = BodyFrame.At(game.Vessel.RefBody, game.System.Ut);
+        var north = frame.ToInertial(c.DirectionToBody(new DVec3(0.0, 0.0, -1.0)));
+        output.WriteLine($"regard assis · nord = {view.Forward.Dot(north):0.00}");
+        Assert.True(view.Forward.Dot(north) > 0.7, "assis, on regarde les écrans (au nord)");
+        game.StandUpFromCentreDesk();
+        Assert.Null(game.CentreSeat);
+
+        // Le pupitre est un obstacle : en marchant vers le nord, on s'arrête devant.
+        Run(game, 3.0, () => game.Vessel.Translate = new DVec3(0, 1, 0));
+        var stop = Local(game, c);
+        output.WriteLine($"arrêté en {stop}");
+        Assert.True(stop.Z > MissionControlScene.ToCentre(flight.Center).Z, "arrêté avant de traverser le pupitre");
     }
 
     [Fact]

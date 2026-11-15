@@ -89,11 +89,13 @@ public sealed class MissionControlScene
     }
 
     /// <summary>Pupitre devant lequel se tient le marcheur (à moins de 1,6 m, regard vers lui), ou null.</summary>
-    public static MissionDesk? DeskInFront(DVec3 eye, DVec3 forward)
+    public static MissionDesk? DeskInFront(DVec3 eye, DVec3 forward) => DeskInFront(Desks, eye, forward);
+
+    private static MissionDesk? DeskInFront(IEnumerable<MissionDesk> desks, DVec3 eye, DVec3 forward)
     {
         MissionDesk? best = null;
         var bestScore = double.MaxValue;
-        foreach (var d in Desks)
+        foreach (var d in desks)
         {
             var top = d.Center + new DVec3(0.0, 1.0, 0.0);
             var to = top - eye;
@@ -104,6 +106,103 @@ public sealed class MissionControlScene
                 (best, bestScore) = (d, flat.Length());
         }
         return best;
+    }
+
+    /// <summary>
+    /// Disposition d'une salle : pupitres, écrans du mur avant (x0, x1, y0, y1), plan de leurs
+    /// lignes (z), hauteur du bandeau d'alarme ; <see cref="Building"/> : salle d'origine avec son
+    /// couloir et son hall (enseignes, écran de briefing).
+    /// </summary>
+    public sealed record Layout(MissionDesk[] Desks, (double X0, double X1, double Y0, double Y1) Left,
+        (double X0, double X1, double Y0, double Y1) Map, (double X0, double X1, double Y0, double Y1) Right,
+        double ScreenZ, double AlarmY, bool Building);
+
+    /// <summary>Salle d'origine (MOCR) : quatre gradins de 45 cm, mur des écrans à 10 m.</summary>
+    public static Layout Mocr => _mocr ??= new(Desks, LeftScreen, MapScreen, RightScreen, Front - 0.32, 6.95, true);
+    private static Layout? _mocr; // à la demande : les écrans sont déclarés plus bas
+
+    /// <summary>
+    /// Même salle meublée dans le centre de contrôle du centre spatial (salle vitrée du toit) :
+    /// gradins de 40 cm espacés de 3,2 m, écrans suspendus au-dessus de la baie ; repère de la
+    /// salle posé par <see cref="RoomOrigin"/> (voir <see cref="ToCentre"/>).
+    /// </summary>
+    public static readonly Layout Centre = new(
+        [.. Desks.Select(d => d with { Center = new DVec3(d.Center.X, 0.4 * d.Row, 6.0 - 3.2 * d.Row) })],
+        (-9.2, -3.4, 4.2, 6.45), (-2.6, 2.6, 3.95, 6.55), (3.4, 9.2, 4.2, 6.45), 14.18, 6.62, false);
+
+    /// <summary>Sol de la tranchée de la salle du centre de contrôle, repère du centre spatial (X est, Y haut, Z sud).</summary>
+    public static readonly DVec3 RoomOrigin = new(0.0, 13.8, -15.6);
+
+    /// <summary>Point de la salle (repère de la salle : +Z vers les écrans) → repère du centre (+Z au sud : les écrans sont au nord).</summary>
+    public static DVec3 ToCentre(DVec3 room) => RoomOrigin + new DVec3(-room.X, room.Y, -room.Z);
+
+    /// <summary>Point du centre → repère de la salle.</summary>
+    public static DVec3 FromCentre(DVec3 centre)
+    {
+        var d = centre - RoomOrigin;
+        return new DVec3(-d.X, d.Y, -d.Z);
+    }
+
+    /// <summary>Rotation salle → centre : demi-tour autour de la verticale.</summary>
+    public static readonly DQuat RoomTurn = DQuat.FromAxisAngle(DVec3.UnitY, Math.PI);
+
+    private readonly Layout _layout;
+
+    public MissionControlScene(Layout? layout = null)
+    {
+        _layout = layout ?? Mocr;
+        _room = _layout.Building ? BuildRoom() : BuildFurniture(_layout);
+    }
+
+    public IReadOnlyList<MissionDesk> LayoutDesks => _layout.Desks;
+
+    /// <summary>Pupitre de cette salle devant lequel se tient le marcheur (repère de la salle), ou null.</summary>
+    public MissionDesk? DeskFacing(DVec3 eye, DVec3 forward) => DeskInFront(_layout.Desks, eye, forward);
+
+    /// <summary>
+    /// Ameublement de la salle vitrée du centre de contrôle (modèle « mcc » du centre spatial) :
+    /// ses rangées de pupitres et ses écrans génériques sont masqués et leurs obstacles retirés ;
+    /// les pupitres du centre de mission les remplacent (caissons comme obstacles).
+    /// </summary>
+    public static void Furnish(SpaceCenter centre)
+    {
+        if (!centre.Anchors.ContainsKey("Hall.ControlRoom"))
+            return;
+        var boxes = new List<(DVec3 Min, DVec3 Max)>();
+        foreach (var d in Centre.Desks)
+        {
+            var a = ToCentre(d.Center + new DVec3(-DeskWidth * 0.5, 0.0, -DeskDepth * 0.5));
+            var b = ToCentre(d.Center + new DVec3(DeskWidth * 0.5, 1.45, DeskDepth * 0.5 + 0.2));
+            boxes.Add((new DVec3(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Min(a.Z, b.Z)),
+                new DVec3(Math.Max(a.X, b.X), Math.Max(a.Y, b.Y), Math.Max(a.Z, b.Z))));
+        }
+        // Mobilier bas de la salle (sols de 13,8 à 15 m, sous 16 m) entre la porte du noyau et la baie.
+        centre.Refurnish(["Bat.MCC.Console", "Bat.MCC.BigScreen"],
+            (new DVec3(-21.5, 13.6, -29.8), new DVec3(21.5, 16.2, -10.4)), boxes);
+    }
+
+    /// <summary>Rotation de rendu salle → monde (lignes, voyants) ; identité pour la scène autonome.</summary>
+    private static DQuat _frame = DQuat.Identity;
+
+    /// <summary>
+    /// Ajoute pupitres, écrans et voyants à la scène de vol : <paramref name="camRoom"/> est la
+    /// caméra dans le repère de la salle, <paramref name="frame"/> la rotation salle → scène.
+    /// Les lignes ajoutées ici sont testées en profondeur (les murs du bâtiment les cachent).
+    /// </summary>
+    public void AppendTo(Game game, SceneView s, DVec3 camRoom, DQuat frame)
+    {
+        if (s.DepthLinesStart < 0)
+            s.DepthLinesStart = s.LineVertexCount;
+        _frame = frame;
+        try
+        {
+            VesselMesh.AddModel(s, _room, frame.Rotate(-camRoom), frame);
+            Screens(game, s, camRoom);
+        }
+        finally
+        {
+            _frame = DQuat.Identity;
+        }
     }
 
     private readonly SceneView _scene = new()
@@ -117,7 +216,7 @@ public sealed class MissionControlScene
         LinesDepthTested = true,
     };
 
-    private readonly PartModel _room = BuildRoom();
+    private readonly PartModel _room;
     private readonly PartModel _person = BuildPerson();
     private readonly PartModel _seated = BuildPerson(seated: true);
 
@@ -199,7 +298,7 @@ public sealed class MissionControlScene
         // Autres joueurs dans la salle : silhouettes debout.
         foreach (var w in walkers)
         {
-            if (Desks.FirstOrDefault(d => d.Role == w.Seat) is { } desk)
+            if (_layout.Desks.FirstOrDefault(d => d.Role == w.Seat) is { } desk)
                 VesselMesh.AddModel(s, _seated, SeatOf(desk) - camPos, DQuat.Identity);
             else
                 VesselMesh.AddModel(s, _person, w.Position - camPos, DQuat.FromAxisAngle(DVec3.UnitY, w.Yaw));
@@ -216,8 +315,8 @@ public sealed class MissionControlScene
     {
         if (s.LineVertexCount + 2 > SceneView.MaxLineVertices)
             return;
-        var p = (a - camPos) / 1000.0;
-        var q = (b - camPos) / 1000.0;
+        var p = _frame.Rotate(a - camPos) / 1000.0;
+        var q = _frame.Rotate(b - camPos) / 1000.0;
         s.Lines[s.LineVertexCount++] = new LineVertex { X = (float)p.X, Y = (float)p.Y, Z = (float)p.Z, Color = color };
         s.Lines[s.LineVertexCount++] = new LineVertex { X = (float)q.X, Y = (float)q.Y, Z = (float)q.Z, Color = color };
     }
@@ -226,7 +325,7 @@ public sealed class MissionControlScene
     {
         var v = game.Control.Tracked(game);
         var body = v.RefBody;
-        var z = Front - 0.32;
+        var z = _layout.ScreenZ;
         var grid = LineVertex.Rgb(30, 70, 60);
         var land = LineVertex.Rgb(60, 150, 90);
         var track = LineVertex.Rgb(255, 210, 60);
@@ -235,7 +334,7 @@ public sealed class MissionControlScene
         var magenta = LineVertex.Rgb(255, 110, 230);
 
         // Carte du monde (projection équirectangulaire) : quadrillage, terres, stations, trace.
-        var (mx0, mx1, my0, my1) = MapScreen;
+        var (mx0, mx1, my0, my1) = _layout.Map;
         // Lu en regardant +Z : la droite du lecteur est −X (l'est est donc du côté de mx0).
         DVec3 Map(double lat, double lon) => new(mx1 - (lon + 180.0) / 360.0 * (mx1 - mx0), my0 + (lat + 90.0) / 180.0 * (my1 - my0), z);
         for (var lon = -180; lon <= 180; lon += 30)
@@ -324,7 +423,7 @@ public sealed class MissionControlScene
         }
 
         // Écran gauche : orbite dans son plan, après les nœuds prévus.
-        var (lx0, lx1, ly0, ly1) = LeftScreen;
+        var (lx0, lx1, ly0, ly1) = _layout.Left;
         var center = new DVec3((lx0 + lx1) * 0.5, (ly0 + ly1) * 0.5, z);
         var plan = game.Control.PlanFor(game, v);
         var orbits = new List<(Orbit Orbit, uint Color, double From)> { (o, cyan, ut) };
@@ -365,7 +464,7 @@ public sealed class MissionControlScene
         Line(s, camPos, vp - new DVec3(0, 0.08, 0), vp + new DVec3(0, 0.08, 0), white);
 
         // Écran droit : horloges à sept segments, temps de mission et altitude (km).
-        var (rx0, rx1, ry0, ry1) = RightScreen;
+        var (rx0, rx1, ry0, ry1) = _layout.Right;
         var met = game.MissionStart < 0.0 ? 0.0 : game.System.Ut - game.MissionStart;
         var t = TimeSpan.FromSeconds(Math.Max(met, 0.0));
         // Trois horloges : temps de mission, compte à rebours du prochain allumage, altitude (km).
@@ -405,9 +504,10 @@ public sealed class MissionControlScene
         var (px, py) = (r0.Normalized(), h.Cross(r0.Normalized()));
         var size = Math.Max(o.E < 1.0 ? o.Apoapsis() : o.Periapsis() * 3.0, v.RefBody.Radius * 1.2);
 
-        foreach (var d in Desks)
+        foreach (var d in _layout.Desks)
         {
-            if ((d.Center - camPos).Length() > 18.0)
+            // Trop loin, ou vu de dos (les moniteurs regardent vers −Z, l'opérateur).
+            if ((d.Center - camPos).Length() > 18.0 || camPos.Z > d.Center.Z + 0.1)
                 continue;
             var planner = d.Role is "FIDO" or "RETRO" or "GUIDO" or "GNC" or "FAO" or "FLIGHT" or "AFLIGHT" or "MOD" or "CAPCOM";
             for (var i = -1; i <= 1; i++)
@@ -544,9 +644,11 @@ public sealed class MissionControlScene
         var (towardZ, fromZ) = (-DVec3.UnitX, DVec3.UnitX);
 
         // Plaques des pupitres, au-dessus des moniteurs, vers les opérateurs.
-        foreach (var d in Desks)
+        foreach (var d in _layout.Desks)
             if ((d.Center - camPos).Length() < 16.0)
                 Text(s, camPos, d.Center + new DVec3(0.0, 1.62, 0.05), towardZ, DVec3.UnitY, 0.07, d.Role, gold);
+        if (!_layout.Building)
+            return; // dans le centre spatial : ni couloir ni hall de briefing
 
         // Hall : enseigne au-dessus du couloir (lue depuis l'entrée) ; au-dessus de la porte de la salle.
         var door = (DoorX0 + DoorX1) * 0.5;
@@ -587,11 +689,13 @@ public sealed class MissionControlScene
     /// avertissement, ambre précaution, fixe une fois acquittée) ; alarme générale sur le
     /// pupitre FLIGHT et en bandeau au-dessus des écrans.
     /// </summary>
-    private static void AlarmLamps(Game game, SceneView s, DVec3 camPos)
+    private void AlarmLamps(Game game, SceneView s, DVec3 camPos)
     {
         var mc = game.Control;
         var blink = DateTime.Now.Millisecond < 500;
-        foreach (var d in Desks)
+        static System.Numerics.Vector3 F(DVec3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
+        var (ax, ay, az) = (F(_frame.Rotate(DVec3.UnitX)), F(_frame.Rotate(DVec3.UnitY)), F(_frame.Rotate(DVec3.UnitZ)));
+        foreach (var d in _layout.Desks)
         {
             var mine = mc.Alarms.Where(a => a.Role == d.Role || (d.Role == "FLIGHT" && !mc.IsAcknowledged(a))).ToList();
             if (mine.Count == 0)
@@ -602,13 +706,12 @@ public sealed class MissionControlScene
             var red = mine.Any(a => a.Warning);
             var color = MeshVertex.Rgba(1f, red ? 0.12f : 0.6f, 0.05f, 0f);
             foreach (var dx in new[] { -1.15, 1.15 })
-                VesselMesh.AddLight(s, d.Center + new DVec3(dx, 1.62, 0.1) - camPos, System.Numerics.Vector3.UnitX,
-                    System.Numerics.Vector3.UnitY, System.Numerics.Vector3.UnitZ, 0.07, color);
+                VesselMesh.AddLight(s, _frame.Rotate(d.Center + new DVec3(dx, 1.62, 0.1) - camPos), ax, ay, az, 0.07, color);
         }
         if (mc.MasterAlarm && blink)
             for (var x = -4.5; x <= 4.51; x += 0.5)
-                VesselMesh.AddLight(s, new DVec3(x, 6.95, Front - 0.35) - camPos, System.Numerics.Vector3.UnitX,
-                    System.Numerics.Vector3.UnitY, System.Numerics.Vector3.UnitZ, 0.18, MeshVertex.Rgba(1f, 0.1f, 0.05f, 0f));
+                VesselMesh.AddLight(s, _frame.Rotate(new DVec3(x, _layout.AlarmY, _layout.ScreenZ - 0.03) - camPos), ax, ay, az, 0.18,
+                    MeshVertex.Rgba(1f, 0.1f, 0.05f, 0f));
     }
 
     /// <summary>Chiffres à sept segments en lignes (origine : coin bas-gauche), hauteur <paramref name="h"/>.</summary>
@@ -695,6 +798,61 @@ public sealed class MissionControlScene
                 m.Box(new DVec3(x, floor + hh - 0.03, z), PartModel.Axes, new DVec3(1.2, 0.04, 0.4), light);
     }
 
+    /// <summary>Pupitres : caisson gris, pupitre incliné, trois écrans, sièges derrière.</summary>
+    private static void AddDesks(PartModel m, IEnumerable<MissionDesk> desks)
+    {
+        var consoleGray = PartModel.Color(0.55, 0.57, 0.58, Finish.Paint);
+        var consoleDark = PartModel.Color(0.12, 0.13, 0.14, Finish.Paint);
+        var screen = PartModel.Color(0.05, 0.12, 0.1, Finish.Emissive);
+        var bezel = PartModel.Color(0.08, 0.08, 0.09, Finish.Matte);
+        var chair = PartModel.Color(0.2, 0.22, 0.3, Finish.Matte);
+        foreach (var d in desks)
+        {
+            var c = d.Center;
+            m.Box(c + new DVec3(0.0, 0.38, 0.0), PartModel.Axes, new DVec3(DeskWidth - 0.1, 0.76, DeskDepth), consoleGray);
+            m.Box(c + new DVec3(0.0, 0.775, -0.25), PartModel.Axes, new DVec3(DeskWidth - 0.1, 0.03, 0.4), consoleDark);   // tablette
+            var tilt = DQuat.FromAxisAngle(DVec3.UnitX, -0.35);
+            var rot = (tilt.Rotate(DVec3.UnitX), tilt.Rotate(DVec3.UnitY), tilt.Rotate(DVec3.UnitZ));
+            m.Box(c + new DVec3(0.0, 1.12, 0.22), rot, new DVec3(DeskWidth - 0.1, 0.7, 0.4), consoleGray);
+            for (var i = -1; i <= 1; i++)
+            {
+                var sc = c + new DVec3(i * 0.78, 1.17, 0.0) + rot.Item3 * -0.205;
+                m.Box(sc, rot, new DVec3(0.62, 0.48, 0.02), bezel);
+                m.Box(sc + rot.Item3 * -0.012, rot, new DVec3(0.54, 0.40, 0.005), screen);
+            }
+            // rangée de boutons lumineux sous les écrans
+            for (var i = 0; i < 10; i++)
+                m.Box(c + new DVec3(-1.0 + i * 0.22, 0.83, -0.32), PartModel.Axes, new DVec3(0.05, 0.02, 0.05),
+                    PartModel.Color(i % 3 == 0 ? 0.9 : 0.2, i % 3 == 1 ? 0.8 : 0.3, 0.2, Finish.Emissive));
+            // sièges
+            foreach (var sx in new[] { -0.7, 0.7 })
+            {
+                var seat = c + new DVec3(sx, 0.0, -0.95);
+                m.Box(seat + new DVec3(0, 0.25, 0), PartModel.Axes, new DVec3(0.08, 0.5, 0.08), consoleDark);
+                m.Box(seat + new DVec3(0, 0.5, 0), PartModel.Axes, new DVec3(0.5, 0.08, 0.5), chair);
+                m.Box(seat + new DVec3(0, 0.85, -0.24), PartModel.Axes, new DVec3(0.5, 0.6, 0.08), chair);
+            }
+        }
+    }
+
+    /// <summary>Cadres sombres des écrans du mur avant (le contenu est tracé en lignes chaque frame).</summary>
+    private static void AddScreenFrames(PartModel m, Layout layout)
+    {
+        // Mur des écrans : cadres sombres (le contenu est tracé en lignes chaque frame).
+        foreach (var (x0, x1, y0, y1) in new[] { layout.Left, layout.Map, layout.Right })
+            m.Box(new DVec3((x0 + x1) * 0.5, (y0 + y1) * 0.5, layout.ScreenZ + 0.12), PartModel.Axes,
+                new DVec3(x1 - x0 + 0.3, y1 - y0 + 0.3, 0.2), PartModel.Color(0.02, 0.04, 0.05, Finish.Matte));
+    }
+
+    /// <summary>Mobilier seul (pupitres, sièges, cadres des écrans) pour une salle déjà construite.</summary>
+    private static PartModel BuildFurniture(Layout layout)
+    {
+        var m = new PartModel();
+        AddDesks(m, layout.Desks);
+        AddScreenFrames(m, layout);
+        return m;
+    }
+
     private static PartModel BuildRoom()
     {
         var m = new PartModel();
@@ -736,39 +894,8 @@ public sealed class MissionControlScene
             m.Box(new DVec3(0.0, floor - 0.01, zFront - 0.03), PartModel.Axes, new DVec3(2.0 * HalfX, 0.03, 0.06), PartModel.Color(0.6, 0.55, 0.3, Finish.Matte));
         }
 
-        // Pupitres : caisson gris, pupitre incliné, trois écrans, siège derrière.
-        foreach (var d in Desks)
-        {
-            var c = d.Center;
-            m.Box(c + new DVec3(0.0, 0.38, 0.0), PartModel.Axes, new DVec3(DeskWidth - 0.1, 0.76, DeskDepth), consoleGray);
-            m.Box(c + new DVec3(0.0, 0.775, -0.25), PartModel.Axes, new DVec3(DeskWidth - 0.1, 0.03, 0.4), consoleDark);   // tablette
-            var tilt = DQuat.FromAxisAngle(DVec3.UnitX, -0.35);
-            var rot = (tilt.Rotate(DVec3.UnitX), tilt.Rotate(DVec3.UnitY), tilt.Rotate(DVec3.UnitZ));
-            m.Box(c + new DVec3(0.0, 1.12, 0.22), rot, new DVec3(DeskWidth - 0.1, 0.7, 0.4), consoleGray);
-            for (var i = -1; i <= 1; i++)
-            {
-                var sc = c + new DVec3(i * 0.78, 1.17, 0.0) + rot.Item3 * -0.205;
-                m.Box(sc, rot, new DVec3(0.62, 0.48, 0.02), bezel);
-                m.Box(sc + rot.Item3 * -0.012, rot, new DVec3(0.54, 0.40, 0.005), screen);
-            }
-            // rangée de boutons lumineux sous les écrans
-            for (var i = 0; i < 10; i++)
-                m.Box(c + new DVec3(-1.0 + i * 0.22, 0.83, -0.32), PartModel.Axes, new DVec3(0.05, 0.02, 0.05),
-                    PartModel.Color(i % 3 == 0 ? 0.9 : 0.2, i % 3 == 1 ? 0.8 : 0.3, 0.2, Finish.Emissive));
-            // sièges
-            foreach (var sx in new[] { -0.7, 0.7 })
-            {
-                var seat = c + new DVec3(sx, 0.0, -0.95);
-                m.Box(seat + new DVec3(0, 0.25, 0), PartModel.Axes, new DVec3(0.08, 0.5, 0.08), consoleDark);
-                m.Box(seat + new DVec3(0, 0.5, 0), PartModel.Axes, new DVec3(0.5, 0.08, 0.5), chair);
-                m.Box(seat + new DVec3(0, 0.85, -0.24), PartModel.Axes, new DVec3(0.5, 0.6, 0.08), chair);
-            }
-        }
-
-        // Mur des écrans : cadres sombres (le contenu est tracé en lignes chaque frame).
-        foreach (var (x0, x1, y0, y1) in new[] { LeftScreen, MapScreen, RightScreen })
-            m.Box(new DVec3((x0 + x1) * 0.5, (y0 + y1) * 0.5, Front - 0.2), PartModel.Axes,
-                new DVec3(x1 - x0 + 0.3, y1 - y0 + 0.3, 0.2), PartModel.Color(0.02, 0.04, 0.05, Finish.Matte));
+        AddDesks(m, Desks);
+        AddScreenFrames(m, Mocr);
 
         // Baie vitrée de la salle des visiteurs au fond (au-dessus de la porte), rampes du plafond.
         m.Box(new DVec3(-1.5, 4.8, Back + 0.05), PartModel.Axes, new DVec3(12.0, 1.6, 0.05), PartModel.Color(0.1, 0.14, 0.18, Finish.Glass));

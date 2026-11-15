@@ -26,6 +26,9 @@ public unsafe sealed partial class Renderer
     private readonly VkDeviceMemory[] _meshIndexMemory = new VkDeviceMemory[FramesInFlight];
     private readonly Ptr<uint>[] _meshIndexMapped = new Ptr<uint>[FramesInFlight];
 
+    /// <summary>Maillages statiques chargés sur le GPU (gardés jusqu'à la fermeture).</summary>
+    private readonly Dictionary<StaticMesh, (VkBuffer Vertices, VkDeviceMemory VertexMemory, VkBuffer Indices, VkDeviceMemory IndexMemory)> _statics = [];
+
     private string? _capturePath;
 
     /// <summary>Écrit la prochaine image rendue dans <paramref name="path"/> (PNG).</summary>
@@ -69,6 +72,43 @@ public unsafe sealed partial class Renderer
             _device.FreeMemory(_meshMemory[i], null);
             _device.DestroyBuffer(_meshIndexBuffers[i], null);
             _device.FreeMemory(_meshIndexMemory[i], null);
+        }
+        foreach (var (vb, vm, ib, im) in _statics.Values)
+        {
+            _device.DestroyBuffer(vb, null);
+            _device.FreeMemory(vm, null);
+            _device.DestroyBuffer(ib, null);
+            _device.FreeMemory(im, null);
+        }
+        _statics.Clear();
+    }
+
+    /// <summary>Tampons GPU d'un maillage statique, créés et remplis à sa première apparition.</summary>
+    private (VkBuffer Vertices, VkDeviceMemory VertexMemory, VkBuffer Indices, VkDeviceMemory IndexMemory) StaticBuffers(StaticMesh mesh)
+    {
+        if (_statics.TryGetValue(mesh, out var buffers))
+            return buffers;
+        var (vb, vm) = CreateCoherentBuffer((ByteSize)(Math.Max(mesh.Vertices.Length, 1) * MeshVertex.Stride), VkBufferUsageFlags.VertexBufferBit);
+        mesh.Vertices.AsSpan().CopyTo(_device.MapMemory<MeshVertex>(vm).AsSpan(mesh.Vertices.Length));
+        _device.UnmapMemory(vm);
+        var (ib, im) = CreateCoherentBuffer((ByteSize)(Math.Max(mesh.Indices.Length, 1) * sizeof(uint)), VkBufferUsageFlags.IndexBufferBit);
+        mesh.Indices.AsSpan().CopyTo(_device.MapMemory<uint>(im).AsSpan(mesh.Indices.Length));
+        _device.UnmapMemory(im);
+        return _statics[mesh] = (vb, vm, ib, im);
+    }
+
+    /// <summary>Dessine les maillages statiques de la frame (instance k+1 : transformation de l'emplacement StaticSlot + k).</summary>
+    private void DrawStatics(CommandBuffer cb, SceneView scene)
+    {
+        var n = Math.Min(scene.StaticDraws.Count, SceneView.MaxStatics);
+        for (var k = 0; k < n; k++)
+        {
+            var mesh = scene.StaticDraws[k].Mesh;
+            if (mesh.Indices.Length == 0 || !_statics.TryGetValue(mesh, out var b))
+                continue;
+            cb.BindVertexBuffers(0, [b.Vertices], [(ByteSize64)0]);
+            cb.BindIndexBuffer(b.Indices, (ByteSize64)0, VkIndexType.UInt32);
+            cb.DrawIndexed(mesh.Indices.Length, 1, 0, 0, k + 1);
         }
     }
 
@@ -198,7 +238,7 @@ public unsafe sealed partial class Renderer
         var scene = _scene;
         var vertexCount = scene?.MeshVertexCount ?? 0;
         var indexCount = scene?.MeshIndexCount ?? 0;
-        if (vertexCount == 0 || indexCount == 0)
+        if ((vertexCount == 0 || indexCount == 0) && (scene?.StaticDraws.Count ?? 0) == 0)
             return;
 
         cb.BindPipeline(VkPipelineBindPoint.Graphics, _meshPipeline);
@@ -218,6 +258,12 @@ public unsafe sealed partial class Renderer
         var opaque = scene.MeshOpaqueCount;
         if (opaque > 0)
             cb.DrawIndexed(opaque, 1, 0, 0, 0);
+        if (scene.StaticDraws.Count > 0)
+        {
+            DrawStatics(cb, scene);
+            cb.BindVertexBuffers(0, [vertexBuffer], [(ByteSize64)0]);
+            cb.BindIndexBuffer(_meshIndexBuffers[slot], (ByteSize64)0, VkIndexType.UInt32);
+        }
         if (indexCount > opaque)
         {
             // Fumée : par-dessus, mêmes constantes.

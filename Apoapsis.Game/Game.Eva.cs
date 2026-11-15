@@ -15,6 +15,15 @@ public sealed partial class Game
 
     public const double WalkTurnRate = 1.8;
 
+    /// <summary>Course (Maj maintenue à pied) : en tenue de ville, et en scaphandre (pas bondissant).</summary>
+    public const double RunSpeed = 4.2, SuitRunSpeed = 2.4;
+
+    /// <summary>L'astronaute court (Maj maintenue à pied), mis à jour par les commandes.</summary>
+    public bool Running { get; set; }
+
+    /// <summary>Vitesse de marche du moment (m/s) : marche, ou course selon la tenue.</summary>
+    public double FootSpeed => !Running ? WalkSpeed : Vessel.Avatar == Civilian ? RunSpeed : SuitRunSpeed;
+
     public bool IsEva => Vessel.Parts is [{ Id: "astronaute" }];
 
     /// <summary>
@@ -107,9 +116,12 @@ public sealed partial class Game
         var v = Vessel;
         if (!IsEva || !(v.Landed || v.GroundedWheels > 0 || v.ContactCount > 0 || RadarAltitude < 0.3))
             return;
-        // APOAPSIS_MARCHE=1 : avance tout seul (captures de la foulée).
-        if (Environment.GetEnvironmentVariable("APOAPSIS_MARCHE") == "1")
+        // APOAPSIS_MARCHE=1 : avance tout seul (captures de la foulée) ; =2 : en courant.
+        if (Environment.GetEnvironmentVariable("APOAPSIS_MARCHE") is "1" or "2")
+        {
             v.Translate = new DVec3(0, 1, 0);
+            Running = Environment.GetEnvironmentVariable("APOAPSIS_MARCHE") == "2";
+        }
         var up = v.Position.Normalized();
         var ground = Vessel.SurfaceVelocity(v.RefBody, v.Position);
         if (Math.Abs(WalkTurn) > 1e-6)
@@ -159,7 +171,7 @@ public sealed partial class Game
         if (v.Translate.Z > 0.5 && vertical < 0.5)
             vertical = 2.0; // saut (1,2 m sur la Lune)
         if (wish.LengthSquared() > 1e-6 || v.Translate.Z > 0.5)
-            v.Velocity = ground + wish * WalkSpeed + up * Math.Max(vertical, 0.0);
+            v.Velocity = ground + wish * FootSpeed + up * Math.Max(vertical, 0.0);
         // Debout : le nez suit la verticale.
         v.Attitude = DQuat.FromTo(v.Attitude.Rotate(DVec3.UnitY), up) * v.Attitude;
         v.AngularVelocity = DVec3.Zero;

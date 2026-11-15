@@ -283,6 +283,10 @@ public sealed class SceneView
     /// <summary>Lignes cachées par les maillages devant elles (intérieurs) ; faux : par-dessus tout (carte).</summary>
     public bool LinesDepthTested;
 
+    /// <summary>Lignes à partir de cet indice testées en profondeur même si <see cref="LinesDepthTested"/> est faux
+    /// (écrans du centre de mission dans la vue de vol : les murs les cachent) ; −1 : aucune.</summary>
+    public int DepthLinesStart = -1;
+
     /// <summary>Couche du corps survolé dans la texture globale, et texture du sol prête.</summary>
     public float TerrainLayer = -1f;
     public bool TerrainSurfaceReady;
@@ -325,6 +329,14 @@ public sealed class SceneView
     /// à la caméra, w : puissance), rangées dans les deux emplacements avant l'ombre (cinq par emplacement).
     /// </summary>
     public const int LightSlot = MaxBodies - 3, MaxLights = 10;
+
+    /// <summary>
+    /// Maillages statiques (bâtiments du centre spatial) : chargés une fois sur le GPU, dessinés
+    /// chaque frame avec leur seule transformation (origine en km relative à la caméra, axes),
+    /// rangée dans les emplacements <see cref="StaticSlot"/>… du tampon des corps.
+    /// </summary>
+    public const int StaticSlot = 160, MaxStatics = LightSlot - StaticSlot;
+    public readonly List<(StaticMesh Mesh, System.Numerics.Vector3 Origin, System.Numerics.Vector3 X, System.Numerics.Vector3 Y, System.Numerics.Vector3 Z)> StaticDraws = [];
     public readonly System.Numerics.Vector4[] Lights = new System.Numerics.Vector4[MaxLights];
     public int LightCount;
 
@@ -363,6 +375,8 @@ public sealed class SceneView
     {
         BodyCount = 0;
         LightCount = 0;
+        StaticDraws.Clear();
+        DepthLinesStart = -1;
         LineVertexCount = 0;
         MeshVertexCount = 0;
         MeshIndexCount = 0;
@@ -379,4 +393,14 @@ public sealed class SceneView
         TerrainDraws.Clear();
         VesselRadius = 0f;
     }
+}
+
+/// <summary>
+/// Maillage statique : sommets dans le repère du modèle (positions en mètres), indices ;
+/// le moteur de rendu le charge sur le GPU à sa première apparition et le garde.
+/// </summary>
+public sealed class StaticMesh
+{
+    public required MeshVertex[] Vertices { get; init; }
+    public required uint[] Indices { get; init; }
 }

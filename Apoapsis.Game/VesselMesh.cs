@@ -503,6 +503,47 @@ public static class VesselMesh
         double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_BRAQUAGE"), System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out var deg) ? deg * Math.PI / 180.0 : 0.0;
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, StaticMesh> Statics = new();
+
+    /// <summary>
+    /// Modèle immobile et lourd (bâtiment du centre spatial) : chargé une fois sur le GPU, puis
+    /// seulement placé à chaque frame (pas de recopie des sommets) ; ses vitrages restent dynamiques.
+    /// </summary>
+    public static void AddStatic(SceneView scene, PartModel model, DVec3 center, DQuat q)
+    {
+        if (scene.StaticDraws.Count >= SceneView.MaxStatics)
+        {
+            AddModel(scene, model, center, q); // plus de place : recopié comme un modèle ordinaire
+            return;
+        }
+        if (model.Glass is { } glassModel && scene.MeshBlendStart < 0)
+            DeferredGlass.Add((glassModel, center, q, null));
+        var mesh = Statics.GetValue(model, BuildStatic);
+        static System.Numerics.Vector3 F(DVec3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
+        scene.StaticDraws.Add((mesh, F(center * 1e-3), F(q.Rotate(DVec3.UnitX)), F(q.Rotate(DVec3.UnitY)), F(q.Rotate(DVec3.UnitZ))));
+    }
+
+    private static StaticMesh BuildStatic(PartModel model)
+    {
+        var frozen = model.Frozen();
+        var n = frozen.Materials.Length;
+        var vertices = new MeshVertex[n];
+        for (var i = 0; i < n; i++)
+        {
+            float x = frozen.Positions[i * 3], y = frozen.Positions[i * 3 + 1], z = frozen.Positions[i * 3 + 2];
+            vertices[i] = new MeshVertex
+            {
+                X = x, Y = y, Z = z,
+                Nx = frozen.Normals[i * 3], Ny = frozen.Normals[i * 3 + 1], Nz = frozen.Normals[i * 3 + 2],
+                Color = frozen.Colors[i],
+                Lx = x, Ly = y, Lz = z,
+                Material = frozen.Materials[i],
+                U = frozen.Tex[i * 3], V = frozen.Tex[i * 3 + 1], Layer = frozen.Tex[i * 3 + 2],
+            };
+        }
+        return new StaticMesh { Vertices = vertices, Indices = [.. frozen.Indices.Select(i => (uint)i)] };
+    }
+
     public static void AddModel(SceneView scene, PartModel model, DVec3 center, DQuat q, double glow = 0.0, DQuat? partFrame = null)
     {
         if (model.Glass is { } glassModel && scene.MeshBlendStart < 0)
@@ -540,35 +581,58 @@ public static class VesselMesh
         var bw = belly.Rotate(DVec3.UnitZ).Z;
         var vertices = scene.MeshVertices;
         var start = scene.MeshVertexCount;
-        for (var i = 0; i < count; i++)
+        void Range(int from, int to)
         {
-            float x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-            float nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2];
-            var material = materials[i];
-            if (material == PartModel.Mat.Orbiter && bz * nx + by * ny + bw * nz < -0.15)
-                material |= PartModel.Mat.BellyBit;
-            vertices[start + i] = new MeshVertex
+            for (var i = from; i < to; i++)
             {
-                X = cx + (m00 * x + m01 * y + m02 * z) * km,
-                Y = cy + (m10 * x + m11 * y + m12 * z) * km,
-                Z = cz + (m20 * x + m21 * y + m22 * z) * km,
-                Nx = m00 * nx + m01 * ny + m02 * nz,
-                Ny = m10 * nx + m11 * ny + m12 * nz,
-                Nz = m20 * nx + m21 * ny + m22 * nz,
-                Color = glow > 0.0 ? Heat(colors[i], glow) : colors[i],
-                Lx = x, Ly = y, Lz = z,
-                Material = material,
-                U = tex[i * 3], V = tex[i * 3 + 1], Layer = tex[i * 3 + 2],
-            };
+                float x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+                float nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2];
+                var material = materials[i];
+                if (material == PartModel.Mat.Orbiter && bz * nx + by * ny + bw * nz < -0.15)
+                    material |= PartModel.Mat.BellyBit;
+                vertices[start + i] = new MeshVertex
+                {
+                    X = cx + (m00 * x + m01 * y + m02 * z) * km,
+                    Y = cy + (m10 * x + m11 * y + m12 * z) * km,
+                    Z = cz + (m20 * x + m21 * y + m22 * z) * km,
+                    Nx = m00 * nx + m01 * ny + m02 * nz,
+                    Ny = m10 * nx + m11 * ny + m12 * nz,
+                    Nz = m20 * nx + m21 * ny + m22 * nz,
+                    Color = glow > 0.0 ? Heat(colors[i], glow) : colors[i],
+                    Lx = x, Ly = y, Lz = z,
+                    Material = material,
+                    U = tex[i * 3], V = tex[i * 3 + 1], Layer = tex[i * 3 + 2],
+                };
+            }
         }
-        scene.MeshVertexCount += count;
-
+        var source = frozen.Indices;
         var indices = scene.MeshIndices;
         var at = scene.MeshIndexCount;
-        foreach (var index in frozen.Indices)
-            indices[at++] = (uint)(start + index);
-        scene.MeshIndexCount = at;
+        // Gros modèles (bâtiments du centre spatial, lanceurs importés) : par blocs sur tous les cœurs.
+        if (count >= ParallelVertices)
+        {
+            var blocks = (count + ParallelBlock - 1) / ParallelBlock;
+            Parallel.For(0, blocks, b => Range(b * ParallelBlock, Math.Min(count, (b + 1) * ParallelBlock)));
+            var indexBlocks = (source.Length + ParallelBlock * 3 - 1) / (ParallelBlock * 3);
+            Parallel.For(0, indexBlocks, b =>
+            {
+                var end = Math.Min(source.Length, (b + 1) * ParallelBlock * 3);
+                for (var k = b * ParallelBlock * 3; k < end; k++)
+                    indices[at + k] = (uint)(start + source[k]);
+            });
+        }
+        else
+        {
+            Range(0, count);
+            for (var k = 0; k < source.Length; k++)
+                indices[at + k] = (uint)(start + source[k]);
+        }
+        scene.MeshVertexCount += count;
+        scene.MeshIndexCount = at + source.Length;
     }
+
+    /// <summary>Taille à partir de laquelle un modèle est recopié sur plusieurs cœurs, et taille des blocs (sommets).</summary>
+    private const int ParallelVertices = 24_000, ParallelBlock = 8_192;
 
     private static bool _suitLogged;
 
@@ -614,7 +678,10 @@ public static class VesselMesh
         }
         var vertices = scene.MeshVertices;
         var start = scene.MeshVertexCount;
-        for (var i = 0; i < count; i++)
+        // Peau déformée sommet par sommet : par blocs sur tous les cœurs (~33 000 sommets par personnage).
+        Parallel.For(0, (count + SkinBlock - 1) / SkinBlock, b =>
+        {
+        for (var i = b * SkinBlock; i < Math.Min(count, (b + 1) * SkinBlock); i++)
         {
             double x0 = pos[i * 3], y0 = pos[i * 3 + 1], z0 = pos[i * 3 + 2];
             double nx0 = nrm[i * 3], ny0 = nrm[i * 3 + 1], nz0 = nrm[i * 3 + 2];
@@ -658,6 +725,7 @@ public static class VesselMesh
                 U = tex[i * 3], V = tex[i * 3 + 1], Layer = tex[i * 3 + 2],
             };
         }
+        });
         scene.MeshVertexCount += count;
 
         var indices = scene.MeshIndices;
@@ -666,6 +734,8 @@ public static class VesselMesh
             indices[at++] = (uint)(start + index);
         scene.MeshIndexCount = at;
     }
+
+    private const int SkinBlock = 4_096;
 
     /// <summary>Ajoute la gouverne générée avec une aile autour de sa vraie charnière.</summary>
     public static void AddProceduralControl(SceneView scene, PartModel wing, DVec3 center, DQuat q,

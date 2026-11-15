@@ -142,6 +142,9 @@ public static partial class Program
             }
             else
                 game.VisitCenter(spawn);
+            // APOAPSIS_PUPITRE=FIDO : assis à ce poste de la salle du centre de contrôle (captures).
+            if (Environment.GetEnvironmentVariable("APOAPSIS_PUPITRE") is { Length: > 0 } role)
+                game.CentreSeat = MissionControlScene.Desks.FirstOrDefault(d => d.Role == role);
         }
 
         var editorView = Environment.GetEnvironmentVariable("APOAPSIS_VUE");
@@ -273,8 +276,9 @@ public static partial class Program
             renderer.PollEvents();
 
             var now = Stopwatch.GetTimestamp();
-            var dt = Math.Clamp((now - last) / (double)Stopwatch.Frequency, 0.0, 0.25);
+            var raw = Math.Clamp((now - last) / (double)Stopwatch.Frequency, 0.0, 0.25);
             last = now;
+            var dt = SmoothDt(raw);
 
             // Backends ImGui d'abord : l'IO (clavier, souris, WantCapture*) est fraîche ensuite.
             renderer.BeginUiFrame();
@@ -393,9 +397,13 @@ public static partial class Program
                                   $"posÉ {vv.Position.Length()/1e3:0} km, upCorps ({bodyUp.X:0.00},{bodyUp.Y:0.00},{bodyUp.Z:0.00}) " +
                                   $"upSuit ({suitUp.X:0.00},{suitUp.Y:0.00},{suitUp.Z:0.00}) posé={vv.Landed}");
             }
+            // Assis à un pupitre de la salle du centre de contrôle : œil fixe face à ses écrans.
+            var seated = game.View == ViewMode.Flight ? game.CentreSeatView() : null;
+            if (seated is { } seat)
+                (camPos, forward, up) = (seat.Eye, seat.Forward, (seat.Up - seat.Forward * seat.Up.Dot(seat.Forward)).Normalized());
             var inCockpit = flightCamera.Cockpit && game.View == ViewMode.Flight && game.Cockpit is not null;
             // À pied à la première personne : même champ de vision et même son que le poste.
-            var firstPerson = inCockpit || (flightCamera.Cockpit && game.View == ViewMode.Flight && game.IsEva);
+            var firstPerson = inCockpit || (flightCamera.Cockpit && game.View == ViewMode.Flight && game.IsEva) || seated is not null;
             VesselMesh.HideSuitOf = firstPerson ? game.Vessel : null;
             var tanFov = (float)Math.Tan((firstPerson ? flightCamera.CockpitFov : FovDeg) * Math.PI / 360.0);
             var aspect = (float)renderer.Width / renderer.Height;
@@ -555,15 +563,19 @@ public static partial class Program
                 _profile.Scene += (t1 - t0) * 1000.0 / Stopwatch.Frequency;
                 _profile.Ui += (t2 - t1) * 1000.0 / Stopwatch.Frequency;
                 _profile.Render += (t3 - t2) * 1000.0 / Stopwatch.Frequency;
-                _profile.Update += dt * 1000.0;
+                _profile.Update += raw * 1000.0;
                 _profile.Vessel += game.SceneTimings.Vessel;
                 _profile.Physics += _updateMs;
                 _profile.Complexes += game.SceneTimings.Complexes;
                 _profile.Terrain += game.SceneTimings.Terrain;
+                // Pire image (à-coups) et ce qui l'a coûtée.
+                if (raw * 1000.0 > _profile.Worst)
+                    (_profile.Worst, _profile.WorstWhat) = (raw * 1000.0,
+                        $"scène {(t1 - t0) * 1000.0 / Stopwatch.Frequency:0.0}, interface {(t2 - t1) * 1000.0 / Stopwatch.Frequency:0.0}, rendu {(t3 - t2) * 1000.0 / Stopwatch.Frequency:0.0}, physique {_updateMs:0.0}");
                 if (++_profile.Frames >= 120)
                 {
                     var n = _profile.Frames;
-                    Console.WriteLine($"[profil] image {_profile.Update / n:0.0} ms : scène {_profile.Scene / n:0.00}, interface {_profile.Ui / n:0.00}, rendu {_profile.Render / n:0.00}, physique {_profile.Physics / n:0.00} (vaisseau {_profile.Vessel / n:0.00}, complexes {_profile.Complexes / n:0.00}, terrain {_profile.Terrain / n:0.00})");
+                    Console.WriteLine($"[profil] image {_profile.Update / n:0.0} ms : scène {_profile.Scene / n:0.00}, interface {_profile.Ui / n:0.00}, rendu {_profile.Render / n:0.00}, physique {_profile.Physics / n:0.00} (vaisseau {_profile.Vessel / n:0.00}, complexes {_profile.Complexes / n:0.00}, terrain {_profile.Terrain / n:0.00}) ; pire image {_profile.Worst:0.0} ms ({_profile.WorstWhat})");
                     _profile = default;
                 }
             }
@@ -620,8 +632,38 @@ public static partial class Program
     }
 
     private static readonly bool Profile = Environment.GetEnvironmentVariable("APOAPSIS_PROFIL") == "1";
-    private static (int Frames, double Scene, double Ui, double Render, double Update, double Vessel, double Complexes, double Terrain, double Physics) _profile;
+    private static (int Frames, double Scene, double Ui, double Render, double Update, double Vessel, double Complexes, double Terrain, double Physics, double Worst, string WorstWhat) _profile;
     private static double _updateMs;
+
+    private static readonly double[] _dtHistory = new double[8];
+    private static int _dtIndex, _dtFilled;
+    private static double _dtDebt;
+
+    /// <summary>
+    /// Pas de temps lissé : moyenne des 8 dernières images. Quand le rendu oscille autour de la
+    /// synchro verticale (16,7 / 33 ms à 60 Hz), le pas brut fait avancer le monde par à-coups
+    /// sous la caméra ; la moyenne garde un mouvement régulier. L'écart avec le temps réel est
+    /// rendu peu à peu (pas de dérive) ; un vrai blocage (> 100 ms) passe tel quel.
+    /// </summary>
+    private static double SmoothDt(double raw)
+    {
+        if (raw > 0.1)
+        {
+            (_dtFilled, _dtDebt) = (0, 0.0);
+            return raw;
+        }
+        _dtHistory[_dtIndex] = raw;
+        _dtIndex = (_dtIndex + 1) % _dtHistory.Length;
+        _dtFilled = Math.Min(_dtFilled + 1, _dtHistory.Length);
+        var mean = 0.0;
+        for (var i = 0; i < _dtFilled; i++)
+            mean += _dtHistory[i];
+        mean /= _dtFilled;
+        _dtDebt += raw - mean;
+        var dt = Math.Max(mean + _dtDebt * 0.1, 0.0);
+        _dtDebt -= dt - mean;
+        return dt;
+    }
 
     private static bool _throttleWasDown;
     private static bool _throttleDrag;
@@ -1138,9 +1180,15 @@ public static partial class Program
 
         // H : sortie extravéhiculaire, ou retour à bord pour un astronaute ; au centre spatial,
         // un hall à portée (sans vaisseau à bord duquel monter) ouvre sa scène.
-        if (Controls.Edge(window, Command.Eva) && game.IsEva && game.BoardableShip() is null && game.NearbyEntry() is { } entry)
+        // (Touche lue une fois : Controls.Edge consomme l'appui.)
+        var evaKey = Controls.Edge(window, Command.Eva);
+        if (evaKey && game.CentreSeat is not null)
+            game.StandUpFromCentreDesk();
+        else if (evaKey && game.IsEva && game.CentreDeskInFront() is not null)
+            game.SitAtCentreDesk();
+        else if (evaKey && game.IsEva && game.BoardableShip() is null && game.NearbyEntry() is { } entry)
             EnterScene(game, entry.Scene);
-        else if (Controls.Edge(window, Command.Eva))
+        else if (evaKey)
         {
             var deja = game.IsEva;
             if (!(game.IsEva ? game.Board() : game.StartEva()))
@@ -1213,7 +1261,15 @@ public static partial class Program
         }
 
         // À pied, le lacet fait pivoter l'astronaute (Game.Walk), pas le SAS.
+        // Assis à un pupitre : on ne marche plus (H ou Échap pour se lever).
+        if (onFoot && game.CentreSeat is not null)
+        {
+            v.Translate = DVec3.Zero;
+            v.UserControl = DVec3.Zero;
+        }
         game.WalkTurn = onFoot ? v.UserControl.Z : 0.0;
+        // À pied, Maj (la touche des gaz) fait courir.
+        game.Running = onFoot && Controls.Held(window, Command.ThrottleUp);
         if (onFoot)
             v.UserControl = DVec3.Zero;
 

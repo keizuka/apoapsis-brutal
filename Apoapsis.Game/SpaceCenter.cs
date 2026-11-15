@@ -69,6 +69,54 @@ public sealed class SpaceCenter : TerrainField.IStructure
     private bool[] _walkUp = []; // face tournée vers le haut (plancher) ; sinon sous-face (plafond)
     private readonly Dictionary<(int, int), List<int>> _walkCells = [];
     private readonly List<(DVec3 Min, DVec3 Max)> _boxes = [];
+
+    /// <summary>Nœuds masqués des modèles (préfixes de nom) : mobilier remplacé par le jeu.</summary>
+    private string[] _hidden = [];
+
+    /// <summary>
+    /// Remplace un mobilier : masque les nœuds dont le nom commence par un des
+    /// <paramref name="hiddenPrefixes"/>, retire les obstacles contenus dans <paramref name="clear"/>
+    /// et ajoute <paramref name="boxes"/> (repère du centre).
+    /// </summary>
+    public void Refurnish(string[] hiddenPrefixes, (DVec3 Min, DVec3 Max) clear, IEnumerable<(DVec3 Min, DVec3 Max)> boxes)
+    {
+        _hidden = hiddenPrefixes;
+        foreach (var m in _models)
+            (m.Mesh, m.GlassMesh) = (null, null);
+        static bool Inside((DVec3 Min, DVec3 Max) b, (DVec3 Min, DVec3 Max) z) =>
+            b.Min.X >= z.Min.X && b.Max.X <= z.Max.X && b.Min.Y >= z.Min.Y && b.Max.Y <= z.Max.Y && b.Min.Z >= z.Min.Z && b.Max.Z <= z.Max.Z;
+        var kept = _boxes.Where(b => !Inside(b, clear)).Concat(boxes).ToList();
+        _boxes.Clear();
+        _boxCells.Clear();
+        foreach (var (min, max) in kept)
+        {
+            var index = _boxes.Count;
+            _boxes.Add((min, max));
+            foreach (var key in CellsOf(min.X, max.X, min.Z, max.Z))
+                (_boxCells.TryGetValue(key, out var l) ? l : _boxCells[key] = []).Add(index);
+        }
+    }
+
+    /// <summary>Maillage d'un modèle (vitrages à part), sans les nœuds masqués.</summary>
+    private PartModel BuildMesh(Models.ImportedModel source)
+    {
+        var mesh = source.Mesh;
+        if (_hidden.Length > 0)
+        {
+            var keep = new bool[mesh.Positions.Count];
+            Array.Fill(keep, true);
+            var any = false;
+            foreach (var (name, (first, count)) in source.Subtrees)
+                if (_hidden.Any(h => name.StartsWith(h, StringComparison.Ordinal)))
+                {
+                    Array.Fill(keep, false, first, count);
+                    any = true;
+                }
+            if (any)
+                mesh = Models.ModelLibrary.Place(mesh, new DVec3(1.0, 1.0, 1.0), DQuat.Identity, DVec3.Zero, keep: keep);
+        }
+        return SplitGlass(mesh);
+    }
     private readonly Dictionary<(int, int), List<int>> _boxCells = [];
     private double _top;
 
@@ -125,6 +173,7 @@ public sealed class SpaceCenter : TerrainField.IStructure
             }
             c.LoadCollisions(dir + (string?)j["walk"]);
             c.LoadObstacles(j["obstacles"] as JsonArray);
+            MissionControlScene.Furnish(c); // la salle vitrée du centre de contrôle reçoit les pupitres du centre de mission
             Console.WriteLine($"[apoapsis] centre {id} : {c._models.Count} modèles, {c.Anchors.Count} ancres, "
                               + $"{c._walk.Length / 9} triangles de marche, {c._boxes.Count} obstacles");
             return c;
@@ -276,6 +325,10 @@ public sealed class SpaceCenter : TerrainField.IStructure
         return _tangent + _east * d.X + _up * d.Y + _south * d.Z;
     }
 
+    /// <summary>Rotation du repère du centre (est, haut, sud) vers le repère inertiel.</summary>
+    public DQuat Rotation(BodyFrame frame) =>
+        DQuat.FromBasis(frame.ToInertial(_east), frame.ToInertial(_up), frame.ToInertial(_south));
+
     /// <summary>Direction du centre (est, haut, sud) → repère du corps.</summary>
     public DVec3 DirectionToBody(DVec3 local) => _east * local.X + _up * local.Y + _south * local.Z;
 
@@ -400,7 +453,7 @@ public sealed class SpaceCenter : TerrainField.IStructure
         {
             if (m.Mesh is null && Models.ModelLibrary.File(m.File) is { } source)
             {
-                m.Mesh = SplitGlass(source.Mesh);
+                m.Mesh = BuildMesh(source);
                 m.GlassMesh = m.Mesh.Glass;
                 IndexFlat(m);
             }
@@ -482,7 +535,7 @@ public sealed class SpaceCenter : TerrainField.IStructure
                 continue;
             if (m.Mesh is null && Models.ModelLibrary.File(m.File) is { } source)
             {
-                m.Mesh = SplitGlass(source.Mesh);
+                m.Mesh = BuildMesh(source);
                 m.GlassMesh = m.Mesh.Glass;
                 IndexFlat(m);
             }
@@ -494,7 +547,7 @@ public sealed class SpaceCenter : TerrainField.IStructure
                 // suffit pas (celle des liaisons couvre presque tout le centre, celle des antennes
                 // leur champ : dehors, couloirs et façades perdaient leurs vitres).
                 mesh.Glass = m.Interior && Inside(m, camLocal) ? null : m.GlassMesh;
-                VesselMesh.AddModel(scene, mesh, origin - camPos, q);
+                VesselMesh.AddStatic(scene, mesh, origin - camPos, q); // chargé une fois sur le GPU
             }
         }
         if (night < 0.05)

@@ -230,6 +230,7 @@ public sealed partial class Game
         }
         UpdateMassDrivers(delta);
         UpdateBreakdowns(delta);
+        UpdateDepots(delta);
         UpdateTrade(delta);
         UpdateColonists(delta);
         UpdateSurveys(delta);

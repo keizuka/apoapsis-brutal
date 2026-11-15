@@ -178,6 +178,8 @@ public static partial class ColonyUi
             ImGui.TextDisabled(game.Career
                 ? "Payé en matériaux par la colonie la plus proche (500 m)."
                 : "Tuyau et ligne : clique les deux modules ; voie : la gare de départ, puis l'arrivée.");
+            if (game.NearbyDepot() is { } depot)
+                DrawDepot(game, depot);
             ImGui.Separator();
         }
 

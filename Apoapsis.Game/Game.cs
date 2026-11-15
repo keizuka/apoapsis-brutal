@@ -1217,6 +1217,7 @@ public sealed partial class Game
             Smoke.Append(scene, System.AbsolutePosition(Vessel.RefBody, ut), camPos);
             var tTerrain = global::System.Diagnostics.Stopwatch.GetTimestamp();
             BuildTerrain(camPos, ut, scene);
+            AppendMissionRoom(scene, camPos, ut);
             var tEnd = global::System.Diagnostics.Stopwatch.GetTimestamp();
             var f = 1000.0 / global::System.Diagnostics.Stopwatch.Frequency;
             SceneTimings = ((tComplex - tVessel) * f, (tTerrain - tComplex) * f, (tEnd - tTerrain) * f);

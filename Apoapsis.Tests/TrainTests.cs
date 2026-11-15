@@ -808,4 +808,67 @@ public class TrainTests(ITestOutputHelper output)
         Assert.True(crossing <= 10.5, "il ralentit pour l'aiguillage en déviation");
         Assert.True(Electric.Stored(train) < battery, "la traction consomme la batterie");
     }
+
+    /// <summary>Dépôt : un train sort sur la voie d'après un plan, fait la navette, revient usé et repart révisé.</summary>
+    [Fact]
+    public void Depot_Builds_A_Train_And_Services_It()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        var field = game.GroundFor(basis.RefBody)!.Field;
+        var here = BodyFrame.At(basis.RefBody, game.System.Ut).ToBody(basis.Position).Normalized();
+        var east = DVec3.UnitY.Cross(here).Normalized();
+        DVec3 Spot(double meters)
+        {
+            var dir = (here + east * (meters / basis.RefBody.Radius)).Normalized();
+            return dir * (field.Radius + field.Height(dir));
+        }
+        Assert.Equal("", game.BuildStation(game.Catalog.Templates["depot_ferroviaire_df1"], "Dépôt", Spot(300.0), 0.0));
+        var depot = game.Others.Last();
+        Assert.True(Apoapsis.Game.Game.IsDepot(depot));
+        Assert.Equal("", game.BuildStation(game.Catalog.Templates["gare_g1"], "Terminus", Spot(1300.0), 0.0));
+        var terminus = game.Others.Last();
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.StartsWith("Le dépôt n'est relié", game.BuildTrain(depot, "train_mixte"));
+        Assert.Equal("", game.LayTrack(depot, terminus));
+        Assert.Contains(game.TrainCrafts(), c => c.Id == "train_minerai");
+        Assert.Equal("", game.BuildTrain(depot, "train_mixte"));
+        var train = game.Others.Last();
+        Assert.True(game.Trains.ContainsKey(train.Id), "le train est sur la voie");
+        Assert.Same(depot, game.StationAt(train));
+        Assert.StartsWith("La voie du dépôt est occupée", game.BuildTrain(depot, "train_minerai"));
+
+        // Navette dépôt - terminus : la locomotive s'use en roulant.
+        var loco = Apoapsis.Game.Game.Locomotive(train)!;
+        var state = game.Trains[train.Id];
+        state.Auto = true;
+        state.Stops = [terminus.Id, depot.Id];
+        game.System.WarpIndex = 3;
+        var reachedTerminus = false;
+        var serviced = false;
+        for (var i = 0; i < 6000 && game.System.Ut < 6.0 * 3600.0 && !serviced; i++)
+        {
+            game.Update(0.5);
+            if (!reachedTerminus && game.StationAt(train) == terminus)
+            {
+                reachedTerminus = true;
+                loco.Wear = TrainModule.ServiceHours + 10.0; // usée au terminus : le dépôt la révisera au retour
+                Assert.True(Apoapsis.Game.Game.TrainAccel(train, loco) < loco.Force / train.Mass, "traction réduite");
+            }
+            serviced = reachedTerminus && loco.Wear < 1.0;
+        }
+        game.System.WarpIndex = 0;
+        output.WriteLine($"train {train.Name} : {state.State}, terminus atteint {reachedTerminus}, usure {loco.Wear:0.0} h");
+        Assert.True(reachedTerminus, "le train sorti du dépôt roule jusqu'au terminus");
+        Assert.True(serviced, "révisé au retour au dépôt");
+        Assert.Same(depot, game.StationAt(train));
+
+        var copy = new Apoapsis.Game.Game();
+        Assert.True(copy.LoadState(game.SaveState()));
+        Assert.True(copy.Trains.ContainsKey(train.Id));
+    }
 }

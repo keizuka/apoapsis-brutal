@@ -33,7 +33,7 @@ public sealed partial class Game
     [
         new("industrie", "Industrie lunaire", 30, ["usine_u1", "raffinerie_r1", "usine_vie", "serre_s1", "reserve_vie_rv1"],
             "Fonderie, raffinerie ISRU, eau et oxygène, serre, réserve de vie."),
-        new("rail", "Chemin de fer", 60, ["gare_g1", "gare_voyageurs", "gare_marchandises", "locomotive_l1", "wagon_minerai", "wagon_plat", "wagon_citerne", "voiture_passagers"],
+        new("rail", "Chemin de fer", 60, ["gare_g1", "gare_voyageurs", "gare_marchandises", "depot_ferroviaire_df1", "locomotive_l1", "wagon_minerai", "wagon_plat", "wagon_citerne", "voiture_passagers"],
             "Gares, locomotive, wagons ; voies, aiguillages et signaux."),
         new("energie", "Stockage d'énergie", 60, ["accumulateur_ac1", "pile_combustible_pc1"], "Accumulateur colonial, pile à combustible à la demande."),
         new("electronique", "Électronique", 90, ["usine_electronique_ue1", "atelier_pieces_ap1"], "Composants et pièces de rechange : entretien des machines."),

@@ -16,6 +16,8 @@ public static class SuitAnimation
         public double Clock;
         public double Phase;
         public double Walk;
+        /// <summary>Part de course (0 marche … 1 course franche), lissée.</summary>
+        public double Run;
         public double Air;
     }
 
@@ -33,8 +35,11 @@ public static class SuitAnimation
         var rel = v.Velocity - ground;
         var horizontal = rel - up * rel.Dot(up);
         var speed = horizontal.Length();
-        st.Phase += speed * dt * (2.0 * Math.PI / 1.5);
-        st.Walk = Math.Clamp(speed / 1.4, 0.0, 1.0);
+        // Cycle (deux pas) : 1,5 m en marchant, 2,6 m en courant ; l'allure suit la vitesse.
+        var run = Math.Clamp((speed - 1.9) / 1.4, 0.0, 1.0);
+        st.Run += (run - st.Run) * Math.Min(dt * 5.0, 1.0);
+        st.Phase += speed * dt * (2.0 * Math.PI / (1.5 + 1.1 * st.Run));
+        st.Walk += (Math.Clamp(speed / 1.2, 0.0, 1.0) - st.Walk) * Math.Min(dt * 8.0, 1.0);
         var grounded = v.Landed || v.ContactCount > 0 || v.GroundedWheels > 0;
         st.Air += ((grounded ? 0.0 : 1.0) - st.Air) * Math.Min(dt * 6.0, 1.0);
     }
@@ -58,7 +63,8 @@ public static class SuitAnimation
                 System.Globalization.CultureInfo.InvariantCulture, out var armValue)
             ? armValue
             : 98.0 - RestArmDrop(suit) - 34.0 * air;
-        var elbow = 12.0 + 6.0 * walk;
+        var run = st.Run * walk;
+        var elbow = 12.0 + 6.0 * walk + 70.0 * run; // bras pliés en courant
 
         void Add(string fragment, double x = 0.0, double y = 0.0, double z = 0.0)
         {
@@ -75,25 +81,29 @@ public static class SuitAnimation
             q[i] = r;
         }
 
-        var breathe = Math.Sin(st.Clock * 1.8) * 1.5;
-        var swing = Math.Sin(phase) * 26.0 * walk;
-        var kneeL = -(6.0 + 30.0 * Math.Max(0.0, Math.Sin(phase)) * walk) - 18.0 * air;
-        var kneeR = -(6.0 + 30.0 * Math.Max(0.0, -Math.Sin(phase)) * walk) - 18.0 * air;
+        var breathe = Math.Sin(st.Clock * (1.8 + 1.6 * run)) * (1.5 + 1.0 * run);
+        // Cuisses en opposition (plus amples en courant) ; le genou plie pendant que la jambe
+        // repasse devant (phase de suspension, cos > 0), à peine au contact du sol.
+        var swing = Math.Sin(phase) * (24.0 + 18.0 * run) * walk;
+        double Knee(double c) => -(5.0 + (8.0 + 6.0 * run) * walk + (40.0 + 55.0 * run) * Math.Pow(Math.Max(0.0, c), 1.4) * walk);
+        var kneeL = Knee(Math.Cos(phase)) - 18.0 * air;
+        var kneeR = Knee(-Math.Cos(phase)) - 18.0 * air;
 
-        // Torse : léger souffle au repos, inclinaison en marche, buste relâché en vol.
-        Add(suit.Bone("Spine_") >= 0 ? "Spine_" : ":Spine", x: 2.0 + breathe * idle + 4.0 * walk + 6.0 * air);
-        Add("Spine1", y: swing * 0.12);
+        // Torse : léger souffle au repos, inclinaison en marche (plus en course), buste relâché en vol.
+        Add(suit.Bone("Spine_") >= 0 ? "Spine_" : ":Spine", x: 2.0 + breathe * idle + 4.0 * walk + 8.0 * run + 6.0 * air);
+        Add("Spine1", y: swing * (0.12 + 0.08 * run));
         Add("Neck", x: -1.5 * air);
 
         // Bras : abaissés, balancement opposé aux jambes.
-        Add("LeftArm", x: armDown + swing * 0.55 + 8.0 * air, z: -6.0 * air);
-        Add("RightArm", x: armDown - swing * 0.55 + 8.0 * air, z: 6.0 * air);
+        Add("LeftArm", x: armDown + swing * (0.55 + 0.35 * run) + 8.0 * air, z: -6.0 * air);
+        Add("RightArm", x: armDown - swing * (0.55 + 0.35 * run) + 8.0 * air, z: 6.0 * air);
         Add("LeftForeArm", x: elbow);
         Add("RightForeArm", x: elbow + 4.0 * walk);
 
         // Jambes : cuisses en opposition, genoux qui se plient au retour.
-        Add("LeftUpLeg", x: -swing + 12.0 * air);
-        Add("RightUpLeg", x: swing + 12.0 * air);
+        // En course, la cuisse remonte un peu plus devant (montée de genou).
+        Add("LeftUpLeg", x: -swing - 10.0 * run * Math.Max(0.0, Math.Cos(phase)) + 12.0 * air);
+        Add("RightUpLeg", x: swing - 10.0 * run * Math.Max(0.0, -Math.Cos(phase)) + 12.0 * air);
         Add("LeftLeg", x: kneeL);
         Add("RightLeg", x: kneeR);
         Add("LeftFoot", x: -kneeL * 0.55 + swing * 0.15);

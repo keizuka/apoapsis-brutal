@@ -302,7 +302,7 @@ public sealed partial class Game
     }
 
     /// <summary>Accélération du train (m/s²) : effort de traction sur sa masse, au plus celle de la locomotive.</summary>
-    public static double TrainAccel(Vessel v, TrainModule loco) => Math.Min(loco.Acceleration, loco.Force / Math.Max(v.Mass, 1.0));
+    public static double TrainAccel(Vessel v, TrainModule loco) => Math.Min(loco.Acceleration, loco.EffectiveForce / Math.Max(v.Mass, 1.0));
 
     /// <summary>Décélération de freinage du train (m/s²) : effort de freinage sur sa masse, au plus 1 m/s².</summary>
     public static double TrainBraking(Vessel v, TrainModule loco) => Math.Min(TrainBrake, loco.BrakeForce / Math.Max(v.Mass, 1.0));
