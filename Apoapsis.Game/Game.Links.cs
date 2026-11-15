@@ -208,9 +208,49 @@ public sealed partial class Game
 
     private (string Kind, DVec3 From, DVec3 To, PartModel Model)? _previewModel;
 
+    /// <summary>Même tronçon d'aperçu à 20 cm près (bouts et directions) : pas besoin de refaire son modèle.</summary>
+    private static readonly IEqualityComparer<Track> TrackNear = EqualityComparer<Track>.Create(
+        (x, y) => x is not null && y is not null && (x.EndA - y.EndA).Length() < 0.2 && (x.EndB - y.EndB).Length() < 0.2
+                  && (x.TanA - y.TanA).Length() < 0.01 && (x.TanB - y.TanB).Length() < 0.01,
+        t => 0);
+
+    /// <summary>Aperçu d'une voie en cours de pose : son tracé en courbes (gare, jalons, curseur).</summary>
+    public List<Track>? RailPreview { get; set; }
+
+    private (List<Track> Route, List<(DVec3 Anchor, PartModel Model)> Models)? _railPreviewModels;
+
     /// <summary>Dessine l'aperçu de pose (refait quand un bout bouge de plus de 20 cm).</summary>
     private void AppendLinkPreview(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
     {
+        if (RailPreview is { Count: > 0 } route)
+        {
+            var frame0 = BodyFrame.At(Vessel.RefBody, ut);
+            var bodyAbs0 = System.AbsolutePosition(Vessel.RefBody, ut);
+            if (_railPreviewModels is not { } kept || !kept.Route.SequenceEqual(route, TrackNear))
+            {
+                var models = new List<(DVec3, PartModel)>();
+                foreach (var t in route)
+                {
+                    var length = t.Length;
+                    var step = Math.Max(4.0, length / 400.0);
+                    var anchor = TrackPoint(t, 0.0);
+                    var points = new List<DVec3>();
+                    var ups = new List<DVec3>();
+                    for (var x = 0.0; x < length + step; x += step)
+                    {
+                        var on = TrackPoint(t, Math.Min(x, length));
+                        points.Add(on - anchor);
+                        ups.Add(on.Normalized());
+                    }
+                    models.Add((anchor, PartModel.TrackChunk(points, ups)));
+                }
+                _railPreviewModels = kept = (route, models);
+            }
+            var spin = DQuat.FromAxisAngle(DVec3.UnitY, Math.Atan2(frame0.Sin, frame0.Cos));
+            foreach (var (anchor, model) in kept.Models)
+                VesselMesh.AddModel(scene, model, bodyAbs0 + frame0.ToInertial(anchor) - camPos, spin, 0.3);
+            return;
+        }
         if (LinkPreview is not { } p || GroundFor(Vessel.RefBody)?.Field is not { } field)
             return;
         var body = Vessel.RefBody;

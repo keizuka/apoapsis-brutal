@@ -60,6 +60,9 @@ public sealed partial class Vessel
     /// <summary>Commande des roues motrices (−1 recule … 1 avance).</summary>
     public double DriveInput { get; set; }
 
+    /// <summary>Part de la vitesse de pointe des roues permise (tempête de poussière : on n'y voit rien).</summary>
+    public double DriveSpeedFactor { get; set; } = 1.0;
+
     public IEnumerable<WheelModule> Wheels => Parts.Select(p => p.Module<WheelModule>()).OfType<WheelModule>();
 
     /// <summary>Roues au sol au dernier pas.</summary>
@@ -137,7 +140,7 @@ public sealed partial class Vessel
             var fRoll = Brakes && wheel.Brake
                 ? -Math.Clamp(vRoll / SlipRamp, -1.0, 1.0) * grip * 0.55 * wheel.BrakeForce
                 : -Math.Clamp(vRoll / SlipRamp, -1.0, 1.0) * fn * 0.02; // roulement
-            if (wheel.Motor > 0.0 && wheel.MotorOn && Math.Abs(DriveInput) > 1e-3 && Math.Abs(vRoll) < wheel.MaxDriveSpeed)
+            if (wheel.Motor > 0.0 && wheel.MotorOn && Math.Abs(DriveInput) > 1e-3 && Math.Abs(vRoll) < wheel.MaxDriveSpeed * DriveSpeedFactor)
                 fRoll += Math.Clamp(wheel.Motor * DriveInput, -grip, grip);
 
             var f = n * fn + roll * fRoll + side * fSide;

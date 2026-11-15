@@ -7,6 +7,14 @@ namespace Apoapsis.Editor;
 /// <summary>Fenêtre Colonie : gares, voies (à la souris, jalons, évitements), trains (conduite, navette, horaires, chargements).</summary>
 public static partial class ColonyUi
 {
+    /// <summary>Heure du jour (temps universel) : « J12 08:45 ».</summary>
+    private static string Clock(double ut)
+    {
+        var day = Math.Floor(ut / 86400.0);
+        var rest = ut - day * 86400.0;
+        return $"J{day:0} {Math.Floor(rest / 3600.0):00}:{Math.Floor(rest % 3600.0 / 60.0):00}";
+    }
+
     /// <summary>Pose d'une voie à la souris en cours : gare de départ (identifiant du vaisseau).</summary>
     public static string? PickingTrackFrom;
 
@@ -345,6 +353,33 @@ public static partial class ColonyUi
             ImGui.SetNextItemWidth(160f);
             if (ImGui.SliderFloat("Départ de la 1re gare toutes les"u8, ref interval, 0f, 240f, interval < 1f ? "dès que prêt" : "%.0f min"))
                 train.Interval = Math.Round(interval);
+            ImGui.Checkbox("Attendre les correspondances (3 min, 5 au plus)"u8, ref train.WaitConnections);
+            // Horaire du tour en cours : prévu, estimé, retard.
+            if (game.Timetable(v) is { Count: > 0 } rows && ImGui.BeginTable("horaire"u8, 4, ImGuiTableFlags.Borders | ImGuiTableFlags.SizingStretchProp))
+            {
+                ImGui.TableSetupColumn("Arrêt"u8);
+                ImGui.TableSetupColumn("Prévu"u8);
+                ImGui.TableSetupColumn("Estimé"u8);
+                ImGui.TableSetupColumn("Retard"u8);
+                ImGui.TableHeadersRow();
+                foreach (var row in rows)
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    ImGui.Text(row.Passed ? $"{row.Stop} (passé)" : row.Stop);
+                    ImGui.TableNextColumn();
+                    ImGui.Text(Clock(row.Planned));
+                    ImGui.TableNextColumn();
+                    ImGui.Text(Clock(row.Expected));
+                    ImGui.TableNextColumn();
+                    var late = row.DelayMinutes;
+                    ImGui.TextColored(late > 2.0 ? new float4(1f, 0.55f, 0.35f, 1f) : new float4(0.5f, 0.95f, 0.6f, 1f),
+                        late > 0.5 ? $"+{late:0} min" : late < -0.5 ? $"{late:0} min" : "à l'heure");
+                }
+                ImGui.EndTable();
+            }
+            else
+                ImGui.TextDisabled("Horaire calculé au prochain départ de la première gare."u8);
 
             ImGui.TextDisabled("Arrêts (en boucle). Auto : décharge ce que la gare consomme, charge ce qu'elle produit."u8);
             for (var k = 0; k < train.Stops.Count; k++)

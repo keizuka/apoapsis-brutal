@@ -35,6 +35,11 @@
     <Exec Command="chmod +x &quot;$(LanceurFichier)&quot;" />
   </Target>
 
+  <ItemGroup>
+    <!-- Annonces de la salle de contrôle (tools/annonces.sh, espeak-ng) : embarquées pour Windows aussi. -->
+    <EmbeddedResource Include="Annonces/*.wav" LogicalName="annonces/%(Filename).wav" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
     <!-- Windows : CSPICE et yaAGC croisés par tools/setup_windows.sh (non versionnés). -->
     <None Include="../native/win-x64/cspice.dll" Link="cspice.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../native/win-x64/cspice.dll')" />

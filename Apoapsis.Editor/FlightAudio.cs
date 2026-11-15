@@ -20,6 +20,10 @@ public sealed class FlightAudio : IDisposable
     private readonly (AlSource Source, AlBuffer Buffer, double Gain, double Pitch)[] _loops = [];
     private readonly MusicPlayer? _music;
 
+    /// <summary>Annonces de la salle de contrôle : source unique, annonces mises en ondes gardées par identifiant.</summary>
+    private AlSource _voice;
+    private readonly Dictionary<string, AlBuffer> _callouts = [];
+
     public FlightAudio()
     {
         if (Environment.GetEnvironmentVariable("APOAPSIS_SON") == "0")
@@ -45,6 +49,8 @@ public sealed class FlightAudio : IDisposable
                 source.Play();
                 _loops[(int)kind] = (source, buffer, 0.0, 1.0);
             }
+            _voice = Al.GenSource();
+            _voice.SourceRelative = true;
             _music = new MusicPlayer();
             Console.WriteLine($"[son] OpenAL : {_device.Specifier}");
             LoadSettings();
@@ -139,6 +145,50 @@ public sealed class FlightAudio : IDisposable
         // Salle de contrôle : celle du centre spatial (dedans ou assis), ou la salle d'origine.
         var room = game.View == ViewMode.MissionControl ? 1.0 : flight ? game.ControlRoomPresence() : 0.0;
         Apply(SoundLoop.ControlRoom, new SoundLevel(0.35 * room, 1.0), k);
+        // Trains proches : roulement (hauteur suivant la vitesse) et freins qui crissent ; muets en accéléré.
+        var (rolling, squeal, speed) = flight && !warp ? game.TrainSound() : default;
+        Apply(SoundLoop.Rails, new SoundLevel(0.5 * rolling, 0.6 + speed / 25.0), k);
+        Apply(SoundLoop.TrainBrake, new SoundLevel(0.22 * squeal, 1.0), k);
+        PlayCallouts(game, flight, room, cockpit);
+    }
+
+    /// <summary>
+    /// Annonce suivante quand la précédente est finie : forte dans la salle de contrôle, à la radio
+    /// (plus bas) en vol ; hors du vol et de la salle, les annonces en attente sont oubliées.
+    /// </summary>
+    private void PlayCallouts(Apoapsis.Game.Game game, bool flight, double room, bool cockpit)
+    {
+        if (!flight && game.View != ViewMode.MissionControl)
+        {
+            game.PendingCallouts.Clear();
+            return;
+        }
+        if (_voice.State == AlSourceState.Playing || game.PendingCallouts.Count == 0)
+            return;
+        var id = game.PendingCallouts.Dequeue();
+        if (!_callouts.TryGetValue(id, out var buffer))
+        {
+            var (voice, rate) = LoadVoice(id) ?? (null, 22050);
+            var pcm = CalloutAudio.Compose(voice, rate);
+            buffer = Al.GenBuffer();
+            buffer.SetData(AlFormat.Mono16, MemoryMarshal.AsBytes(pcm.AsSpan()), rate);
+            _callouts[id] = buffer;
+        }
+        _voice.Stop();
+        _voice.Buffer = buffer;
+        _voice.Gain = (float)Math.Max(room, cockpit ? 0.6 : 0.4);
+        _voice.Play();
+    }
+
+    /// <summary>Voix enregistrée de l'annonce (ressource annonces/&lt;id&gt;.wav), ou null.</summary>
+    private static (short[]? Samples, int Rate)? LoadVoice(string id)
+    {
+        using var stream = typeof(FlightAudio).Assembly.GetManifestResourceStream($"annonces/{id}.wav");
+        if (stream is null)
+            return null;
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return CalloutAudio.ReadWav(memory.ToArray()) is { } wav ? (wav.Samples, wav.Rate) : null;
     }
 
     private void Apply(SoundLoop kind, SoundLevel level, double k)
@@ -153,6 +203,13 @@ public sealed class FlightAudio : IDisposable
     public void Dispose()
     {
         _music?.Dispose();
+        if (_loops.Length > 0)
+        {
+            _voice.Stop();
+            _voice.Delete();
+            foreach (var b in _callouts.Values)
+                b.Delete();
+        }
         foreach (var (source, buffer, _, _) in _loops)
         {
             source.Stop();

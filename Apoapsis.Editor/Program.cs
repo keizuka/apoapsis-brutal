@@ -56,8 +56,10 @@ public static partial class Program
             return;
         }
         DisplaySettings.Load();
+        DisplaySettings.BeforeRenderer();
         DisplaySettings.ApplyQuality();
         using var renderer = new Renderer("Apoapsis", DisplaySettings.Width, DisplaySettings.Height);
+        DisplaySettings.Detect(renderer.IntegratedGpu, renderer.GpuName);
         Console.WriteLine($"[affichage] fenêtre {renderer.Width} × {renderer.Height} (demandé {DisplaySettings.Width} × {DisplaySettings.Height})");
         Controls.Load();
         var game = new Apoapsis.Game.Game { Shadows = DisplaySettings.Shadows };
@@ -280,6 +282,9 @@ public static partial class Program
             var raw = Math.Clamp((now - last) / (double)Stopwatch.Frequency, 0.0, 0.25);
             last = now;
             var dt = SmoothDt(raw);
+            // Réglage automatique : rendu baissé d'un cran si l'image reste lente en vol.
+            if (game.View == ViewMode.Flight && !game.Paused && DisplaySettings.Tune(raw) is { } tuned)
+                game.Log(tuned);
 
             // Backends ImGui d'abord : l'IO (clavier, souris, WantCapture*) est fraîche ensuite.
             renderer.BeginUiFrame();
@@ -511,6 +516,8 @@ public static partial class Program
             }
             else
                 renderer.SetScene(game.BuildScene(camPos, forward, up, tanFov, aspect, pixelAngle, inCockpit));
+                if (Profile)
+                    _cameraJolts.Add(game.CameraInBody(camPos), dt);
             var t1 = Stopwatch.GetTimestamp();
             if (CockpitEditorUi.Open)
                 CockpitEditorUi.Build();
@@ -569,6 +576,11 @@ public static partial class Program
                 _profile.Physics += _updateMs;
                 _profile.Complexes += game.SceneTimings.Complexes;
                 _profile.Terrain += game.SceneTimings.Terrain;
+                if (double.IsFinite(renderer.GpuMilliseconds))
+                {
+                    _profile.Gpu += renderer.GpuMilliseconds;
+                    _profile.GpuWorst = Math.Max(_profile.GpuWorst, renderer.GpuMilliseconds);
+                }
                 // Pire image (à-coups) et ce qui l'a coûtée.
                 if (raw * 1000.0 > _profile.Worst)
                     (_profile.Worst, _profile.WorstWhat) = (raw * 1000.0,
@@ -577,6 +589,11 @@ public static partial class Program
                 {
                     var n = _profile.Frames;
                     Console.WriteLine($"[profil] image {_profile.Update / n:0.0} ms : scène {_profile.Scene / n:0.00}, interface {_profile.Ui / n:0.00}, rendu {_profile.Render / n:0.00}, physique {_profile.Physics / n:0.00} (vaisseau {_profile.Vessel / n:0.00}, complexes {_profile.Complexes / n:0.00}, terrain {_profile.Terrain / n:0.00}) ; pire image {_profile.Worst:0.0} ms ({_profile.WorstWhat})");
+                    // Fluidité réelle : temps GPU mesuré par horodatages, et à-coups de la caméra (accélération
+                    // anormale d'une image à l'autre dans le repère du corps : plus de 5 mm de saut).
+                    var (jolts, jolt) = _cameraJolts.Jolts(0.005);
+                    Console.WriteLine($"[fluidite] gpu {_profile.Gpu / n:0.0} ms (pire {_profile.GpuWorst:0.0}) ; caméra : {jolts} à-coup(s), plus grand {jolt * 1000.0:0.0} mm");
+                    _cameraJolts.Clear();
                     _profile = default;
                 }
             }
@@ -640,7 +657,10 @@ public static partial class Program
     }
 
     private static readonly bool Profile = Environment.GetEnvironmentVariable("APOAPSIS_PROFIL") == "1";
-    private static (int Frames, double Scene, double Ui, double Render, double Update, double Vessel, double Complexes, double Terrain, double Physics, double Worst, string WorstWhat) _profile;
+    private static (int Frames, double Scene, double Ui, double Render, double Update, double Vessel, double Complexes, double Terrain, double Physics, double Worst, string WorstWhat, double Gpu, double GpuWorst) _profile;
+
+    /// <summary>Positions de la caméra dans le repère du corps, image par image (APOAPSIS_PROFIL).</summary>
+    private static readonly Apoapsis.Game.CameraTrack _cameraJolts = new();
     private static double _updateMs;
 
     private static readonly int SeriesCount = int.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE_SERIE"), out var n) ? Math.Max(n, 1) : 1;
@@ -1229,8 +1249,19 @@ public static partial class Program
             game.CollectSample();
 
         // Train (G), freins maintenus (F), roues motrices aux flèches quand le RCS est coupé.
+        // À pied, G pose la caisse portée (ou la dépose dans le module proche qui l'accepte) ou ramasse celle au sol.
         if (Controls.Edge(window, Command.Gear))
-            v.GearDown = !v.GearDown;
+        {
+            if (game.IsEva && game.HeldCrate is not null)
+            {
+                if ((game.DepositTarget() is not null ? game.DepositCrate() : game.DropCrate()) is { Length: > 0 } why)
+                    game.Log(why);
+            }
+            else if (game.IsEva && game.CrateWithinReach() is not null)
+                game.PickUpCrate();
+            else
+                v.GearDown = !v.GearDown;
+        }
         // Orbiteur : portes de soute (O) et aérofrein (L), en bascule.
         if (Controls.Edge(window, Command.BayDoors))
             (v.BayDoorsOpen, v.BayDoorsStopped) = (!v.BayDoorsOpen, false);

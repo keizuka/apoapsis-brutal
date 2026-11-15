@@ -26,6 +26,9 @@ public static class VesselMesh
     /// <summary>Astronaute vu à la première personne : son propre scaphandre n'est pas dessiné.</summary>
     public static Vessel? HideSuitOf;
 
+    /// <summary>Au-delà de cette distance (m), un personnage est dessiné au repos, sans animation.</summary>
+    public const double FarFigure = 60.0;
+
     public static void Append(Vessel vessel, DVec3 vesselAbs, DVec3 camPos, SceneView scene)
     {
         var origin = vesselAbs - camPos;
@@ -103,8 +106,12 @@ public static class VesselMesh
                 var drawAt = center;
                 if (wheel is { Extension: < 1.0 } && imported is not null && visual == imported && !jointedModel)
                     drawAt -= q.Rotate(DVec3.UnitX) * ((1.0 - wheel.Extension) * wheel.Reach);
+                // Personnage lointain (plus de 60 m) : maillage au repos, statique sur le GPU (et simplifié
+                // par la grille quand il ne fait plus que quelques pixels) ; ni pose ni os à calculer.
+                if (suit is not null && drawAt.Length() > FarFigure)
+                    AddStatic(scene, suit.Mesh, drawAt, q, castsShadow: drawAt.Length() < 200.0);
                 // Scaphandre articulé : maillage déformé par la pose de marche.
-                if (suit is not null)
+                else if (suit is not null)
                 {
                     var pose = Environment.GetEnvironmentVariable("APOAPSIS_SUIT_POSE") == "0"
                         ? []

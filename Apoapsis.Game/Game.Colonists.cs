@@ -76,7 +76,7 @@ public sealed partial class Game
             var leisure = Math.Min(1.0, 0.5 + (greenhouse ? 0.25 : 0.0) + (hall ? 0.25 : 0.0) + (dome ? 0.5 : 0.0));
             // Éruption solaire : sans dôme, les colons restent confinés dans les modules.
             var shelter = parts.Any(p => p.Module("shelter") is not null);
-            if (!dome && !shelter && Exposed(colony.RefBody) && FlareWindow(System.Ut) is { } flare && System.Ut >= flare.Start && System.Ut <= flare.End)
+            if (!dome && !shelter && Exposed(colony.RefBody) && FlareAt(System.Ut) is { } flare && System.Ut >= flare.Start && System.Ut <= flare.End)
                 leisure *= 0.3;
             var power = MachinesPowered(colony) ? 1.0 : 0.5;
             var target = 0.35 * space + 0.35 * supplies + 0.2 * leisure + 0.1 * power;

@@ -85,6 +85,9 @@ public sealed class VoxelTerrain
 
     // — Statistiques pour l'interface de débogage —
     public int DrawnChunks { get; private set; }
+
+    /// <summary>Tronçons prêts mais hors du champ de vision à la dernière image (non dessinés).</summary>
+    public int CulledChunks { get; private set; }
     public int GpuChunks { get; private set; }
     public int GpuVertices { get; private set; }
     public int GpuIndices { get; private set; }
@@ -131,6 +134,7 @@ public sealed class VoxelTerrain
         CollectFinished(scene);
 
         _requests.Clear();
+        CulledChunks = 0;
         var drawn = 0;
         var deepest = 0;
         var rootKey = new ChunkKey(0, 0, 0, 0);
@@ -234,8 +238,16 @@ public sealed class VoxelTerrain
         if (chunk.GpuId == 0)
             return; // tronçon vide (aucune surface) ou en attente de place sur le GPU
 
+        // Hors du champ de vision (derrière la caméra, sur les côtés) : gardé sur le GPU, pas dessiné.
+        // Le relief n'a pas de passe d'ombre : rien d'autre n'en a besoin cette image.
+        var relative = bodyRelCam + frame.ToInertial(chunk.Center);
+        if (!VesselMesh.InView(scene, relative, chunk.Size * 0.87))
+        {
+            CulledChunks++;
+            return;
+        }
         var km = 1.0 / 1000.0;
-        var o = (bodyRelCam + frame.ToInertial(chunk.Center)) * km;
+        var o = relative * km;
         var c = chunk.Center * km;
         scene.TerrainDraws.Add(new TerrainDraw
         {

@@ -120,6 +120,7 @@ public sealed partial class Game
         station.Attitude = StationAttitude(body, ground, heading);
         PlaceOnGround(station, ground);
         Others.Add(station);
+        StartWorksite(station);
         Log($"Gare construite : {station.Name} ({part.Name})");
         return "";
     }
@@ -192,16 +193,13 @@ public sealed partial class Game
             }
             if (!state.Auto || state.Stops.Count == 0 || state.Stops[state.NextStop % state.Stops.Count] != station.Id)
                 continue;
-            var best = double.PositiveInfinity;
-            foreach (var (node, along) in new[] { (track.A, state.S), (track.B, track.Length - state.S) })
-            {
-                var length = node == station.Id ? 0.0 : RailNetwork.Path(Tracks, node, station.Id)?.Sum(t => t.Length) ?? double.PositiveInfinity;
-                best = Math.Min(best, length + along);
-            }
-            if (double.IsInfinity(best))
+            var eta = EtaTo(state, station);
+            if (double.IsInfinity(eta))
                 continue;
-            var minutes = best / Math.Max(Math.Abs(state.Speed), 8.0) / 60.0;
-            lines.Add((minutes, $"{name,-12} {Math.Max(1.0, Math.Ceiling(minutes)),3:0} MIN"));
+            var minutes = eta / 60.0;
+            // Retard annoncé au tableau (plus de 2 minutes à la dernière arrivée).
+            var late = state.LastDelay >= 2.0 ? $" +{state.LastDelay:0}" : "";
+            lines.Add((minutes, $"{name,-12} {Math.Max(1.0, Math.Ceiling(minutes)),3:0} MIN{late}"));
         }
         return [.. lines.OrderBy(l => l.Eta).Take(3).Select(l => l.Text)];
     }
@@ -308,6 +306,7 @@ public sealed partial class Game
             return "Approche-toi de l'ancrage d'un ascenseur orbital (25 m), avec une colonie orbitale fondée.";
         if (!ride.Station.Parts.Any(s => s.Crew < s.CrewCapacity))
             return $"Plus de place à bord de {ride.Station.Name}.";
+        SaveBeforeRisk("la montée en cabine");
         Trip = new CabinTrip(ride.Anchor, ride.Station, up: true);
         Log($"En cabine : montée vers {ride.Station.Name}");
         return "";
@@ -455,6 +454,42 @@ public sealed partial class Game
         {
             var lamp = (at - camPos) * km;
             scene.AddLight(new global::System.Numerics.Vector3((float)lamp.X, (float)lamp.Y, (float)lamp.Z), (float)power);
+        }
+    }
+
+    /// <summary>
+    /// Fenêtres des colonies la nuit (2 km autour de la caméra) : modules habités et dômes
+    /// éclairés en lumière chaude quand la colonie a du courant, en rouge de secours
+    /// (qui palpite) quand il manque ; éteintes le jour, sans équipage ou en chantier.
+    /// </summary>
+    private void AppendColonyWindows(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
+    {
+        var bodyAbs = System.AbsolutePosition(Vessel.RefBody, ut);
+        foreach (var v in new[] { Vessel }.Concat(Others))
+        {
+            if (v.RefBody != Vessel.RefBody || !v.Landed || v.IsDebris || UnderConstruction(v) || IsEva && v == Vessel)
+                continue;
+            var abs = bodyAbs + v.Position;
+            if ((abs - camPos).Length() > 2_000.0)
+                continue;
+            var night = NightAt(v.Position.Normalized(), abs);
+            if (night < 0.15)
+                continue;
+            var crewed = LifeSupport.Crew(v) > 0;
+            var powered = MachinesPowered(v);
+            // Courant coupé : secours rouge qui palpite (une seconde sur deux plus sombre).
+            if (!powered && Environment.TickCount64 / 700 % 2 == 0)
+                continue;
+            var com = v.CenterOfMassLocal;
+            foreach (var p in v.Parts)
+            {
+                if (!(crewed && p.CrewCapacity > 0) && p.Module("dome") is null || p.Module("rail_station") is not null)
+                    continue;
+                var box = p.Shape == "box";
+                var model = PartModel.Windows(box ? p.SizeX * 0.5 : p.MaxRadius, box ? p.SizeZ * 0.5 : 0.0, box, powered ? 0 : 1);
+                var center = abs + v.Attitude.Rotate(p.Position - com) - camPos;
+                VesselMesh.AddModel(scene, model, center, v.Attitude * p.Rotation);
+            }
         }
     }
 

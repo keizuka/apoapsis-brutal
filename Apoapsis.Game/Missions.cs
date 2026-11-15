@@ -106,8 +106,8 @@ public sealed class Missions
             if (c.Met(game, v))
             {
                 Done.Add(c.Id);
-                Funds += c.Reward;
-                game.Log($"Contrat rempli : {c.Title} (+{c.Reward:N0} crédits)");
+                Funds += c.Reward * game.RewardFactor;
+                game.Log($"Contrat rempli : {c.Title} (+{c.Reward * game.RewardFactor:N0} crédits)");
             }
     }
 }

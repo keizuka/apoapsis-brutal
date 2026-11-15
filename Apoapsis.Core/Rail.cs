@@ -8,8 +8,14 @@ namespace Apoapsis.Core;
 /// d'évitement parallèle à la voie principale).
 /// </summary>
 public sealed record Track(string Id, string Body, string A, int PartA, DVec3 EndA, string B, int PartB, DVec3 EndB, double Offset = 0.0,
-    bool OpenAtB = false)
+    bool OpenAtB = false, DVec3 TanA = default, DVec3 TanB = default)
 {
+    /// <summary>
+    /// Voie courbe : direction de départ en A et d'arrivée en B (repère du corps, horizontales, dans le
+    /// sens A → B) ; la voie suit une courbe d'Hermite entre les deux (sinon l'arc de grand cercle).
+    /// </summary>
+    public bool Curved => TanA.LengthSquared() > 0.25 || TanB.LengthSquared() > 0.25;
+
     /// <summary>Décalage latéral à l'abscisse <paramref name="s"/> : raccords en S doux aux deux bouts.</summary>
     public double OffsetAt(double s)
     {
@@ -25,11 +31,13 @@ public sealed record Track(string Id, string Body, string A, int PartA, DVec3 En
     /// <summary>Même paire de nœuds (voies parallèles entre deux aiguillages).</summary>
     public bool Parallel(Track other) => Id != other.Id && ((A == other.A && B == other.B) || (A == other.B && B == other.A));
 
-    /// <summary>Longueur (m) : arc entre les deux bouts, au rayon moyen.</summary>
+    /// <summary>Longueur (m) : le long de la courbe, ou l'arc entre les deux bouts, au rayon moyen.</summary>
     public double Length
     {
         get
         {
+            if (Curved)
+                return TrackCurve.Of(this).Length;
             var angle = Math.Acos(Math.Clamp(EndA.Normalized().Dot(EndB.Normalized()), -1.0, 1.0));
             return angle * (EndA.Length() + EndB.Length()) * 0.5;
         }
@@ -37,6 +45,92 @@ public sealed record Track(string Id, string Body, string A, int PartA, DVec3 En
 
     /// <summary>L'autre bout de la voie (identifiant du vaisseau-gare).</summary>
     public string Other(string station) => station == A ? B : A;
+}
+
+/// <summary>
+/// Tracé d'une voie courbe : courbe d'Hermite entre les deux bouts (tangentes de longueur égale à la
+/// corde), échantillonnée tous les 2 m environ et ramenée sur la sphère, avec l'abscisse curviligne
+/// et le rayon de courbure de chaque point. Calculé une fois par voie.
+/// </summary>
+public sealed class TrackCurve
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, TrackCurve> Cache = new();
+
+    private readonly DVec3[] _dirs;
+    private readonly double[] _s;
+    private readonly double[] _radius;
+
+    public double Length { get; }
+
+    /// <summary>Rayon de courbure le plus serré (m).</summary>
+    public double MinRadius { get; }
+
+    public static TrackCurve Of(Track t) => Cache.GetValue(t, k => new TrackCurve(k));
+
+    /// <summary>Tangente horizontale en <paramref name="at"/> (sur la sphère) : <paramref name="wanted"/> sans sa part verticale.</summary>
+    public static DVec3 Horizontal(DVec3 at, DVec3 wanted)
+    {
+        var up = at.Normalized();
+        var h = wanted - up * wanted.Dot(up);
+        return h.LengthSquared() > 1e-18 ? h.Normalized() : DVec3.Zero;
+    }
+
+    private TrackCurve(Track t)
+    {
+        var radius = (t.EndA.Length() + t.EndB.Length()) * 0.5;
+        var a = t.EndA.Normalized() * radius;
+        var b = t.EndB.Normalized() * radius;
+        var chord = (b - a).Length();
+        var ta = t.TanA.LengthSquared() > 0.25 ? Horizontal(a, t.TanA) : Horizontal(a, b - a);
+        var tb = t.TanB.LengthSquared() > 0.25 ? Horizontal(b, t.TanB) : Horizontal(b, b - a);
+        var (m0, m1) = (ta * chord, tb * chord);
+        var n = Math.Clamp((int)(chord / 2.0), 16, 4000);
+        _dirs = new DVec3[n + 1];
+        _s = new double[n + 1];
+        _radius = new double[n + 1];
+        for (var i = 0; i <= n; i++)
+        {
+            var u = (double)i / n;
+            var (u2, u3) = (u * u, u * u * u);
+            var p = a * (2 * u3 - 3 * u2 + 1) + m0 * (u3 - 2 * u2 + u) + b * (-2 * u3 + 3 * u2) + m1 * (u3 - u2);
+            _dirs[i] = p.Normalized();
+            if (i > 0)
+                _s[i] = _s[i - 1] + Math.Acos(Math.Clamp(_dirs[i - 1].Dot(_dirs[i]), -1.0, 1.0)) * radius;
+        }
+        Length = _s[n];
+        // Courbure : angle entre deux pas successifs sur leur longueur.
+        var min = double.PositiveInfinity;
+        for (var i = 1; i < n; i++)
+        {
+            var d0 = _dirs[i] - _dirs[i - 1];
+            var d1 = _dirs[i + 1] - _dirs[i];
+            var turn = Math.Acos(Math.Clamp(d0.Normalized().Dot(d1.Normalized()), -1.0, 1.0));
+            var step = (_s[i + 1] - _s[i - 1]) * 0.5;
+            _radius[i] = turn > 1e-9 ? step / turn : double.PositiveInfinity;
+            min = Math.Min(min, _radius[i]);
+        }
+        (_radius[0], _radius[n]) = (_radius[Math.Min(1, n)], _radius[Math.Max(n - 1, 0)]);
+        MinRadius = min;
+    }
+
+    private int Index(double s)
+    {
+        var i = Array.BinarySearch(_s, Math.Clamp(s, 0.0, Length));
+        return Math.Clamp(i >= 0 ? i : ~i - 1, 0, _s.Length - 2);
+    }
+
+    /// <summary>Direction (unitaire, repère du corps) et tangente (sens A → B) à l'abscisse <paramref name="s"/>.</summary>
+    public (DVec3 Direction, DVec3 Tangent) At(double s)
+    {
+        var i = Index(s);
+        var span = Math.Max(_s[i + 1] - _s[i], 1e-9);
+        var f = Math.Clamp((Math.Clamp(s, 0.0, Length) - _s[i]) / span, 0.0, 1.0);
+        var dir = (_dirs[i] * (1.0 - f) + _dirs[i + 1] * f).Normalized();
+        return (dir, Horizontal(dir, _dirs[i + 1] - _dirs[i]));
+    }
+
+    /// <summary>Rayon de courbure (m) à l'abscisse <paramref name="s"/>.</summary>
+    public double RadiusAt(double s) => _radius[Index(s)];
 }
 
 /// <summary>Locomotive : vitesse de pointe (m/s) et accélération (m/s²) d'un train sur la voie.</summary>

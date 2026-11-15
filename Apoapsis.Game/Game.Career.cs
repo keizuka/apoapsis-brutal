@@ -31,6 +31,7 @@ public sealed partial class Game
     {
         Career = false;
         FreeColonies = true;
+        (Difficulty, Debt, GoalReached) = (Difficulty.Normal, 0.0, double.NaN);
         Missions = new Missions();
         Research.Clear();
         Log("Nouvelle partie bac à sable : tout est débloqué et gratuit");
@@ -92,7 +93,7 @@ public sealed partial class Game
     }
 
     public double CostOf(Craft craft) =>
-        craft.Parts.Sum(p => Catalog.Template(p.PartId) is { } t ? PartCost.Of(t) : 0.0);
+        CostFactor * craft.Parts.Sum(p => Catalog.Template(p.PartId) is { } t ? PartCost.Of(t) : 0.0);
 
     /// <summary>Raison pour laquelle on ne peut pas lancer ce plan (vide : d'accord).</summary>
     public string CareerRefusal(Craft craft)

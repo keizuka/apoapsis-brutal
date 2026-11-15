@@ -704,6 +704,8 @@ public sealed partial class Game
             Log(refusal);
             return false;
         }
+        if (Others.Any(o => !o.IsDebris))
+            SaveBeforeRisk("le lancement"); // monde en cours (colonies, autres vols) gardé tel quel
         if (Career)
             Missions.Funds -= CostOf(craft);
         Replay = null; // un lancement arrête la lecture d'un vol
@@ -804,6 +806,8 @@ public sealed partial class Game
         Others.Clear();
         Target = null;
         MissionStart = -1.0;
+        ResetCallouts();
+        Say("go");
         if (Apollo is not null)
             Apollo.Engaged = false;
         SelectRope();
@@ -870,8 +874,14 @@ public sealed partial class Game
     {
         if (Vessel.Crashed)
             return;
+        var separated = false;
         foreach (var debris in Vessel.ActivateNextStage())
+        {
             Debris.Add(debris);
+            separated = true;
+        }
+        if (separated && MissionStart >= 0.0)
+            Say("separation");
         if (Debris.Count > 12)
             Debris.RemoveAt(0);
     }
@@ -918,7 +928,7 @@ public sealed partial class Game
         }
 
         // Pas de rails dans l'atmosphère (comme KSP) : l'air doit pouvoir freiner.
-        if (System.WarpIndex > 0 && !Vessel.Landed && !Vessel.Crashed && Vessel.ContactCount == 0 && Vessel.GroundedWheels == 0
+        if (System.WarpIndex > 0 && !FreeWarp && !Vessel.Landed && !Vessel.Crashed && Vessel.ContactCount == 0 && Vessel.GroundedWheels == 0
             && Vessel.RefBody.Atmosphere is { } air && Vessel.Position.Length() - Vessel.RefBody.Radius < air.Height)
         {
             System.WarpIndex = 0;
@@ -1041,7 +1051,11 @@ public sealed partial class Game
         Network.Update(this, dt);
 
         if (MissionStart < 0.0 && Vessel.ActiveEngines.Any(e => e.CurrentThrust > 0.0))
+        {
             MissionStart = System.Ut;
+            Say("allumage");
+        }
+        UpdateCallouts();
 
         // Pièces détruites (surchauffe) : leurs morceaux deviennent des débris.
         foreach (var text in Vessel.Events)
@@ -1148,8 +1162,8 @@ public sealed partial class Game
                 // Tempête de poussière : celle du corps (son ciel), ou, pour le Soleil, celle de
                 // l'atmosphère où se trouve le vaisseau (lumière voilée au sol).
                 Dust = body.IsStar
-                    ? (Vessel.RefBody.Atmosphere is { } here && Vessel.AltitudeM < here.Height * 0.4 ? (float)DustLevel(Vessel.RefBody, ut) : 0f)
-                    : (float)DustLevel(body, ut),
+                    ? (Vessel.RefBody.Atmosphere is { } here && Vessel.AltitudeM < here.Height * 0.4 ? (float)(NoEvents ? 0.0 : DustLevel(Vessel.RefBody, ut)) : 0f)
+                    : (float)(NoEvents ? 0.0 : DustLevel(body, ut)),
             };
         }
 
@@ -1180,7 +1194,10 @@ public sealed partial class Game
             VesselMesh.HidePilotOf = cockpitView ? Vessel : null;
             VesselMesh.HideHullOf = cockpitView ? Cockpit?.Part : null;
             VesselMesh.TrackTarget = System.GetBody("earth") is { } home ? System.AbsolutePosition(home, ut) : null;
-            VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
+            if (UnderConstruction(Vessel))
+                AppendWorksite(scene, Vessel, VesselPosition(), camPos);
+            else
+                VesselMesh.Append(Vessel, VesselPosition(), camPos, scene);
 
             // Ombres projetées : carte centrée sur le vaisseau, plus large posé (tour, pas de tir).
             if (Shadows && System.GetBody("sun") is { } shadowSun)
@@ -1235,13 +1252,19 @@ public sealed partial class Game
             foreach (var debris in Debris.Concat(Others).Concat(Remote))
             {
                 var abs = System.AbsolutePosition(debris.RefBody, ut) + debris.Position;
-                if ((abs - camPos).Length() < 50e3)
+                if ((abs - camPos).Length() >= 50e3)
+                    continue;
+                if (UnderConstruction(debris))
+                    AppendWorksite(scene, debris, abs, camPos); // chantier : échafaudage, montée de bas en haut
+                else
                     VesselMesh.Append(debris, abs, camPos, scene);
             }
             AppendLinks(scene, camPos, ut);
             AppendTracks(scene, camPos, ut);
             AppendStationGhost(scene, camPos, ut);
             AppendStationSigns(scene, camPos, ut);
+            AppendColonyWindows(scene, camPos, ut);
+            AppendLadders(scene, camPos, ut);
             AppendProps(scene, camPos, ut);
             AppendElevators(scene, camPos, ut);
             // Salle du centre de mission (pupitres opaques : avant les vitrages) et câbles vus de loin.

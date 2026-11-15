@@ -488,7 +488,35 @@ public sealed partial class PartModel
         return m;
     }
 
-    private static PartModel? _signalRed, _signalGreen, _pointMachine;
+    private static PartModel? _signalRed, _signalGreen, _pointMachine, _signalArm, _switchBlades;
+
+    /// <summary>Pivot du bras du sémaphore dans le repère du signal (sous la cible des feux).</summary>
+    public static readonly DVec3 SignalArmPivot = new(0.0, 2.55, 0.12);
+
+    /// <summary>Bras de sémaphore (repère : pivot à l'origine, bras le long de +X, face +Z) : rouge à bande blanche.</summary>
+    public static PartModel SignalArm()
+    {
+        if (_signalArm is not null)
+            return _signalArm;
+        var m = new PartModel { Material = Mat.Plain };
+        m.Box(new DVec3(0.6, 0.0, 0.0), Axes, new DVec3(1.1, 0.2, 0.04), Color(0.8, 0.1, 0.08, Finish.Paint));
+        m.Box(new DVec3(0.85, 0.0, 0.025), Axes, new DVec3(0.12, 0.2, 0.01), WhitePaint);
+        m.Lathe([(0.08, 0.0), (0.08, 0.08)], DarkSteel, segs: 12, caps: true, rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ),
+            offset: new DVec3(0.0, 0.0, -0.06));
+        return _signalArm = m;
+    }
+
+    /// <summary>Lames d'aiguille (repère : talon à l'origine, +Z vers la voie réglée, +Y en haut) : deux rails de 7 m.</summary>
+    public static PartModel SwitchBlades()
+    {
+        if (_switchBlades is not null)
+            return _switchBlades;
+        var m = new PartModel { Material = Mat.Brushed };
+        foreach (var x in new[] { -0.5, 0.5 })
+            m.Box(new DVec3(x * (Gauge - 0.12), 0.0, 3.5), Axes, new DVec3(0.06, 0.09, 7.0), Rail);
+        m.Box(new DVec3(0.0, -0.02, 0.6), Axes, new DVec3(Gauge + 0.4, 0.05, 0.08), Steel); // tringle
+        return _switchBlades = m;
+    }
 
     /// <summary>
     /// Signal de canton (repère local : +Y en haut, +Z face aux trains qui arrivent) : mât,

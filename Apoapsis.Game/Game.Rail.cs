@@ -103,8 +103,11 @@ public sealed partial class Game
     {
         var at = TrackPoint(track, s);
         var junction = new Junction($"aig-{Guid.NewGuid():N}", track.Body, at, name);
-        var first = track with { B = junction.Id, PartB = -1, EndB = at };
-        var rest = new Track(Guid.NewGuid().ToString("N"), track.Body, junction.Id, -1, at, track.B, track.PartB, track.EndB, track.Offset);
+        // Voie courbe : chaque moitié garde la direction de la voie au point de coupure.
+        var cut = track.Curved ? TangentAt(track, s) : DVec3.Zero;
+        var first = track with { B = junction.Id, PartB = -1, EndB = at, TanB = cut };
+        var rest = new Track(Guid.NewGuid().ToString("N"), track.Body, junction.Id, -1, at, track.B, track.PartB, track.EndB, track.Offset,
+            TanA: cut, TanB: track.TanB);
         Tracks[Tracks.IndexOf(track)] = first;
         Tracks.Add(rest);
         Junctions.Add(junction);
@@ -182,6 +185,7 @@ public sealed partial class Game
             Junctions.Add(j);
             nodes.Add((j.Id, -1, w));
         }
+        var branchTangent = onTrack is { } joint ? TangentAt(joint.Track, joint.S) : DVec3.Zero;
         if (to is not null)
             nodes.Add((to.Id, partTo, points[^1]));
         else
@@ -189,6 +193,10 @@ public sealed partial class Game
             var junction = SplitAt(onTrack!.Value.Track, onTrack.Value.S, $"Aiguillage {Junctions.Count(j => j.Name.StartsWith("Aiguillage", StringComparison.Ordinal)) + 1}");
             nodes.Add((junction.Id, -1, junction.Position));
         }
+        // Sens de marche en chaque nœud (de la gare de départ vers l'arrivée) : dans l'axe du quai aux
+        // gares, lissé aux jalons (virage qui passe par eux), le long de la voie existante à l'aiguillage.
+        var heading = RouteHeadings([.. nodes.Select(n => n.At)], StationAxis(from, partFrom),
+            to is not null ? StationAxis(to, partTo) : TrackCurve.Horizontal(nodes[^1].At, branchTangent));
         for (var i = 0; i + 1 < nodes.Count; i++)
         {
             // Bout de ligne vers une gare à plusieurs quais : aiguillage d'entrée et voies à quai parallèles.
@@ -199,26 +207,88 @@ public sealed partial class Game
             if (station is not null && Platforms(station) > 1 && segment > 300.0)
             {
                 var (s0, s1) = stationEnd == 1 ? (n0, n1) : (n1, n0); // s1 = la gare
-                var f = (segment - 140.0) / segment;
-                var throat = (s0.At.Normalized() * (1.0 - f) + s1.At.Normalized() * f).Normalized() * s0.At.Length();
+                // Gorge d'entrée à 140 m dans l'axe du quai, du côté de la ligne ; les voies à quai sont droites.
+                var outward = Oriented(StationAxis(station, s1.Part), s1.At, s0.At);
+                var throat = (s1.At.Normalized() + outward * (140.0 / s1.At.Length())).Normalized() * s0.At.Length();
                 var entry = new Junction($"aig-{Guid.NewGuid():N}", from.RefBody.Id, throat, $"Entrée de {station.Name}");
                 Junctions.Add(entry);
-                Tracks.Add(new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, s0.Id, s0.Part, s0.At, entry.Id, -1, throat));
+                var s0Heading = Oriented(heading[stationEnd == 1 ? i : i + 1], s0.At, throat);
+                Tracks.Add(new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, s0.Id, s0.Part, s0.At, entry.Id, -1, throat,
+                    TanA: s0Heading, TanB: -outward));
                 var count = Platforms(station);
                 for (var q = 0; q < count; q++)
                 {
                     var offset = (q - (count - 1) * 0.5) * LoopSpacing;
-                    Tracks.Add(new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, entry.Id, -1, throat, s1.Id, s1.Part, s1.At, offset, OpenAtB: true));
+                    Tracks.Add(new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, entry.Id, -1, throat, s1.Id, s1.Part, s1.At, offset, OpenAtB: true,
+                        TanA: -outward, TanB: -outward));
                 }
                 continue;
             }
-            Tracks.Add(new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, n0.Id, n0.Part, n0.At, n1.Id, n1.Part, n1.At));
+            var curve = new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, n0.Id, n0.Part, n0.At, n1.Id, n1.Part, n1.At,
+                TanA: Oriented(heading[i], n0.At, n1.At), TanB: Oriented(heading[i + 1], n0.At, n1.At));
+            Tracks.Add(curve);
+            if (TrackCurve.Of(curve).MinRadius < TightRadius)
+                Log($"Virage serré ({TrackCurve.Of(curve).MinRadius:0} m de rayon) vers {NodeName(n1.Id)} : les trains y ralentissent ; un jalon l'adoucit.");
         }
         var end = to?.Name ?? NodeName(nodes[^1].Id);
         Log(waypoints.Count > 0
             ? $"Voie posée : {from.Name} - {end} par {waypoints.Count} jalon{(waypoints.Count > 1 ? "s" : "")} ({Distance(total)})"
             : to is not null ? $"Voie posée : {from.Name} - {end} ({Distance(total)})" : $"{end} posé : embranchement vers {from.Name} ({Distance(total)})");
         return "";
+    }
+
+    /// <summary>Rayon (m) sous lequel un virage est signalé au journal (les trains y passent à moins de 20 km/h).</summary>
+    public const double TightRadius = 30.0;
+
+    /// <summary>
+    /// Sens de marche en chaque point d'un tracé (du premier au dernier) : l'axe donné aux deux bouts
+    /// (quai d'une gare, voie existante ; nul : vers le point voisin), la direction du précédent au
+    /// suivant ailleurs (le virage passe en douceur par les jalons).
+    /// </summary>
+    private static DVec3[] RouteHeadings(IReadOnlyList<DVec3> at, DVec3 startAxis, DVec3 endAxis)
+    {
+        var heading = new DVec3[at.Count];
+        for (var i = 0; i < at.Count; i++)
+        {
+            var travel = TrackCurve.Horizontal(at[i], at[Math.Min(i + 1, at.Count - 1)] - at[Math.Max(i - 1, 0)]);
+            var dir = i == 0 && startAxis.LengthSquared() > 0.25 ? startAxis
+                : i == at.Count - 1 && endAxis.LengthSquared() > 0.25 ? endAxis
+                : travel;
+            heading[i] = dir.Dot(travel) < 0.0 ? -dir : dir;
+        }
+        return heading;
+    }
+
+    /// <summary>
+    /// Tracé prévu d'une voie (aperçu de pose, rien n'est construit) : de la gare de départ par les jalons
+    /// jusqu'à <paramref name="end"/> (gare <paramref name="to"/>, point d'une voie, ou sol), en courbes.
+    /// </summary>
+    public List<Track> PlanRoute(Vessel from, IReadOnlyList<DVec3> waypoints, Vessel? to, DVec3 end, (Track Track, double S)? onTrack)
+    {
+        if (StationPart(from) is not { } partFrom)
+            return [];
+        List<DVec3> at = [PartOnBody(from, partFrom), .. waypoints, end];
+        var endAxis = to is not null && StationPart(to) is { } partTo ? StationAxis(to, partTo)
+            : onTrack is { } o ? TangentAt(o.Track, o.S) : DVec3.Zero;
+        var heading = RouteHeadings(at, StationAxis(from, partFrom), endAxis);
+        var route = new List<Track>();
+        for (var i = 0; i + 1 < at.Count; i++)
+            if ((at[i + 1] - at[i]).Length() > 1.0)
+                route.Add(new Track($"apercu-{i}", from.RefBody.Id, "", -1, at[i], "", -1, at[i + 1],
+                    TanA: Oriented(heading[i], at[i], at[i + 1]), TanB: Oriented(heading[i + 1], at[i], at[i + 1])));
+        return route;
+    }
+
+    /// <summary><paramref name="tangent"/> dans le sens de <paramref name="from"/> vers <paramref name="to"/>.</summary>
+    private static DVec3 Oriented(DVec3 tangent, DVec3 from, DVec3 to) => tangent.Dot(to - from) < 0.0 ? -tangent : tangent;
+
+    /// <summary>Tangente horizontale de la voie à l'abscisse <paramref name="s"/> (sens A → B).</summary>
+    public DVec3 TangentAt(Track t, double s)
+    {
+        if (t.Curved)
+            return TrackCurve.Of(t).At(s).Tangent;
+        var at = TrackPoint(t, s);
+        return TrackCurve.Horizontal(at, TrackPoint(t, Math.Min(s + 1.0, t.Length)) - TrackPoint(t, Math.Max(s - 1.0, 0.0)));
     }
 
     /// <summary>Écart entre la voie principale et la voie d'évitement (m, d'axe en axe).</summary>
@@ -249,10 +319,12 @@ public sealed partial class Game
         var number = Junctions.Count(j => j.Name.StartsWith("Évitement", StringComparison.Ordinal)) / 2 + 1;
         var j1 = new Junction($"aig-{Guid.NewGuid():N}", track.Body, p1, $"Évitement {number} (entrée {NodeName(track.A)})");
         var j2 = new Junction($"aig-{Guid.NewGuid():N}", track.Body, p2, $"Évitement {number} (entrée {NodeName(track.B)})");
-        var first = track with { B = j1.Id, PartB = -1, EndB = p1 };
-        var main = new Track(Guid.NewGuid().ToString("N"), track.Body, j1.Id, -1, p1, j2.Id, -1, p2);
+        // Voie courbe : les morceaux gardent la direction de la voie aux deux aiguillages.
+        var (t1, t2) = track.Curved ? (TangentAt(track, s1), TangentAt(track, s2)) : (DVec3.Zero, DVec3.Zero);
+        var first = track with { B = j1.Id, PartB = -1, EndB = p1, TanB = t1 };
+        var main = new Track(Guid.NewGuid().ToString("N"), track.Body, j1.Id, -1, p1, j2.Id, -1, p2, TanA: t1, TanB: t2);
         var loop = main with { Id = Guid.NewGuid().ToString("N"), Offset = LoopSpacing };
-        var last = new Track(Guid.NewGuid().ToString("N"), track.Body, j2.Id, -1, p2, track.B, track.PartB, track.EndB);
+        var last = new Track(Guid.NewGuid().ToString("N"), track.Body, j2.Id, -1, p2, track.B, track.PartB, track.EndB, TanA: t2, TanB: track.TanB);
         Tracks[Tracks.IndexOf(track)] = first;
         Tracks.AddRange([main, loop, last]);
         Junctions.AddRange([j1, j2]);
@@ -413,8 +485,22 @@ public sealed partial class Game
                 return $"Le tronçon vers {NodeName(t.Other(junctionId))} ferait {d:0} m.";
         }
         Junctions[Junctions.IndexOf(junction)] = junction with { Position = at };
+        // Jalon entre deux voies courbes : le virage repasse en douceur par sa nouvelle place.
+        var through = touching.Count == 2 && touching.All(t => t.Curved)
+            ? TrackCurve.Horizontal(at, (touching[1].A == junctionId ? touching[1].EndB : touching[1].EndA)
+                                        - (touching[0].A == junctionId ? touching[0].EndB : touching[0].EndA))
+            : DVec3.Zero;
         foreach (var t in touching)
-            Tracks[Tracks.IndexOf(t)] = t.A == junctionId ? t with { EndA = at } : t with { EndB = at };
+        {
+            var moved = t.A == junctionId ? t with { EndA = at } : t with { EndB = at };
+            if (through.LengthSquared() > 0.25)
+            {
+                var other = t.A == junctionId ? t.EndB : t.EndA;
+                var along = t.A == junctionId ? Oriented(through, at, other) : Oriented(through, other, at);
+                moved = t.A == junctionId ? moved with { TanA = along } : moved with { TanB = along };
+            }
+            Tracks[Tracks.IndexOf(t)] = moved;
+        }
         Log($"{junction.Name} déplacé");
         return "";
     }

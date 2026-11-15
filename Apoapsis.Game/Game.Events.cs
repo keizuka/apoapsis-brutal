@@ -42,7 +42,7 @@ public sealed partial class Game
     /// <summary>Éruption en cours (ou annoncée) : minutes avant le début (négatif : en cours), null sinon.</summary>
     public double? FlareCountdown()
     {
-        if (!Exposed(Vessel.RefBody) || FlareWindow(System.Ut) is not { } w || System.Ut > w.End || System.Ut < w.Start - FlareWarning)
+        if (!Exposed(Vessel.RefBody) || FlareAt(System.Ut) is not { } w || System.Ut > w.End || System.Ut < w.Start - FlareWarning)
             return null;
         return (w.Start - System.Ut) / 60.0;
     }
@@ -64,6 +64,7 @@ public sealed partial class Game
         {
             _flareAnnounced = true;
             Log($"Éruption solaire dans {countdown:0} min : rentrez à bord, sous un dôme ou dans un couloir.");
+            Say("eruption");
         }
         if (countdown is <= 0.0 && !_flareStarted)
         {
@@ -95,7 +96,7 @@ public sealed partial class Game
             }
 
         // Micrométéorites : 0,1 % par heure et par module posé d'une colonie sans atmosphère.
-        foreach (var colony in Colonies.Where(c => c.Landed && Exposed(c.RefBody)).ToList())
+        foreach (var colony in Colonies.Where(c => c.Landed && Exposed(c.RefBody) && !NoBreakdowns).ToList())
             foreach (var v in NetworkOf(colony, LinkKind.Pipe))
             {
                 if (_meteors.NextDouble() >= 1.0 - Math.Exp(-0.001 * delta / 3600.0))

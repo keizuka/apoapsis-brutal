@@ -97,6 +97,9 @@ public unsafe sealed partial class Renderer : IDisposable
     /// <summary>Nom du GPU retenu par le critère « discret + swapchain + file graphique ».</summary>
     public string GpuName { get; private set; } = "";
 
+    /// <summary>Le GPU retenu est intégré au processeur (pas de carte dédiée) : réglages plus légers par défaut.</summary>
+    public bool IntegratedGpu { get; private set; }
+
     /// <summary>Largeur/hauteur courantes de la swapchain (peuvent changer au redimensionnement).</summary>
     public int Width => _extent.Width;
     public int Height => _extent.Height;
@@ -150,6 +153,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _disposed = true;
 
         _device.WaitIdle();
+        DestroyTimestamps();
 
         // ImGui d'abord : ses backends tiennent une référence à la file et au render pass.
         DestroyCanvasUi();
@@ -248,6 +252,7 @@ public unsafe sealed partial class Renderer : IDisposable
 
         var slot = _frameSlot;
         _device.WaitForFence(_fences[slot], -1);
+        ReadTimestamps(slot);
 
         var acquire = _device.AcquireNextImageKHR(_swapchain, -1, _imageAvailable[slot], default, out int imageIndex);
         if (acquire == VkResult.ErrorOutOfDateKHR)
@@ -261,6 +266,7 @@ public unsafe sealed partial class Renderer : IDisposable
         var cb = _cmdBuffers[slot];
         cb.Reset();
         cb.Begin(new VkCommandBufferBeginInfo { Flags = VkCommandBufferUsageFlags.OneTimeSubmitBit });
+        BeginTimestamps(cb, slot);
 
         // Toile du cockpit d'abord (hors écran) : les écrans de la planche de bord ;
         // puis les données de la frame et la carte d'ombre vue du Soleil.
@@ -316,6 +322,7 @@ public unsafe sealed partial class Renderer : IDisposable
 
         cb.EndRenderPass();
         var capture = RecordCapture(cb, imageIndex);
+        EndTimestamps(cb, slot);
         cb.End();
 
         _graphicsQueue.Submit(
@@ -428,6 +435,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _physicalDevice = chosen;
         _queueFamily = chosenFamily;
         GpuName = chosen.GetDeviceName();
+        IntegratedGpu = chosen.GetProperties().DeviceType == VkPhysicalDeviceType.IntegratedGpu;
         Console.WriteLine($"[apoapsis] GPU retenu : {GpuName} (file graphique {_queueFamily})");
 
         var deviceExtensions = new HashSet<string> { VK.KHR_SWAPCHAIN_EXTENSION_NAME };
@@ -1378,6 +1386,7 @@ public unsafe sealed partial class Renderer : IDisposable
             _fences[i] = _device.CreateFence(new VkFenceCreateInfo { Flags = VkFenceCreateFlags.SignaledBit }, null);
             _imageAvailable[i] = _device.CreateSemaphore(new VkSemaphoreCreateInfo(), null);
         }
+        CreateTimestamps();
     }
 
     // ------------------------------------------------------------------

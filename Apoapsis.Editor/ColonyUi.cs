@@ -56,11 +56,11 @@ public static partial class ColonyUi
         DVec3 Center(Vessel v) => game.PartOnBody(v, Apoapsis.Game.Game.StationPart(v) ?? 0);
         if (PickingTrackFrom is not null && game.VesselById(PickingTrackFrom) is { } from)
         {
-            var start = RailPoints.Count > 0 ? RailPoints[^1] : Center(from);
             DVec3? end = hit is not null && hit != from ? Center(hit)
                 : onTrack is { } t ? game.TrackPoint(t.Track, t.S)
                 : ground;
-            game.LinkPreview = end is { } e ? ("voie", start, e) : null;
+            // Voie : tout le tracé en courbes (axe des quais, virages par les jalons) jusqu'au curseur.
+            game.RailPreview = end is { } e ? game.PlanRoute(from, RailPoints, hit is not null && hit != from ? hit : null, e, onTrack) : null;
             return;
         }
         if (Picking is { } kind && _pickFirst is not null && game.VesselById(_pickFirst) is { } first)
@@ -147,14 +147,10 @@ public static partial class ColonyUi
             return;
         }
         // Bac à sable : triche « colonies sans coût », à cocher ou non.
-        if (!game.Career)
-        {
-            var free = game.FreeColonies;
-            if (ImGui.Checkbox("Triche : colonies sans coût"u8, ref free))
-                game.FreeColonies = free;
-            ImGui.SameLine();
-            ImGui.TextDisabled(free ? "(gares, voies, trains, chantiers, réparations gratuits)"u8 : "(on paie matériaux et pièces)"u8);
-        }
+        if (!game.Career && ImGui.CollapsingHeader("Triches du bac à sable"u8))
+            Cheats(game, "");
+        if (game.Career && ImGui.CollapsingHeader("Finances de la carrière"u8))
+            Finances(game);
 
         if (game.IsEva && v.Landed)
         {
@@ -178,16 +174,47 @@ public static partial class ColonyUi
             if (ImGui.Button("Évitement"u8))
                 (PickingLoop, PickingTrackFrom, Picking, _status) = (true, null, null, "");
             // Caisse de pièces portée à la main : pour réparer loin d'un réseau (train en panne en ligne).
-            if (game.HeldSpares > 0.0)
-                ImGui.TextColored(new float4(0.95f, 0.65f, 0.3f, 1f), $"Caisse de pièces à la main : {game.HeldSpares:0} kg");
-            else if (ImGui.SmallButton($"Prendre une caisse de pièces ({ColonyEconomy.RepairSpares:0} kg)"))
-                _status = game.TakeSparesCrate();
+            if (game.HeldCrate is { } crate)
+            {
+                // Caisse à la main : la poser au sol ou la déposer dans un module ou un wagon proche.
+                ImGui.TextColored(new float4(0.95f, 0.65f, 0.3f, 1f), $"Caisse à la main : {Resources.Label(crate.Resource)}, {crate.Amount:0} kg");
+                if (ImGui.SmallButton("Poser au sol (G)"u8))
+                    _status = game.DropCrate();
+                if (game.DepositTarget() is { } into)
+                {
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton($"Déposer dans {into.Name}"))
+                        _status = game.DepositCrate();
+                }
+            }
+            else
+            {
+                if (ImGui.SmallButton($"Prendre une caisse de pièces ({ColonyEconomy.RepairSpares:0} kg)"))
+                    _status = game.TakeSparesCrate();
+                foreach (var r in game.CrateResources().ToList())
+                {
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton($"{Resources.Label(r)}##caisse{r}"))
+                        _status = game.TakeCrate(r);
+                }
+                if (game.CrateWithinReach() is { } lying && ImGui.SmallButton($"Ramasser la caisse de {Resources.Label(lying.Resource).ToLowerInvariant()} (G)"))
+                    _status = game.PickUpCrate();
+            }
+            if (game.SampleTarget() is { } lab && ImGui.SmallButton($"Déposer {game.Vessel.Samples.Count} échantillon(s) dans {lab.Name}"))
+                _status = game.DepositSamples();
             foreach (var (broken, part) in game.RepairCandidates().ToList())
             {
                 ImGui.TextColored(new float4(1f, 0.55f, 0.35f, 1f), $"En panne : {part.Name} ({broken.Name})");
                 ImGui.SameLine();
                 if (ImGui.SmallButton($"Réparer ({ColonyEconomy.RepairSpares:0} kg de pièces)##rep{part.GetHashCode()}"))
                     _status = game.Repair(broken, part);
+            }
+            foreach (var (dusty, dust) in game.DustyPanels().ToList())
+            {
+                ImGui.TextColored(new float4(0.9f, 0.6f, 0.35f, 1f), $"Panneaux poussiéreux : {dusty.Name} ({dust * 100.0:0} %)");
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Nettoyer##dust{dusty.Id}"))
+                    _status = game.CleanPanels(dusty);
             }
             ImGui.TextDisabled(game.PaysColonies
                 ? "Payé en matériaux par la colonie la plus proche (500 m)."

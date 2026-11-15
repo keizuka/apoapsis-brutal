@@ -627,6 +627,8 @@ public class TrainTests(ITestOutputHelper output)
         var east = Make(game, "train_mixte", far, 0.0, 20.0);
         Assert.Equal("", game.PutOnTrack(east));
         (game.Trains[east.Id].Auto, game.Trains[east.Id].Stops) = (true, [basis.Id, far.Id]);
+        // Sans attente des correspondances : chacun part aussitôt, l'interblocage se produit.
+        game.Trains[west.Id].WaitConnections = game.Trains[east.Id].WaitConnections = false;
 
         var (reachedFar, reachedBase) = (false, false);
         game.System.WarpIndex = 3;

@@ -156,6 +156,38 @@ public sealed partial class PartModel
     private static PartModel? _crate, _impact;
 
     /// <summary>Caisse de pièces de rechange portée à la main (0,4 × 0,3 × 0,3 m) : orange, bandeau, poignée.</summary>
+    private static readonly Dictionary<string, PartModel> CargoCrates = [];
+
+    /// <summary>Caisse d'une ressource portée ou posée : couleur selon la ressource (orange : pièces de rechange).</summary>
+    public static PartModel CargoCrate(string resource)
+    {
+        if (resource == Resources.Spares)
+            return SparesCrate();
+        lock (CargoCrates)
+        {
+            if (CargoCrates.TryGetValue(resource, out var cached))
+                return cached;
+            var tint = resource switch
+            {
+                Resources.Ice or Resources.Water => Color(0.35, 0.6, 0.9),
+                Resources.Regolith => Color(0.55, 0.5, 0.45),
+                Resources.Metals => Color(0.6, 0.62, 0.66, Finish.Metal),
+                Resources.Helium3 => Color(0.55, 0.85, 0.55),
+                Resources.Food => Color(0.45, 0.75, 0.3),
+                Resources.Oxygen => Color(0.85, 0.85, 0.9),
+                Resources.Electronics => Color(0.25, 0.45, 0.35),
+                _ => Color(0.75, 0.7, 0.4),
+            };
+            var m = new PartModel { Material = Mat.Panels };
+            m.Box(DVec3.Zero, Axes, new DVec3(0.28, 0.3, 0.4), tint);
+            m.Material = Mat.Plain;
+            m.Box(DVec3.Zero, Axes, new DVec3(0.285, 0.06, 0.405), WhitePaint);
+            m.Material = Mat.Brushed;
+            m.Box(new DVec3(0.0, 0.17, 0.0), Axes, new DVec3(0.04, 0.03, 0.2), DarkSteel);
+            return CargoCrates[resource] = m;
+        }
+    }
+
     public static PartModel SparesCrate()
     {
         if (_crate is not null)

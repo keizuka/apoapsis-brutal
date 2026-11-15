@@ -161,7 +161,8 @@ public sealed partial class Game
                     if (v.Landed)
                         shadows[cell] = lit;
                 }
-                produced += Electric.Produce(v, toSun / distance, distance, lit, v.Landed ? DustStorm(v.RefBody, System.Ut) : 1.0);
+                produced += Electric.Produce(v, toSun / distance, distance, lit,
+                    v.Landed ? StormAt(v.RefBody, System.Ut) * (1.0 - PanelDust.GetValueOrDefault(v.Id)) : 1.0);
             }
             Electric.Settle(group, produced, delta);
             var on = Electric.GroupPowered(group, produced);
@@ -203,10 +204,12 @@ public sealed partial class Game
 
     private void UpdateColonies(double delta)
     {
-        var storm = DustStorm(Vessel.RefBody, System.Ut);
+        var storm = StormAt(Vessel.RefBody, System.Ut);
         if (storm < 0.9 != _stormLogged)
         {
             _stormLogged = storm < 0.9;
+            if (_stormLogged && (Vessel.Landed || Colonies.Any(c => c.RefBody == Vessel.RefBody)))
+                Say("tempete");
             if (Vessel.Landed || Colonies.Any(c => c.RefBody == Vessel.RefBody))
                 Log(_stormLogged ? $"Tempête de poussière sur {Vessel.RefBody.Name} : panneaux solaires à {storm * 100.0:0} %, au plus bas pendant 6 sols."
                                  : $"Fin de la tempête de poussière sur {Vessel.RefBody.Name}.");
@@ -214,8 +217,11 @@ public sealed partial class Game
         if (delta <= 0.0)
             return;
         PruneLinks();
+        UpdateWorksites();
+        UpdateDust(delta);
         UpdatePower(delta);
-        var pipeGroups = ColonyNetwork.Groups(Fleet(), Links, LinkKind.Pipe);
+        // Les chantiers en cours restent hors des réseaux : leurs machines ne tournent pas encore.
+        var pipeGroups = ColonyNetwork.Groups([.. Fleet().Where(v => !UnderConstruction(v))], Links, LinkKind.Pipe);
         // Rendement des machines des colonies fondées (effectif et moral), calculé une fois pour toute la flotte.
         var efficiency = new Dictionary<string, double>();
         foreach (var (id, life) in Life)
@@ -240,6 +246,7 @@ public sealed partial class Game
         UpdateTrade(delta);
         UpdateColonists(delta);
         UpdateSurveys(delta);
+        UpdateModes(delta);
     }
 
     /// <summary>Les foreuses creusent : le trou sous chacune grandit avec la matière remuée.</summary>
@@ -353,6 +360,9 @@ public sealed partial class Game
             vessel.Velocity = colony.Velocity;
         }
 
+        // Module de colonie posé (ni moteur ni roues) : il sort d'un chantier.
+        if (colony.Landed && craft.Editor != "hangar" && !vessel.Parts.Any(p => p.Module<EngineModule>() is not null))
+            StartWorksite(vessel);
         Others.Add(Vessel);
         Vessel = vessel;
         Craft = craft;

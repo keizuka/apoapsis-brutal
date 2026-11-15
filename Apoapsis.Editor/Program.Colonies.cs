@@ -98,6 +98,7 @@ public static partial class Program
         _leftWasDownColony = leftDown;
         var ray = SimulatedClicks.Count > 0 || !ImGui.GetIO().WantCaptureMouse ? CursorRay(renderer, forward, up, tanFov, aspect) : null;
         game.LinkPreview = null;
+        game.RailPreview = null;
 
         // Gare : fantôme sous le curseur, clic pour construire.
         if (StationUi.Placing)

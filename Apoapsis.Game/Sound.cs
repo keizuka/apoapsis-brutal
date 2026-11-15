@@ -3,7 +3,7 @@ using Apoapsis.Core;
 namespace Apoapsis.Game;
 
 /// <summary>Boucles sonores générées au lancement (aucun fichier audio).</summary>
-public enum SoundLoop { Engine, Wind, Cabin, Plasma, Radio, Shuttle, EngineInside, ControlRoom }
+public enum SoundLoop { Engine, Wind, Cabin, Plasma, Radio, Shuttle, EngineInside, ControlRoom, Rails, TrainBrake }
 
 /// <summary>
 /// Synthèse procédurale des boucles : bruits filtrés et harmoniques, en PCM 16 bits
@@ -172,6 +172,40 @@ public static class SoundSynth
                 low += 0.12 * band;
                 var syllables = Math.Max(0.0, Math.Sin(2.0 * Math.PI * 4.3 * t) * Math.Sin(2.0 * Math.PI * 0.7 * t));
                 raw[i] = sample + band * 0.35 * talk * syllables;
+            }
+        }
+
+        if (loop == SoundLoop.Rails)
+        {
+            // Roulement d'un train : grondement sourd et claquements des joints de rail (deux essieux
+            // d'un bogie, toutes les 0,8 s à la hauteur nominale ; la hauteur suit la vitesse).
+            double brown = 0.0, ring = 0.0, ringV = 0.0;
+            for (var i = 0; i < raw.Length; i++)
+            {
+                var t = (double)i / SampleRate;
+                brown = brown * 0.996 + White() * 0.05;
+                var phase = t % 0.8;
+                var clack = phase < 0.012 || (phase > 0.16 && phase < 0.172) ? White() * 0.9 : 0.0;
+                // Résonance métallique brève après chaque claquement.
+                ringV += (clack - ring) * 0.02 - ringV * 0.01;
+                ring += ringV;
+                raw[i] = brown * 1.6 + clack * 0.5 + ring * 0.6;
+            }
+        }
+
+        if (loop == SoundLoop.TrainBrake)
+        {
+            // Crissement des freins : bruit passe-bande étroit vers 3,2 kHz dont la fréquence ondule.
+            double low = 0.0, band = 0.0;
+            for (var i = 0; i < raw.Length; i++)
+            {
+                var t = (double)i / SampleRate;
+                var f = 3200.0 + 180.0 * Math.Sin(2.0 * Math.PI * 0.9 * t) + 60.0 * Math.Sin(2.0 * Math.PI * 5.3 * t);
+                var k = 2.0 * Math.Sin(Math.PI * f / SampleRate);
+                var high = White() - low - band * 0.04;
+                band += k * high;
+                low += k * band;
+                raw[i] = band * (0.7 + 0.3 * Math.Sin(2.0 * Math.PI * 0.37 * t)) + 0.3 * Math.Sin(2.0 * Math.PI * f * t) * 0.2;
             }
         }
 

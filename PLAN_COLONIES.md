@@ -237,3 +237,35 @@ Colonies : vrai ciel de tempête martienne (voile ocre, Soleil voilé : SceneBod
 anti-radiations AR-1, impacts de micrométéorites visibles, trajet en cabine d'ascenseur animé (30 s).
 Outils : verif_captures cherche la fenêtre par son adresse (plein écran même sans le focus),
 AgcGuidanceTests seuls (plus d'intermittence), vues course (APOAPSIS_FOULEE), rendu_reduit, colonie_abri.
+
+## Phase 12 — Les 20 améliorations suivantes (faite le 2026-11-15, non publiée)
+
+Fluidité : réglage automatique selon la carte graphique (intégrée : qualité moyenne, rendu à 75 %),
+puis rendu baissé d'un cran si l'image reste sous 35 images/s en vol (DisplaySettings.Auto, figé dès
+qu'on choisit dans les options) ; tronçons de relief hors du champ non dessinés ; personnages à plus
+de 60 m dessinés au repos en maillage statique, collègues de la salle du MCC en maillages statiques.
+Mesure réelle : temps GPU par horodatages Vulkan (Renderer.Timing.cs) et à-coups de caméra
+(CameraTrack, pas de temps compris) dans APOAPSIS_PROFIL ; tools/verif_captures.sh --fluidite.
+Parties : triches du bac à sable (réserves pleines, ni pannes ni micrométéorites, ni éruptions ni
+tempêtes, accéléré partout) ; carrière : difficulté (facile, normale, difficile : crédits, prix,
+récompenses, pannes), salaires des colons, entretien des gares et dépôts, prêts à 5 % par 30 jours,
+but « colonie autonome » (20 colons, moral 70 %, serre, courant) ; site de départ au menu Jouer.
+À pied : caisses de ressources prises, posées au sol, ramassées et déposées (G), échantillons
+déposés à bord ; échelles à crinoline sur les modules de 3 m et plus ; adhérence μ·g (on glisse sur
+la Lune) et course par bonds en faible pesanteur.
+Salle de contrôle : FLIGHT et le poste en alarme se lèvent, les autres se tournent vers FLIGHT ;
+annonces vocales (espeak-ng enregistré d'avance par tools/annonces.sh, bips Quindar, bande radio).
+Trains : sémaphores et lames d'aiguille animés, 30 km/h en gare et limite dans les raccords en S
+(freinage anticipé), roulement et crissement des freins ; horaire du tour (prévu, estimé, retard),
+retard au tableau des départs, attente des correspondances (3 min, 5 au plus), révision de 2 min.
+Colonies : chantiers (échafaudage, montée de bas en haut, machines arrêtées), fenêtres éclairées la
+nuit (rouge de secours sans courant), poussière de Mars sur les panneaux (nettoyage à pied) et
+rovers ralentis par les tempêtes. Sauvegarde automatique avant lancement, sortie et cabine.
+Essais : ModesEndToEndTests (une partie de chaque mode), FieldworkTests.
+Voies courbes (demande du 2026-11-15) : Track.TanA/TanB (sens de marche aux deux bouts) et
+TrackCurve (courbe d'Hermite échantillonnée, longueur, rayon de courbure) ; une voie part et arrive
+dans l'axe du quai de chaque gare (Game.StationAxis), passe en douceur par les jalons, se raccorde
+tangente à la voie existante sur un aiguillage ; gorge d'entrée des gares à plusieurs quais dans
+l'axe ; coupures, évitements et jalons déplacés gardent les courbes ; vitesse limitée par le rayon
+(v² / R ≤ 1,2 m/s²) ; aperçu de pose en courbes jusqu'au curseur (Game.PlanRoute, RailPreview).
+Les anciennes voies (sans tangentes) restent en ligne droite.

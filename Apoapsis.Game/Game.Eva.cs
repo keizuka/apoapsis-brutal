@@ -35,6 +35,15 @@ public sealed partial class Game
     public bool Sprinting => Running && !_winded && Vessel.Translate.LengthSquared() > 0.01;
 
     /// <summary>Vitesse de marche du moment (m/s) : marche, ou course selon la tenue.</summary>
+    /// <summary>Coefficient d'adhérence des semelles sur le sol (régolithe, béton).</summary>
+    public const double SoleGrip = 0.7;
+
+    private DVec3 _walkVelocity;
+    private string _walkVelocityOf = "";
+
+    /// <summary>Le dernier appui a relancé un bond (course en faible pesanteur).</summary>
+    public bool Bounding { get; private set; }
+
     public double FootSpeed => !Sprinting ? WalkSpeed : Vessel.Avatar == Civilian ? RunSpeed : SuitRunSpeed;
 
     /// <summary>Souffle et oxygène : en scaphandre, courir consomme l'oxygène deux fois plus vite.</summary>
@@ -86,6 +95,7 @@ public sealed partial class Game
         if (entry.Craft is null || Vessel.FromCraft(entry.Craft, Catalog) is not { } eva)
             return false;
 
+        SaveBeforeRisk("la sortie à pied");
         var ship = Vessel;
         var cabinPos = ship.Position + ship.Attitude.Rotate(cabin.Position - ship.CenterOfMassLocal);
         var side = ship.Attitude.Rotate(DVec3.UnitX);
@@ -165,6 +175,8 @@ public sealed partial class Game
     private void Walk(double dt)
     {
         var v = Vessel;
+        if (IsEva && ClimbLadder(dt))
+            return;
         if (!IsEva || !(v.Landed || v.GroundedWheels > 0 || v.ContactCount > 0 || RadarAltitude < 0.3))
             return;
         // APOAPSIS_MARCHE=1 : avance tout seul (captures de la foulée) ; =2 : en courant.
@@ -260,17 +272,45 @@ public sealed partial class Game
                 v.Position += up * -under;
             standing = under is <= 0.0 and > -0.5;
         }
-        var vertical = (v.Velocity - ground).Dot(up);
+        var relative = v.Velocity - ground;
+        var vertical = relative.Dot(up);
+        // Vitesse au sol : celle que les pieds imposaient à l'image d'avant (le ressort et le frottement
+        // des contacts la rognent à chaque pas de physique ; on repart de la commande, pas de la mesure).
+        var measured = relative - up * vertical;
+        var horizontal = _walkVelocityOf == v.Id ? _walkVelocity - up * _walkVelocity.Dot(up) : measured;
+        if (measured.Length() < horizontal.Length() - 0.5)
+            horizontal = measured; // arrêté par un mur ou un obstacle : on repart de là
         if (v.Translate.Z > 0.5 && vertical < 0.5)
             vertical = 2.0; // saut (1,2 m sur la Lune)
-        if (wish.LengthSquared() > 1e-6 || v.Translate.Z > 0.5)
-            v.Velocity = ground + wish * FootSpeed + up * Math.Max(vertical, 0.0);
+        // Adhérence : le pied ne pousse ni ne freine plus fort que μ·g. Sur Terre, on part et on
+        // s'arrête presque d'un coup ; sur la Lune (1,6 m/s²), il faut deux secondes pour s'arrêter
+        // et l'on glisse de quelques mètres.
+        var gravity = v.RefBody.SurfaceGravity();
+        var grip = Math.Clamp(SoleGrip * gravity, 0.8, 8.0) * dt;
+        var target = wish * FootSpeed;
+        var change = target - horizontal;
+        if (change.Length() > grip)
+            change = change.Normalized() * grip;
+        horizontal += change;
+        (_walkVelocity, _walkVelocityOf) = (horizontal, v.Id);
+        // Course en faible pesanteur (moins de 0,4 g) : on avance par bonds, chaque appui relance
+        // un petit saut (temps de vol 0,35 s × √(g Terre / g), 0,9 s sur la Lune).
+        Bounding = false;
+        if (Sprinting && standing && gravity < 0.4 * 9.81 && horizontal.Length() > 1.0 && vertical < 0.3)
+        {
+            var airtime = Math.Min(0.35 * Math.Sqrt(9.81 / gravity), 1.0);
+            vertical = gravity * airtime * 0.5;
+            Bounding = true;
+        }
+        if (wish.LengthSquared() > 1e-6 || v.Translate.Z > 0.5 || horizontal.Length() > 0.05)
+            v.Velocity = ground + horizontal + up * Math.Max(vertical, 0.0);
         else if (standing && vertical < 0.5)
         {
             // À l'arrêt, les pieds touchant le sol : immobile, ni glissade sur les gradins ni rebond
             // (2 mm sous la surface : le contact reste établi, l'astronaute reste « posé »).
             v.Position -= up * 0.002;
             v.Velocity = ground;
+            _walkVelocity = DVec3.Zero;
         }
         // Debout : le nez suit la verticale.
         v.Attitude = DQuat.FromTo(v.Attitude.Rotate(DVec3.UnitY), up) * v.Attitude;

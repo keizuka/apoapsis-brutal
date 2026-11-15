@@ -24,7 +24,14 @@ public static class SuitAnimation
         /// <summary>Montée (escalier, rampe : 0 … 1, lissée) et distance au centre du corps à l'image précédente.</summary>
         public double Climb;
         public double LastRadius;
+        /// <summary>Sur une échelle (0 … 1, lissé) et phase des échelons (mains et pieds alternés).</summary>
+        public double Ladder;
+        public double LadderPhase;
+        public bool OnLadder;
     }
+
+    /// <summary>L'astronaute est sur une échelle (posé par la marche) : pose de grimpeur.</summary>
+    public static void SetLadder(Vessel v, bool on) => States.GetOrCreateValue(v).OnLadder = on;
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Vessel, State> States = new();
 
@@ -58,6 +65,10 @@ public static class SuitAnimation
         }
         // Montée : la distance au centre du corps croît en marchant (marches franchies d'un coup : lissé).
         var radius = v.Position.Length();
+        // Échelle : phase suivant la montée ou la descente (un échelon tous les 30 cm).
+        st.Ladder += ((st.OnLadder ? 1.0 : 0.0) - st.Ladder) * Math.Min(dt * 6.0, 1.0);
+        if (st.OnLadder && st.LastRadius > 0.0)
+            st.LadderPhase += (radius - st.LastRadius) / 0.6 * 2.0 * Math.PI;
         var rising = st.LastRadius > 0.0 && dt > 1e-6 && grounded && speed > 0.3 ? (radius - st.LastRadius) / dt : 0.0;
         st.LastRadius = radius;
         st.Climb += (Math.Clamp(rising / 0.5, 0.0, 1.0) - st.Climb) * Math.Min(dt * 4.0, 1.0);
@@ -147,6 +158,21 @@ public static class SuitAnimation
         Add("RightLeg", x: kneeR);
         Add("LeftFoot", x: -kneeL * 0.55 + swing * 0.15);
         Add("RightFoot", x: -kneeR * 0.55 - swing * 0.15);
+
+        // Échelle : bras levés vers les échelons, mains et genoux qui montent en alternance.
+        if (st.Ladder > 0.01)
+        {
+            var k = st.Ladder;
+            var reach = Math.Sin(st.LadderPhase);
+            Add("LeftArm", x: (armDown - (130.0 + 20.0 * reach)) * k + (armDown + swing * 0.55) * (1.0 - k));
+            Add("RightArm", x: (armDown - (130.0 - 20.0 * reach)) * k + (armDown - swing * 0.55) * (1.0 - k));
+            Add("LeftForeArm", x: 35.0 * k + elbow * (1.0 - k));
+            Add("RightForeArm", x: 35.0 * k + elbow * (1.0 - k));
+            Add("LeftUpLeg", x: -(20.0 + 45.0 * Math.Max(0.0, reach)) * k);
+            Add("RightUpLeg", x: -(20.0 + 45.0 * Math.Max(0.0, -reach)) * k);
+            Add("LeftLeg", x: (25.0 + 60.0 * Math.Max(0.0, reach)) * k);
+            Add("RightLeg", x: (25.0 + 60.0 * Math.Max(0.0, -reach)) * k);
+        }
 
         return q;
     }

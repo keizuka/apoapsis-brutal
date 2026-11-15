@@ -177,6 +177,9 @@ public sealed partial class Game
     /// Usure des locomotives (heures de roulage) et révision au dépôt : un train arrêté au quai d'un
     /// dépôt repart à neuf, batteries pleines.
     /// </summary>
+    /// <summary>Durée d'une révision au dépôt (s) : le train reste à quai.</summary>
+    public const double ServiceDwell = 120.0;
+
     private void UpdateDepots(double delta)
     {
         foreach (var (id, state) in Trains)
@@ -202,12 +205,12 @@ public sealed partial class Game
             if (Math.Abs(state.Speed) > 0.5)
             {
                 var before = loco.Wear;
-                loco.Wear += delta / 3600.0;
+                loco.Wear += NoBreakdowns ? 0.0 : delta / 3600.0;
                 if (before <= TrainModule.ServiceHours && loco.Wear > TrainModule.ServiceHours)
                     Log($"{v.Name} : locomotive usée ({TrainModule.ServiceHours:0} h), traction réduite : passe au dépôt.");
                 // Panne : 0,3 % par heure de roulage, jusqu'à 3 % une fois usée.
                 var perHour = loco.Wear > TrainModule.ServiceHours ? 0.03 : 0.003;
-                if (_faults.NextDouble() < 1.0 - Math.Exp(-perHour * delta / 3600.0))
+                if (!NoBreakdowns && _faults.NextDouble() < 1.0 - Math.Exp(-perHour * BreakdownFactor * delta / 3600.0))
                     BreakDown(v, loco, state);
                 continue;
             }
@@ -218,7 +221,10 @@ public sealed partial class Game
             if (!tired)
                 continue;
             if (loco.Wear > TrainModule.ServiceHours * 0.5)
+            {
                 Log($"{v.Name} révisée au dépôt {station.Name}");
+                state.Dwell = Math.Max(state.Dwell, ServiceDwell); // la révision prend son temps
+            }
             loco.Wear = 0.0;
             foreach (var b in batteries)
                 b.Stored = b.Capacity;

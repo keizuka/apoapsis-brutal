@@ -32,6 +32,55 @@ public static class DisplaySettings
     public static readonly int[] RenderPercents = [100, 75, 50];
 
     /// <summary>
+    /// Réglage automatique (tant que le joueur n'a pas choisi lui-même dans les options) : qualité et
+    /// résolution du rendu selon la carte graphique au premier démarrage, puis rendu baissé d'un cran
+    /// si l'image reste lente en vol. Coupé pendant les captures (APOAPSIS_CAPTURE).
+    /// </summary>
+    public static bool Auto { get; set; } = true;
+
+    private static bool Capturing => Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE") is { Length: > 0 };
+
+    /// <summary>Premier démarrage, réglage automatique : qualité moyenne (ombres 1024²) avant de connaître la carte.</summary>
+    public static void BeforeRenderer()
+    {
+        if (Auto && !_loaded && !Capturing)
+            Quality = 1;
+    }
+
+    /// <summary>Carte graphique connue : intégrée → qualité moyenne, rendu à 75 % ; dédiée → haute, 100 %.</summary>
+    public static void Detect(bool integrated, string gpu)
+    {
+        if (!Auto || Capturing || _loaded)
+            return; // déjà réglé (au premier démarrage, ou par le joueur)
+        (Quality, RenderPercent) = integrated ? (1, 75) : (2, 100);
+        ApplyQuality();
+        Save();
+        Console.WriteLine($"[affichage] réglage automatique pour {gpu} : qualité {QualityNames[Quality].ToLowerInvariant()}, rendu à {RenderPercent} %");
+    }
+
+    private static double _slowSeconds;
+
+    /// <summary>
+    /// En vol, réglage automatique : 8 s d'affilée sous 35 images/s (scène lourde, carte intégrée) font
+    /// baisser la résolution du rendu d'un cran (100 → 75 → 50 %) ; renvoie le message à journaliser.
+    /// </summary>
+    public static string? Tune(double frameSeconds)
+    {
+        if (!Auto || Capturing || RenderPercent <= 50)
+            return null;
+        _slowSeconds = frameSeconds > 1.0 / 35.0 ? _slowSeconds + frameSeconds : Math.Max(0.0, _slowSeconds - frameSeconds * 2.0);
+        if (_slowSeconds < 8.0)
+            return null;
+        _slowSeconds = 0.0;
+        RenderPercent = RenderPercent > 75 ? 75 : 50;
+        ApplyQuality();
+        Save();
+        return $"Image lente : rendu réduit automatiquement à {RenderPercent} % (Options pour choisir)";
+    }
+
+    private static bool _loaded;
+
+    /// <summary>
     /// Applique la qualité : détail du relief tout de suite, taille de la carte d'ombre au prochain
     /// démarrage (le moteur de rendu la crée une fois). Basse : relief plus grossier au loin,
     /// ombres en 1024² ; moyenne : ombres en 1024² ; haute : 2048², relief le plus fin.
@@ -57,6 +106,7 @@ public static class DisplaySettings
         {
             if (!File.Exists(File_) || JsonNode.Parse(File.ReadAllText(File_)) is not JsonObject json)
                 return;
+            _loaded = json["qualite"] is not null;
             if (json["largeur"]?.GetValueKind() == JsonValueKind.Number)
                 Width = Math.Max(MinWidth, (int)json["largeur"]!);
             if (json["ombres"]?.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
@@ -67,6 +117,9 @@ public static class DisplaySettings
                 Quality = Math.Clamp((int)json["qualite"]!, 0, 2);
             if (json["rendu"]?.GetValueKind() == JsonValueKind.Number)
                 RenderPercent = Math.Clamp((int)json["rendu"]!, 50, 100);
+            // Automatique : demandé, ou fichier d'avant ce réglage resté aux valeurs par défaut.
+            Auto = json["auto"]?.GetValueKind() is JsonValueKind.True
+                   || (json["auto"] is null && (!_loaded || (Quality == 2 && RenderPercent == 100)));
 
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -77,7 +130,7 @@ public static class DisplaySettings
 
     public static void Save()
     {
-        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height, ["ombres"] = Shadows, ["qualite"] = Quality, ["rendu"] = RenderPercent };
+        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height, ["ombres"] = Shadows, ["qualite"] = Quality, ["rendu"] = RenderPercent, ["auto"] = Auto };
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(File_)!);

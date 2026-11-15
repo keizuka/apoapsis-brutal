@@ -16,12 +16,24 @@ public sealed partial class Game
         // Caisse portée à la main droite par les astronautes.
         foreach (var v in Others.Append(Vessel))
         {
-            if (v.Parts is not [{ Id: "astronaute" }] || CarriedSpares.GetValueOrDefault(v.Id) <= 0.0)
+            if (v.Parts is not [{ Id: "astronaute" }] || !Crates.TryGetValue(v.Id, out var crate))
                 continue;
             var abs = v == Vessel ? VesselPosition() : System.AbsolutePosition(v.RefBody, ut) + v.Position;
             var right = -v.Attitude.Rotate(DVec3.UnitX);
             var up = v.Attitude.Rotate(DVec3.UnitY);
-            VesselMesh.AddModel(scene, PartModel.SparesCrate(), abs + right * 0.32 - up * 0.15 - camPos, v.Attitude);
+            VesselMesh.AddModel(scene, PartModel.CargoCrate(crate.Resource), abs + right * 0.32 - up * 0.15 - camPos, v.Attitude);
+        }
+        // Caisses posées au sol (corps courant, 1 km).
+        var body = Vessel.RefBody;
+        var frame = BodyFrame.At(body, ut);
+        var bodyAbs = System.AbsolutePosition(body, ut);
+        foreach (var g in GroundCrates.Where(g => g.Body == body.Id))
+        {
+            var at = bodyAbs + frame.ToInertial(g.At);
+            if ((at - camPos).Length() > 1000.0)
+                continue;
+            var up = frame.ToInertial(g.At.Normalized());
+            VesselMesh.AddModel(scene, PartModel.CargoCrate(g.Resource), at + up * 0.15 - camPos, DQuat.FromTo(DVec3.UnitY, up).Normalized());
         }
         // Impacts : cratère noirci et éclats sur la machine, tant qu'elle n'est pas réparée.
         foreach (var (id, index) in Impacts.ToList())

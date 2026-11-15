@@ -279,6 +279,8 @@ public static class MenuUi
         _page = Page.Main;
     }
 
+    private static Apoapsis.Game.Difficulty _difficulty = Apoapsis.Game.Difficulty.Normal;
+
     /// <summary>Jouer : bac à sable ou carrière, vol rapide, centre spatial, centre de mission, tutoriels, multijoueur.</summary>
     private static void PlayPage(Apoapsis.Game.Game game)
     {
@@ -292,17 +294,33 @@ public static class MenuUi
         }
         ImGui.TextDisabled("    Toutes les pièces, aucun coût de lancement ; colonies gratuites ou non (triche à cocher)."u8);
         if (!game.Career)
-        {
-            var free = game.FreeColonies;
-            if (ImGui.Checkbox("    Triche : colonies sans coût"u8, ref free))
-                game.FreeColonies = free;
-        }
+            ColonyUi.Cheats(game, "    ");
         if (Big("Nouvelle carrière"))
         {
-            game.StartCareer();
+            game.StartCareer(_difficulty);
             OpenVab(game);
         }
         ImGui.TextDisabled("    Crédits des contrats, pièces à débloquer, recherche, constructions payées en matériaux."u8);
+        ImGui.TextDisabled("    Salaires des colons, entretien des gares, prêts ; but : une colonie autonome."u8);
+        // Difficulté de la carrière et site de départ (les deux types de partie).
+        ImGui.SetNextItemWidth(200f);
+        string[] levels = ["Facile (150 000 cr, prix -25 %)", "Normale (100 000 cr)", "Difficile (60 000 cr, pannes x2)"];
+        if (ImGui.BeginCombo("    Difficulté de la carrière"u8, levels[(int)_difficulty]))
+        {
+            for (var i = 0; i < levels.Length; i++)
+                if (ImGui.Selectable(levels[i], i == (int)_difficulty))
+                    _difficulty = (Apoapsis.Game.Difficulty)i;
+            ImGui.EndCombo();
+        }
+        ImGui.SetNextItemWidth(320f);
+        var site = Math.Max(Array.IndexOf(LaunchSite.All, game.Site ?? LaunchSite.Find("canaveral")), 0);
+        if (ImGui.BeginCombo("    Site de départ"u8, LaunchSite.All[site].Name))
+        {
+            for (var i = 0; i < LaunchSite.All.Length; i++)
+                if (ImGui.Selectable(LaunchSite.All[i].Name, i == site))
+                    game.Site = LaunchSite.All[i];
+            ImGui.EndCombo();
+        }
         if (Big("Vol rapide"))
             _page = Page.QuickFlight;
 
@@ -689,6 +707,7 @@ public static class MenuUi
             if (ImGui.RadioButton($"{DisplaySettings.QualityNames[q]}##qualite{q}", DisplaySettings.Quality == q))
             {
                 DisplaySettings.Quality = q;
+                DisplaySettings.Auto = false;
                 DisplaySettings.ApplyQuality();
                 DisplaySettings.Save();
             }
@@ -703,12 +722,15 @@ public static class MenuUi
             if (ImGui.RadioButton($"{percent} %##rendu{percent}", DisplaySettings.RenderPercent == percent))
             {
                 DisplaySettings.RenderPercent = percent;
+                DisplaySettings.Auto = false;
                 DisplaySettings.ApplyQuality();
                 DisplaySettings.Save();
             }
         }
         ImGui.SameLine();
-        ImGui.TextDisabled("(75 % ou 50 % : bien plus fluide sur une petite carte graphique)"u8);
+        ImGui.TextDisabled(DisplaySettings.Auto
+            ? "(réglage automatique selon la carte graphique ; choisir ici le fige)"u8
+            : "(75 % ou 50 % : bien plus fluide sur une petite carte graphique)"u8);
         ImGui.SetCursorPosX(left);
         var shadows = DisplaySettings.Shadows;
         if (ImGui.Checkbox("Ombres projetées (coûteuses sur petite carte)"u8, ref shadows))

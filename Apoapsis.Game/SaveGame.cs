@@ -72,6 +72,25 @@ public sealed partial class Game
     /// <summary>Sauvegarde automatique : les générations précédentes glissent d'un cran.</summary>
     public void AutoSave() => AutoSave(SaveDir);
 
+    /// <summary>Sauvegardes automatiques faites avant une action risquée (essais).</summary>
+    public int RiskSaves { get; private set; }
+
+    /// <summary>
+    /// Sauvegarde automatique avant une action risquée (lancement, sortie à pied, trajet en cabine) :
+    /// la partie en cours est gardée telle qu'avant l'action ; l'horloge des cinq minutes repart.
+    /// </summary>
+    public void SaveBeforeRisk(string what)
+    {
+        if (Replay is not null || Session is { IsHost: false } || Vessel.Parts.Count == 0 || Vessel.Crashed)
+            return;
+        RiskSaves++;
+        _lastAutoSave = global::System.Diagnostics.Stopwatch.GetTimestamp();
+        if (Environment.GetEnvironmentVariable("APOAPSIS_AUTOSAVE") == "0")
+            return;
+        AutoSave();
+        Log($"Sauvegarde automatique avant {what}");
+    }
+
     public void AutoSave(string dir)
     {
         try
@@ -175,6 +194,8 @@ public sealed partial class Game
                 ["stops"] = new JsonArray([.. kv.Value.Stops.Select(x => (JsonNode)x)]),
                 ["route"] = new JsonArray([.. kv.Value.Route.Select(x => (JsonNode)x)]),
                 ["wait_full"] = kv.Value.WaitFull, ["interval"] = kv.Value.Interval,
+                ["planned"] = new JsonArray([.. kv.Value.Planned.Select(x => (JsonNode)x)]), ["delay"] = kv.Value.LastDelay,
+                ["connections"] = kv.Value.WaitConnections,
                 ["trips"] = kv.Value.Trips, ["moved"] = kv.Value.Moved,
                 ["passengers"] = new JsonObject([.. kv.Value.Passengers.Select(x => KeyValuePair.Create(x.Key, (JsonNode?)x.Value))]),
                 ["last_departure"] = double.IsFinite(kv.Value.LastDeparture) ? kv.Value.LastDeparture : null,
@@ -220,6 +241,18 @@ public sealed partial class Game
                 ["funds"] = Missions.Funds,
                 ["career"] = Career,
                 ["free_colonies"] = FreeColonies,
+                ["panel_dust"] = new JsonObject([.. PanelDust.Where(kv => kv.Value > 0.0).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)Math.Round(kv.Value, 4)))]),
+                ["crates"] = new JsonObject([.. Crates.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)new JsonArray(kv.Value.Resource, kv.Value.Amount)))]),
+                ["ground_crates"] = new JsonArray([.. GroundCrates.Select(g => (JsonNode)new JsonObject
+                {
+                    ["id"] = g.Id, ["body"] = g.Body, ["at"] = VesselSnapshot.Vec(g.At), ["resource"] = g.Resource, ["amount"] = g.Amount,
+                })]),
+                ["worksites"] = new JsonObject([.. Worksites.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)new JsonArray(kv.Value.Start, kv.Value.Duration)))]),
+                ["cheats"] = new JsonArray([.. new[] { ("ressources", CheatResources), ("pannes", CheatNoBreakdowns), ("evenements", CheatNoEvents), ("accelere", CheatWarp) }
+                    .Where(c => c.Item2).Select(c => (JsonNode)c.Item1)]),
+                ["difficulty"] = (int)Difficulty,
+                ["debt"] = Debt,
+                ["goal"] = double.IsNaN(GoalReached) ? null : GoalReached,
                 ["visits"] = new JsonArray([.. Missions.CrewedVisits.Select(d => (JsonNode)d)]),
                 ["flags"] = new JsonArray([.. Missions.Flags.Select(d => (JsonNode)d)]),
                 ["samples"] = new JsonArray([.. Missions.Samples.Select(d => (JsonNode)d)]),
@@ -353,6 +386,9 @@ public sealed partial class Game
                         Stops = [.. (t["stops"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
                         Route = [.. (t["route"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
                         WaitFull = (bool?)t["wait_full"] ?? false,
+                        Planned = [.. (t["planned"]?.AsArray() ?? []).Select(x => (double?)x ?? 0.0)],
+                        LastDelay = (double?)t["delay"] ?? 0.0,
+                        WaitConnections = (bool?)t["connections"] ?? true,
                         Passengers = (t["passengers"]?.AsObject() ?? []).ToDictionary(x => x.Key, x => (int?)x.Value ?? 0),
                         Trips = (int?)t["trips"] ?? 0,
                         Moved = (double?)t["moved"] ?? 0.0,
@@ -421,6 +457,28 @@ public sealed partial class Game
             Missions = new Missions { Funds = (double?)o["missions"]?["funds"] ?? 0.0 };
             Career = (bool?)o["missions"]?["career"] ?? false;
             FreeColonies = (bool?)o["missions"]?["free_colonies"] ?? true;
+            var cheats = (o["missions"]?["cheats"]?.AsArray() ?? []).Select(n => (string?)n).ToHashSet();
+            (CheatResources, CheatNoBreakdowns, CheatNoEvents, CheatWarp) =
+                (cheats.Contains("ressources"), cheats.Contains("pannes"), cheats.Contains("evenements"), cheats.Contains("accelere"));
+            Difficulty = (Difficulty)Math.Clamp((int?)o["missions"]?["difficulty"] ?? 1, 0, 2);
+            Debt = (double?)o["missions"]?["debt"] ?? 0.0;
+            GoalReached = (double?)o["missions"]?["goal"] ?? double.NaN;
+            PanelDust.Clear();
+            foreach (var (id, d) in o["missions"]?["panel_dust"]?.AsObject() ?? [])
+                PanelDust[id] = (double?)d ?? 0.0;
+            Crates.Clear();
+            foreach (var (id, c) in o["missions"]?["crates"]?.AsObject() ?? [])
+                if (c is JsonArray { Count: 2 } pair && (string?)pair[0] is { } res)
+                    Crates[id] = new Crate(res, (double?)pair[1] ?? 0.0);
+            GroundCrates.Clear();
+            foreach (var g in (o["missions"]?["ground_crates"]?.AsArray() ?? []).OfType<JsonObject>())
+                if (g["at"] is JsonArray at && at.Count >= 3)
+                    GroundCrates.Add(new GroundCrate((string?)g["id"] ?? "", (string?)g["body"] ?? "", new DVec3((double?)at[0] ?? 0.0, (double?)at[1] ?? 0.0, (double?)at[2] ?? 0.0),
+                        (string?)g["resource"] ?? Resources.Spares, (double?)g["amount"] ?? 0.0));
+            Worksites.Clear();
+            foreach (var (id, w) in o["missions"]?["worksites"]?.AsObject() ?? [])
+                if (w is JsonArray { Count: 2 } pair)
+                    Worksites[id] = ((double?)pair[0] ?? 0.0, (double?)pair[1] ?? 0.0);
             foreach (var d in (o["missions"]?["done"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())
                 Missions.Done.Add(d);
             foreach (var d in (o["missions"]?["visits"]?.AsArray() ?? []).Select(n => (string?)n).OfType<string>())

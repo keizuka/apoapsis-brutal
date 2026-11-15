@@ -118,7 +118,7 @@ public sealed partial class Game
             if (c.Delivered >= c.Amount)
             {
                 c.Outcome = "rempli";
-                Missions.Funds += c.Reward;
+                Missions.Funds += c.Reward * RewardFactor;
                 Log($"Contrat rempli : {c.Amount / 1000.0:0} t de {Resources.Label(c.Resource).ToLowerInvariant()} livrées à {VesselById(c.Colony)?.Name} (+{c.Reward:N0} crédits)");
             }
             else if (System.Ut > c.Deadline)

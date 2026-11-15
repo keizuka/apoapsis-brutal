@@ -233,19 +233,30 @@ public sealed class MissionControlScene
             var mine = game.CentreSeat?.Role;
             var players = game.Session?.RoomWalkers(game) ?? [];
             var clock = Environment.TickCount64 / 1000.0;
+            // Alarme générale : le directeur de vol se lève, le poste concerné se lève aussi tant qu'elle
+            // n'est pas acquittée, les autres se tournent vers FLIGHT.
+            var (pose, flightDesk) = AlarmPoses(game);
             for (var i = 0; i < _layout.Desks.Length; i++)
             {
                 var d = _layout.Desks[i];
                 var player = players.Any(w => w.Seat == d.Role);
-                if (d.Role == mine || (i % 4 == 3 && !player))
+                if (d.Role == mine || (i % 4 == 3 && !player && d.Role != "FLIGHT"))
                     continue;
                 var cycle = (clock + i * 17.0) / 50.0;
-                var standing = !player && cycle - Math.Floor(cycle) < 0.12 && (int)Math.Floor(cycle) % 3 == i % 3;
-                var turn = DQuat.FromAxisAngle(DVec3.UnitY, 0.18 * Math.Sin(clock * 0.37 + i * 1.7) * Math.Sin(clock * 0.11 + i));
+                var reaction = pose.GetValueOrDefault(d.Role);
+                var standing = !player && (reaction == AlarmPose.Stand
+                    || (reaction == AlarmPose.None && cycle - Math.Floor(cycle) < 0.12 && (int)Math.Floor(cycle) % 3 == i % 3));
+                var yaw = 0.18 * Math.Sin(clock * 0.37 + i * 1.7) * Math.Sin(clock * 0.11 + i);
+                if (reaction == AlarmPose.Focus)
+                    yaw = 0.03 * Math.Sin(clock * 2.0 + i); // penché sur ses écrans
+                else if (reaction == AlarmPose.Look && flightDesk is { } boss)
+                    yaw = Math.Clamp(Math.Atan2(boss.Center.X - d.Center.X, Math.Max(boss.Center.Z - d.Center.Z, 0.5)) * 0.8, -0.7, 0.7);
+                var turn = DQuat.FromAxisAngle(DVec3.UnitY, yaw);
+                // Maillages statiques sur le GPU : vingt collègues sans recopie de sommets à chaque image.
                 if (standing)
-                    VesselMesh.AddModel(s, _person, frame.Rotate(SeatOf(d) + new DVec3(-0.55, 0.0, -0.3) - camRoom), (frame * turn).Normalized());
+                    VesselMesh.AddStatic(s, _person, frame.Rotate(SeatOf(d) + new DVec3(-0.55, 0.0, -0.3) - camRoom), (frame * turn).Normalized());
                 else
-                    VesselMesh.AddModel(s, _seated, frame.Rotate(SeatOf(d) - camRoom), (frame * turn).Normalized());
+                    VesselMesh.AddStatic(s, _seated, frame.Rotate(SeatOf(d) - camRoom), (frame * turn).Normalized());
             }
             // Joueurs debout dans la salle d'origine (multijoueur) : reportés dans celle-ci (gradins de 40 cm).
             foreach (var w in players.Where(w => w.Seat is null && w.Position.Z > Back))
@@ -259,6 +270,27 @@ public sealed class MissionControlScene
         {
             _frame = DQuat.Identity;
         }
+    }
+
+    /// <summary>Réaction d'un collègue à l'alarme générale.</summary>
+    private enum AlarmPose { None, Stand, Focus, Look }
+
+    /// <summary>Postes et réactions pendant une alarme : FLIGHT et le poste concerné debout, les autres tournés vers FLIGHT.</summary>
+    private (Dictionary<string, AlarmPose> Poses, MissionDesk? Flight) AlarmPoses(Game game)
+    {
+        var poses = new Dictionary<string, AlarmPose>();
+        var mc = game.Control;
+        var flight = _layout.Desks.FirstOrDefault(d => d.Role == "FLIGHT");
+        if (mc.Alarms.Count == 0)
+            return (poses, flight);
+        var master = mc.MasterAlarm;
+        foreach (var d in _layout.Desks)
+            poses[d.Role] = master ? AlarmPose.Look : AlarmPose.None;
+        foreach (var a in mc.Alarms)
+            poses[a.Role] = mc.IsAcknowledged(a) ? AlarmPose.Focus : AlarmPose.Stand;
+        if (master)
+            poses["FLIGHT"] = AlarmPose.Stand;
+        return (poses, flight);
     }
 
     private readonly SceneView _scene = new()

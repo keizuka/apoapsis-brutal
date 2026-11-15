@@ -4,6 +4,7 @@
 #
 #   tools/verif_captures.sh              captures dans build/captures/, comparées aux références
 #   tools/verif_captures.sh --reference  les captures du jour deviennent les références
+#   tools/verif_captures.sh --fluidite   seulement les mesures de fluidité (temps GPU, à-coups)
 #
 # Une vue échoue si le jeu plante (exception dans le journal), si l'image est vide
 # (noire ou unie) ou si elle s'écarte de sa référence de plus de SEUIL % (moyenne des
@@ -100,6 +101,7 @@ for c in json.load(sys.stdin):
 
 echecs=0
 for vue in "${vues[@]}"; do
+    [[ "${1:-}" == "--fluidite" ]] && break # seulement les mesures de fluidité
     IFS='|' read -r nom delai variables attendu seuil_vue <<< "$vue"
     image="$dossier/$nom.png"
     rm -f "$image"
@@ -153,6 +155,40 @@ EOF
     case "$verdict" in
         OK*|NEUF*) echo "✓ $nom : ${verdict#* }" ;;
         *) echo "✗ $nom : $verdict ($image)"; echecs=$((echecs + 1)) ;;
+    esac
+done
+
+# Fluidité réelle (APOAPSIS_PROFIL=1) : temps GPU mesuré par horodatages et à-coups de la caméra
+# (saut de plus de 5 mm d'une image à l'autre) ; la première mesure (mise en route) ne compte pas.
+# nom|délai (s)|variables|à-coups permis
+fluidite=(
+    "fluidite_arret|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=0,0.2,60,180 $isole|0"
+    "fluidite_marche|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=0,0.2,60,180 APOAPSIS_MARCHE=1 $isole|0"
+)
+for mesure in "${fluidite[@]}"; do
+    IFS='|' read -r nom delai variables permis <<< "$mesure"
+    # shellcheck disable=SC2086
+    env $variables APOAPSIS_SON=0 APOAPSIS_PROFIL=1 APOAPSIS_CAPTURE="$dossier/$nom.png" APOAPSIS_CAPTURE_DELAY="$delai" \
+        timeout 120 "$jeu" > "$dossier/$nom.log" 2>&1 &
+    enfant=$!
+    sleep 1.5
+    plein_ecran
+    wait "$enfant"
+    verdict="$(python3 -I - "$dossier/$nom.log" "$permis" <<'EOF'
+import re, sys
+lignes = [l for l in open(sys.argv[1], encoding="utf-8", errors="replace") if l.startswith("[fluidite]")][1:]
+if not lignes:
+    print("RIEN aucune mesure [fluidite] dans le journal"); sys.exit()
+gpu = [float(m.group(1)) for l in lignes if (m := re.search(r"gpu ([0-9.]+) ms", l))]
+acoups = sum(int(re.search(r"(\d+) à-coup", l).group(1)) for l in lignes)
+pire = max(float(re.search(r"plus grand ([0-9.]+) mm", l).group(1)) for l in lignes)
+moyenne = f"gpu {sum(gpu) / len(gpu):.1f} ms" if gpu else "gpu non mesuré"
+print(f"{'OK' if acoups <= int(sys.argv[2]) else 'ACOUPS'} {moyenne}, {acoups} à-coup(s) de caméra (plus grand {pire:.1f} mm)")
+EOF
+)"
+    case "$verdict" in
+        OK*) echo "✓ $nom : ${verdict#* }" ;;
+        *) echo "✗ $nom : ${verdict#* } (voir $dossier/$nom.log)"; echecs=$((echecs + 1)) ;;
     esac
 done
 

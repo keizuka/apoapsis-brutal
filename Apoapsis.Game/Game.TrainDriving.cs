@@ -90,6 +90,7 @@ public sealed partial class Game
 
     private void DriveManual(Vessel v, TrainState s, TrainModule loco, Track track, double h)
     {
+        s.Slowing = "";
         var input = v == Vessel && !Paused ? Math.Clamp(v.DriveInput, -1.0, 1.0) : 0.0;
         var speed = s.Speed;
         var brake = TrainBraking(v, loco);
@@ -120,6 +121,13 @@ public sealed partial class Game
                 protect = true;
                 speed = motion * Math.Max(vabs - brake * h, limit);
             }
+            else if (AheadLimit(track, s.S, motion, vabs, brake) is var (line, why) && vabs > line + 0.05)
+            {
+                // Limite de la ligne (gare, courbe) : le contrôle de vitesse ralentit le train.
+                protect = true;
+                speed = motion * Math.Max(vabs - brake * h, line);
+                s.Slowing = why;
+            }
         }
         if (!protect)
         {
@@ -134,6 +142,7 @@ public sealed partial class Game
             if (Math.Abs(speed) > 0.01)
                 speed -= Math.Sign(speed) * SurfaceGravity(track) * Grade(track, s.S, Math.Sign(speed)) * h;
         }
+        s.Braking = Math.Abs(speed) > 1.0 && Math.Abs(speed) < Math.Abs(s.Speed) - 0.5 * brake * h;
         motion = Math.Sign(speed);
         if (motion == 0)
         {
@@ -149,6 +158,7 @@ public sealed partial class Game
         Move(v, s, track, motion, Math.Abs(speed), h, authority, next);
         s.State = red ? $"signal fermé : {NodeName(node)}, voie suivante occupée"
             : protect && Math.Abs(s.Speed) < 0.05 ? (StationAt(v) is { } here ? $"à quai : {here.Name}" : "arrêt au signal")
+            : s.Slowing.Length > 0 && s.Braking ? $"{Math.Abs(s.Speed) * 3.6:0} km/h, ralentit ({s.Slowing})"
             : $"{Math.Abs(s.Speed) * 3.6:0} km/h";
     }
 
@@ -189,6 +199,15 @@ public sealed partial class Game
                     if (people > 0)
                         Log($"{v.Name} - {station.Name} : {people} passager{(people > 1 ? "s" : "")} {(mode == Alighting ? "descendu" : "monté")}{(people > 1 ? "s" : "")}");
                     (s.Arrived, s.ArrivedAt, s.Dwell) = (true, System.Ut, DwellTime);
+                    if ((station.Position - Vessel.Position).Length() < 300.0 && station.RefBody == Vessel.RefBody)
+                        Say("train"); // en gare près de l'astronaute
+                    if (DelayAt(s, s.NextStop, System.Ut) is { } late)
+                    {
+                        // Au journal quand un train à l'heure (moins d'une minute) prend du retard, pas à chaque arrêt.
+                        if (late > 300.0 && s.LastDelay < 1.0)
+                            Log($"{v.Name} arrive à {station.Name} avec {late / 60.0:0} min de retard");
+                        s.LastDelay = late / 60.0;
+                    }
                     s.State = $"à quai : {station.Name}";
                     return;
                 }
@@ -208,8 +227,22 @@ public sealed partial class Game
                     s.State = $"à quai : {station.Name}, départ dans {wait / 60.0:0} min";
                     return;
                 }
+                // Correspondance : un autre train arrive dans les 3 minutes, on l'attend (5 minutes au plus).
+                if (s.WaitConnections && IncomingConnection(station, v) is { } connection
+                    && (double.IsNaN(s.ConnectionSince) || System.Ut - s.ConnectionSince < ConnectionMaxWait))
+                {
+                    if (double.IsNaN(s.ConnectionSince))
+                        s.ConnectionSince = System.Ut;
+                    s.Dwell = Math.Min(15.0, connection.Eta);
+                    s.State = $"à quai : {station.Name}, attend la correspondance {connection.Train.Name} ({Math.Max(connection.Eta / 60.0, 0.1):0.#} min)";
+                    return;
+                }
+                s.ConnectionSince = double.NaN;
                 if (s.NextStop == 0)
+                {
                     s.LastDeparture = System.Ut;
+                    PlanRound(s, loco);
+                }
                 s.Arrived = false;
                 s.NextStop = (s.NextStop + 1) % s.Stops.Count;
                 s.Route.Clear();
@@ -286,20 +319,32 @@ public sealed partial class Game
         var limit = NodeSpeedLimit(track, allowed, s.Facing > 0 ? track.B : track.A);
         var toNode = s.Facing > 0 ? track.Length - s.S : s.S;
         var slope = SurfaceGravity(track) * Grade(track, s.S, s.Facing);
+        // Limites de la ligne devant soi (gare, raccord en courbe) : plafond de la vitesse.
+        var (line, why) = AheadLimit(track, s.S, s.Facing, speed, braking);
+        var top = Math.Min(loco.MaxSpeed, line);
+        var before = speed;
+        s.Slowing = "";
         loco.Power = 0.0;
         if (authority <= speed * speed / (2.0 * braking) + 0.5)
             speed = Math.Max(speed - braking * h, Math.Min(1.0, Math.Max(authority, 0.0)));
         else if (speed > limit && toNode <= (speed * speed - limit * limit) / (2.0 * braking) + 2.0)
             speed = Math.Max(speed - braking * h, limit); // aiguillage en déviation
-        else if (speed < loco.MaxSpeed)
-            speed = Math.Clamp(speed + (Traction(v, loco, speed, loco.Acceleration + Math.Max(slope, 0.0)) - slope) * h, 0.0, loco.MaxSpeed);
+        else if (speed > top + 0.05)
+        {
+            speed = Math.Max(speed - braking * h, top);
+            s.Slowing = why;
+        }
+        else if (speed < top)
+            speed = Math.Clamp(speed + (Traction(v, loco, speed, loco.Acceleration + Math.Max(slope, 0.0)) - slope) * h, 0.0, top);
         else
             speed = Math.Clamp(speed - slope * h, 0.0, loco.MaxSpeed); // en palier à la vitesse de pointe
+        s.Braking = speed > 1.0 && speed < before - 0.5 * braking * h;
         if (Move(v, s, track, s.Facing, speed, h, authority, allowed))
             s.Route.RemoveAt(0);
         DetectDeadlock(v, s, red && Math.Abs(s.Speed) < 0.05 ? next : null, h);
         s.State = red && Math.Abs(s.Speed) < 0.05
             ? $"signal fermé : {NodeName(s.Facing > 0 ? track.B : track.A)}, voie suivante occupée"
+            : s.Slowing.Length > 0 ? $"vers {NodeName(stop)} : {Math.Abs(s.Speed) * 3.6:0} km/h, ralentit ({s.Slowing})"
             : $"vers {NodeName(stop)} : {Math.Abs(s.Speed) * 3.6:0} km/h";
     }
 
@@ -326,6 +371,51 @@ public sealed partial class Game
     /// Vitesse limite pour passer du tronçon <paramref name="from"/> au suivant par le nœud : selon
     /// l'angle entre les deux voies (aiguillage pris en déviation) ; sans limite en ligne droite.
     /// </summary>
+    /// <summary>Vitesse en gare (m/s) sur les <see cref="StationZone"/> derniers mètres avant un quai ; accélération latérale tenue en courbe (m/s²).</summary>
+    public const double StationSpeed = 8.0, StationZone = 80.0, CurveAccel = 1.2;
+
+    /// <summary>
+    /// Vitesse permise à l'abscisse <paramref name="s"/> : 30 km/h près d'une gare, et dans les raccords
+    /// en S des voies d'évitement selon leur courbure (au plus serré : 6 × décalage / rampe²).
+    /// </summary>
+    public double LineSpeedLimit(Track track, double s)
+    {
+        var limit = double.PositiveInfinity;
+        if (track.Offset != 0.0)
+        {
+            var ramp = Math.Min(30.0, track.Length / 3.0);
+            if (s < ramp || (!track.OpenAtB && s > track.Length - ramp))
+                limit = Math.Sqrt(CurveAccel * ramp * ramp / (6.0 * Math.Abs(track.Offset)));
+        }
+        if ((s < StationZone && !IsJunction(track.A)) || (track.Length - s < StationZone && !IsJunction(track.B)))
+            limit = Math.Min(limit, StationSpeed);
+        // Voie courbe : vitesse tenue dans le virage (accélération latérale v²/R).
+        if (track.Curved && TrackCurve.Of(track).RadiusAt(s) is var r && r < 5_000.0)
+            limit = Math.Min(limit, Math.Max(Math.Sqrt(CurveAccel * r), 3.0));
+        return limit;
+    }
+
+    /// <summary>
+    /// Vitesse à ne pas dépasser maintenant pour tenir les limites devant soi (gare, courbe) en freinant
+    /// à <paramref name="braking"/> : la plus basse des √(limite² + 2·b·d) sur la distance d'arrêt.
+    /// </summary>
+    public (double Limit, string Reason) AheadLimit(Track track, double s, int motion, double speed, double braking)
+    {
+        var target = LineSpeedLimit(track, s);
+        var at = s;
+        var reach = speed * speed / (2.0 * braking) + 10.0;
+        for (var d = 5.0; d <= reach; d += 5.0)
+        {
+            var x = s + motion * d;
+            if (x < 0.0 || x > track.Length)
+                break;
+            var limit = LineSpeedLimit(track, x);
+            if (double.IsFinite(limit) && Math.Sqrt(limit * limit + 2.0 * braking * d) < target)
+                (target, at) = (Math.Sqrt(limit * limit + 2.0 * braking * d), x);
+        }
+        return (target, LineSpeedLimit(track, at) <= StationSpeed + 1e-6 ? "gare" : "courbe");
+    }
+
     private double NodeSpeedLimit(Track from, Track? next, string node)
     {
         if (next is null)

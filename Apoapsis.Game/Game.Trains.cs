@@ -46,6 +46,16 @@ public sealed partial class Game
         /// <summary>Passagers par arrêt : <see cref="Boarding"/> (montée) ou <see cref="Alighting"/> (descente).</summary>
         public Dictionary<string, int> Passengers = [];
         public string State = "";
+        /// <summary>Freine en ce moment (crissement des freins) ; raison du ralentissement (« gare », « courbe »), sinon vide.</summary>
+        public bool Braking;
+        public string Slowing = "";
+        /// <summary>Horaire du tour en cours : arrivée prévue à chaque arrêt après la première gare (temps universel).</summary>
+        public List<double> Planned = [];
+        /// <summary>Retard à la dernière arrivée (min, négatif : en avance) ; attente de correspondance commencée (temps universel) ou NaN.</summary>
+        public double LastDelay;
+        public double ConnectionSince = double.NaN;
+        /// <summary>Attendre les correspondances (un autre train qui arrive dans les 3 minutes).</summary>
+        public bool WaitConnections = true;
     }
 
     public const int Boarding = 1, Alighting = 2;
@@ -137,6 +147,7 @@ public sealed partial class Game
         ["a"] = t.A, ["part_a"] = t.PartA, ["end_a"] = VesselSnapshot.Vec(t.EndA),
         ["b"] = t.B, ["part_b"] = t.PartB, ["end_b"] = VesselSnapshot.Vec(t.EndB),
         ["offset"] = t.Offset, ["open_b"] = t.OpenAtB,
+        ["tan_a"] = t.Curved ? VesselSnapshot.Vec(t.TanA) : null, ["tan_b"] = t.Curved ? VesselSnapshot.Vec(t.TanB) : null,
     };
 
     public static Track? TrackFromJson(JsonNode? node)
@@ -146,7 +157,8 @@ public sealed partial class Game
             return null;
         static DVec3 V(JsonArray x) => new((double?)x[0] ?? 0.0, (double?)x[1] ?? 0.0, (double?)x[2] ?? 0.0);
         return new Track(id, (string?)o["body"] ?? "moon", a, (int?)o["part_a"] ?? 0, V(ea), b, (int?)o["part_b"] ?? 0, V(eb),
-            (double?)o["offset"] ?? 0.0, (bool?)o["open_b"] ?? false);
+            (double?)o["offset"] ?? 0.0, (bool?)o["open_b"] ?? false,
+            o["tan_a"] is JsonArray { Count: >= 3 } ta ? V(ta) : default, o["tan_b"] is JsonArray { Count: >= 3 } tb ? V(tb) : default);
     }
 
     public static int? StationPart(Vessel v)
@@ -165,6 +177,8 @@ public sealed partial class Game
     /// <summary>Point de la voie sur l'arc, sans le relief ni le décalage (choix des tronçons à dessiner, carte).</summary>
     public static DVec3 ArcPoint(Track t, double s)
     {
+        if (t.Curved)
+            return TrackCurve.Of(t).At(s).Direction * ((t.EndA.Length() + t.EndB.Length()) * 0.5);
         var f = Math.Clamp(s / Math.Max(t.Length, 1e-6), 0.0, 1.0);
         var (a, b) = (t.EndA.Normalized(), t.EndB.Normalized());
         var angle = Math.Acos(Math.Clamp(a.Dot(b), -1.0, 1.0));
@@ -175,6 +189,14 @@ public sealed partial class Game
     /// <summary>Point de la voie à l'abscisse <paramref name="s"/> : direction (repère du corps), hauteur du dessus des rails.</summary>
     public DVec3 TrackPoint(Track t, double s)
     {
+        if (t.Curved)
+        {
+            // Voie courbe : point du tracé, décalé sur le côté pour une voie d'évitement ou un quai.
+            var (curveDir, tangent) = TrackCurve.Of(t).At(s);
+            if (t.Offset != 0.0)
+                curveDir = (curveDir * t.EndA.Length() + curveDir.Cross(tangent).Normalized() * t.OffsetAt(s)).Normalized();
+            return OnGround(t, curveDir);
+        }
         var length = Math.Max(t.Length, 1e-6);
         var f = Math.Clamp(s / length, 0.0, 1.0);
         var (a, b) = (t.EndA.Normalized(), t.EndB.Normalized());
@@ -187,10 +209,29 @@ public sealed partial class Game
             var side = a.Cross(b).Normalized();
             dir = (dir * t.EndA.Length() + side * t.OffsetAt(s)).Normalized();
         }
+        return OnGround(t, dir);
+    }
+
+    /// <summary>Dessus des rails à la verticale de <paramref name="dir"/> (posé sur le relief).</summary>
+    private DVec3 OnGround(Track t, DVec3 dir)
+    {
         var body = System.GetBody(t.Body);
         var field = body is null ? null : GroundFor(body)?.Field;
         var ground = field is null ? (t.EndA.Length() + t.EndB.Length()) * 0.5 : field.Radius + field.Height(dir);
         return dir * (ground + RailTop);
+    }
+
+    /// <summary>
+    /// Axe du quai d'une gare (repère du corps, horizontal) : le grand côté de sa dalle. Les voies
+    /// partent et arrivent dans cet axe, et les trains s'y alignent à quai.
+    /// </summary>
+    public DVec3 StationAxis(Vessel v, int part)
+    {
+        var p = v.Parts[Math.Clamp(part, 0, v.Parts.Count - 1)];
+        var local = p.Shape == "box" && p.SizeZ > p.SizeX ? DVec3.UnitZ : DVec3.UnitX;
+        var frame = BodyFrame.At(v.RefBody, System.Ut);
+        var axis = frame.ToBody(v.Attitude.Rotate(p.Rotation.Rotate(local)));
+        return TrackCurve.Horizontal(PartOnBody(v, part), axis);
     }
 
     /// <summary>Nombre de quais de la gare du vaisseau (option « quais » de la pièce, 1 par défaut).</summary>
@@ -452,8 +493,39 @@ public sealed partial class Game
     }
 
     /// <summary>Tronçons de voie (100 m) déjà maillés : voie, numéro → point de départ (repère du corps) et modèle.</summary>
-    private readonly Dictionary<(string Track, int Chunk), (DVec3 Anchor, PartModel Model)> _trackChunks = [];
+    /// <summary>Tronçons de voie dessinés, par voie (sa valeur : une voie retracée, coupée ou courbée en a de nouveaux) et rang.</summary>
+    private readonly Dictionary<(Track Track, int Chunk), (DVec3 Anchor, PartModel Model)> _trackChunks = [];
     private const double ChunkLength = 100.0;
+
+    /// <summary>
+    /// Bruit des trains proches de l'astronaute ou du vaisseau actif (400 m) : roulement (suivant la
+    /// vitesse), crissement des freins quand un train ralentit, et vitesse du plus bruyant (hauteur).
+    /// </summary>
+    public (double Rolling, double Squeal, double Speed) TrainSound()
+    {
+        var (rolling, squeal, speed) = (0.0, 0.0, 0.0);
+        foreach (var (id, s) in Trains)
+        {
+            if (VesselById(id) is not { } train || train.RefBody != Vessel.RefBody)
+                continue;
+            var near = train == Vessel ? 1.0 : Math.Clamp(1.0 - (train.Position - Vessel.Position).Length() / 400.0, 0.0, 1.0);
+            var v = Math.Abs(s.Speed);
+            var roll = near * near * Math.Min(v / 20.0, 1.0);
+            if (roll > rolling)
+                (rolling, speed) = (roll, v);
+            if (s.Braking)
+                squeal = Math.Max(squeal, near * near * Math.Min(v / 5.0, 1.0));
+        }
+        return (rolling, squeal, speed);
+    }
+
+    /// <summary>Bras des sémaphores (0 baissé : arrêt, 1 levé : voie libre), par voie et bout.</summary>
+    public Dictionary<(string Track, bool FromA), double> SignalArms { get; } = [];
+
+    /// <summary>Lames des aiguilles : angle (rad) vers la voie réglée, par aiguillage.</summary>
+    public Dictionary<string, double> SwitchBlades { get; } = [];
+
+    private long _lastTrackFrame;
 
     /// <summary>Voies du corps courant : tronçons à moins de 2,5 km de la caméra.</summary>
     private void AppendTracks(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
@@ -476,7 +548,7 @@ public sealed partial class Game
                 var mid = ArcPoint(t, Math.Min((c + 0.5) * ChunkLength, length));
                 if ((mid - camBody).Length() > 2_600.0)
                     continue;
-                if (!_trackChunks.TryGetValue((t.Id, c), out var chunk))
+                if (!_trackChunks.TryGetValue((t, c), out var chunk))
                 {
                     var (s0, s1) = (c * ChunkLength, Math.Min((c + 1) * ChunkLength, length));
                     var anchor = TrackPoint(t, s0);
@@ -489,15 +561,22 @@ public sealed partial class Game
                         ups.Add(at.Normalized());
                     }
                     chunk = (anchor, PartModel.TrackChunk(points, ups));
-                    _trackChunks[(t.Id, c)] = chunk;
+                    _trackChunks[(t, c)] = chunk;
                 }
                 VesselMesh.AddStatic(scene, chunk.Model, bodyAbs + frame.ToInertial(chunk.Anchor) - camPos, turn);
             }
         }
-        foreach (var gone in _trackChunks.Keys.Where(k => !all.Any(t => t.Id == k.Track)).ToList())
+        var live = all.ToHashSet();
+        foreach (var gone in _trackChunks.Keys.Where(k => !live.Contains(k.Track)).ToList())
             _trackChunks.Remove(gone);
 
-        // Signaux à l'entrée de chaque canton (nos voies) : rouge s'il est occupé, vert s'il est libre.
+        // Animations des signaux et des aiguilles : pas de temps réel (indépendant de l'accéléré).
+        var now = global::System.Diagnostics.Stopwatch.GetTimestamp();
+        var step = _lastTrackFrame == 0 ? 0.0 : Math.Min((now - _lastTrackFrame) / (double)global::System.Diagnostics.Stopwatch.Frequency, 0.1);
+        _lastTrackFrame = now;
+
+        // Signaux à l'entrée de chaque canton (nos voies) : rouge s'il est occupé, vert s'il est libre ;
+        // le bras du sémaphore se lève (voie libre) ou s'abaisse (fermé) en une seconde et demie.
         foreach (var t in Tracks.Where(t => t.Body == body.Id))
         {
             foreach (var fromA in new[] { true, false })
@@ -516,6 +595,12 @@ public sealed partial class Game
                 var basis = DQuat.FromBasis(side, up, outward);
                 var foot = at + side * 2.6 - up * RailTop;
                 VesselMesh.AddModel(scene, PartModel.Signal(!red), bodyAbs + frame.ToInertial(foot) - camPos, (turn * basis).Normalized());
+                var arm = SignalArms.TryGetValue((t.Id, fromA), out var a) ? a : (red ? 0.0 : 1.0);
+                arm = red ? Math.Max(arm - step / 1.5, 0.0) : Math.Min(arm + step / 1.5, 1.0);
+                SignalArms[(t.Id, fromA)] = arm;
+                var pivot = foot + basis.Rotate(PartModel.SignalArmPivot);
+                var raise = DQuat.FromAxisAngle(DVec3.UnitZ, arm * Math.PI / 4.0);
+                VesselMesh.AddModel(scene, PartModel.SignalArm(), bodyAbs + frame.ToInertial(pivot) - camPos, (turn * basis * raise).Normalized());
             }
         }
         foreach (var j in Junctions.Where(j => j.Body == body.Id && (j.Position - camBody).Length() < 2_500.0))
@@ -529,6 +614,17 @@ public sealed partial class Game
             var basis = DQuat.FromBasis(side, up, along);
             VesselMesh.AddModel(scene, PartModel.PointMachine(), bodyAbs + frame.ToInertial(j.Position + side * 3.0 - up * RailTop) - camPos,
                 (turn * basis).Normalized());
+            // Aiguilles : les lames pivotent vers la voie où l'aiguillage est réglé (une seconde pour basculer).
+            var route = SwitchSet.TryGetValue(j.Id, out var set) && TrackById(set) is { } chosen ? chosen : SwitchRoute(j.Id, first) ?? first;
+            var toward = Leaving(route, j.Id);
+            toward = (toward - up * toward.Dot(up)).Normalized();
+            var wanted = route == first ? 0.0 : Math.Clamp(Math.Atan2(toward.Dot(side), toward.Dot(along)), -0.25, 0.25);
+            var yaw = SwitchBlades.TryGetValue(j.Id, out var y) ? y : wanted;
+            yaw = wanted > yaw ? Math.Min(yaw + step * 0.25, wanted) : Math.Max(yaw - step * 0.25, wanted);
+            SwitchBlades[j.Id] = yaw;
+            var bladeAxis = DQuat.FromAxisAngle(up, yaw) * basis;
+            VesselMesh.AddModel(scene, PartModel.SwitchBlades(), bodyAbs + frame.ToInertial(j.Position - up * 0.04) - camPos,
+                (turn * bladeAxis).Normalized());
         }
     }
 }

@@ -137,7 +137,7 @@ public sealed partial class Game
         if (toward.LengthSquared() < 1e-18)
             return true;
         toward = toward.Normalized();
-        var step = Math.Min(RoverSpeed * delta, Math.Max(distance - arrive * 0.5, 0.0));
+        var step = Math.Min(RoverSpeed * StormSpeedFactor(rover.RefBody) * delta, Math.Max(distance - arrive * 0.5, 0.0));
         var dir = (up + toward * (step / body.Radius)).Normalized();
         var field = GroundFor(body)?.Field;
         var ground = field is null ? body.Radius : field.Radius + field.Height(dir);

@@ -14,11 +14,8 @@ public sealed partial class Game
 
     public const double RepairRange = 20.0;
 
-    /// <summary>Pièces de rechange portées à la main par les astronautes (kg), par vaisseau.</summary>
-    public Dictionary<string, double> CarriedSpares { get; } = [];
-
-    /// <summary>Pièces portées par l'astronaute actif (kg).</summary>
-    public double HeldSpares => IsEva ? CarriedSpares.GetValueOrDefault(Vessel.Id) : 0.0;
+    /// <summary>Pièces portées par l'astronaute actif (kg) : sa caisse, si c'est une caisse de pièces.</summary>
+    public double HeldSpares => HeldCrate is { Resource: Resources.Spares } c ? c.Amount : 0.0;
 
     /// <summary>
     /// Prend une caisse de pièces (10 kg) dans la colonie la plus proche (500 m) : payée par son
@@ -28,7 +25,7 @@ public sealed partial class Game
     {
         if (!IsEva || !OnFoot)
             return "Il faut être à pied.";
-        if (HeldSpares > 0.0)
+        if (HeldCrate is not null)
             return "Tu portes déjà une caisse.";
         var group = ConstructionSupply();
         if (group is [{ } only] && only == Vessel)
@@ -39,14 +36,14 @@ public sealed partial class Game
                 return $"La colonie n'a pas {ColonyEconomy.RepairSpares:0} kg de pièces de rechange.";
             ColonyEconomy.Take(group, Resources.Spares, ColonyEconomy.RepairSpares);
         }
-        CarriedSpares[Vessel.Id] = ColonyEconomy.RepairSpares;
+        Crates[Vessel.Id] = new Crate(Resources.Spares, ColonyEconomy.RepairSpares);
         Log($"Caisse de pièces de rechange prise ({ColonyEconomy.RepairSpares:0} kg)");
         return "";
     }
 
     private void UpdateBreakdowns(double delta)
     {
-        if (delta <= 0.0)
+        if (delta <= 0.0 || NoBreakdowns)
             return;
         foreach (var v in Fleet())
             foreach (var p in v.Parts)
@@ -56,7 +53,7 @@ public sealed partial class Game
                     : (false, 0.0);
                 if (!running)
                     continue;
-                var perHour = 0.002 * (1.0 + 5.0 * Math.Min(wear / ColonyEconomy.ServiceHours, 1.0));
+                var perHour = BreakdownFactor * 0.002 * (1.0 + 5.0 * Math.Min(wear / ColonyEconomy.ServiceHours, 1.0));
                 if (_faults.NextDouble() >= 1.0 - Math.Exp(-perHour * delta / 3600.0))
                     continue;
                 if (p.Module<DrillModule>() is { } drill)
@@ -64,6 +61,7 @@ public sealed partial class Game
                 if (p.Module<ConverterModule>() is { } converter)
                     converter.Broken = true;
                 Log($"Panne : {p.Name} de {v.Name} (réparation à pied)");
+                Say("panne");
             }
     }
 
@@ -91,7 +89,7 @@ public sealed partial class Game
         // 10 kg de pièces de rechange (carrière, ou bac à sable sans la triche) : la caisse portée
         // d'abord (réparation loin de tout réseau : train en ligne), sinon celles de la colonie.
         if (HeldSpares >= ColonyEconomy.RepairSpares - 1e-6)
-            CarriedSpares.Remove(Vessel.Id);
+            Crates.Remove(Vessel.Id);
         else if (PaysColonies)
         {
             if (ColonyEconomy.Available(group, Resources.Spares) < ColonyEconomy.RepairSpares - 1e-6)
