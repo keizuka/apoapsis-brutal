@@ -92,6 +92,7 @@ public sealed partial class Game
     public void PlaceOnFoot(SpaceCenter center, DVec3 local, DVec3 forward)
     {
         var v = Vessel;
+        StopWalking();
         var frame = BodyFrame.At(v.RefBody, System.Ut);
         var feet = center.ToBody(local + new DVec3(0, 0.05, 0));
         var up = feet.Normalized();

@@ -176,7 +176,7 @@ public class SpaceCenterTests(ITestOutputHelper output)
     /// hangar (24 marches de 37,5 cm) jusqu'à la mezzanine.</summary>
     [Theory]
     [InlineData("rampe", 125.0, 0.0, -360.0, 70.0, 0.0, 5.5)]
-    [InlineData("escalier", -95.2, 0.2, 30.5, 15.0, 4.0, 9.0)]
+    [InlineData("escalier", -95.2, 0.2, 30.5, 14.5, 4.0, 9.0)]
     public void Astronaut_Climbs(string what, double x, double y, double z, double seconds, double thenEast, double minHeight)
     {
         if (!Present)

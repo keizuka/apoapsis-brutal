@@ -38,8 +38,15 @@ public sealed partial class Game
     /// <summary>Coefficient d'adhérence des semelles sur le sol (régolithe, béton).</summary>
     public const double SoleGrip = 0.7;
 
+    /// <summary>Place de l'astronaute immobile (repère du corps).</summary>
+    private DVec3 _rest;
+    private string _restOf = "";
+
     private DVec3 _walkVelocity;
     private string _walkVelocityOf = "";
+
+    /// <summary>Oublie l'élan de la marche (astronaute posé ailleurs) : il repart de l'arrêt.</summary>
+    public void StopWalking() => (_walkVelocity, _walkVelocityOf) = (DVec3.Zero, "");
 
     /// <summary>Le dernier appui a relancé un bond (course en faible pesanteur).</summary>
     public bool Bounding { get; private set; }
@@ -277,7 +284,9 @@ public sealed partial class Game
         // Vitesse au sol : celle que les pieds imposaient à l'image d'avant (le ressort et le frottement
         // des contacts la rognent à chaque pas de physique ; on repart de la commande, pas de la mesure).
         var measured = relative - up * vertical;
-        var horizontal = _walkVelocityOf == v.Id ? _walkVelocity - up * _walkVelocity.Dot(up) : measured;
+        // Sans élan gardé (arrivée, changement d'astronaute, téléportation) : on part de l'arrêt, pas de la
+        // vitesse mesurée (les contacts du dépôt sur le sol la faussent ; on glissait d'un gradin).
+        var horizontal = _walkVelocityOf == v.Id ? _walkVelocity - up * _walkVelocity.Dot(up) : DVec3.Zero;
         if (measured.Length() < horizontal.Length() - 0.5)
             horizontal = measured; // arrêté par un mur ou un obstacle : on repart de là
         if (v.Translate.Z > 0.5 && vertical < 0.5)
@@ -309,9 +318,20 @@ public sealed partial class Game
             // À l'arrêt, les pieds touchant le sol : immobile, ni glissade sur les gradins ni rebond
             // (2 mm sous la surface : le contact reste établi, l'astronaute reste « posé »).
             v.Position -= up * 0.002;
+            // Tenu à sa place dans le repère du corps : la vitesse du sol calculée et celle du plancher
+            // différaient de quelques cm/s, l'astronaute immobile dérivait et finissait par tomber d'un gradin.
+            // (Seulement sans aucune commande : une marche arrêtée par un mur ou une contremarche doit pouvoir repartir.)
+            if (v.Translate.LengthSquared() > 1e-6)
+                _restOf = "";
+            else if (_restOf == v.Id && (bodyFrame.ToInertial(_rest) - v.Position).Length() < 0.05)
+                v.Position = bodyFrame.ToInertial(_rest).Normalized() * v.Position.Length(); // à plat seulement : la hauteur suit le sol
+            else
+                (_rest, _restOf) = (bodyFrame.ToBody(v.Position), v.Id);
             v.Velocity = ground;
             _walkVelocity = DVec3.Zero;
         }
+        else
+            _restOf = "";
         // Debout : le nez suit la verticale.
         v.Attitude = DQuat.FromTo(v.Attitude.Rotate(DVec3.UnitY), up) * v.Attitude;
         v.AngularVelocity = DVec3.Zero;

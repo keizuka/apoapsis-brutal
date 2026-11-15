@@ -252,11 +252,10 @@ public sealed class MissionControlScene
                 else if (reaction == AlarmPose.Look && flightDesk is { } boss)
                     yaw = Math.Clamp(Math.Atan2(boss.Center.X - d.Center.X, Math.Max(boss.Center.Z - d.Center.Z, 0.5)) * 0.8, -0.7, 0.7);
                 var turn = DQuat.FromAxisAngle(DVec3.UnitY, yaw);
-                // Maillages statiques sur le GPU : vingt collègues sans recopie de sommets à chaque image.
                 if (standing)
-                    VesselMesh.AddStatic(s, _person, frame.Rotate(SeatOf(d) + new DVec3(-0.55, 0.0, -0.3) - camRoom), (frame * turn).Normalized());
+                    VesselMesh.AddModel(s, _person, frame.Rotate(SeatOf(d) + new DVec3(-0.55, 0.0, -0.3) - camRoom), (frame * turn).Normalized());
                 else
-                    VesselMesh.AddStatic(s, _seated, frame.Rotate(SeatOf(d) - camRoom), (frame * turn).Normalized());
+                    VesselMesh.AddModel(s, _seated, frame.Rotate(SeatOf(d) - camRoom), (frame * turn).Normalized());
             }
             // Joueurs debout dans la salle d'origine (multijoueur) : reportés dans celle-ci (gradins de 40 cm).
             foreach (var w in players.Where(w => w.Seat is null && w.Position.Z > Back))
