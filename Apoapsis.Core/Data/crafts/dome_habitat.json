@@ -1,0 +1,25 @@
+{
+	"id": "dome_habitat",
+	"name": "Dôme d'habitat",
+	"version": 2,
+	"description": "Dôme d'habitat seul, à poser près d'une colonie et à relier par un couloir pressurisé.",
+	"parts": [
+		{
+			"part": "dome_habitat_dh1",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

@@ -59,7 +59,7 @@ public static class RailMapUi
         var barStart = origin + new float2(12f, size.Y - 16f);
         dl.AddLine(barStart, barStart + new float2((float)bar * scale, 0f), new ImColor8(200, 200, 200, 255), 2f);
         dl.AddText(barStart + new float2(0f, -16f), new ImColor8(200, 200, 200, 255), bar >= 1000.0 ? $"{bar / 1000.0:0} km" : $"{bar:0} m");
-        dl.AddText(origin + new float2(size.X - 22f, 6f), new ImColor8(255, 120, 100, 255), "N");
+        dl.AddText(origin + new float2(size.X - 22f, 6f), new ImColor8(255, 120, 100, 255), "N"u8);
 
         // Voies : traits suivant le tracé ; rouge si un signal d'entrée est fermé.
         foreach (var t in tracks)
@@ -67,10 +67,10 @@ public static class RailMapUi
             var red = game.BlockedFrom(t, true) || game.BlockedFrom(t, false);
             var color = red ? new ImColor8(240, 90, 70, 255) : new ImColor8(150, 200, 150, 255);
             var steps = Math.Clamp((int)(t.Length / 50.0), 2, 60);
-            var previous = Screen(game.TrackPoint(t, 0.0));
+            var previous = Screen(Apoapsis.Game.Game.ArcPoint(t, 0.0));
             for (var k = 1; k <= steps; k++)
             {
-                var next = Screen(game.TrackPoint(t, t.Length * k / steps));
+                var next = Screen(Apoapsis.Game.Game.ArcPoint(t, t.Length * k / steps));
                 dl.AddLine(previous, next, color, t.Offset != 0.0 ? 2f : 3f);
                 previous = next;
             }
@@ -102,7 +102,7 @@ public static class RailMapUi
         {
             if (game.VesselById(id) is not { } v || game.TrackById(state.Track) is not { } t || t.Body != body.Id)
                 continue;
-            var p = Screen(game.TrackPoint(t, state.S));
+            var p = Screen(Apoapsis.Game.Game.ArcPoint(t, state.S));
             dl.AddCircleFilled(p, 6f, new ImColor8(255, 150, 40, 255));
             dl.AddText(p + new float2(8f, 2f), new ImColor8(255, 200, 140, 255), v.Name);
             var d = mouse - p;

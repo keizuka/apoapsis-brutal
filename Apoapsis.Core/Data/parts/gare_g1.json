@@ -25,6 +25,7 @@
 	"options": {
 		"abri": 1,
 		"batiment": 0,
-		"stockage": 0
+		"stockage": 0,
+		"quais": 1
 	}
 }

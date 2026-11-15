@@ -1,0 +1,28 @@
+{
+	"id": "ascenseur_orbital_ao1",
+	"name": "Ascenseur orbital AO-1",
+	"category": "Colonie",
+	"pattern": "ascenseur",
+	"description": "Ancrage d'un câble en nanotubes tendu jusqu'à la colonie orbitale : une cabine monte ou descend 5 t/h de fret pour 20 kW. À poser près de l'équateur (10° au plus) ; bien moins gourmand qu'une catapulte, et il ramène aussi au sol.",
+	"mass": 60000,
+	"shape": "box",
+	"size": [
+		12.0,
+		6.0,
+		12.0
+	],
+	"color": [
+		0.6,
+		0.6,
+		0.62
+	],
+	"metallic": 0.4,
+	"modules": [
+		{
+			"type": "mass_driver",
+			"elevator": true,
+			"rate": 5000,
+			"power": 20000
+		}
+	]
+}

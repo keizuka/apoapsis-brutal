@@ -101,6 +101,8 @@ public class StationTests(ITestOutputHelper output)
             Assert.NotNull(PartModel.For(part));
 
             game.Career = true;
+            game.Research.Add("rail"); // carrière : les gares demandent la recherche « Chemin de fer »
+            game.Missions.Done.Add("saut"); // et une pièce perso, le premier contrat
             foreach (var r in new[] { Resources.Materials })
                 ColonyEconomy.Take(basis, r, 1e9);
             var ground = Aim(game, basis, 400.0);
@@ -117,5 +119,27 @@ public class StationTests(ITestOutputHelper output)
             if (Directory.Exists(folder))
                 Directory.Delete(folder, true);
         }
+    }
+
+    /// <summary>Recherche en carrière : les gares se débloquent avec des points de science.</summary>
+    [Fact]
+    public void Research_Unlocks_Stations_In_Career()
+    {
+        var (game, basis) = Base();
+        game.Career = true;
+        var gare = game.Catalog.Templates["gare_g1"];
+        var rail = Apoapsis.Game.Game.Techs.Single(t => t.Id == "rail");
+        Assert.False(game.Unlocked(gare) && game.Researched("rail"));
+        game.Missions.Science = 10.0;
+        Assert.StartsWith("Il faut", game.Buy(rail));
+        game.Missions.Science = 100.0;
+        Assert.Equal("", game.Buy(rail));
+        Assert.True(game.Researched("rail"));
+        Assert.Equal(40.0, game.Missions.Science, 3);
+        Assert.False(game.Researched("fusion"));
+
+        var copy = new Apoapsis.Game.Game();
+        Assert.True(copy.LoadState(game.SaveState()));
+        Assert.Contains("rail", copy.Research);
     }
 }

@@ -1,0 +1,23 @@
+{
+	"id": "dome_habitat_dh1",
+	"name": "Dôme d'habitat DH-1",
+	"category": "Colonie",
+	"pattern": "dome",
+	"description": "Grand dôme pressurisé de 20 m (verrière à résille sur couronne d'acier) : jardin, allées, logements pour 12 colons, et le moral au plus haut (loisirs). On y marche casque ouvert, le scaphandre s'y recharge ; relie-le aux modules par des couloirs pressurisés.",
+	"mass": 24000,
+	"height": 10.0,
+	"radius": 10.0,
+	"color": [
+		0.8,
+		0.8,
+		0.78
+	],
+	"crew_capacity": 12,
+	"crew_start": 0,
+	"crash_tolerance": 8,
+	"modules": [
+		{
+			"type": "dome"
+		}
+	]
+}

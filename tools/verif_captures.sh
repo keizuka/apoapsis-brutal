@@ -30,7 +30,7 @@ vide="$dossier/vide"
 rm -rf "$vide" && mkdir -p "$vide/config" "$vide/donnees"
 isole="XDG_CONFIG_HOME=$vide/config XDG_DATA_HOME=$vide/donnees"
 
-# nom|délai (s)|variables
+# nom|délai (s)|variables[|message attendu dans le journal (essai de bout en bout)]
 vues=(
     "menu|6|APOAPSIS_VUE=menu $isole"
     "options|6|APOAPSIS_VUE=options $isole"
@@ -53,6 +53,9 @@ vues=(
     "colonie_gare|8|APOAPSIS_VUE=atelier APOAPSIS_VAISSEAU=gare_centrale APOAPSIS_CAMERA=40,210,25 $isole"
     "colonie_train|8|APOAPSIS_VUE=hangar APOAPSIS_VAISSEAU=train_minerai APOAPSIS_CAMERA=25,140,20 $isole"
     "colonie_rover|8|APOAPSIS_VUE=hangar APOAPSIS_VAISSEAU=rover_grue APOAPSIS_CAMERA=12,120,20 $isole"
+    # Poses à la souris de bout en bout : clic simulé (APOAPSIS_CLICS), résultat lu dans le journal.
+    "pose_gare|12|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_CAMERA=60,150,25 APOAPSIS_POSE=gare:gare_voyageurs APOAPSIS_CLICS=9:0.5,0.8 $isole|Gare construite"
+    "pose_a_pied|13|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_EVA=1 APOAPSIS_CAMERA=30,150,25 APOAPSIS_POSE=gare:gare_g1 APOAPSIS_CLICS=10:0.5,0.85 $isole|Gare construite"
 )
 
 # Met la fenêtre du jeu en plein écran si Hyprland est là : la taille devient
@@ -77,7 +80,7 @@ plein_ecran() {
 
 echecs=0
 for vue in "${vues[@]}"; do
-    IFS='|' read -r nom delai variables <<< "$vue"
+    IFS='|' read -r nom delai variables attendu <<< "$vue"
     image="$dossier/$nom.png"
     rm -f "$image"
     # shellcheck disable=SC2086
@@ -92,6 +95,11 @@ for vue in "${vues[@]}"; do
     wait "$enfant"
     if grep -q "Unhandled exception\|Exception:" "$dossier/$nom.log"; then
         echo "✗ $nom : exception (voir $dossier/$nom.log)"
+        echecs=$((echecs + 1))
+        continue
+    fi
+    if [[ -n "${attendu:-}" ]] && ! grep -q "$attendu" "$dossier/$nom.log"; then
+        echo "✗ $nom : « $attendu » absent du journal (voir $dossier/$nom.log)"
         echecs=$((echecs + 1))
         continue
     fi

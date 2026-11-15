@@ -277,6 +277,23 @@
 			"parent": 14,
 			"stage": -1,
 			"sym": -1
+		},
+		{
+			"part": "lanceur_capsules_cr1",
+			"pos": [
+				1.4,
+				-2.75,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 3,
+			"stage": -1,
+			"sym": -1
 		}
 	]
 }

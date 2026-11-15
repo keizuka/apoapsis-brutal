@@ -1198,7 +1198,10 @@ public unsafe sealed partial class Renderer : IDisposable
         {
             var bodies = _bodiesMapped[slot].AsSpan(SceneView.MaxBodies);
             if (count > 0)
-                scene.Bodies.AsSpan(0, Math.Min(count, SceneView.ShadowSlot)).CopyTo(bodies);
+                scene.Bodies.AsSpan(0, Math.Min(count, SceneView.LightSlot)).CopyTo(bodies);
+            var lights = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.LightSlot, 2));
+            for (var i = 0; i < SceneView.MaxLights; i++)
+                lights[i] = i < scene.LightCount ? scene.Lights[i] : default;
             bodies[SceneView.ShadowSlot] = scene.ShadowFrame;
             _device.FlushMappedMemoryRanges(
                 [new VkMappedMemoryRange { Memory = _bodiesMemory[slot], Size = VK.WHOLE_SIZE }]);

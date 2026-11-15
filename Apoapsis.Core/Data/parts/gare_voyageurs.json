@@ -3,7 +3,7 @@
 	"name": "Gare voyageurs GV-30",
 	"category": "Colonie",
 	"pattern": "gare",
-	"description": "Grande gare : quai de 30 m sous une halle en arc, bâtiment voyageurs à horloge derrière le quai. Point de départ et d'arrivée des voies ferrées Salle d'attente de 20 places.",
+	"description": "Grande gare : quai de 30 m sous une halle en arc, bâtiment voyageurs à horloge derrière le quai. Point de départ et d'arrivée des voies ferrées Salle d'attente de 20 places 3 quais.",
 	"mass": 22000,
 	"shape": "box",
 	"size": [
@@ -20,7 +20,8 @@
 	"options": {
 		"abri": 2,
 		"batiment": 2,
-		"stockage": 0
+		"stockage": 0,
+		"quais": 3
 	},
 	"modules": [
 		{

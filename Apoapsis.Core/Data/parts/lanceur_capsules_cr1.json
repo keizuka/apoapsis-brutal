@@ -1,0 +1,29 @@
+{
+	"id": "lanceur_capsules_cr1",
+	"name": "Lanceur de capsules de rentrée CR-1",
+	"category": "Colonie",
+	"pattern": "capsules",
+	"description": "Râtelier de capsules à bouclier et parachute, à monter sur une station : renvoie au sol ce que la station produit (500 kg/h) vers la colonie fondée posée sur le même corps.",
+	"mass": 1800,
+	"shape": "box",
+	"size": [
+		0.8,
+		2.0,
+		1.4
+	],
+	"radial": true,
+	"color": [
+		0.7,
+		0.72,
+		0.75
+	],
+	"metallic": 0.5,
+	"modules": [
+		{
+			"type": "mass_driver",
+			"rate": 500,
+			"power": 10000,
+			"toward": "sol"
+		}
+	]
+}

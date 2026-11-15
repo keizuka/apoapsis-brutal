@@ -22,6 +22,33 @@ layout(set = 0, binding = 0, std430) readonly buffer Bodies
     BodyGpu bodies[];
 } u_scene;
 
+// Projecteurs des colonies (emplacements 253 et 254 du tampon des corps, cinq lampes chacun :
+// xyz en km relatifs à la caméra, w : puissance) ; lumière chaude atténuée sur ~80 m.
+vec4 lampAt(int i)
+{
+    BodyGpu b = u_scene.bodies[253 + i / 5];
+    int k = i % 5;
+    return k == 0 ? b.pos_radius : k == 1 ? b.color : k == 2 ? b.tex : k == 3 ? b.atmo : b.extra;
+}
+
+vec3 colonyLamps(vec3 p, vec3 n)
+{
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 10; i++)
+    {
+        vec4 l = lampAt(i);
+        if (l.w <= 0.0)
+            break;
+        vec3 to = l.xyz - p;
+        float meters = length(to) * 1000.0;
+        if (meters > 600.0)
+            continue;
+        float fall = l.w / (1.0 + meters * meters / 6400.0);
+        sum += vec3(1.0, 0.9, 0.72) * fall * (0.35 + 0.65 * max(dot(n, normalize(to)), 0.0));
+    }
+    return sum;
+}
+
 layout(set = 1, binding = 0) uniform sampler2DArray u_planets; // vue globale, une couche par corps
 layout(set = 1, binding = 1) uniform sampler2D u_surface;      // sol du corps survolé, pleine résolution
 
@@ -163,6 +190,10 @@ void main()
     // Ombre des nuages au sol (à la verticale), le jour.
     if (cloudLayer >= 0.0)
         lit *= 1.0 - 0.45 * day * smoothstep(0.15, 0.8, textureGrad(u_planets, vec3(uv, cloudLayer), dx, dy).r);
+
+    // Projecteurs des colonies (au plus près du sol, la nuit surtout).
+    if (dist < 1.0)
+        lit += albedo * min(colonyLamps(v_viewPos, n) * 0.5, vec3(0.6));
 
     // Lumières des villes la nuit (émissives).
     if (nightLayer >= 0.0)

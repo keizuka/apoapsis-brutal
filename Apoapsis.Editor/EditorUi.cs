@@ -98,6 +98,8 @@ public static class EditorUi
             StationUi.Build(game);
             RailMapUi.Build(game);
             StatsUi.Build(game);
+            ResearchUi.Build(game);
+            TradeUi.Build(game);
             MissionControlUi.Pad(game);
             MissionControlUi.AirGround(game);
             MultiplayerUi.Build(game);

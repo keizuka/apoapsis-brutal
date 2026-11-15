@@ -1,0 +1,22 @@
+{
+	"id": "accumulateur_ac1",
+	"name": "Accumulateur colonial AC-1",
+	"category": "Énergie",
+	"pattern": "accumulateur",
+	"description": "Batteries de colonie : 2 MWh. Le jour, les panneaux le chargent ; la nuit, il fait tourner foreuses et usines. Relie-le par ligne électrique.",
+	"mass": 8000,
+	"height": 2.5,
+	"radius": 1.0,
+	"color": [
+		0.3,
+		0.33,
+		0.38
+	],
+	"metallic": 0.5,
+	"modules": [
+		{
+			"type": "battery",
+			"capacity": 2000000
+		}
+	]
+}

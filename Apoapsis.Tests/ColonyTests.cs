@@ -300,6 +300,8 @@ public class ColonyTests(ITestOutputHelper output)
         var orbit = Orbit.FromElements(moon.Mu, moon.Radius + 100e3, 0.0, 0.2, 0.0, 0.0, 0.0, game.System.Ut);
         (station.Position, station.Velocity) = (orbit.PositionAt(game.System.Ut), orbit.VelocityAt(game.System.Ut));
         station.Parts.Select(p => p.Module<ColonyCoreModule>()).First(c => c is not null)!.Founded = true;
+        foreach (var rack in station.Parts.Select(p => p.Module<MassDriverModule>()).OfType<MassDriverModule>())
+            rack.On = false; // capsules de rentrée coupées : on mesure la seule catapulte
         game.Others.Add(station);
         double Stock() => Resources.All.Sum(r => ColonyEconomy.Available(station, r));
         var before = Stock();
@@ -326,5 +328,342 @@ public class ColonyTests(ITestOutputHelper output)
         output.WriteLine($"catapulte : {md.State}, {md.Sent:0} kg envoyés ; Éole : stocks {before:0} -> {after:0} kg (dont matériaux {ColonyEconomy.Available(station, Resources.Materials):0}, ergols {ColonyEconomy.Available(station, Resources.Propellant):0})");
         Assert.True(md.Sent > 1000.0, "la catapulte lance du fret");
         Assert.Equal(md.Sent, after - before, 1.0); // tout ce qui part arrive à la station
+    }
+
+    /// <summary>Énergie stockée : la pile à combustible ne tourne que quand l'accumulateur est bas.</summary>
+    [Fact]
+    public void Fuel_Cell_Runs_Only_When_The_Batteries_Are_Low()
+    {
+        var catalog = PartCatalog.LoadEmbedded();
+        var craft = Craft.ParseOrThrow("""
+            {"id": "energie", "name": "Énergie", "version": 2, "parts": [
+              {"part": "accumulateur_ac1", "pos": [0, 0, 0], "rot": [0, 0, 0, 1], "parent": -1, "stage": -1, "sym": -1},
+              {"part": "pile_combustible_pc1", "pos": [0, 2.25, 0], "rot": [0, 0, 0, 1], "parent": 0, "stage": -1, "sym": -1},
+              {"part": "reserve_vie_rv1", "pos": [0, -2.5, 0], "rot": [0, 0, 0, 1], "parent": 0, "stage": -1, "sym": -1, "stock": 3000},
+              {"part": "tank_t16", "pos": [0, -6.25, 0], "rot": [0, 0, 0, 1], "parent": 2, "stage": -1, "sym": -1, "fuel": 4000}]}
+            """);
+        var v = Vessel.FromCraft(craft, catalog)!;
+        var battery = v.Parts.Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>().First();
+        var cell = v.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>().First();
+        battery.Stored = battery.Capacity * 0.1;
+        var fuel = ColonyEconomy.Available(v, Resources.Propellant);
+        ColonyEconomy.Step(v, 600.0, null);
+        var produced = Electric.Produce(v, DVec3.UnitX, 1.5e11, lit: false);
+        output.WriteLine($"batteries 10 % : {cell.State}, {produced / 1000.0:0} kW, ergols {fuel:0} -> {ColonyEconomy.Available(v, Resources.Propellant):0} kg");
+        Assert.True(cell.Running && produced >= 149_000.0);
+        Assert.True(ColonyEconomy.Available(v, Resources.Propellant) < fuel);
+
+        battery.Stored = battery.Capacity * 0.7;
+        ColonyEconomy.Step(v, 600.0, null);
+        output.WriteLine($"batteries 70 % : {cell.State}");
+        Assert.False(cell.Running);
+        Assert.Equal(0.0, cell.Load);
+    }
+
+    /// <summary>Panne d'une foreuse : arrêtée, réparée à pied par un astronaute avec des pièces de rechange.</summary>
+    [Fact]
+    public void Broken_Drill_Is_Repaired_On_Foot()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        var drill = basis.Parts.Select(p => p.Module<DrillModule>()).OfType<DrillModule>().First();
+        var part = basis.Parts.First(p => p.Module<DrillModule>() == drill);
+        drill.Broken = true;
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.StartsWith("en panne", drill.State);
+
+        Assert.True(game.StartEva());
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.Contains(game.RepairCandidates(), c => c.Part == part);
+        Assert.StartsWith("Il faut", game.Repair(basis, part));
+        ColonyEconomy.Add(basis, Resources.Spares, 30.0);
+        Assert.Equal("", game.Repair(basis, part));
+        Assert.False(drill.Broken);
+        Assert.Equal(20.0, ColonyEconomy.Available(basis, Resources.Spares), 1);
+    }
+
+    /// <summary>Commerce : vendre (le cours baisse), acheter livré, contrat d'approvisionnement entre deux colonies.</summary>
+    [Fact]
+    public void Market_And_Supply_Contracts()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        Assert.Equal("", game.Found("Tranquillité"));
+        game.Career = true;
+        game.Missions.Funds = 1_000_000.0;
+
+        // Vente : crédits gagnés, cours en baisse.
+        var price = game.Price(Resources.Materials);
+        var funds = game.Missions.Funds;
+        Assert.Equal("", game.Sell(basis, Resources.Materials, 2000.0));
+        Assert.True(game.Missions.Funds > funds);
+        Assert.True(game.Price(Resources.Materials) < price);
+        // Achat livré dans la colonie.
+        var food = ColonyEconomy.Available(basis, Resources.Food);
+        Assert.Equal("", game.Buy(basis, Resources.Food, 500.0));
+        Assert.Equal(food + 500.0, ColonyEconomy.Available(basis, Resources.Food), 1);
+
+        // Seconde colonie fondée à 2 km : des contrats d'approvisionnement sont offerts.
+        var craft = Craft.Catalog().First(c => c.Id == "base_selene").Craft;
+        var other = Vessel.FromCraft(craft, game.Catalog)!;
+        (other.Name, other.RefBody, other.Ground, other.Ut) = ("Mare Nord", basis.RefBody, basis.Ground, game.System.Ut);
+        var here = BodyFrame.At(basis.RefBody, game.System.Ut).ToBody(basis.Position).Normalized();
+        game.PlaceOnGround(other, (here + DVec3.UnitY.Cross(here).Normalized() * (2000.0 / basis.RefBody.Radius)).Normalized());
+        other.Parts.Select(p => p.Module<ColonyCoreModule>()).First(c => c is not null)!.Founded = true;
+        game.Others.Add(other);
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        output.WriteLine(string.Join("\n", game.SupplyContracts.Select(c => $"{c.Amount / 1000.0:0} t {c.Resource} pour {game.VesselById(c.Colony)?.Name} : {c.Reward:N0}")));
+        var contract = game.SupplyContracts.First();
+        contract.Accepted = true;
+        var target = game.VesselById(contract.Colony)!;
+        game.Delivered(game.NetworkOf(target, LinkKind.Pipe), contract.Resource, contract.Amount);
+        funds = game.Missions.Funds;
+        game.Update(1.0 / 50.0);
+        Assert.Equal("rempli", contract.Outcome);
+        Assert.Equal(funds + contract.Reward, game.Missions.Funds, 1);
+
+        var copy = new Apoapsis.Game.Game();
+        Assert.True(copy.LoadState(game.SaveState()));
+        Assert.Equal(game.SupplyContracts.Count, copy.SupplyContracts.Count);
+        Assert.True(copy.Price(Resources.Materials) < price);
+    }
+
+    /// <summary>Colons : moral, métiers (rendement), arrivée d'un colon quand il y a de la place.</summary>
+    [Fact]
+    public void Colonists_Morale_Jobs_And_Growth()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        Assert.Equal("", game.Found("Tranquillité"));
+        void Hours(double h)
+        {
+            game.System.WarpIndex = 4;
+            var end = game.System.Ut + h * 3600.0;
+            for (var i = 0; i < 100_000 && game.System.Ut < end; i++)
+                game.Update(0.5);
+            game.System.WarpIndex = 0;
+        }
+        Hours(2.0);
+        var life = game.Life[basis.Id];
+        output.WriteLine($"au départ : {life.Crew}/{life.Seats} colons, moral {life.Morale:0.00} ({life.Detail}), mineurs {life.Miners}/{life.MinersNeeded}, ingénieurs {life.Engineers}/{life.EngineersNeeded}, rendement {life.Efficiency:0.00}");
+        Assert.InRange(life.Morale, 0.3, 1.0);
+        var fullStaff = life.Efficiency;
+
+        // Deux colons de moins que de machines : le rendement chute.
+        var habitat = basis.Parts.First(p => p.Id == "colonie_ancre");
+        habitat.Crew = Math.Max(0, life.MinersNeeded + life.EngineersNeeded - 2);
+        Hours(1.5);
+        output.WriteLine($"sous-effectif : {life.Crew} colons, rendement {life.Efficiency:0.00}");
+        Assert.True(life.Efficiency < fullStaff * 0.8);
+
+        // De la place et des loisirs (gare voyageurs reliée) : le moral monte, un colon arrive.
+        var here = BodyFrame.At(basis.RefBody, game.System.Ut).ToBody(basis.Position).Normalized();
+        var spot = (here + DVec3.UnitY.Cross(here).Normalized() * (40.0 / basis.RefBody.Radius)).Normalized();
+        var field = game.GroundFor(basis.RefBody)!.Field;
+        Assert.Equal("", game.BuildStation(game.Catalog.Templates["gare_voyageurs"], "Gare", spot * (field.Radius + field.Height(spot)), 0.0));
+        var station = game.Others.Last();
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.Equal("", game.Link(station, basis, LinkKind.Pipe));
+        var crew = life.Crew;
+        Hours(8.0 * 24.0);
+        output.WriteLine($"après 8 jours : {life.Crew}/{life.Seats} colons, moral {life.Morale:0.00} ({life.Detail}) ; dernière arrivée {life.LastArrival / 86400.0:0.0} j, maintenant {game.System.Ut / 86400.0:0.0} j, vivres {ColonyEconomy.Available(game.NetworkOf(basis, LinkKind.Pipe), Resources.Food):0} kg");
+        Assert.True(life.Morale >= 0.7);
+        Assert.True(life.Crew > crew, "un colon est arrivé");
+
+        var copy = new Apoapsis.Game.Game();
+        Assert.True(copy.LoadState(game.SaveState()));
+        Assert.Equal(life.Morale, copy.Life[basis.Id].Morale, 3);
+    }
+
+    /// <summary>Capsules de rentrée : la station Éole renvoie au sol les matériaux qu'elle produit.</summary>
+    [Fact]
+    public void Reentry_Capsules_Bring_Freight_Down()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        Assert.Equal("", game.Found("Tranquillité"));
+        foreach (var r in Resources.Manufactured)
+            ColonyEconomy.Take(basis, r, 1e9);
+        var moon = basis.RefBody;
+        var station = Vessel.FromCraft(Craft.Catalog().First(c => c.Id == "colonie_orbitale").Craft, game.Catalog)!;
+        (station.Name, station.RefBody, station.Ut) = ("Éole", moon, game.System.Ut);
+        var orbit = Orbit.FromElements(moon.Mu, moon.Radius + 100e3, 0.0, 0.2, 0.0, 0.0, 0.0, game.System.Ut);
+        (station.Position, station.Velocity) = (orbit.PositionAt(game.System.Ut), orbit.VelocityAt(game.System.Ut));
+        station.Parts.Select(p => p.Module<ColonyCoreModule>()).First(c => c is not null)!.Founded = true;
+        game.Others.Add(station);
+        game.System.WarpIndex = 3;
+        for (var i = 0; i < 400 && game.System.Ut < 2.0 * 3600.0; i++)
+            game.Update(0.5);
+        game.System.WarpIndex = 0;
+        var rack = station.Parts.Select(p => p.Module<MassDriverModule>()).OfType<MassDriverModule>().Single();
+        output.WriteLine($"capsules : {rack.State}, {rack.Sent:0} kg ; matériaux de la base {ColonyEconomy.Available(basis, Resources.Materials):0} kg");
+        Assert.True(rack.Sent > 500.0, "des capsules sont descendues");
+        Assert.True(ColonyEconomy.Available(basis, Resources.Materials) > 500.0);
+    }
+
+    /// <summary>Mars : le processeur atmosphérique de la base Jezero tire ergols et oxygène de l'air ; sur la Lune il refuse.</summary>
+    [Fact]
+    public void Mars_Atmosphere_Processor_Makes_Propellant()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("jezero") };
+        Assert.True(game.Launch("base_jezero"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        Assert.Equal("mars", basis.RefBody.Id);
+        Assert.True(basis.Landed);
+        // Glace de départ (Jezero en est pauvre) et place pour les ergols.
+        var processor = basis.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>().Single(c => c.Air);
+        foreach (var other in basis.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>().Where(c => c != processor))
+            other.On = false; // seul le processeur fait des ergols
+        ColonyEconomy.Add([basis], Resources.Ice, 200.0);
+        ColonyEconomy.Take([basis], Resources.Propellant, 1e9);
+        game.System.WarpIndex = 3;
+        for (var i = 0; i < 400 && game.System.Ut < 3.0 * 3600.0; i++)
+            game.Update(0.5);
+        game.System.WarpIndex = 0;
+        output.WriteLine($"processeur : {processor.State} ; ergols {ColonyEconomy.Available(basis, Resources.Propellant):0} kg");
+        Assert.True(ColonyEconomy.Available(basis, Resources.Propellant) > 10.0);
+
+        var moon = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(moon.Launch("base_jezero"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            moon.Update(1.0 / 50.0);
+        var lunar = moon.Vessel.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>().Single(c => c.Air);
+        output.WriteLine($"sur la Lune : {lunar.State}");
+        Assert.Contains("CO₂", lunar.State);
+    }
+
+    /// <summary>Tempêtes de poussière martiennes : certaines saisons voilent le Soleil, jamais la Lune.</summary>
+    [Fact]
+    public void Mars_Dust_Storms_Dim_The_Sun()
+    {
+        var system = new SolarSystem();
+        var mars = system.GetBody("mars")!;
+        var samples = Enumerable.Range(0, 4000).Select(k => Apoapsis.Game.Game.DustStorm(mars, k * 0.25 * Apoapsis.Game.Game.MarsSol)).ToList();
+        var stormy = samples.Count(f => f < 0.5) / (double)samples.Count;
+        output.WriteLine($"sols en tempête : {stormy * 100.0:0.0} %, plus sombre {samples.Min() * 100.0:0} %");
+        Assert.InRange(stormy, 0.03, 0.2);
+        Assert.InRange(samples.Min(), 0.25, 0.5);
+        Assert.Equal(1.0, Apoapsis.Game.Game.DustStorm(system.GetBody("moon")!, 30.0 * Apoapsis.Game.Game.MarsSol));
+    }
+
+    /// <summary>Dôme et couloir pressurisés : l'astronaute y marche casque ouvert, son scaphandre s'y recharge.</summary>
+    [Fact]
+    public void Dome_And_Corridor_Are_Pressurized()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        var moon = basis.RefBody;
+        var frame = BodyFrame.At(moon, game.System.Ut);
+        var here = frame.ToBody(basis.Position).Normalized();
+        var east = DVec3.UnitY.Cross(here).Normalized();
+        DVec3 Spot(double meters) => (here + east * (meters / moon.Radius)).Normalized();
+
+        var dome = Vessel.FromCraft(Craft.Catalog().First(c => c.Id == "dome_habitat").Craft, game.Catalog)!;
+        (dome.Name, dome.RefBody, dome.Ground, dome.Ut) = ("Dôme", moon, basis.Ground, game.System.Ut);
+        game.PlaceOnGround(dome, Spot(40.0));
+        game.Others.Add(dome);
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.Equal("", game.Link(basis, dome, LinkKind.Corridor));
+        var corridor = game.Links.Single(l => l.Kind == LinkKind.Corridor);
+
+        Assert.True(game.StartEva());
+        var astronaut = game.Vessel;
+        var suit = astronaut.Parts[0].Module<SuitModule>()!;
+        bool InsideAt(double meters, DVec3? at = null)
+        {
+            game.PlaceOnGround(astronaut, at ?? Spot(meters));
+            suit.Oxygen = suit.Capacity * 0.5;
+            for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+                game.Update(1.0 / 50.0);
+            output.WriteLine($"à {meters:0} m : {(game.InPressurized ? "sous pression" : "dans le vide")}, scaphandre {suit.Oxygen / suit.Capacity * 100.0:0.0} %");
+            return game.InPressurized;
+        }
+        Assert.True(InsideAt(40.0), "au centre du dôme");
+        Assert.True(suit.Oxygen > suit.Capacity * 0.5, "le scaphandre se recharge");
+        var middle = ((game.PartOnBody(basis, corridor.PartA) + game.PartOnBody(dome, corridor.PartB)) * 0.5).Normalized();
+        Assert.True(InsideAt(corridor.Length * 0.5, middle), $"au milieu du couloir ({corridor.Length:0} m)");
+        Assert.False(InsideAt(-40.0), "dehors, de l'autre côté de la base");
+        Assert.True(suit.Oxygen < suit.Capacity * 0.5);
+        Assert.Contains("dome", game.Catalog.Templates["dome_habitat_dh1"].Modules.Select(m => m.Type));
+    }
+
+    /// <summary>Ascenseur orbital : monte du fret vers Éole, puis, « Descendre » coché, en ramène au sol.</summary>
+    [Fact]
+    public void Orbital_Elevator_Lifts_And_Lowers()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        var moon = basis.RefBody;
+        Assert.Equal("", game.Found("Tranquillité"));
+        var station = Vessel.FromCraft(Craft.Catalog().First(c => c.Id == "colonie_orbitale").Craft, game.Catalog)!;
+        (station.Name, station.RefBody, station.Ut) = ("Éole", moon, game.System.Ut);
+        var orbit = Orbit.FromElements(moon.Mu, moon.Radius + 100e3, 0.0, 0.0, 0.0, 0.0, 0.0, game.System.Ut);
+        (station.Position, station.Velocity) = (orbit.PositionAt(game.System.Ut), orbit.VelocityAt(game.System.Ut));
+        station.Parts.Select(p => p.Module<ColonyCoreModule>()).First(c => c is not null)!.Founded = true;
+        foreach (var r in station.Parts.Select(p => p.Module<MassDriverModule>()).OfType<MassDriverModule>())
+            r.On = false; // pas de capsules : seul l'ascenseur déplace le fret
+        game.Others.Add(station);
+
+        var anchor = Vessel.FromCraft(Craft.Catalog().First(c => c.Id == "ascenseur_orbital").Craft, game.Catalog)!;
+        (anchor.Name, anchor.RefBody, anchor.Ground, anchor.Ut) = ("Ascenseur", moon, basis.Ground, game.System.Ut);
+        var here = BodyFrame.At(moon, game.System.Ut).ToBody(basis.Position).Normalized();
+        game.PlaceOnGround(anchor, (here + DVec3.UnitY.Cross(here).Normalized() * (45.0 / moon.Radius)).Normalized());
+        game.Others.Add(anchor);
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.Equal("", game.Link(anchor, basis, LinkKind.Pipe));
+        Assert.Equal("", game.Link(anchor, basis, LinkKind.Power));
+        var lift = anchor.Parts.Select(p => p.Module<MassDriverModule>()).OfType<MassDriverModule>().Single();
+        Assert.True(lift.Elevator);
+        ColonyEconomy.Add(game.NetworkOf(basis, LinkKind.Pipe), Resources.Materials, 3000.0);
+
+        // Fret total sur Éole (l'ascenseur partage son débit entre toutes les ressources exportées).
+        double Up() => Resources.All.Sum(r => ColonyEconomy.Available(station, r));
+        var before = Up();
+        void Run(double hours)
+        {
+            game.System.WarpIndex = 3;
+            var end = game.System.Ut + hours * 3600.0;
+            for (var i = 0; i < 2000 && game.System.Ut < end; i++)
+                game.Update(0.5);
+            game.System.WarpIndex = 0;
+        }
+        Run(0.5);
+        var lifted = Up() - before;
+        output.WriteLine($"montée : {lift.State}, +{lifted:0} kg sur Éole, cabine à {lift.Climber * 100.0:0} %");
+        Assert.True(lifted > 1500.0, "l'ascenseur monte du fret");
+        Assert.True(lift.Climber > 0.2, "la cabine grimpe");
+
+        lift.Down = true;
+        var (top, sent) = (Up(), lift.Sent);
+        Run(0.25);
+        output.WriteLine($"descente : {lift.State}, Éole {top:0} -> {Up():0} kg, {lift.Sent - sent:0} kg descendus, cabine à {lift.Climber * 100.0:0} %");
+        Assert.True(top - Up() > 500.0, "l'ascenseur ramène du fret");
+        Assert.Equal(lift.Sent - sent, top - Up(), 1.0);
     }
 }

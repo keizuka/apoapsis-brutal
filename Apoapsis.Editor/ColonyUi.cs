@@ -11,7 +11,7 @@ namespace Apoapsis.Editor;
 /// corps au fur et à mesure qu'un spectromètre en orbite le balaie : gisements
 /// remarquables, cible d'atterrissage.
 /// </summary>
-public static class ColonyUi
+public static partial class ColonyUi
 {
     /// <summary>Ouverte au départ avec APOAPSIS_COLONIE=1 (mise au point).</summary>
     public static bool Open = Environment.GetEnvironmentVariable("APOAPSIS_COLONIE") == "1";
@@ -46,68 +46,6 @@ public static class ColonyUi
             (Picking, _pickFirst) = (null, null);
     }
 
-    /// <summary>Pose d'une voie à la souris en cours : gare de départ (identifiant du vaisseau).</summary>
-    public static string? PickingTrackFrom;
-
-    /// <summary>Pose d'une voie d'évitement à la souris en cours, et sa longueur (m).</summary>
-    public static bool PickingLoop;
-    private static float _loopLength = 400f;
-
-    /// <summary>Clic sur une voie pendant la pose d'une voie d'évitement : centrée au point visé.</summary>
-    public static void PickLoop(Apoapsis.Game.Game game, (Track Track, double S)? onTrack)
-    {
-        if (!PickingLoop || onTrack is not { } hit)
-            return;
-        _status = game.AddPassingLoop(hit.Track, hit.S, _loopLength);
-        if (_status.Length == 0)
-            PickingLoop = false;
-    }
-
-    /// <summary>Jalons du tracé en cours (points du sol, repère du corps).</summary>
-    private static readonly List<DVec3> RailPoints = [];
-
-    /// <summary>
-    /// Clic dans la scène pendant la pose d'une voie : sur le sol, un jalon de plus ; sur une gare,
-    /// la voie jusqu'à elle (par les jalons) ; sur une voie, un aiguillage à cet endroit.
-    /// </summary>
-    public static void PickRail(Apoapsis.Game.Game game, Vessel? station, (Track Track, double S)? onTrack, DVec3? ground)
-    {
-        // À pied : le premier clic choisit la gare de départ.
-        if (PickingTrackFrom == "")
-        {
-            if (station is not null && Apoapsis.Game.Game.StationPart(station) is not null)
-                (PickingTrackFrom, _status) = (station.Id, "");
-            else if (station is not null)
-                _status = $"{station.Name} n'a pas de gare.";
-            return;
-        }
-        if (PickingTrackFrom is null || game.VesselById(PickingTrackFrom) is not { } from)
-        {
-            (PickingTrackFrom, _status) = (null, "");
-            RailPoints.Clear();
-            return;
-        }
-        if (station is not null && station != from && Apoapsis.Game.Game.StationPart(station) is null)
-            _status = $"{station.Name} n'a pas de gare.";
-        else if (station is not null && (station != from || RailPoints.Count > 0))
-            _status = game.LayTrackVia(from, RailPoints, station, null);
-        else if (onTrack is { } hit)
-            _status = game.LayTrackVia(from, RailPoints, null, (hit.Track, hit.S));
-        else if (ground is { } g)
-        {
-            RailPoints.Add(g);
-            _status = "";
-            return;
-        }
-        else
-            return;
-        if (_status.Length == 0)
-        {
-            PickingTrackFrom = null;
-            RailPoints.Clear();
-        }
-    }
-
     /// <summary>Pose d'un tuyau ou d'une ligne armée depuis le vaisseau actif (essais, APOAPSIS_POSE).</summary>
     public static void ArmLink(Apoapsis.Game.Game game, LinkKind kind) =>
         (Picking, _pickFirst, PickingTrackFrom, PickingLoop, _status) = (kind, game.IsEva ? null : game.Vessel.Id, null, false, "");
@@ -128,13 +66,14 @@ public static class ColonyUi
         if (Picking is { } kind && _pickFirst is not null && game.VesselById(_pickFirst) is { } first)
         {
             DVec3? end = hit is not null && hit != first ? game.PartOnBody(hit, game.ClosestParts(first, hit).B) : ground;
-            game.LinkPreview = end is { } e ? (kind == LinkKind.Pipe ? "tuyau" : "ligne", game.PartOnBody(first, 0), e) : null;
+            game.LinkPreview = end is { } e ? (ColonyNetwork.Key(kind), game.PartOnBody(first, 0), e) : null;
         }
     }
 
     /// <summary>Petite fenêtre de consigne pendant la pose à la souris (même F3 fermée).</summary>
     private static void BuildPicking(Apoapsis.Game.Game game)
     {
+        BuildEdit(game);
         if (PickingLoop)
         {
             var screen = ImGui.GetIO().DisplaySize;
@@ -142,7 +81,7 @@ public static class ColonyUi
             ImGui.Begin("Voie d'évitement##evitement"u8, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove);
             ImGui.Text("Clique sur une voie : la voie d'évitement est centrée sur ce point."u8);
             ImGui.SetNextItemWidth(220f);
-            ImGui.SliderFloat("Longueur"u8, ref _loopLength, 120f, 2000f, "%.0f m");
+            ImGui.SliderFloat("Longueur"u8, ref _loopLength, 120f, 2000f, "%.0f m"u8);
             ImGui.TextDisabled(game.Career
                 ? $"Coût : {_loopLength * RailNetwork.CostPerMeter / 1000.0:0.0} t de matériaux. Prévois-la plus longue que tes trains."
                 : "Prévois-la plus longue que tes trains (un train de 4 voitures fait 30 m).");
@@ -182,7 +121,8 @@ public static class ColonyUi
         var display = ImGui.GetIO().DisplaySize;
         ImGui.SetNextWindowPos(new float2(display.X * 0.5f, 110f), ImGuiCond.Always, new float2(0.5f, 0f));
         ImGui.Begin("Raccorder##pose"u8, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove);
-        var what = kind == LinkKind.Pipe ? "Tuyau" : "Ligne électrique";
+        var what = ColonyNetwork.Label(kind);
+        what = char.ToUpperInvariant(what[0]) + what[1..];
         var first = _pickFirst is null ? null : game.VesselById(_pickFirst);
         ImGui.Text(first is null
             ? $"{what} : clique un premier module posé."
@@ -220,11 +160,21 @@ public static class ColonyUi
             if (ImGui.Button("Ligne électrique"u8))
                 (Picking, _pickFirst, PickingTrackFrom, PickingLoop, _status) = (LinkKind.Power, null, null, false, "");
             ImGui.SameLine();
+            if (ImGui.Button("Couloir"u8))
+                (Picking, _pickFirst, PickingTrackFrom, PickingLoop, _status) = (LinkKind.Corridor, null, null, false, "");
+            ImGui.SameLine();
             if (ImGui.Button("Voie ferrée"u8))
                 (PickingTrackFrom, Picking, PickingLoop, _status) = ("", null, false, "");
             ImGui.SameLine();
             if (ImGui.Button("Évitement"u8))
                 (PickingLoop, PickingTrackFrom, Picking, _status) = (true, null, null, "");
+            foreach (var (broken, part) in game.RepairCandidates().ToList())
+            {
+                ImGui.TextColored(new float4(1f, 0.55f, 0.35f, 1f), $"En panne : {part.Name} ({broken.Name})");
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Réparer ({ColonyEconomy.RepairSpares:0} kg de pièces)##rep{part.GetHashCode()}"))
+                    _status = game.Repair(broken, part);
+            }
             ImGui.TextDisabled(game.Career
                 ? "Payé en matériaux par la colonie la plus proche (500 m)."
                 : "Tuyau et ligne : clique les deux modules ; voie : la gare de départ, puis l'arrivée.");
@@ -238,6 +188,20 @@ public static class ColonyUi
             ImGui.SameLine();
             if (ImGui.SmallButton("Statistiques"u8))
                 StatsUi.Open = !StatsUi.Open;
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Recherche"u8))
+                ResearchUi.Open = !ResearchUi.Open;
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Commerce"u8))
+                TradeUi.Open = !TradeUi.Open;
+            if (game.Life.TryGetValue(v.Id, out var life) && life.Morale >= 0.0)
+            {
+                var color = life.Morale >= 0.7 ? new float4(0.5f, 1f, 0.6f, 1f) : life.Morale >= 0.4 ? new float4(1f, 0.85f, 0.4f, 1f) : new float4(1f, 0.45f, 0.35f, 1f);
+                ImGui.TextColored(color, $"Colons {life.Crew}/{life.Seats}, moral {life.Morale * 100.0:0} %, rendement {life.Efficiency * 100.0:0} %");
+                ImGui.TextDisabled($"   {life.Detail}");
+                ImGui.TextDisabled($"   mineurs {life.Miners}/{life.MinersNeeded}, ingénieurs {life.Engineers}/{life.EngineersNeeded}"
+                                   + (life.Morale >= 0.7 && life.Seats > life.Crew ? $" ; prochain colon dans {Math.Max(0.0, (life.LastArrival + Apoapsis.Game.Game.ArrivalPeriod - game.System.Ut) / 86400.0):0.0} j" : ""));
+            }
         }
         else if (core is not null)
         {
@@ -290,7 +254,12 @@ public static class ColonyUi
         foreach (var md in v.Parts.Select(p => p.Module<MassDriverModule>()).OfType<MassDriverModule>())
         {
             ImGui.Separator();
-            ImGui.Checkbox("Catapulte"u8, ref md.On);
+            ImGui.Checkbox(md.Elevator ? "Ascenseur orbital"u8 : md.Down ? "Capsules de rentrée"u8 : "Catapulte"u8, ref md.On);
+            if (md.Elevator)
+            {
+                ImGui.SameLine();
+                ImGui.Checkbox("Descendre"u8, ref md.Down);
+            }
             ImGui.SameLine();
             ImGui.TextDisabled($"{md.State}   {md.Sent / 1000.0:0.0} t envoyées");
         }
@@ -349,8 +318,6 @@ public static class ColonyUi
         ImGui.End();
     }
 
-    private static string Km(double m) => m >= 1000.0 ? $"{m / 1000.0:0.0} km" : $"{m:0} m";
-
     /// <summary>Rover automatique : miner au point visé sur la carte (ou ici), rapporter, recommencer.</summary>
     private static void DrawRoverJob(Apoapsis.Game.Game game, Vessel v)
     {
@@ -376,201 +343,6 @@ public static class ColonyUi
             _status = game.StartRoverJob(v, Apoapsis.Game.BodyFrame.At(v.RefBody, game.System.Ut).ToBody(v.Position));
         ImGui.SameLine();
         ImGui.TextDisabled("(il rentre décharger à la colonie la plus proche)"u8);
-    }
-
-    /// <summary>Gare : voies qui en partent, gares à portée pour en poser une.</summary>
-    private static void DrawStation(Apoapsis.Game.Game game, Vessel v)
-    {
-        if (Apoapsis.Game.Game.StationPart(v) is null)
-            return;
-        ImGui.Separator();
-        if (ImGui.SmallButton("Carte du réseau"u8))
-            RailMapUi.Open = !RailMapUi.Open;
-        ImGui.SameLine();
-        ImGui.Text("Gare"u8);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(170f);
-        if (_renaming != v.Id)
-        {
-            _renaming = v.Id;
-            StationName.SetValue(v.Name);
-        }
-        if (ImGui.InputText("##nomgare"u8, StationName.Buffer, ImGuiInputTextFlags.None))
-            StationName.EvaluateLength();
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Renommer"u8))
-        {
-            var name = System.Text.Encoding.UTF8.GetString(StationName.ValueSpan).Trim();
-            if (name.Length > 0)
-                (v.Name, _status) = (name, $"Gare renommée : {name}");
-        }
-        foreach (var t in game.Tracks.Where(t => t.A == v.Id || t.B == v.Id).ToList())
-        {
-            ImGui.TextDisabled($"Voie vers {game.NodeName(t.Other(v.Id))} ({Km(t.Length)}){(game.BlockedFrom(t, t.A == v.Id) ? "  [signal fermé]" : "")}");
-            ImGui.SameLine();
-            if (ImGui.SmallButton($"Démonter##voie{t.Id}"))
-                game.RemoveTrack(t);
-        }
-        var candidates = game.TrackCandidates(v).ToList();
-        if (candidates.Count == 0 && !game.Tracks.Any(t => t.A == v.Id || t.B == v.Id))
-            ImGui.TextDisabled($"Aucune autre gare posée à moins de {Km(RailNetwork.MaxLength)}.");
-        foreach (var (other, distance) in candidates)
-        {
-            ImGui.Text($"{other.Name,-22} {Km(distance)}");
-            ImGui.SameLine();
-            var cost = game.Career ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
-            if (ImGui.SmallButton($"Poser une voie{cost}##pose{other.Id}"))
-                _status = game.LayTrack(v, other);
-        }
-        if (ImGui.SmallButton("Voie à la souris"u8))
-            (PickingTrackFrom, Picking, PickingLoop, _status) = (v.Id, null, false, "");
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Évitement à la souris"u8))
-            (PickingLoop, PickingTrackFrom, Picking, _status) = (true, null, null, "");
-        ImGui.SameLine();
-        ImGui.TextDisabled("(clic sur une gare ou une voie)"u8);
-
-        // Embranchement : un aiguillage sur une voie proche, et une voie de lui à cette gare.
-        foreach (var (track, at, distance) in game.BranchCandidates(v).ToList())
-        {
-            ImGui.Text($"Voie {game.NodeName(track.A)} - {game.NodeName(track.B)} à {Km(distance)}");
-            ImGui.SameLine();
-            var cost = game.Career ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
-            if (ImGui.SmallButton($"Embranchement{cost}##emb{track.Id}"))
-                _status = game.Branch(v, track, at);
-        }
-    }
-
-    /// <summary>Train : mise sur la voie, conduite à la main ou navette automatique entre gares.</summary>
-    private static void DrawTrain(Apoapsis.Game.Game game, Vessel v)
-    {
-        if (Apoapsis.Game.Game.Locomotive(v) is null)
-            return;
-        ImGui.Separator();
-        if (!game.Trains.TryGetValue(v.Id, out var train))
-        {
-            ImGui.Text("Train : hors de la voie"u8);
-            if (game.NearestTrackEnd(v) is { } end)
-            {
-                ImGui.SameLine();
-                if (ImGui.Button($"Mettre sur la voie ({Km(end.Distance)})"))
-                    _status = game.PutOnTrack(v);
-            }
-            else
-                ImGui.TextDisabled("Approche-toi à moins de 80 m d'une gare reliée par une voie."u8);
-            return;
-        }
-
-        ImGui.Text($"Train : {train.State}");
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Carte du réseau##train"u8))
-            RailMapUi.Open = !RailMapUi.Open;
-        if (ImGui.RadioButton("Conduite (Z / S, B)"u8, !train.Auto))
-            train.Auto = false;
-        ImGui.SameLine();
-        if (ImGui.RadioButton("Navette automatique"u8, train.Auto))
-            train.Auto = true;
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Quitter la voie"u8))
-        {
-            game.LeaveTrack(v);
-            return;
-        }
-
-        // Prochain aiguillage dans le sens de marche : où il envoie le train, et le basculer.
-        if (!train.Auto && game.NextSwitch(v) is { } sw && game.TrackById(train.Track) is { } on)
-        {
-            var toward = sw.Route is { } r ? game.NodeName(r.Other(sw.Junction)) : "bout de ligne";
-            ImGui.Text($"{game.NodeName(sw.Junction)} : vers {toward}");
-            ImGui.SameLine();
-            if (ImGui.SmallButton("Basculer"u8))
-                game.ToggleSwitch(sw.Junction, on);
-        }
-
-        var here = game.StationAt(v);
-        if (!train.Auto && here is not null)
-        {
-            if (ImGui.SmallButton($"Échanger le chargement avec {here.Name}"))
-                _status = game.Exchange(v, here);
-            foreach (var t in game.Tracks.Where(t => t.A == here.Id || t.B == here.Id))
-            {
-                var current = t.Id == train.Track && (t.A == here.Id ? train.Facing > 0 : train.Facing < 0);
-                if (current)
-                    continue;
-                if (ImGui.SmallButton($"Prendre la voie vers {game.NodeName(t.Other(here.Id))}##prendre{t.Id}"))
-                    _status = game.TakeTrack(v, t);
-            }
-        }
-
-        if (train.Auto)
-        {
-            // Horaires.
-            ImGui.Checkbox("Attendre le plein (90 %, 2 h au plus)"u8, ref train.WaitFull);
-            var interval = (float)train.Interval;
-            ImGui.SetNextItemWidth(160f);
-            if (ImGui.SliderFloat("Départ de la 1re gare toutes les"u8, ref interval, 0f, 240f, interval < 1f ? "dès que prêt" : "%.0f min"))
-                train.Interval = Math.Round(interval);
-
-            ImGui.TextDisabled("Arrêts (en boucle). Auto : décharge ce que la gare consomme, charge ce qu'elle produit."u8);
-            for (var k = 0; k < train.Stops.Count; k++)
-            {
-                var stopId = train.Stops[k];
-                var name = game.VesselById(stopId)?.Name ?? "?";
-                ImGui.Text($"{(k == train.NextStop % Math.Max(train.Stops.Count, 1) ? ">" : " ")} {k + 1}. {name}");
-                ImGui.SameLine();
-                if (ImGui.SmallButton($"Retirer##arret{k}"))
-                {
-                    train.Stops.RemoveAt(k);
-                    break;
-                }
-                // Passagers à cet arrêt.
-                ImGui.SameLine();
-                var mode = train.Passengers.GetValueOrDefault(stopId);
-                string[] modes = ["passagers : -", "montée", "descente"];
-                if (ImGui.SmallButton($"{modes[mode]}##pass{k}"))
-                    train.Passengers[stopId] = (mode + 1) % 3;
-                // Chargement de cet arrêt : automatique ou choisi ressource par ressource.
-                ImGui.SameLine();
-                var chosen = train.Rules.TryGetValue(stopId, out var rule);
-                if (ImGui.SmallButton(chosen ? $"Auto##regle{k}" : $"Choisir##regle{k}"))
-                {
-                    if (chosen)
-                        train.Rules.Remove(stopId);
-                    else if (game.VesselById(stopId) is { } st)
-                    {
-                        var (unload, load) = game.StationRoles(st, null);
-                        train.Rules[stopId] = new Apoapsis.Game.Game.StopRule { Unload = [.. unload], Load = [.. load] };
-                    }
-                }
-                if (chosen && rule is not null)
-                {
-                    ImGui.Indent();
-                    foreach (var r in Resources.All)
-                    {
-                        var down = rule.Unload.Contains(r);
-                        var up = rule.Load.Contains(r);
-                        if (ImGui.Checkbox($"##dech{k}{r}", ref down))
-                            _ = down ? rule.Unload.Add(r) : rule.Unload.Remove(r);
-                        ImGui.SameLine();
-                        if (ImGui.Checkbox($"##char{k}{r}", ref up))
-                            _ = up ? rule.Load.Add(r) : rule.Load.Remove(r);
-                        ImGui.SameLine();
-                        ImGui.Text($"{Resources.Label(r)}");
-                    }
-                    ImGui.TextDisabled("(1re case : décharger ici ; 2e case : charger ici)"u8);
-                    ImGui.Unindent();
-                }
-            }
-            var stations = new[] { game.Vessel }.Concat(game.Others)
-                .Where(o => Apoapsis.Game.Game.StationPart(o) is not null && game.Tracks.Any(t => t.A == o.Id || t.B == o.Id)).ToList();
-            foreach (var st in stations)
-            {
-                if (ImGui.SmallButton($"+ {st.Name}##ajout{st.Id}"))
-                    train.Stops.Add(st.Id);
-                ImGui.SameLine();
-            }
-            ImGui.NewLine();
-        }
     }
 
     /// <summary>Grue du rover : module porté (Déposer) ou modules à portée (Soulever).</summary>
@@ -621,13 +393,13 @@ public static class ColonyUi
         foreach (var (other, distance) in candidates)
         {
             ImGui.Text($"{other.Name,-22} {distance,4:0} m");
-            foreach (var kind in new[] { LinkKind.Pipe, LinkKind.Power })
+            foreach (var kind in Enum.GetValues<LinkKind>())
             {
                 ImGui.SameLine();
-                var label = kind == LinkKind.Pipe ? "Tuyau" : "Ligne";
+                var label = ColonyNetwork.Title(kind);
                 if (game.LinkBetween(v, other, kind) is not null)
                 {
-                    ImGui.TextDisabled($"[{label.ToLowerInvariant()} posé{(kind == LinkKind.Pipe ? "" : "e")}]");
+                    ImGui.TextDisabled($"[{label.ToLowerInvariant()} posé{ColonyNetwork.Agree(kind)}]");
                     continue;
                 }
                 var cost = game.Career ? $" {Apoapsis.Game.Game.CostOf(kind, distance):0} kg" : "";
@@ -635,9 +407,9 @@ public static class ColonyUi
                     _status = game.Link(v, other, kind);
             }
         }
-        foreach (var kind in new[] { LinkKind.Pipe, LinkKind.Power })
+        foreach (var kind in Enum.GetValues<LinkKind>())
         {
-            if (ImGui.SmallButton(kind == LinkKind.Pipe ? "Tuyau à la souris"u8 : "Ligne à la souris"u8))
+            if (ImGui.SmallButton($"{ColonyNetwork.Title(kind)} à la souris"))
                 (Picking, _pickFirst, _status, PickingTrackFrom, PickingLoop) = (kind, v.Id, "", null, false);
             ImGui.SameLine();
         }
@@ -645,7 +417,7 @@ public static class ColonyUi
         foreach (var link in mine)
         {
             var other = game.VesselById(link.A == v.Id ? link.B : link.A);
-            ImGui.TextDisabled($"{(link.Kind == LinkKind.Pipe ? "Tuyau" : "Ligne")} vers {other?.Name ?? "?"} ({link.Length:0} m)");
+            ImGui.TextDisabled($"{ColonyNetwork.Title(link.Kind)} vers {other?.Name ?? "?"} ({link.Length:0} m)");
             ImGui.SameLine();
             if (ImGui.SmallButton($"Démonter##{link.Kind}{link.A}{link.B}"))
                 game.Unlink(link);

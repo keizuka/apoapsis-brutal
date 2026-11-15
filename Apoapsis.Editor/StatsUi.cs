@@ -82,7 +82,7 @@ public static class StatsUi
             dl.AddText(origin + new float2(6f, size.Y - 18f), new ImColor8(160, 160, 160, 255), $"il y a {(samples[^1].Ut - samples[0].Ut) / 3600.0:0} h");
         }
         else
-            dl.AddText(origin + new float2(8f, 8f), new ImColor8(160, 160, 160, 255), "Relevé toutes les heures de jeu : patiente ou accélère le temps.");
+            dl.AddText(origin + new float2(8f, 8f), new ImColor8(160, 160, 160, 255), "Relevé toutes les heures de jeu : patiente ou accélère le temps."u8);
         ImGui.Dummy(size);
 
         // Trains.

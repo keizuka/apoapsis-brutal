@@ -18,18 +18,42 @@ public sealed partial class Game
 
     public static JsonObject LinkJson(ColonyLink l) => new()
     {
-        ["kind"] = l.Kind == LinkKind.Pipe ? "tuyau" : "ligne",
+        ["kind"] = ColonyNetwork.Key(l.Kind),
         ["a"] = l.A, ["part_a"] = l.PartA, ["b"] = l.B, ["part_b"] = l.PartB, ["length"] = l.Length,
     };
 
     public static ColonyLink? LinkFromJson(JsonNode? node) =>
         node is JsonObject l && (string?)l["a"] is { } a && (string?)l["b"] is { } b
-            ? new ColonyLink((string?)l["kind"] == "ligne" ? LinkKind.Power : LinkKind.Pipe,
+            ? new ColonyLink(ColonyNetwork.FromKey((string?)l["kind"]),
                 a, (int?)l["part_a"] ?? 0, b, (int?)l["part_b"] ?? 0, (double?)l["length"] ?? 0.0)
             : null;
 
     /// <summary>Vaisseau d'un identifiant parmi les nôtres (actif ou sur rails).</summary>
-    public Vessel? VesselById(string id) => Vessel.Id == id ? Vessel : Others.FirstOrDefault(o => o.Id == id);
+    public Vessel? VesselById(string id)
+    {
+        if (Vessel.Id == id)
+            return Vessel;
+        // Dictionnaire reconstruit quand la flotte change (les trains et signaux y cherchent beaucoup).
+        if (_byIdCount != Others.Count || _byIdFirst != (Others.Count > 0 ? Others[0] : null))
+            RebuildById();
+        if (_byId.TryGetValue(id, out var v) && v.Id == id)
+            return v;
+        // Absent ou périmé (vaisseau remplacé) : on refait le dictionnaire une fois.
+        RebuildById();
+        return _byId.GetValueOrDefault(id);
+    }
+
+    private void RebuildById()
+    {
+        _byId.Clear();
+        foreach (var o in Others)
+            _byId.TryAdd(o.Id, o);
+        (_byIdCount, _byIdFirst) = (Others.Count, Others.Count > 0 ? Others[0] : null);
+    }
+
+    private readonly Dictionary<string, Vessel> _byId = [];
+    private int _byIdCount = -1;
+    private Vessel? _byIdFirst;
 
     /// <summary>Pièce raccordée (indice) dans le repère du corps : position par rapport au centre du corps.</summary>
     public DVec3 PartOnBody(Vessel v, int index)
@@ -84,7 +108,7 @@ public sealed partial class Game
         if (!a.Landed || !b.Landed || IsCarried(a) || IsCarried(b) || a.RefBody != b.RefBody)
             return "Les deux modules doivent être posés.";
         if (LinkBetween(a, b, kind) is not null)
-            return kind == LinkKind.Pipe ? "Déjà relié par un tuyau." : "Déjà relié par une ligne électrique.";
+            return $"Déjà relié par un{(kind == LinkKind.Power ? "e" : "")} {ColonyNetwork.Label(kind)}.";
         var (pa, pb, length) = ClosestParts(a, b);
         if (length > ColonyNetwork.MaxLength)
             return $"Trop loin : {length:0} m (portée {ColonyNetwork.MaxLength:0} m).";
@@ -97,7 +121,7 @@ public sealed partial class Game
             ColonyEconomy.Take(group, Resources.Materials, cost);
         }
         Links.Add(new ColonyLink(kind, a.Id, pa, b.Id, pb, length));
-        Log($"{(kind == LinkKind.Pipe ? "Tuyau" : "Ligne électrique")} posé{(kind == LinkKind.Pipe ? "" : "e")} : {a.Name} - {b.Name} ({length:0} m)");
+        Log($"{ColonyNetwork.Title(kind)} posé{ColonyNetwork.Agree(kind)} : {a.Name} - {b.Name} ({length:0} m)");
         return "";
     }
 
@@ -106,7 +130,7 @@ public sealed partial class Game
     public void Unlink(ColonyLink link)
     {
         if (Links.Remove(link))
-            Log($"{(link.Kind == LinkKind.Pipe ? "Tuyau" : "Ligne")} démonté{(link.Kind == LinkKind.Pipe ? "" : "e")}");
+            Log($"{ColonyNetwork.Title(link.Kind)} démonté{ColonyNetwork.Agree(link.Kind)}");
     }
 
     /// <summary>Arrache les liaisons d'un vaisseau disparu, qui a décollé ou qui s'est éloigné.</summary>
@@ -127,7 +151,7 @@ public sealed partial class Game
             if (!broken)
                 continue;
             Links.RemoveAt(i);
-            Log($"{(l.Kind == LinkKind.Pipe ? "Tuyau arraché" : "Ligne arrachée")} ({a?.Name ?? "?"} - {b?.Name ?? "?"})");
+            Log($"{ColonyNetwork.Title(l.Kind)} arraché{ColonyNetwork.Agree(l.Kind)} ({a?.Name ?? "?"} - {b?.Name ?? "?"})");
         }
     }
 
@@ -208,7 +232,7 @@ public sealed partial class Game
             }
             var model = p.Kind == "voie"
                 ? PartModel.TrackChunk(ground, ups)
-                : PartModel.Link(p.Kind == "tuyau" ? LinkKind.Pipe : LinkKind.Power, DVec3.Zero, p.To - p.From, ground, p.From.Normalized());
+                : PartModel.Link(ColonyNetwork.FromKey(p.Kind), DVec3.Zero, p.To - p.From, ground, p.From.Normalized());
             _previewModel = cached = (p.Kind, p.From, p.To, model);
         }
         var turn = DQuat.FromAxisAngle(DVec3.UnitY, Math.Atan2(frame.Sin, frame.Cos));

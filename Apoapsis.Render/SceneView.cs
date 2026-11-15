@@ -321,6 +321,21 @@ public sealed class SceneView
     public const int ShadowSlot = MaxBodies - 1;
 
     /// <summary>
+    /// Projecteurs des colonies la nuit : jusqu'à <see cref="MaxLights"/> lampes (xyz en km relatifs
+    /// à la caméra, w : puissance), rangées dans les deux emplacements avant l'ombre (cinq par emplacement).
+    /// </summary>
+    public const int LightSlot = MaxBodies - 3, MaxLights = 10;
+    public readonly System.Numerics.Vector4[] Lights = new System.Numerics.Vector4[MaxLights];
+    public int LightCount;
+
+    /// <summary>Ajoute une lampe (ignorée au-delà de <see cref="MaxLights"/>).</summary>
+    public void AddLight(System.Numerics.Vector3 km, float power)
+    {
+        if (LightCount < MaxLights && power > 0f)
+            Lights[LightCount++] = new System.Numerics.Vector4(km, power);
+    }
+
+    /// <summary>
     /// Repère de la carte d'ombre : centre (km, relatif caméra) et demi-côté (km) ; axe droit et
     /// profondeur (km) ; axe haut ; direction du Soleil ; actif si <see cref="ShadowExtent"/> &gt; 0.
     /// </summary>
@@ -347,6 +362,7 @@ public sealed class SceneView
     public void Reset()
     {
         BodyCount = 0;
+        LightCount = 0;
         LineVertexCount = 0;
         MeshVertexCount = 0;
         MeshIndexCount = 0;

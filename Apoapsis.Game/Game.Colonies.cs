@@ -144,6 +144,8 @@ public sealed partial class Game
             return;
         var sunAbs = System.AbsolutePosition(sun, System.Ut);
         _powered.Clear();
+        // Ombre des astres : même réponse pour des vaisseaux à moins de 2 km l'un de l'autre (posés).
+        var shadows = new Dictionary<(string, long, long, long), bool>();
         foreach (var group in ColonyNetwork.Groups(Fleet(), Links, LinkKind.Power))
         {
             var produced = 0.0;
@@ -152,8 +154,14 @@ public sealed partial class Game
                 var abs = System.AbsolutePosition(v.RefBody, System.Ut) + v.Position;
                 var toSun = sunAbs - abs;
                 var distance = toSun.Length();
-                var lit = CommNetwork.LineOfSight(System, System.Ut, abs, sunAbs - toSun / distance * (sun.Radius * 1.01));
-                produced += Electric.Produce(v, toSun / distance, distance, lit);
+                var cell = (v.RefBody.Id, (long)Math.Floor(v.Position.X / 2000.0), (long)Math.Floor(v.Position.Y / 2000.0), (long)Math.Floor(v.Position.Z / 2000.0));
+                if (!v.Landed || !shadows.TryGetValue(cell, out var lit))
+                {
+                    lit = CommNetwork.LineOfSight(System, System.Ut, abs, sunAbs - toSun / distance * (sun.Radius * 1.01));
+                    if (v.Landed)
+                        shadows[cell] = lit;
+                }
+                produced += Electric.Produce(v, toSun / distance, distance, lit, v.Landed ? DustStorm(v.RefBody, System.Ut) : 1.0);
             }
             Electric.Settle(group, produced, delta);
             var on = Electric.GroupPowered(group, produced);
@@ -162,23 +170,68 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>Durée d'un sol martien (s).</summary>
+    public const double MarsSol = 88_775.0;
+
+    /// <summary>
+    /// Tempêtes de poussière (Mars) : facteur de la lumière au sol, 1 hors tempête. Une saison de
+    /// 45 sols sur deux ou trois connaît une tempête de 8 sols (montée et déclin sur un sol) qui
+    /// ne laisse passer que 30 à 45 % du Soleil ; déterministe, la même pour toutes les colonies.
+    /// </summary>
+    public static double DustStorm(CelestialBody body, double ut)
+    {
+        if (body.Id != "mars")
+            return 1.0;
+        var season = Math.Floor(ut / (45.0 * MarsSol));
+        var hash = Math.Sin(season * 12.9898 + 78.233) * 43758.5453;
+        hash -= Math.Floor(hash);
+        if (hash < 0.4)
+            return 1.0; // saison calme
+        var sol = ut / MarsSol - season * 45.0;
+        var (start, end) = (20.0 + hash * 10.0, 28.0 + hash * 10.0);
+        var depth = Math.Clamp(Math.Min(sol - start, end - sol), 0.0, 1.0);
+        return 1.0 - depth * (0.55 + 0.15 * hash);
+    }
+
+    /// <summary>Tempête en cours sur le corps du vaisseau actif (annoncée une fois au journal).</summary>
+    private bool _stormLogged;
+
     private void UpdateColonies(double delta)
     {
+        var storm = DustStorm(Vessel.RefBody, System.Ut);
+        if (storm < 0.9 != _stormLogged)
+        {
+            _stormLogged = storm < 0.9;
+            if (Vessel.Landed || Colonies.Any(c => c.RefBody == Vessel.RefBody))
+                Log(_stormLogged ? $"Tempête de poussière sur {Vessel.RefBody.Name} : panneaux solaires à {storm * 100.0:0} %, au plus bas pendant 6 sols."
+                                 : $"Fin de la tempête de poussière sur {Vessel.RefBody.Name}.");
+        }
         if (delta <= 0.0)
             return;
         PruneLinks();
         UpdatePower(delta);
-        foreach (var group in ColonyNetwork.Groups(Fleet(), Links, LinkKind.Pipe))
+        var pipeGroups = ColonyNetwork.Groups(Fleet(), Links, LinkKind.Pipe);
+        // Rendement des machines des colonies fondées (effectif et moral), calculé une fois pour toute la flotte.
+        var efficiency = new Dictionary<string, double>();
+        foreach (var (id, life) in Life)
+            if (pipeGroups.FirstOrDefault(g => g.Any(v => v.Id == id)) is { } colonyGroup)
+                foreach (var v in colonyGroup)
+                    efficiency[v.Id] = life.Efficiency;
+        foreach (var group in pipeGroups)
         {
             if (!group.Any(v => v.Parts.Any(p => p.Module<DrillModule>() is not null || p.Module<ConverterModule>() is not null)))
                 continue;
             ColonyEconomy.Step(group, delta, v => v.Landed && !IsCarried(v) ? Deposits.Under(v, System.Ut, GroundFor(v.RefBody)?.Field) : null,
-                MachinesPowered, v => Links.Count(l => l.Kind == LinkKind.Pipe && (l.A == v.Id || l.B == v.Id)) * ColonyNetwork.PipeRate);
+                MachinesPowered, v => Links.Count(l => l.Kind == LinkKind.Pipe && (l.A == v.Id || l.B == v.Id)) * ColonyNetwork.PipeRate,
+                v => efficiency.GetValueOrDefault(v.Id, 1.0));
             foreach (var v in group)
                 if (v.Landed && !IsCarried(v) && GroundFor(v.RefBody)?.Field is { } field)
                     Dig(v, field);
         }
         UpdateMassDrivers(delta);
+        UpdateBreakdowns(delta);
+        UpdateTrade(delta);
+        UpdateColonists(delta);
         UpdateSurveys(delta);
     }
 

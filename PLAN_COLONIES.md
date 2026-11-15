@@ -164,3 +164,36 @@ affichés au-dessus d'elles en vol (3 km). Tests : StationTests. Mise au point :
 18. Contrats de carrière des colonies (prospection, glace, rail, réseau, gare centrale, orbite).
 19. Program.cs : colonies sorties dans Program.Colonies.cs (souris, repères).
 20. Captures de référence : colonie_base, colonie_station, colonie_gare, colonie_train, colonie_rover.
+
+## Phase 9 — Les 22 améliorations (faite le 2026-11-14, non publiée)
+
+1. Performances : index des trains par voie, VesselById en dictionnaire, gabarits en cache,
+   ombre du Soleil par case de 2 km, réseaux de tuyaux calculés une fois (RailPerformanceTests).
+2. Sauvegarde complète : statistiques, recherche, marché, contrats, colons, rovers, aiguillages,
+   trains (horaires, règles, passagers), voies décalées.
+3. Retour de l'orbite : lanceur de capsules de rentrée CR-1 sur la station Éole (500 kg/h vers la
+   colonie posée la plus proche ; MassDriverModule.Down, « toward »: "sol").
+4. Nuit : jusqu'à 10 projecteurs de colonie (SceneView.Lights, emplacements 253-254 du tampon des
+   corps) éclairent le sol (terrain.frag) et les modules (mesh.frag), en plus du pas de tir.
+5. Panneaux de gare : le nom en lettres lumineuses 5 × 7 au bord du quai (PartModel.StationSign).
+6. Conduite manuelle : la protection (signal, train devant, aiguille déviée) passe avant la manette.
+7. Interblocage résolu : un train recule sur une voie refuge (TryBackOff) au lieu d'attendre.
+8. Attelage / dételage des rames (Game.Consist.cs).
+9. Quais multiples (1 à 4) : gorge d'entrée et voies parallèles (LayTrackVia, StationDesign.Platforms).
+10. Recherche (points de science) : industrie, rail, énergie, électronique, automatisation, fusion,
+    catapulte, ascenseur (ResearchUi).
+11. Énergie stockée : accumulateur AC-1, pile à combustible PC-1 à la demande, réserve des locomotives.
+12. Pannes (0,2 à 1,2 %/h selon l'usure), réparation à pied avec 10 kg de pièces (Game.Breakdowns.cs).
+13. Commerce avec la Terre (prix qui baissent quand on vend) et contrats d'approvisionnement entre
+    colonies (Game.Trade.cs, TradeUi).
+14-16. Colons : moral (place, réserves, loisirs, courant), métiers (mineurs, ingénieurs), rendement,
+    arrivées tous les 7 jours si le moral tient (Game.Colonists.cs).
+17. Mars : processeur atmosphérique PA-1 (CO₂ + glace → ergols et oxygène, seulement sur Mars ou
+    Vénus : ConverterModule.Air), tempêtes de poussière (Game.DustStorm : 30-45 % du Soleil pendant
+    ~8 sols, une saison sur deux ou trois), plan « Base Jezero ».
+18. Dôme d'habitat DH-1 (12 colons, loisirs) et couloirs pressurisés (LinkKind.Corridor) : on y
+    marche casque ouvert, le scaphandre s'y recharge (Game.Pressurized, InPressurized).
+19. Ascenseur orbital AO-1 : 5 t/h vers la colonie orbitale ou, « Descendre » coché, vers le sol ;
+    10° de l'équateur au plus ; câble et cabine dessinés (MassDriverModule.Elevator, Climber).
+20-22. Essais : vues pose_gare et pose_a_pied de verif_captures (message attendu au journal),
+    tests de bout en bout (ColonyTests, TrainTests, StationTests), 0 avertissement.

@@ -1,0 +1,28 @@
+{
+	"id": "processeur_atmospherique_pa1",
+	"name": "Processeur atmosphérique PA-1",
+	"category": "Colonie",
+	"pattern": "atmospherique",
+	"description": "Compresse le CO₂ de l'air martien et le combine à l'eau de la glace (Sabatier et électrolyse) : 5 kg/h de glace donnent 8 kg/h d'ergols (méthane-oxygène) et 4 kg/h d'oxygène respirable. Ne marche que posé sur Mars ou Vénus.",
+	"mass": 3500,
+	"height": 2.5,
+	"radius": 1.0,
+	"color": [
+		0.86,
+		0.84,
+		0.8
+	],
+	"modules": [
+		{
+			"type": "converter",
+			"air": true,
+			"inputs": {
+				"glace": 5
+			},
+			"outputs": {
+				"ergols": 8,
+				"oxygene": 4
+			}
+		}
+	]
+}

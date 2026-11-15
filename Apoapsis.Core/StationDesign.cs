@@ -25,6 +25,8 @@ public sealed class StationDesign
     public double Width = 5.0;
     public int Shelter = 1;
     public int Building = 1;
+    /// <summary>Quais (1 à 4) : autant de trains à la fois en gare.</summary>
+    public int Platforms = 1;
     public string Storage = "";
     /// <summary>Capacité du stockage (t).</summary>
     public double Capacity = 20.0;
@@ -36,6 +38,7 @@ public sealed class StationDesign
         Width = Math.Clamp(Width, MinWidth, MaxWidth);
         Shelter = Math.Clamp(Shelter, 0, Shelters.Length - 1);
         Building = Math.Clamp(Building, 0, Buildings.Length - 1);
+        Platforms = Math.Clamp(Platforms, 1, 4);
         if (!Storages.Any(s => s.Id == Storage))
             Storage = "";
         Capacity = Math.Clamp(Capacity, 5.0, 100.0);
@@ -49,6 +52,7 @@ public sealed class StationDesign
             var mass = Length * Width * 60.0;
             mass += Shelter switch { 1 => Length * 40.0, 2 => Length * Width * 30.0, _ => 0.0 };
             mass += Building switch { 1 => 1500.0, 2 => 6000.0, _ => 0.0 };
+            mass += (Platforms - 1) * Length * 40.0; // voies à quai supplémentaires
             if (Storage.Length > 0)
                 mass += Capacity * 60.0;
             return Math.Round(mass);
@@ -85,12 +89,13 @@ public sealed class StationDesign
                 ["batiment"] = Building,
                 ["stockage"] = Storage switch { "brut" => 1, "materiaux" => 2, "ergols" => 3, _ => 0 },
                 ["capacite"] = Capacity,
+                ["quais"] = Platforms,
             },
             ["modules"] = modules,
             ["editor"] = new JsonObject
             {
                 ["role"] = Role, ["length"] = Length, ["width"] = Width, ["shelter"] = Shelter,
-                ["building"] = Building, ["storage"] = Storage, ["capacity"] = Capacity,
+                ["building"] = Building, ["storage"] = Storage, ["capacity"] = Capacity, ["platforms"] = Platforms,
             },
         };
     }
@@ -114,6 +119,7 @@ public sealed class StationDesign
                 Building = (int)D(e["building"], 1),
                 Storage = (string?)e["storage"] ?? "",
                 Capacity = D(e["capacity"], 20.0),
+                Platforms = (int)D(e["platforms"], 1),
             };
             if (o["color"] is JsonArray c && c.Count >= 3)
                 (d.R, d.G, d.B) = ((float)D(c[0], 0.6), (float)D(c[1], 0.6), (float)D(c[2], 0.56));

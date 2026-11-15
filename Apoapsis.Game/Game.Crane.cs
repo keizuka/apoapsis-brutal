@@ -141,8 +141,21 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>Étendue du vaisseau le long d'un axe local, par rapport au centre de masse (coins des pièces).</summary>
+    /// <summary>Étendues déjà calculées : vaisseau, axe → nombre de pièces et masse au calcul, étendue.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Vessel, Dictionary<DVec3, (int Parts, double Mass, double Min, double Max)>> Extents = new();
+
+    /// <summary>Étendue du vaisseau le long d'un axe local, par rapport au centre de masse (coins des pièces ; en cache).</summary>
     private static (double Min, double Max) Extent(Vessel v, DVec3 localAxis)
+    {
+        var cache = Extents.GetOrCreateValue(v);
+        if (cache.TryGetValue(localAxis, out var c) && c.Parts == v.Parts.Count && Math.Abs(c.Mass - v.Mass) < 1.0)
+            return (c.Min, c.Max);
+        var (min, max) = ComputeExtent(v, localAxis);
+        cache[localAxis] = (v.Parts.Count, v.Mass, min, max);
+        return (min, max);
+    }
+
+    private static (double Min, double Max) ComputeExtent(Vessel v, DVec3 localAxis)
     {
         var (min, max) = (double.MaxValue, double.MinValue);
         foreach (var p in v.Parts)

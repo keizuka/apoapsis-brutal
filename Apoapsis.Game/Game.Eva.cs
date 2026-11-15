@@ -226,6 +226,53 @@ public sealed partial class Game
         _ => 300_000.0,
     };
 
+    private readonly HashSet<string> _pressurized = [];
+
+    /// <summary>L'astronaute actif est sous un dôme ou dans un couloir pressurisé.</summary>
+    public bool InPressurized => IsEva && _pressurized.Contains(Vessel.Id);
+
+    /// <summary>
+    /// Point dans un volume pressurisé : sous un dôme (demi-sphère de la pièce « dome ») ou dans
+    /// un couloir (à moins de 1,6 m de l'axe du tube, posé à 1,4 m du sol) ; repère inertiel du corps.
+    /// </summary>
+    public bool Pressurized(Vessel astronaut)
+    {
+        if (!astronaut.Landed && astronaut.ContactCount == 0)
+            return false;
+        var at = astronaut.Position;
+        foreach (var o in Others.Append(Vessel))
+        {
+            if (o == astronaut || !o.Landed || o.RefBody != astronaut.RefBody || (o.Position - at).LengthSquared() > 200.0 * 200.0)
+                continue;
+            foreach (var p in o.Parts)
+            {
+                if (p.Module("dome") is null)
+                    continue;
+                var center = o.Position + o.Attitude.Rotate(p.Position - o.CenterOfMassLocal);
+                var floor = center - at.Normalized() * (p.Height * 0.5);
+                if ((at - floor).Length() < p.Radius * 0.97)
+                    return true;
+            }
+        }
+        foreach (var l in Links)
+        {
+            if (l.Kind != LinkKind.Corridor || VesselById(l.A) is not { } a || VesselById(l.B) is not { } b || a.RefBody != astronaut.RefBody)
+                continue;
+            DVec3 End(Vessel v, int i) => v.Position + v.Attitude.Rotate(v.Parts[Math.Clamp(i, 0, v.Parts.Count - 1)].Position - v.CenterOfMassLocal);
+            var (pa, pb) = (End(a, l.PartA), End(b, l.PartB));
+            var up = at.Normalized();
+            // Axe du tube au ras du sol + 1,4 m ; le corps de l'astronaute (centre à ~1 m du sol) y est.
+            var ab = pb - pa;
+            var t = Math.Clamp((at - pa).Dot(ab) / Math.Max(ab.LengthSquared(), 1e-9), 0.0, 1.0);
+            var axis = pa + ab * t;
+            var off = at - axis;
+            var horizontal = off - up * off.Dot(up);
+            if (horizontal.Length() < 1.6 && (a.Position - at).Length() < ColonyNetwork.MaxLength + 20.0)
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>Oxygène des scaphandres (temps simulé) ; à zéro, l'astronaute meurt.</summary>
     private void UpdateSuits(double dt)
     {
@@ -233,6 +280,22 @@ public sealed partial class Game
         {
             if (v.Parts is not [{ Id: "astronaute", Crew: > 0 } part] || part.Module<SuitModule>() is not { } suit)
                 continue;
+            // Sous un dôme ou dans un couloir pressurisé : casque ouvert, le scaphandre se recharge.
+            var inside = Pressurized(v);
+            if (inside != _pressurized.Contains(v.Id))
+            {
+                if (inside)
+                    _pressurized.Add(v.Id);
+                else
+                    _pressurized.Remove(v.Id);
+                if (v == Vessel)
+                    Log(inside ? "Sous pression : casque ouvert, scaphandre en recharge." : "Sortie dans le vide : casque fermé.");
+            }
+            if (inside)
+            {
+                suit.Oxygen = Math.Min(suit.Oxygen + dt * 20.0, suit.Capacity);
+                continue;
+            }
             var before = suit.Oxygen;
             suit.Oxygen = Math.Max(suit.Oxygen - dt, 0.0);
             if (before > 1800.0 && suit.Oxygen <= 1800.0)
@@ -252,6 +315,12 @@ public sealed partial class Game
     private void UpdateLifeSupport(double dt)
     {
         var colonies = Colonies.ToList();
+        // Réseaux de tuyaux calculés une fois pour toute la flotte (pas une fois par vaisseau habité).
+        var pipes = new Dictionary<string, List<Vessel>>();
+        foreach (var g in ColonyNetwork.Groups(Fleet(), Links, LinkKind.Pipe))
+            foreach (var x in g)
+                pipes[x.Id] = g;
+        IReadOnlyList<Vessel> Pipes(Vessel x) => pipes.TryGetValue(x.Id, out var g) ? g : [x];
         foreach (var v in Others.Append(Vessel).ToList())
         {
             var crew = LifeSupport.Crew(v);
@@ -261,9 +330,9 @@ public sealed partial class Game
             IReadOnlyList<Vessel>? source = null;
             if (v.Landed && colonies.FirstOrDefault(c => c != v && c.RefBody == v.RefBody
                     && (c.Position - v.Position).Length() < ResupplyRange) is { } colony)
-                source = NetworkOf(colony, LinkKind.Pipe);
+                source = Pipes(colony);
             else if (v.Landed)
-                source = NetworkOf(v, LinkKind.Pipe);
+                source = Pipes(v);
             if (source is not null)
                 foreach (var m in LifeSupport.Modules(v))
                 {

@@ -332,7 +332,7 @@ public class TrainTests(ITestOutputHelper output)
 
         var copy = new Apoapsis.Game.Game();
         Assert.True(copy.LoadState(game.SaveState()));
-        Assert.Equal(LoopSpacingOf(copy), Apoapsis.Game.Game.LoopSpacing);
+        Assert.Equal(Apoapsis.Game.Game.LoopSpacing, LoopSpacingOf(copy));
     }
 
     private static double LoopSpacingOf(Apoapsis.Game.Game game) => game.Tracks.Single(t => t.Offset != 0.0).Offset;
@@ -374,18 +374,18 @@ public class TrainTests(ITestOutputHelper output)
         var far = Make(game, "gare_seule", basis, 3000.0, 0.0);
         var mid = BodyFrame.At(basis.RefBody, game.System.Ut).ToBody(basis.Position).Normalized();
         var east = DVec3.UnitY.Cross(mid).Normalized();
-        var jalon = (mid + east * (1000.0 / basis.RefBody.Radius)).Normalized() * basis.RefBody.Radius;
-        Assert.Equal("", game.LayTrackVia(basis, [jalon], far, null));
-        Assert.Equal(2, game.Tracks.Count);
-        var second = game.Tracks.Single(t => t.B == far.Id || t.A == far.Id);
+        DVec3 Jalon(double e) => (mid + east * (e / basis.RefBody.Radius)).Normalized() * basis.RefBody.Radius;
+        Assert.Equal("", game.LayTrackVia(basis, [Jalon(600.0), Jalon(2400.0)], far, null));
+        Assert.Equal(3, game.Tracks.Count);
+        // Suivi sur le tronçon du milieu (de jalon à jalon) : une voie qui finit en gare n'admet qu'un train.
+        var second = game.Tracks.Single(t => Apoapsis.Game.Game.IsJunction(t.A) && Apoapsis.Game.Game.IsJunction(t.B));
 
         // Le premier train roule déjà sur le second tronçon ; l'autre part de la base derrière lui.
         var leader = Make(game, "train_minerai", basis, 0.0, -25.0);
         Assert.Equal("", game.PutOnTrack(leader));
         var lead = game.Trains[leader.Id];
-        (lead.Track, lead.S, lead.Facing, lead.Auto, lead.Stops) = (second.Id, 150.0, second.A == far.Id ? -1 : 1, true, [far.Id, basis.Id]);
-        if (second.A == far.Id)
-            lead.S = second.Length - 150.0;
+        var towardFar = (game.TrackPoint(second, second.Length) - game.TrackPoint(second, 0.0)).Dot(east) > 0.0;
+        (lead.Track, lead.S, lead.Facing, lead.Auto, lead.Stops) = (second.Id, towardFar ? 150.0 : second.Length - 150.0, towardFar ? 1 : -1, true, [far.Id, basis.Id]);
         var follower = Make(game, "train_mixte", basis, 0.0, -25.0);
         Assert.Equal("", game.PutOnTrack(follower));
         (game.Trains[follower.Id].Auto, game.Trains[follower.Id].Stops) = (true, [far.Id, basis.Id]);
@@ -601,5 +601,211 @@ public class TrainTests(ITestOutputHelper output)
         Assert.True(Met("gare_voyageurs"));
         Assert.False(Met("glace_50"));
         Assert.False(Met("orbite_ravitaillee"));
+    }
+
+    /// <summary>Interblocage résolu : un train se gare sur un embranchement pour laisser passer l'autre.</summary>
+    [Fact]
+    public void Deadlocked_Train_Parks_On_A_Spur_To_Let_The_Other_Pass()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        Assert.Equal("", game.Found("Tranquillité"));
+        var far = Make(game, "gare_seule", basis, 2000.0, 0.0);
+        far.Name = "Terminus";
+        Assert.Equal("", game.LayTrack(basis, far));
+        var spur = Make(game, "gare_seule", basis, 1000.0, 600.0);
+        spur.Name = "Cul-de-sac";
+        var candidate = game.BranchCandidates(spur).Single();
+        Assert.Equal("", game.Branch(spur, candidate.Track, candidate.S));
+
+        var west = Make(game, "train_minerai", basis, 0.0, -25.0);
+        Assert.Equal("", game.PutOnTrack(west));
+        (game.Trains[west.Id].Auto, game.Trains[west.Id].Stops) = (true, [far.Id, basis.Id]);
+        var east = Make(game, "train_mixte", far, 0.0, 20.0);
+        Assert.Equal("", game.PutOnTrack(east));
+        (game.Trains[east.Id].Auto, game.Trains[east.Id].Stops) = (true, [basis.Id, far.Id]);
+
+        var (reachedFar, reachedBase) = (false, false);
+        game.System.WarpIndex = 3;
+        for (var i = 0; i < 4000 && game.System.Ut < 4.0 * 3600.0; i++)
+        {
+            game.Update(0.5);
+            reachedFar |= game.StationAt(west) == far;
+            reachedBase |= game.StationAt(east) == basis;
+            AssertNoHeadOn(game);
+        }
+        game.System.WarpIndex = 0;
+        output.WriteLine($"ouest : {game.Trains[west.Id].State} ({game.Trains[west.Id].Trips} arrêts) ; est : {game.Trains[east.Id].State} ({game.Trains[east.Id].Trips} arrêts)");
+        Assert.Contains(game.FlightLog, l => l.Text.Contains("se gare"));
+        Assert.True(reachedFar && reachedBase, "les deux trains passent malgré la voie unique");
+        Assert.True(game.Trains[west.Id].Trips >= 3 && game.Trains[east.Id].Trips >= 3);
+
+        // Les statistiques et le bilan des trains passent la sauvegarde.
+        var copy = new Apoapsis.Game.Game();
+        Assert.True(copy.LoadState(game.SaveState()));
+        Assert.Equal(game.Stats[basis.Id].Count, copy.Stats[basis.Id].Count);
+        Assert.Equal(game.Trains[west.Id].Trips, copy.Trains[west.Id].Trips);
+    }
+
+    /// <summary>Composition : dételer le wagon de queue, s'éloigner, revenir et le réatteler.</summary>
+    [Fact]
+    public void Train_Uncouples_And_Couples_A_Wagon()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        var far = Make(game, "gare_seule", basis, 1500.0, 0.0);
+        Assert.Equal("", game.LayTrack(basis, far));
+        var train = Make(game, "train_minerai", basis, 0.0, -25.0);
+        Assert.Equal("", game.PutOnTrack(train));
+        var cars = Apoapsis.Game.Game.Cars(train).Count;
+        var mass = train.Mass;
+
+        // Au départ, on avance de 200 m puis on dételle le dernier wagon.
+        var s = game.Trains[train.Id];
+        s.S += 200.0 * s.Facing;
+        game.Update(1.0 / 50.0);
+        Assert.Equal("", game.Uncouple(train));
+        Assert.Equal(cars - 1, Apoapsis.Game.Game.Cars(train).Count);
+        var rake = game.Others.Last();
+        Assert.True(game.Trains.ContainsKey(rake.Id), "la rame reste sur la voie");
+        Assert.True(train.Mass < mass);
+
+        // Le train s'éloigne de 100 m : plus de rame à portée ; il revient : on réattelle.
+        s.S += 100.0 * s.Facing;
+        game.Update(1.0 / 50.0);
+        Assert.Null(game.RakeNear(train));
+        s.S -= 100.0 * s.Facing;
+        game.Update(1.0 / 50.0);
+        Assert.NotNull(game.RakeNear(train));
+        Assert.Equal("", game.Couple(train));
+        Assert.Equal(cars, Apoapsis.Game.Game.Cars(train).Count);
+        Assert.Equal(mass, train.Mass, 1);
+        Assert.DoesNotContain(rake, game.Others);
+        Assert.False(game.Trains.ContainsKey(rake.Id));
+        // Les voitures restent bout à bout, alignées (pas de wagon décalé ou superposé).
+        var ys = Apoapsis.Game.Game.Cars(train).Select(p => p.Position.Y).OrderBy(y => y).ToList();
+        var gaps = ys.Zip(ys.Skip(1), (a, b) => b - a).ToList();
+        output.WriteLine($"{cars} voitures, {train.Mass / 1000.0:0} t après réattelage ; écarts {string.Join(", ", gaps.Select(g => $"{g:0.0}"))} m");
+        Assert.All(gaps, g => Assert.InRange(g, 6.9, 8.1));
+        Assert.All(Apoapsis.Game.Game.Cars(train), p => Assert.InRange(Math.Abs(p.Position.X), 0.0, 0.01));
+    }
+
+    /// <summary>Gare à trois quais : un train y stationne, un autre arrive à un autre quai.</summary>
+    [Fact]
+    public void Station_With_Several_Platforms_Takes_Several_Trains()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        var frame = BodyFrame.At(basis.RefBody, game.System.Ut);
+        var here = frame.ToBody(basis.Position).Normalized();
+        var spot = (here + DVec3.UnitY.Cross(here).Normalized() * (1500.0 / basis.RefBody.Radius)).Normalized();
+        var field = game.GroundFor(basis.RefBody)!.Field;
+        Assert.Equal("", game.BuildStation(game.Catalog.Templates["gare_voyageurs"], "Centrale", spot * (field.Radius + field.Height(spot)), 0.0));
+        var central = game.Others.Last();
+        Assert.Equal(3, Apoapsis.Game.Game.Platforms(central));
+        Assert.Equal("", game.LayTrack(basis, central));
+        var platforms = game.Tracks.Where(t => t.B == central.Id).ToList();
+        output.WriteLine($"voies : {string.Join(", ", game.Tracks.Select(t => $"{game.NodeName(t.A)} - {game.NodeName(t.B)} {t.Length:0} m{(t.Offset != 0 ? $" ({t.Offset:+0.0;-0.0} m)" : "")}"))}");
+        Assert.Equal(3, platforms.Count);
+        // Les quais sont côte à côte à la gare (4,5 m d'écart).
+        var ends = platforms.Select(t => game.TrackPoint(t, t.Length)).ToList();
+        Assert.InRange((ends[0] - ends[1]).Length(), 4.0, 5.0);
+
+        // Un train stationne à un quai ; un autre arrive en navette et prend un autre quai.
+        var parked = Make(game, "train_mixte", central, 0.0, 30.0);
+        Assert.Equal("", game.PutOnTrack(parked));
+        var shuttle = Make(game, "train_minerai", basis, 0.0, -25.0);
+        Assert.Equal("", game.PutOnTrack(shuttle));
+        (game.Trains[shuttle.Id].Auto, game.Trains[shuttle.Id].Stops) = (true, [central.Id, basis.Id]);
+        var together = false;
+        game.System.WarpIndex = 3;
+        for (var i = 0; i < 400 && !together; i++)
+        {
+            game.Update(0.5);
+            together = game.StationAt(shuttle) == central && game.StationAt(parked) == central;
+            AssertNoHeadOn(game);
+        }
+        game.System.WarpIndex = 0;
+        Assert.True(together, "deux trains à quai en même temps");
+        Assert.NotEqual(game.Trains[parked.Id].Track, game.Trains[shuttle.Id].Track);
+    }
+
+    /// <summary>Retouche du tracé : déplacer un jalon (les voies suivent), refus si un train y roule, démonter un tronçon.</summary>
+    [Fact]
+    public void Waypoint_Moves_And_Segment_Is_Removed()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        var far = Make(game, "gare_seule", basis, 1600.0, 0.0);
+        var here = BodyFrame.At(basis.RefBody, game.System.Ut).ToBody(basis.Position).Normalized();
+        var east = DVec3.UnitY.Cross(here).Normalized();
+        var north = here.Cross(east);
+        DVec3 At(double e, double n) => (here + east * (e / basis.RefBody.Radius) + north * (n / basis.RefBody.Radius)).Normalized() * basis.RefBody.Radius;
+        Assert.Equal("", game.LayTrackVia(basis, [At(800.0, 200.0)], far, null));
+        var jalon = game.Junctions.Single();
+        var before = game.Tracks.Sum(t => t.Length);
+
+        Assert.Equal("", game.MoveJunction(jalon.Id, At(800.0, 500.0)));
+        Assert.All(game.TracksAt(jalon.Id), t => Assert.True(((t.A == jalon.Id ? t.EndA : t.EndB) - game.Junctions.Single().Position).Length() < 0.01));
+        var after = game.Tracks.Sum(t => t.Length);
+        output.WriteLine($"tracé : {before:0} m puis {after:0} m");
+        Assert.True(after > before + 100.0, "le jalon plus au nord allonge le tracé");
+        Assert.StartsWith("Le tronçon", game.MoveJunction(jalon.Id, At(1600.0, 5.0)));
+
+        var train = Make(game, "train_minerai", basis, 0.0, -25.0);
+        Assert.Equal("", game.PutOnTrack(train));
+        Assert.StartsWith("Un train", game.MoveJunction(jalon.Id, At(800.0, 300.0)));
+
+        var segment = game.Tracks.Single(t => t.A == far.Id || t.B == far.Id);
+        game.RemoveTrack(segment);
+        Assert.Single(game.Tracks);
+    }
+
+    /// <summary>Aiguillage pris en déviation à vitesse réduite ; la traction vide la batterie de la locomotive.</summary>
+    [Fact]
+    public void Train_Slows_For_The_Diverging_Switch_And_Uses_Its_Battery()
+    {
+        var (game, basis, _, branch, main) = Network();
+        var junction = game.Junctions[0];
+        var train = Make(game, "train_mixte", basis, 0.0, -25.0);
+        Assert.Equal("", game.PutOnTrack(train));
+        for (var k = 0; k < 10 && game.Vessel != train; k++)
+            game.SwitchVessel(1);
+        var toBranch = game.TracksAt(junction.Id).Single(t => t.A == branch.Id || t.B == branch.Id);
+        for (var k = 0; k < 3 && game.NextSwitch(train)!.Value.Route?.Id != toBranch.Id; k++)
+            game.ToggleSwitch(junction.Id, main);
+        var battery = Electric.Stored(train);
+        double? crossing = null;
+        var fastest = 0.0;
+        for (var t = 0.0; t < 200.0 && crossing is null; t += 1.0 / 25.0)
+        {
+            train.DriveInput = 1.0;
+            var before = game.Trains[train.Id].Track;
+            game.Update(1.0 / 25.0);
+            fastest = Math.Max(fastest, Math.Abs(game.Trains[train.Id].Speed));
+            if (game.Trains[train.Id].Track != before)
+            {
+                crossing = Math.Abs(game.Trains[train.Id].Speed);
+                var from = game.TrackById(before)!;
+                output.WriteLine($"passage {game.NodeName(from.A)}-{game.NodeName(from.B)} -> {game.NodeName(game.TrackById(game.Trains[train.Id].Track)!.A)}-{game.NodeName(game.TrackById(game.Trains[train.Id].Track)!.B)}");
+            }
+        }
+        output.WriteLine($"pointe {fastest:0.0} m/s, passage de l'aiguillage à {crossing:0.0} m/s ; batterie {battery:0} -> {Electric.Stored(train):0} Wh");
+        Assert.NotNull(crossing);
+        Assert.True(fastest > 12.0, "le train prend de la vitesse en ligne");
+        Assert.True(crossing <= 10.5, "il ralentit pour l'aiguillage en déviation");
+        Assert.True(Electric.Stored(train) < battery, "la traction consomme la batterie");
     }
 }

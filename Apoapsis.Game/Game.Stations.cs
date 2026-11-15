@@ -91,6 +91,10 @@ public sealed partial class Game
     {
         if (part.Module("rail_station") is null)
             return "Cette pièce n'est pas une gare.";
+        if (TechOf(part.Id) is { } tech && !Researched(tech.Id))
+            return $"Il faut d'abord la recherche « {tech.Name} » (fenêtre Recherche).";
+        if (!Unlocked(part))
+            return $"{part.Name} n'est pas encore débloquée (contrat « {Missions.All.FirstOrDefault(c => c.Id == PartCost.UnlockedBy(part))?.Title} »).";
         var body = Vessel.RefBody;
         var here = BodyFrame.At(body, System.Ut).ToBody(Vessel.Position);
         var distance = Math.Acos(Math.Clamp(here.Normalized().Dot(ground.Normalized()), -1.0, 1.0)) * body.Radius;
@@ -134,39 +138,83 @@ public sealed partial class Game
         VesselMesh.AddModel(scene, PartModel.For(ghost.Part), center - camPos, q, 0.0, ghost.Part.Rotation);
     }
 
+    /// <summary>Panneaux des gares à moins de 1,5 km : nom en lettres lumineuses, à côté du quai, face à la voie.</summary>
+    private void AppendStationSigns(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
+    {
+        foreach (var st in new[] { Vessel }.Concat(Others))
+        {
+            if (st.RefBody != Vessel.RefBody || !st.Landed || StationPart(st) is not { } index)
+                continue;
+            var part = st.Parts[index];
+            var abs = (st == Vessel ? VesselPosition() : System.AbsolutePosition(st.RefBody, ut) + st.Position)
+                      + st.Attitude.Rotate(part.Position - st.CenterOfMassLocal);
+            if ((abs - camPos).Length() > 1_500.0)
+                continue;
+            // Repère du quai : X le long de la voie, Y en haut ; panneau sur le bord +Z, tourné vers la voie.
+            var q = (st.Attitude * part.Rotation).Normalized();
+            var foot = abs + q.Rotate(new DVec3(0.0, -part.SizeY * 0.5, part.SizeZ * 0.5 - 0.4));
+            VesselMesh.AddModel(scene, PartModel.StationSign(st.Name), foot - camPos, q);
+        }
+    }
+
+    /// <summary>Hauteur dessinée du câble d'un ascenseur orbital (m) : au-delà, il se perd dans le ciel.</summary>
+    private const double ElevatorDrawn = 20_000.0;
+
+    /// <summary>Câble des ascenseurs orbitaux (à moins de 50 km) et leur cabine, qui grimpe ou descend avec le fret.</summary>
+    private void AppendElevators(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
+    {
+        foreach (var v in new[] { Vessel }.Concat(Others))
+        {
+            if (v.RefBody != Vessel.RefBody || !v.Landed)
+                continue;
+            foreach (var p in v.Parts)
+            {
+                if (p.Module<MassDriverModule>() is not { Elevator: true } md)
+                    continue;
+                var abs = (v == Vessel ? VesselPosition() : System.AbsolutePosition(v.RefBody, ut) + v.Position)
+                          + v.Attitude.Rotate(p.Position - v.CenterOfMassLocal);
+                if ((abs - camPos).Length() > 50_000.0)
+                    continue;
+                var up = v.Position.Normalized();
+                var q = DQuat.FromTo(DVec3.UnitY, up).Normalized();
+                var top = abs + up * (p.Height * 0.5);
+                VesselMesh.AddModel(scene, PartModel.ElevatorTether(ElevatorDrawn), top - camPos, q);
+                VesselMesh.AddModel(scene, PartModel.ElevatorClimber(), top + up * (4.0 + md.Climber * ElevatorDrawn) - camPos, q, md.Active ? 0.4 : 0.0);
+            }
+        }
+    }
+
     /// <summary>Le vaisseau a des projecteurs : gare, cœur de colonie fondée, foreuse, usine, ou locomotive (phares).</summary>
     public static bool HasColonyLights(Vessel v) => v.Parts.Any(p =>
         p.Module("rail_station") is not null || p.Module<ColonyCoreModule>() is { Founded: true }
         || p.Module<DrillModule>() is not null || p.Module<ConverterModule>() is not null || p.Module<TrainModule>() is not null);
 
     /// <summary>
-    /// Projecteurs des colonies la nuit : si une colonie est plus près de la caméra que le pas de
-    /// tir éclairé, la lumière de la scène (une seule) passe à 20 m au-dessus d'elle.
+    /// Projecteurs des colonies la nuit : une lampe à 20 m au-dessus de chaque installation éclairée
+    /// à moins de 3 km de la caméra (les plus proches d'abord, au plus <see cref="Apoapsis.Render.SceneView.MaxLights"/>) ;
+    /// elles éclairent le sol et les modules en plus des projecteurs du pas de tir.
     /// </summary>
     private void ColonyLights(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut, double km)
     {
-        var best = double.MaxValue;
-        if (scene.PadLightPower > 0f)
-        {
-            var pad = new DVec3(scene.PadLight.X, scene.PadLight.Y, scene.PadLight.Z) / km;
-            best = pad.Length();
-        }
+        var lamps = new List<(double Distance, DVec3 At, double Power)>();
         foreach (var v in new[] { Vessel }.Concat(Others))
         {
             if (v.RefBody != Vessel.RefBody || !v.Landed || !HasColonyLights(v))
                 continue;
             var abs = System.AbsolutePosition(v.RefBody, ut) + v.Position;
             var distance = (abs - camPos).Length();
-            if (distance > 3_000.0 || distance >= best)
+            if (distance > 3_000.0)
                 continue;
             var up = v.Position.Normalized();
             var night = NightAt(up, abs);
             if (night <= 0.0)
                 continue;
-            var lamp = (abs + up * 20.0 - camPos) * km;
-            scene.PadLight = new global::System.Numerics.Vector3((float)lamp.X, (float)lamp.Y, (float)lamp.Z);
-            scene.PadLightPower = (float)(1.6 * night);
-            best = distance;
+            lamps.Add((distance, abs + up * 20.0, 0.8 * night));
+        }
+        foreach (var (_, at, power) in lamps.OrderBy(l => l.Distance).Take(Apoapsis.Render.SceneView.MaxLights))
+        {
+            var lamp = (at - camPos) * km;
+            scene.AddLight(new global::System.Numerics.Vector3((float)lamp.X, (float)lamp.Y, (float)lamp.Z), (float)power);
         }
     }
 

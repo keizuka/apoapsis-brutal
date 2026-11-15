@@ -37,6 +37,9 @@ public sealed partial class Game
         public double ArrivedAt;
         /// <summary>Chargement choisi par arrêt (identifiant de la gare) ; absent : règle automatique.</summary>
         public Dictionary<string, StopRule> Rules = [];
+        /// <summary>Voie de dégagement où le train se gare pour laisser passer un autre (interblocage), sinon null.</summary>
+        public string? Parking;
+        public string ParkingFrom = "";
         /// <summary>Bilan : arrêts desservis et tonnage chargé ou déchargé (kg).</summary>
         public int Trips;
         public double Moved;
@@ -133,7 +136,7 @@ public sealed partial class Game
         ["id"] = t.Id, ["body"] = t.Body,
         ["a"] = t.A, ["part_a"] = t.PartA, ["end_a"] = VesselSnapshot.Vec(t.EndA),
         ["b"] = t.B, ["part_b"] = t.PartB, ["end_b"] = VesselSnapshot.Vec(t.EndB),
-        ["offset"] = t.Offset,
+        ["offset"] = t.Offset, ["open_b"] = t.OpenAtB,
     };
 
     public static Track? TrackFromJson(JsonNode? node)
@@ -143,7 +146,7 @@ public sealed partial class Game
             return null;
         static DVec3 V(JsonArray x) => new((double?)x[0] ?? 0.0, (double?)x[1] ?? 0.0, (double?)x[2] ?? 0.0);
         return new Track(id, (string?)o["body"] ?? "moon", a, (int?)o["part_a"] ?? 0, V(ea), b, (int?)o["part_b"] ?? 0, V(eb),
-            (double?)o["offset"] ?? 0.0);
+            (double?)o["offset"] ?? 0.0, (bool?)o["open_b"] ?? false);
     }
 
     public static int? StationPart(Vessel v)
@@ -158,6 +161,16 @@ public sealed partial class Game
         v.Parts.Select(p => p.Module<TrainModule>()).FirstOrDefault(t => t is not null);
 
     public Track? TrackById(string id) => Tracks.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>Point de la voie sur l'arc, sans le relief ni le décalage (choix des tronçons à dessiner, carte).</summary>
+    public static DVec3 ArcPoint(Track t, double s)
+    {
+        var f = Math.Clamp(s / Math.Max(t.Length, 1e-6), 0.0, 1.0);
+        var (a, b) = (t.EndA.Normalized(), t.EndB.Normalized());
+        var angle = Math.Acos(Math.Clamp(a.Dot(b), -1.0, 1.0));
+        var dir = angle < 1e-9 ? a : ((a * Math.Sin((1.0 - f) * angle) + b * Math.Sin(f * angle)) / Math.Sin(angle)).Normalized();
+        return dir * ((t.EndA.Length() + t.EndB.Length()) * 0.5);
+    }
 
     /// <summary>Point de la voie à l'abscisse <paramref name="s"/> : direction (repère du corps), hauteur du dessus des rails.</summary>
     public DVec3 TrackPoint(Track t, double s)
@@ -179,6 +192,10 @@ public sealed partial class Game
         var ground = field is null ? (t.EndA.Length() + t.EndB.Length()) * 0.5 : field.Radius + field.Height(dir);
         return dir * (ground + RailTop);
     }
+
+    /// <summary>Nombre de quais de la gare du vaisseau (option « quais » de la pièce, 1 par défaut).</summary>
+    public static int Platforms(Vessel v) =>
+        StationPart(v) is { } i ? Math.Clamp((int)v.Parts[i].Options.GetValueOrDefault("quais", 1.0), 1, 4) : 1;
 
     /// <summary>Gares de nos vaisseaux posés à portée de voie de <paramref name="v"/> (et pas encore reliées).</summary>
     public IEnumerable<(Vessel Other, double Distance)> TrackCandidates(Vessel v)
@@ -202,22 +219,11 @@ public sealed partial class Game
     /// <summary>Pose une voie entre les gares de deux vaisseaux posés ; renvoie "" ou la raison du refus.</summary>
     public string LayTrack(Vessel a, Vessel b)
     {
-        if (StationPart(a) is not { } pa || StationPart(b) is not { } pb)
+        if (StationPart(a) is null || StationPart(b) is null)
             return "Il faut une gare à chaque bout.";
         if (!TrackCandidates(a).Any(c => c.Other == b))
             return "Gare hors de portée, déjà reliée, ou pas posée.";
-        var track = new Track(Guid.NewGuid().ToString("N"), a.RefBody.Id, a.Id, pa, PartOnBody(a, pa), b.Id, pb, PartOnBody(b, pb));
-        if (Career)
-        {
-            var cost = track.Length * RailNetwork.CostPerMeter;
-            var group = NetworkOf(a, LinkKind.Pipe);
-            if (ColonyEconomy.Available(group, Resources.Materials) < cost)
-                return $"Matériaux insuffisants : {cost / 1000.0:0.0} t requises.";
-            ColonyEconomy.Take(group, Resources.Materials, cost);
-        }
-        Tracks.Add(track);
-        Log($"Voie posée : {a.Name} - {b.Name} ({Distance(track.Length)})");
-        return "";
+        return LayTrackVia(a, [], b, null);
     }
 
     public void RemoveTrack(Track track)
@@ -350,6 +356,7 @@ public sealed partial class Game
             if (put <= 0.01)
                 continue;
             ColonyEconomy.Take([train], r, put);
+            Delivered(group, r, put);
             down += put;
         }
         foreach (var r in Resources.All.Where(load.Contains))
@@ -414,12 +421,20 @@ public sealed partial class Game
         // Pas communs à tous les trains : en accéléré, aucun ne fait tout son trajet avant que les
         // autres aient bougé (deux trains face à face se traverseraient entre deux signaux).
         var step = Math.Max(1.0, delta / 2000.0);
-        for (var done = 0.0; done < delta - 1e-9;)
+        _byTrack = Trains.GroupBy(kv => kv.Value.Track).ToDictionary(g => g.Key, g => g.ToList());
+        try
         {
-            var h = Math.Min(step, delta - done);
-            done += h;
-            foreach (var (state, vessel, loco) in running)
-                Drive(vessel!, state, loco!, h);
+            for (var done = 0.0; done < delta - 1e-9;)
+            {
+                var h = Math.Min(step, delta - done);
+                done += h;
+                foreach (var (state, vessel, loco) in running)
+                    Drive(vessel!, state, loco!, h);
+            }
+        }
+        finally
+        {
+            _byTrack = null;
         }
         foreach (var (state, vessel, _) in running)
             PlaceTrain(vessel!, state);
@@ -447,8 +462,8 @@ public sealed partial class Game
             // Tronçons proches : ceux dont le milieu est à moins de 2,5 km (estimé sur l'arc).
             for (var c = 0; c < chunks; c++)
             {
-                var mid = TrackPoint(t, Math.Min((c + 0.5) * ChunkLength, length));
-                if ((mid - camBody).Length() > 2_500.0)
+                var mid = ArcPoint(t, Math.Min((c + 0.5) * ChunkLength, length));
+                if ((mid - camBody).Length() > 2_600.0)
                     continue;
                 if (!_trackChunks.TryGetValue((t.Id, c), out var chunk))
                 {

@@ -1,0 +1,414 @@
+using Apoapsis.Core;
+
+namespace Apoapsis.Game;
+
+/// <summary>
+/// Conduite des trains : autorisation de mouvement jusqu'au prochain signal fermé, conduite à la main
+/// (freinage automatique), navette (arrêts, horaires, itinéraires, dégagement en cas d'interblocage).
+/// </summary>
+public sealed partial class Game
+{
+    /// <summary>Demi-longueur du train (m).</summary>
+    private static double HalfLength(Vessel v) => Margin(v) - 8.0;
+
+    /// <summary>Place libre devant le train sur sa voie, jusqu'à 10 m de l'arrière du train qui précède.</summary>
+    private double GapAhead(Vessel v, TrainState s, int motion)
+    {
+        var gap = double.PositiveInfinity;
+        foreach (var (id, other) in TrainsOn(s.Track))
+        {
+            if (id == v.Id || other.Track != s.Track || VesselById(id) is not { } o)
+                continue;
+            var d = (other.S - s.S) * motion;
+            if (d > 0.0)
+                gap = Math.Min(gap, d - HalfLength(v) - HalfLength(o) - 10.0);
+        }
+        return gap;
+    }
+
+    /// <summary>
+    /// Autorisation de mouvement (m) dans le sens <paramref name="motion"/> : jusqu'au bout de la
+    /// voie suivante si son canton est libre, sinon jusqu'au signal (le train s'arrête la tête à
+    /// 8 m du nœud) ; jamais plus près que 10 m du train qui précède.
+    /// </summary>
+    private (double Authority, Track? Next, bool Red) Authority(Vessel v, TrainState s, Track track, int motion, Track? next)
+    {
+        var margin = Margin(v);
+        var toNode = motion > 0 ? track.Length - s.S : s.S;
+        var node = motion > 0 ? track.B : track.A;
+        var red = next is not null && Blocked(next.Id, node, v);
+        var authority = next is not null && !red ? toNode + next.Length - margin : toNode - margin;
+        return (Math.Min(authority, GapAhead(v, s, motion)), red ? null : next, red);
+    }
+
+    /// <summary>
+    /// Avance le train de <paramref name="speed"/> (m/s, ≥ 0) dans le sens <paramref name="motion"/>
+    /// pendant <paramref name="h"/> s sans dépasser l'autorisation ; passe sur la voie suivante au
+    /// nœud. Renvoie vrai si le train a pris une nouvelle voie.
+    /// </summary>
+    private bool Move(Vessel v, TrainState s, Track track, int motion, double speed, double h, double authority, Track? next)
+    {
+        var move = Math.Min(speed * h, Math.Max(authority, 0.0));
+        s.S += move * motion;
+        var stopped = authority - move <= 0.05;
+        s.Speed = stopped ? 0.0 : speed * motion;
+        var overshoot = motion > 0 ? s.S - track.Length : -s.S;
+        if (overshoot <= 0.0 || next is null)
+        {
+            s.S = Math.Clamp(s.S, 0.0, track.Length);
+            return false;
+        }
+        // Au nœud : sur la voie suivante, dans le même sens de marche par rapport au train.
+        var node = motion > 0 ? track.B : track.A;
+        var enter = next.A == node ? 1 : -1;
+        var forward = motion == s.Facing;
+        s.Track = next.Id;
+        s.S = enter > 0 ? overshoot : next.Length - overshoot;
+        s.Facing = forward ? enter : -enter;
+        s.Speed = stopped ? 0.0 : speed * enter;
+        return true;
+    }
+
+    /// <summary>Un pas de conduite : navette automatique ou commandes du conducteur, sous la protection des signaux.</summary>
+    private void Drive(Vessel v, TrainState s, TrainModule loco, double h)
+    {
+        var track = TrackById(s.Track)!;
+        var before = s.Track;
+        if (s.Auto)
+            DriveAuto(v, s, loco, track, h);
+        else
+            DriveManual(v, s, loco, track, h);
+        // Index des trains par voie : le train qui a changé de voie y change aussitôt de liste.
+        if (_byTrack is { } index && s.Track != before)
+        {
+            index.GetValueOrDefault(before)?.RemoveAll(kv => kv.Key == v.Id);
+            if (!index.TryGetValue(s.Track, out var list))
+                index[s.Track] = list = [];
+            list.Add(new KeyValuePair<string, TrainState>(v.Id, s));
+        }
+    }
+
+    private void DriveManual(Vessel v, TrainState s, TrainModule loco, Track track, double h)
+    {
+        var input = v == Vessel && !Paused ? Math.Clamp(v.DriveInput, -1.0, 1.0) : 0.0;
+        var speed = s.Speed;
+        var brake = TrainBraking(v, loco);
+        loco.Power = 0.0;
+
+        // Protection d'abord (sens de marche actuel) : signal, train devant, aiguillage en déviation.
+        // Quand elle freine, la manette ne compte plus (sinon la traction mangerait la moitié du freinage).
+        var protect = false;
+        var red = false;
+        var node = "";
+        var motion = Math.Abs(speed) > 0.01 ? Math.Sign(speed) : 0;
+        double authority = double.PositiveInfinity;
+        Track? next = null;
+        if (motion != 0)
+        {
+            node = motion > 0 ? track.B : track.A;
+            (authority, next, red) = Authority(v, s, track, motion, SwitchRoute(node, track));
+            var vabs = Math.Abs(speed);
+            var limit = NodeSpeedLimit(track, next, node);
+            var toNode = motion > 0 ? track.Length - s.S : s.S;
+            if (authority <= vabs * vabs / (2.0 * brake) + 0.5)
+            {
+                protect = true;
+                speed = motion * Math.Max(vabs - brake * h, Math.Min(1.0, Math.Max(authority, 0.0)));
+            }
+            else if (vabs > limit && toNode <= (vabs * vabs - limit * limit) / (2.0 * brake) + 2.0)
+            {
+                protect = true;
+                speed = motion * Math.Max(vabs - brake * h, limit);
+            }
+        }
+        if (!protect)
+        {
+            if (v.Brakes || v != Vessel)
+                speed = Toward(speed, 0.0, brake * h);
+            else if (Math.Abs(input) < 1e-3)
+                speed = Toward(speed, 0.0, 0.02 * h); // roulement
+            else
+                speed = Math.Clamp(speed + Math.Sign(input) * Traction(v, loco, speed, Math.Abs(input) * loco.Acceleration) * s.Facing * h,
+                    -loco.MaxSpeed, loco.MaxSpeed);
+            // Pente : la pesanteur le long de la voie (freine en montée, pousse en descente).
+            if (Math.Abs(speed) > 0.01)
+                speed -= Math.Sign(speed) * SurfaceGravity(track) * Grade(track, s.S, Math.Sign(speed)) * h;
+        }
+        motion = Math.Sign(speed);
+        if (motion == 0)
+        {
+            s.Speed = 0.0;
+            s.State = StationAt(v) is { } st ? $"à quai : {st.Name}" : "à l'arrêt";
+            return;
+        }
+        if (node.Length == 0 || motion != Math.Sign(s.Speed))
+        {
+            node = motion > 0 ? track.B : track.A;
+            (authority, next, red) = Authority(v, s, track, motion, SwitchRoute(node, track));
+        }
+        Move(v, s, track, motion, Math.Abs(speed), h, authority, next);
+        s.State = red ? $"signal fermé : {NodeName(node)}, voie suivante occupée"
+            : protect && Math.Abs(s.Speed) < 0.05 ? (StationAt(v) is { } here ? $"à quai : {here.Name}" : "arrêt au signal")
+            : $"{Math.Abs(s.Speed) * 3.6:0} km/h";
+    }
+
+    private void DriveAuto(Vessel v, TrainState s, TrainModule loco, Track track, double h)
+    {
+        if (s.Stops.Count < 2)
+        {
+            s.State = "navette : choisis au moins deux gares";
+            s.Speed = 0.0;
+            return;
+        }
+        if (s.Dwell > 0.0)
+        {
+            s.Dwell -= h;
+            return;
+        }
+        s.NextStop %= s.Stops.Count;
+        var stop = s.Stops[s.NextStop];
+
+        // À quai : arrêt de la navette (échange), puis itinéraire vers la gare suivante.
+        if (Math.Abs(s.Speed) < 1e-3 && StationAt(v) is { } station)
+        {
+            if (stop == station.Id)
+            {
+                var rule = s.Rules.GetValueOrDefault(station.Id);
+                if (!s.Arrived)
+                {
+                    // Arrivée : échange, temps d'arrêt.
+                    var summary = Exchange(v, station, out var moved, rule);
+                    (s.Trips, s.Moved) = (s.Trips + 1, s.Moved + moved);
+                    if (moved >= 500.0)
+                        Log($"{v.Name} - {summary}");
+                    // Passagers : descente (tous) ou montée (autant que de places, la gare garde un colon).
+                    var mode = s.Passengers.GetValueOrDefault(station.Id);
+                    var people = mode == Alighting ? MoveCrew(v, station, int.MaxValue)
+                        : mode == Boarding ? MoveCrew(station, v, int.MaxValue, keepOne: true) : 0;
+                    if (people > 0)
+                        Log($"{v.Name} - {station.Name} : {people} passager{(people > 1 ? "s" : "")} {(mode == Alighting ? "descendu" : "monté")}{(people > 1 ? "s" : "")}");
+                    (s.Arrived, s.ArrivedAt, s.Dwell) = (true, System.Ut, DwellTime);
+                    s.State = $"à quai : {station.Name}";
+                    return;
+                }
+                var loaded = StationRoles(station, rule).Load;
+                if (s.WaitFull && loaded.Count > 0 && LoadFraction(v, loaded) < 0.9 && System.Ut - s.ArrivedAt < 7200.0)
+                {
+                    // Attendre le plein : on recharge ce qui a été produit entre-temps.
+                    Exchange(v, station, out _, rule);
+                    s.Dwell = 60.0;
+                    s.State = $"à quai : {station.Name}, attend le plein ({LoadFraction(v, loaded) * 100.0:0} %)";
+                    return;
+                }
+                if (s.Interval > 0.0 && s.NextStop == 0 && System.Ut < s.LastDeparture + s.Interval * 60.0)
+                {
+                    var wait = s.LastDeparture + s.Interval * 60.0 - System.Ut;
+                    s.Dwell = Math.Min(60.0, wait);
+                    s.State = $"à quai : {station.Name}, départ dans {wait / 60.0:0} min";
+                    return;
+                }
+                if (s.NextStop == 0)
+                    s.LastDeparture = System.Ut;
+                s.Arrived = false;
+                s.NextStop = (s.NextStop + 1) % s.Stops.Count;
+                s.Route.Clear();
+                stop = s.Stops[s.NextStop];
+                if (stop == station.Id)
+                    return;
+            }
+            var leaving = s.Facing > 0 ? track.A == station.Id : track.B == station.Id;
+            if (s.Route.Count == 0 || !leaving)
+            {
+                var path = RailNetwork.Path(Tracks, station.Id, stop);
+                if (path is null || path.Count == 0)
+                {
+                    s.State = $"pas de voie vers {NodeName(stop)}";
+                    return;
+                }
+                if (Blocked(path[0].Id, station.Id, v) && FreeParallel(path[0], station.Id, v) is { } freeStart)
+                    path[0] = freeStart;
+                if (path[0].Id != track.Id || !leaving)
+                {
+                    if (Blocked(path[0].Id, station.Id, v))
+                    {
+                        s.State = $"signal fermé en gare : voie vers {NodeName(path[0].Other(station.Id))} occupée";
+                        return;
+                    }
+                    TakeTrack(v, path[0]); // demi-tour ou changement de voie à quai
+                    track = path[0];
+                }
+                s.Route = [.. path.Skip(1).Select(t => t.Id)];
+            }
+        }
+
+        // Garé sur une voie de dégagement : une fois dégagé du nœud, on s'arrête et on se retourne vers lui.
+        if (s.Parking is { } parking && s.Track == parking)
+        {
+            var fromA = track.A == s.ParkingFrom;
+            var cleared = (fromA ? s.S : track.Length - s.S) >= 2.0 * HalfLength(v) + 20.0;
+            if (cleared || (fromA ? s.S >= track.Length - Margin(v) : s.S <= Margin(v)))
+            {
+                (s.Speed, s.Parking, s.Route) = (0.0, null, []);
+                s.Facing = fromA ? -1 : 1;
+                s.State = "garé : laisse passer l'autre train";
+                return;
+            }
+        }
+
+        // En ligne sans itinéraire (après un dégagement) : on le recalcule depuis le nœud devant soi.
+        if (s.Route.Count == 0 && s.Parking is null && StationAt(v) is null)
+        {
+            var front = s.Facing > 0 ? track.B : track.A;
+            if (front != stop && RailNetwork.Path(Tracks, front, stop) is { Count: > 0 } replan)
+                s.Route = [.. replan.Select(t => t.Id)];
+            else if (front != stop && RailNetwork.Path(Tracks, s.Facing > 0 ? track.A : track.B, stop) is { Count: > 0 } back
+                     && Math.Abs(s.Speed) < 0.05)
+            {
+                // Le chemin repart dans l'autre sens : demi-tour sur place.
+                s.Facing = -s.Facing;
+                s.Route = [.. back.Skip(back[0].Id == track.Id ? 1 : 0).Select(t => t.Id)];
+            }
+        }
+
+        // En ligne : vitesse de pointe, freinage pour s'arrêter au signal ou au bout de l'itinéraire.
+        var next = s.Route.Count > 0 ? TrackById(s.Route[0]) : null;
+        var ahead = s.Facing > 0 ? track.B : track.A;
+        if (next is not null && Blocked(next.Id, ahead, v) && FreeParallel(next, ahead, v) is { } free)
+        {
+            next = free; // voie d'évitement libre : l'aiguillage y envoie le train
+            s.Route[0] = free.Id;
+        }
+        var (authority, allowed, red) = Authority(v, s, track, s.Facing, next);
+        var speed = Math.Abs(s.Speed);
+        var braking = TrainBraking(v, loco);
+        var limit = NodeSpeedLimit(track, allowed, s.Facing > 0 ? track.B : track.A);
+        var toNode = s.Facing > 0 ? track.Length - s.S : s.S;
+        var slope = SurfaceGravity(track) * Grade(track, s.S, s.Facing);
+        loco.Power = 0.0;
+        if (authority <= speed * speed / (2.0 * braking) + 0.5)
+            speed = Math.Max(speed - braking * h, Math.Min(1.0, Math.Max(authority, 0.0)));
+        else if (speed > limit && toNode <= (speed * speed - limit * limit) / (2.0 * braking) + 2.0)
+            speed = Math.Max(speed - braking * h, limit); // aiguillage en déviation
+        else if (speed < loco.MaxSpeed)
+            speed = Math.Clamp(speed + (Traction(v, loco, speed, loco.Acceleration + Math.Max(slope, 0.0)) - slope) * h, 0.0, loco.MaxSpeed);
+        else
+            speed = Math.Clamp(speed - slope * h, 0.0, loco.MaxSpeed); // en palier à la vitesse de pointe
+        if (Move(v, s, track, s.Facing, speed, h, authority, allowed))
+            s.Route.RemoveAt(0);
+        DetectDeadlock(v, s, red && Math.Abs(s.Speed) < 0.05 ? next : null, h);
+        s.State = red && Math.Abs(s.Speed) < 0.05
+            ? $"signal fermé : {NodeName(s.Facing > 0 ? track.B : track.A)}, voie suivante occupée"
+            : $"vers {NodeName(stop)} : {Math.Abs(s.Speed) * 3.6:0} km/h";
+    }
+
+    /// <summary>Accélération du train (m/s²) : effort de traction sur sa masse, au plus celle de la locomotive.</summary>
+    public static double TrainAccel(Vessel v, TrainModule loco) => Math.Min(loco.Acceleration, loco.Force / Math.Max(v.Mass, 1.0));
+
+    /// <summary>Décélération de freinage du train (m/s²) : effort de freinage sur sa masse, au plus 1 m/s².</summary>
+    public static double TrainBraking(Vessel v, TrainModule loco) => Math.Min(TrainBrake, loco.BrakeForce / Math.Max(v.Mass, 1.0));
+
+    /// <summary>Pente de la voie à l'abscisse <paramref name="s"/> dans le sens <paramref name="motion"/> (montée positive).</summary>
+    private double Grade(Track t, double s, int motion)
+    {
+        var (s0, s1) = (Math.Max(s - 10.0, 0.0), Math.Min(s + 10.0, t.Length));
+        if (s1 - s0 < 1.0)
+            return 0.0;
+        var rise = TrackPoint(t, s1).Length() - TrackPoint(t, s0).Length();
+        return motion * rise / (s1 - s0);
+    }
+
+    /// <summary>Pesanteur à la surface du corps de la voie (m/s²).</summary>
+    private double SurfaceGravity(Track t) => System.GetBody(t.Body) is { } body ? body.Mu / (body.Radius * body.Radius) : 1.62;
+
+    /// <summary>
+    /// Vitesse limite pour passer du tronçon <paramref name="from"/> au suivant par le nœud : selon
+    /// l'angle entre les deux voies (aiguillage pris en déviation) ; sans limite en ligne droite.
+    /// </summary>
+    private double NodeSpeedLimit(Track from, Track? next, string node)
+    {
+        if (next is null)
+            return double.PositiveInfinity;
+        var arriving = -Leaving(from, node);
+        var leaving = Leaving(next, node);
+        var angle = Math.Acos(Math.Clamp(arriving.Dot(leaving), -1.0, 1.0)) * 180.0 / Math.PI;
+        return angle < 5.0 ? double.PositiveInfinity : angle < 30.0 ? 10.0 : 6.0;
+    }
+
+    /// <summary>
+    /// Accélération de traction permise (m/s²) : effort de la locomotive, ou ce que fournit sa pile de
+    /// secours quand la batterie est vide. Note la puissance demandée pour la consommation.
+    /// </summary>
+    private static double Traction(Vessel v, TrainModule loco, double speed, double wanted)
+    {
+        var accel = Math.Min(wanted, TrainAccel(v, loco));
+        if (!Electric.Powered(v) || Electric.Stored(v) <= 0.01)
+            accel = Math.Min(accel, loco.ReservePower / (Math.Max(v.Mass, 1.0) * Math.Max(Math.Abs(speed), 1.0)));
+        loco.Power = Math.Max(accel, 0.0) * v.Mass * Math.Abs(speed) / 0.9; // rendement de 90 %
+        return accel;
+    }
+
+    private static double Toward(double x, double target, double step) =>
+        x > target ? Math.Max(x - step, target) : Math.Min(x + step, target);
+
+    /// <summary>Temps d'attente au signal par train (s), et interblocages déjà signalés.</summary>
+    private readonly Dictionary<string, double> _waiting = [];
+    private readonly HashSet<(string, string)> _deadlocks = [];
+    private readonly HashSet<(string, string)> _parkingLogged = [];
+
+    /// <summary>
+    /// Interblocage : deux trains arrêtés depuis plus de 2 min devant la voie de l'autre. Signalé
+    /// une fois au journal (et dans l'état du train), avec le remède : une voie d'évitement.
+    /// </summary>
+    private void DetectDeadlock(Vessel v, TrainState s, Track? waitingFor, double h)
+    {
+        if (waitingFor is null)
+        {
+            _waiting.Remove(v.Id);
+            return;
+        }
+        var waited = _waiting[v.Id] = _waiting.GetValueOrDefault(v.Id) + h;
+        if (waited < 120.0)
+            return;
+        foreach (var (id, other) in Trains)
+        {
+            if (id == v.Id || other.Track != waitingFor.Id || _waiting.GetValueOrDefault(id) < 120.0 || other.Route.Count == 0 || other.Route[0] != s.Track)
+                continue;
+            // Le premier des deux (ordre des identifiants) cherche une voie de dégagement.
+            var pair = string.CompareOrdinal(v.Id, id) < 0 ? (v.Id, id) : (id, v.Id);
+            if (string.CompareOrdinal(v.Id, id) < 0 && TryBackOff(v, s, waitingFor, _parkingLogged.Add(pair)))
+            {
+                _waiting.Remove(v.Id);
+                _waiting.Remove(id);
+                return;
+            }
+            s.State = $"interblocage avec {VesselById(id)?.Name ?? "?"} : ajoute une voie d'évitement";
+            if (_deadlocks.Add(pair))
+                Log($"Interblocage : {v.Name} et {VesselById(id)?.Name} s'attendent ; pose une voie d'évitement entre eux");
+        }
+    }
+
+    /// <summary>
+    /// Interblocage : le train part se garer sur une voie libre qui part du nœud devant lui (autre que
+    /// celle qu'il attend), sinon du nœud derrière lui ; il y laisse passer l'autre. Faux sans voie de dégagement.
+    /// </summary>
+    private bool TryBackOff(Vessel v, TrainState s, Track wanted, bool log)
+    {
+        if (TrackById(s.Track) is not { } track)
+            return false;
+        var need = 2.0 * HalfLength(v) + 40.0;
+        foreach (var (node, forward) in new[] { (s.Facing > 0 ? track.B : track.A, true), (s.Facing > 0 ? track.A : track.B, false) })
+        {
+            var refuge = TracksAt(node).FirstOrDefault(t => t.Id != track.Id && t.Id != wanted.Id && t.Length >= need && !Blocked(t.Id, node, v));
+            if (refuge is null)
+                continue;
+            if (!forward)
+                s.Facing = -s.Facing;
+            (s.Route, s.Parking, s.ParkingFrom) = ([refuge.Id], refuge.Id, node);
+            s.State = $"se gare vers {NodeName(refuge.Other(node))} pour laisser passer";
+            if (log)
+                Log($"{v.Name} se gare sur la voie vers {NodeName(refuge.Other(node))} pour laisser passer l'autre train (et le refera)");
+            return true;
+        }
+        return false;
+    }
+}

@@ -87,6 +87,8 @@ public sealed class DrillModule : PartModule
     public Dictionary<string, double> LastRates = [];
     /// <summary>Heures de marche depuis le dernier entretien (voir <see cref="ColonyEconomy.ServiceHours"/>).</summary>
     public double Wear;
+    /// <summary>En panne : arrêtée jusqu'à une réparation à pied (<see cref="ColonyEconomy.RepairSpares"/> kg de pièces).</summary>
+    public bool Broken;
     public string State = "";
 
     public override string Status() => On ? State : "arrêtée";
@@ -110,10 +112,20 @@ public sealed class ConverterModule : PartModule
 
     /// <summary>Fraction du débit nominal tenue au dernier pas (0 : à l'arrêt, faute d'entrée ou de place).</summary>
     public double Load;
-    /// <summary>Puissance électrique fournie à plein régime (W) : réacteur à fusion.</summary>
+    /// <summary>Puissance électrique fournie à plein régime (W) : réacteur à fusion, pile à combustible.</summary>
     public double PowerOutput;
+    /// <summary>
+    /// À la demande (pile à combustible) : démarre quand les batteries du réseau électrique passent
+    /// sous 30 %, s'arrête au-dessus de 60 % (voir <see cref="Electric.Charge"/>).
+    /// </summary>
+    public bool OnDemand;
+    /// <summary>Puise le CO₂ de l'air (processeur atmosphérique) : ne marche que posé sur Mars ou Vénus.</summary>
+    public bool Air;
+    public bool Running;
     /// <summary>Heures de marche depuis le dernier entretien (voir <see cref="ColonyEconomy.ServiceHours"/>).</summary>
     public double Wear;
+    /// <summary>En panne : arrêtée jusqu'à une réparation à pied (<see cref="ColonyEconomy.RepairSpares"/> kg de pièces).</summary>
+    public bool Broken;
     public string State = "";
 
     public override string Status() => On ? State : "arrêté";
@@ -147,6 +159,14 @@ public sealed class MassDriverModule : PartModule
     public double Rate = 1000.0 / 3600.0;
     public double Power = 50_000.0;
     public bool On = true;
+    /// <summary>Vers le sol (lanceur de capsules de rentrée d'une station) plutôt que vers l'orbite.</summary>
+    public bool Down;
+    /// <summary>
+    /// Ascenseur orbital : posé près de l'équateur, monte le fret vers la colonie orbitale ou,
+    /// <see cref="Down"/> coché, le descend de la station vers le sol ; cabine en <see cref="Climber"/> (0 sol … 1 haut).
+    /// </summary>
+    public bool Elevator;
+    public double Climber;
     /// <summary>En marche au dernier pas (consomme alors sa puissance).</summary>
     public bool Active;
     public double Sent;
@@ -187,7 +207,7 @@ public static class ColonyEconomy
     public const double MaxStep = 600.0;
 
     /// <summary>Entretien : toutes les 500 h de marche, une machine consomme 20 kg de pièces de rechange ; sans elles, demi-régime.</summary>
-    public const double ServiceHours = 500.0, ServiceSpares = 20.0;
+    public const double ServiceHours = 500.0, ServiceSpares = 20.0, RepairSpares = 10.0;
 
     /// <summary>
     /// Usure d'une machine qui a tourné <paramref name="h"/> s : à l'échéance, entretien avec des pièces
@@ -288,6 +308,9 @@ public static class ColonyEconomy
     public static void Step(Vessel v, double dt, IReadOnlyDictionary<string, double>? ground) =>
         Step([v], dt, _ => ground, Electric.Powered, _ => 0.0);
 
+    public static void Step(IReadOnlyList<Vessel> group, double dt, Func<Vessel, IReadOnlyDictionary<string, double>?> ground,
+        Func<Vessel, bool> powered, Func<Vessel, double> pipeRate) => Step(group, dt, ground, powered, pipeRate, _ => 1.0);
+
     /// <summary>
     /// Fait tourner foreuses et convertisseurs d'un groupe de vaisseaux reliés par des tuyaux :
     /// chaque foreuse puise dans le sol sous son vaisseau (<paramref name="ground"/>), tout le
@@ -295,8 +318,9 @@ public static class ColonyEconomy
     /// Une machine se sert d'abord dans son vaisseau, puis dans le reste du groupe à travers
     /// ses tuyaux : au plus <paramref name="pipeRate"/> kg/s (entrées et sorties confondues).
     /// </summary>
+    /// <param name="efficiency">Rendement des machines d'un vaisseau (effectif et moral des colons), 1 par défaut.</param>
     public static void Step(IReadOnlyList<Vessel> group, double dt, Func<Vessel, IReadOnlyDictionary<string, double>?> ground,
-        Func<Vessel, bool> powered, Func<Vessel, double> pipeRate)
+        Func<Vessel, bool> powered, Func<Vessel, double> pipeRate, Func<Vessel, double> efficiency)
     {
         var budget = new Dictionary<Vessel, double>();
         IReadOnlyList<Vessel> Rest(Vessel v) => [.. group.Where(o => o != v)];
@@ -322,9 +346,9 @@ public static class ColonyEconomy
         }
 
         var drills = group.SelectMany(v => v.Parts.Select(p => p.Module<DrillModule>()).OfType<DrillModule>()
-            .Select(d => (Drill: d, Vessel: v, Ground: ground(v), Powered: powered(v)))).ToList();
+            .Select(d => (Drill: d, Vessel: v, Ground: ground(v), Powered: powered(v), Efficiency: efficiency(v)))).ToList();
         var converters = group.SelectMany(v => v.Parts.Select(p => p.Module<ConverterModule>()).OfType<ConverterModule>()
-            .Select(c => (Converter: c, Vessel: v, Powered: powered(v)))).ToList();
+            .Select(c => (Converter: c, Vessel: v, Powered: powered(v), Efficiency: efficiency(v)))).ToList();
         if (drills.Count == 0 && converters.Count == 0)
             return;
 
@@ -336,11 +360,16 @@ public static class ColonyEconomy
             foreach (var v in group)
                 budget[v] = group.Count > 1 ? pipeRate(v) * h : 0.0;
 
-            foreach (var (d, home, under, on) in drills)
+            foreach (var (d, home, under, on, eff) in drills)
             {
                 d.LastRates.Clear();
                 if (!d.On)
                     continue;
+                if (d.Broken)
+                {
+                    d.State = "en panne : à réparer à pied";
+                    continue;
+                }
                 if (under is null)
                 {
                     d.State = "pas au sol";
@@ -351,7 +380,8 @@ public static class ColonyEconomy
                     d.State = "pas de courant";
                     continue;
                 }
-                var health = Service(ref d.Wear, h, group, 1.0);
+                var worn = Service(ref d.Wear, h, group, 1.0);
+                var health = worn * eff;
                 var stored = 0.0;
                 foreach (var (resource, concentration) in under)
                 {
@@ -362,18 +392,38 @@ public static class ColonyEconomy
                 d.Extracted += stored;
                 moved |= stored > 0.0;
                 d.Dug += d.Rate * h; // matière remuée : elle creuse le trou
-                d.State = stored > 0.0 ? $"{stored / h * 3600.0:0} kg/h{(health < 1.0 ? " (usée : pièces de rechange)" : "")}"
+                d.State = stored > 0.0 ? $"{stored / h * 3600.0:0} kg/h{(worn < 1.0 ? " (usée : pièces de rechange)" : "")}{(eff < 0.99 ? $" (rendement {eff * 100.0:0} %)" : "")}"
                     : under.Keys.Any(r => Space(group, r) > 1.0) ? "tuyau saturé" : "stockage plein";
             }
 
-            foreach (var (c, home, on) in converters)
+            foreach (var (c, home, on, eff) in converters)
             {
                 c.Load = 0.0;
                 if (!c.On)
                     continue;
+                if (c.Broken)
+                {
+                    c.State = "en panne : à réparer à pied";
+                    continue;
+                }
+                if (c.OnDemand)
+                {
+                    var charge = Electric.Charge(group);
+                    c.Running = c.Running ? charge < 0.6 : charge < 0.3;
+                    if (!c.Running)
+                    {
+                        c.State = $"en attente (batteries {charge * 100.0:0} %)";
+                        continue;
+                    }
+                }
                 if (!on)
                 {
                     c.State = "pas de courant";
+                    continue;
+                }
+                if (c.Air && !(home.Landed && CarbonDioxideAir(home.RefBody)))
+                {
+                    c.State = "il faut une atmosphère de CO₂ (posé sur Mars ou Vénus)";
                     continue;
                 }
                 var f = 1.0;
@@ -387,20 +437,24 @@ public static class ColonyEconomy
                     continue;
                 }
                 var health = Service(ref c.Wear, h, group, f);
-                f *= health;
+                f *= health * eff;
+                var lowCrew = eff < 0.99;
                 foreach (var (resource, rate) in c.Inputs)
                     Draw(home, resource, rate * h * f);
                 foreach (var (resource, rate) in c.Outputs)
                     Put(home, resource, rate * h * f);
                 c.Load = f;
                 moved = true;
-                c.State = $"{f * 100.0:0} %{(health < 1.0 ? " (usée : pièces de rechange)" : "")}";
+                c.State = $"{f * 100.0:0} %{(health < 1.0 ? " (usée : pièces de rechange)" : "")}{(lowCrew ? $" (rendement {eff * 100.0:0} %)" : "")}";
             }
         }
         if (moved)
             foreach (var v in group)
                 v.Rebuild(); // les masses ont changé
     }
+
+    /// <summary>Atmosphère riche en CO₂ (Mars, Vénus) : de quoi alimenter un processeur atmosphérique.</summary>
+    public static bool CarbonDioxideAir(CelestialBody? body) => body?.Id is "mars" or "venus";
 
     /// <summary>Lecture d'une table « ressource : kg/h » du JSON, convertie en kg/s.</summary>
     public static Dictionary<string, double> PerHour(JsonElement m, string name)
@@ -480,6 +534,14 @@ public static class Electric
 
     public static double Stored(Vessel v) => v.Parts.Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>().Sum(b => b.Stored);
 
+    /// <summary>Charge des batteries d'un groupe (0 à 1 ; 1 sans batterie).</summary>
+    public static double Charge(IReadOnlyList<Vessel> group)
+    {
+        var batteries = group.SelectMany(v => v.Parts).Select(p => p.Module<BatteryModule>()).OfType<BatteryModule>().ToList();
+        var capacity = batteries.Sum(b => b.Capacity);
+        return capacity > 0.0 ? batteries.Sum(b => b.Stored) / capacity : 1.0;
+    }
+
     /// <summary>Le vaisseau a du courant (ou n'en a pas besoin : aucune batterie ni consommateur).</summary>
     public static bool Powered(Vessel v) => Capacity(v) <= 0.0 || Stored(v) > 0.01;
 
@@ -498,6 +560,8 @@ public static class Electric
                 w += ScannerDraw;
             if (p.Module<MassDriverModule>() is { On: true, Active: true } md)
                 w += md.Power;
+            if (p.Module<TrainModule>() is { Power: > 0.0 } loco)
+                w += loco.Power;
             if (p.Module<ConverterModule>() is { On: true, Load: > 0.0 })
                 w += ConverterDraw;
             if (p.Module<RecyclerModule>() is { } r && v.IsCrewed)
@@ -521,10 +585,10 @@ public static class Electric
     }
 
     /// <summary>Production (W) des panneaux et générateurs du vaisseau, à cet instant.</summary>
-    public static double Produce(Vessel v, DVec3 toSun, double sunDistance, bool lit)
+    public static double Produce(Vessel v, DVec3 toSun, double sunDistance, bool lit, double dust = 1.0)
     {
         const double au = 1.495978707e11;
-        var flux = lit ? Math.Min(au * au / Math.Max(sunDistance * sunDistance, 1.0), 10.0) : 0.0;
+        var flux = lit ? Math.Min(au * au / Math.Max(sunDistance * sunDistance, 1.0), 10.0) * dust : 0.0;
         var produced = 0.0;
         foreach (var p in v.Parts)
         {

@@ -1,7 +1,7 @@
 namespace Apoapsis.Core;
 
 /// <summary>Nature d'une liaison entre deux modules posés.</summary>
-public enum LinkKind { Pipe, Power }
+public enum LinkKind { Pipe, Power, Corridor }
 
 /// <summary>
 /// Tuyau (ressources) ou ligne électrique (courant) entre deux vaisseaux posés : identifiants
@@ -22,9 +22,20 @@ public static class ColonyNetwork
     public const double PipeRate = 3000.0 / 3600.0;
 
     /// <summary>Matériaux par mètre posé (kg), en carrière.</summary>
-    public static double CostPerMeter(LinkKind kind) => kind == LinkKind.Pipe ? 15.0 : 5.0;
+    public static double CostPerMeter(LinkKind kind) => kind switch { LinkKind.Pipe => 15.0, LinkKind.Corridor => 60.0, _ => 5.0 };
 
-    public static string Label(LinkKind kind) => kind == LinkKind.Pipe ? "tuyau" : "ligne électrique";
+    public static string Label(LinkKind kind) => kind switch { LinkKind.Pipe => "tuyau", LinkKind.Corridor => "couloir pressurisé", _ => "ligne électrique" };
+
+    /// <summary>Nom court, avec majuscule (boutons, journal).</summary>
+    public static string Title(LinkKind kind) => kind switch { LinkKind.Pipe => "Tuyau", LinkKind.Corridor => "Couloir", _ => "Ligne" };
+
+    /// <summary>Accord : « posé » ou « posée ».</summary>
+    public static string Agree(LinkKind kind) => kind == LinkKind.Power ? "e" : "";
+
+    /// <summary>Clé de sauvegarde et d'aperçu : « tuyau », « ligne », « couloir ».</summary>
+    public static string Key(LinkKind kind) => kind switch { LinkKind.Pipe => "tuyau", LinkKind.Corridor => "couloir", _ => "ligne" };
+
+    public static LinkKind FromKey(string? key) => key switch { "ligne" => LinkKind.Power, "couloir" => LinkKind.Corridor, _ => LinkKind.Pipe };
 
     /// <summary>
     /// Groupes de vaisseaux reliés par des liaisons de cette nature (chaque vaisseau seul

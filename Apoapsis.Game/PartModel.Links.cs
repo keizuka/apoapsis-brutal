@@ -18,9 +18,57 @@ public sealed partial class PartModel
             return m;
         if (kind == LinkKind.Pipe)
             m.PipeRun(from, to, ground, up);
+        else if (kind == LinkKind.Corridor)
+            m.CorridorRun(from, to, ground, up);
         else
             m.PowerRun(from, to, ground, up);
         return m;
+    }
+
+    /// <summary>
+    /// Couloir pressurisé : tube de 2,8 m posé au sol (on y marche debout), cerclages tous les
+    /// 3 m, hublots allumés de chaque côté, sas aux deux bouts vers les modules.
+    /// </summary>
+    private void CorridorRun(DVec3 from, DVec3 to, IReadOnlyList<DVec3> ground, DVec3 up)
+    {
+        var shell = Color(0.86, 0.85, 0.82);
+        var hoop = Color(0.45, 0.47, 0.5, Finish.Metal);
+        var window = Color(1.0, 0.86, 0.55, Finish.Emissive);
+        const double radius = 1.4;
+        var path = ground.Select(g => g + up * radius).ToList();
+        Material = Mat.Panels;
+        Strut(from, path[0], radius * 0.75, shell, segs: 16);
+        Strut(path[^1], to, radius * 0.75, shell, segs: 16);
+        var run = 0.0;
+        var nextHoop = 1.5;
+        for (var i = 0; i + 1 < path.Count; i++)
+        {
+            var (a, b) = (path[i], path[i + 1]);
+            Material = Mat.Panels;
+            Strut(a, b, radius, shell, segs: 16);
+            var segment = (b - a).Length();
+            var dir = (b - a) / Math.Max(segment, 1e-6);
+            var side = dir.Cross(up);
+            side = side.LengthSquared() > 1e-9 ? side.Normalized() : DVec3.UnitX;
+            Material = Mat.Brushed;
+            while (nextHoop <= run + segment)
+            {
+                var at = a + dir * (nextHoop - run);
+                Strut(at - dir * 0.08, at + dir * 0.08, radius * 1.06, hoop, segs: 16);
+                Material = Mat.Plain;
+                foreach (var s in new[] { -1.0, 1.0 })
+                    Box(at + dir * 1.5 + side * (s * radius * 0.99) + up * 0.2, (dir, up, side), new DVec3(0.6, 0.35, 0.04), window);
+                Material = Mat.Brushed;
+                nextHoop += 3.0;
+            }
+            run += segment;
+        }
+        // Sas : collerettes aux deux bouts.
+        foreach (var (end, toward) in new[] { (path[0], from), (path[^1], to) })
+        {
+            var d = (toward - end).LengthSquared() > 1e-6 ? (toward - end).Normalized() : up;
+            Strut(end - d * 0.15, end + d * 0.15, radius * 1.12, hoop, segs: 16);
+        }
     }
 
     private void PipeRun(DVec3 from, DVec3 to, IReadOnlyList<DVec3> ground, DVec3 up)

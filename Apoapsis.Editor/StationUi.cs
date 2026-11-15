@@ -125,7 +125,7 @@ public static class StationUi
             Name.EvaluateLength();
         var heading = (float)_heading;
         ImGui.SetNextItemWidth(220f);
-        if (ImGui.SliderFloat("Orientation du quai"u8, ref heading, 0f, 360f, "%.0f°"))
+        if (ImGui.SliderFloat("Orientation du quai"u8, ref heading, 0f, 360f, "%.0f°"u8))
             _heading = heading;
         ImGui.SameLine();
         if (ImGui.SmallButton("+90°"u8))
@@ -208,6 +208,8 @@ public static class StationUi
         }
         Slider("Longueur du quai", ref d.Length, StationDesign.MinLength, StationDesign.MaxLength, "%.0f m");
         Slider("Largeur du quai", ref d.Width, StationDesign.MinWidth, StationDesign.MaxWidth, "%.1f m");
+        ImGui.SetNextItemWidth(220f);
+        ImGui.SliderInt("Quais"u8, ref d.Platforms, 1, 4);
         Combo("Abri", StationDesign.Shelters, ref d.Shelter);
         Combo("Bâtiment", StationDesign.Buildings, ref d.Building);
         var storage = Array.FindIndex(StationDesign.Storages, s => s.Id == d.Storage);

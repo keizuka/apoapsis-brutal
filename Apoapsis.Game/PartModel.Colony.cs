@@ -37,7 +37,13 @@ public sealed partial class PartModel
             case "treillis": Truss(p, body); break;
             case "fusion": FusionReactor(p, body); break;
             case "catapulte": MassDriver(p, body); break;
+            case "capsules": ReentryRack(p, body); break;
+            case "accumulateur": Accumulator(p, body); break;
+            case "pile": FuelCell(p, body); break;
             case "electronique": ElectronicsPlant(p, body); break;
+            case "atmospherique": AtmosphereProcessor(p, body); break;
+            case "dome": Dome(p); break;
+            case "ascenseur": ElevatorAnchor(p); break;
             case "atelier": Workshop(p, body); break;
             case "chassis": Chassis(p, body); break;
             case "cabine_rover": RoverCabin(p, body); break;
@@ -758,6 +764,70 @@ public sealed partial class PartModel
         Strut(new DVec3(sx * 0.35, ground + 2.3, -sz * 0.42), new DVec3(sx * 0.35, ground + 4.0, -sz * 0.42), 0.03, Steel);
     }
 
+    /// <summary>Râtelier de capsules de rentrée (radial, +X vers l'extérieur) : cadre, quatre capsules à bouclier, rail d'éjection.</summary>
+    private void ReentryRack(Part p, uint body)
+    {
+        var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
+        Material = Mat.Brushed;
+        Box(new DVec3(-sx * 0.45, 0.0, 0.0), Axes, new DVec3(0.08, sy, sz), DarkSteel);
+        foreach (var y in new[] { -0.45, 0.45 })
+            Box(new DVec3(0.0, y * sy, 0.0), Axes, new DVec3(sx, 0.06, sz), Steel);
+        var outward = DQuat.FromTo(DVec3.UnitY, DVec3.UnitX);
+        for (var k = 0; k < 4; k++)
+        {
+            var at = new DVec3(0.0, -sy * 0.3 + (k / 2) * sy * 0.6, (k % 2 - 0.5) * sz * 0.5);
+            Material = Mat.Plain;
+            Lathe([(0.0, -0.05), (0.26, 0.0), (0.24, 0.12), (0.1, 0.4), (0.0, 0.45)], WhitePaint, segs: 16, smooth: true, rotation: outward, offset: at - DVec3.UnitX * 0.15);
+            Lathe([(0.27, -0.06), (0.27, 0.0)], Color(0.35, 0.22, 0.15, Finish.Matte), segs: 16, caps: true, rotation: outward, offset: at - DVec3.UnitX * 0.15);
+        }
+        Material = Mat.Plain;
+        Box(new DVec3(sx * 0.4, sy * 0.45, 0.0), Axes, new DVec3(0.1, 0.05, sz * 0.8), Yellow);
+    }
+
+    /// <summary>Accumulateur : armoires de batteries entre deux plateaux, voyants de charge, câbles.</summary>
+    private void Accumulator(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var r = p.Radius;
+        EndCollars(p, 0.15);
+        FramePosts(p, 6, 0.15, Steel);
+        Material = Mat.Panels;
+        for (var k = 0; k < 6; k++)
+        {
+            var a = k * Math.PI / 3.0;
+            var dir = new DVec3(Math.Cos(a), 0.0, Math.Sin(a));
+            var axes = (new DVec3(-dir.Z, 0.0, dir.X), DVec3.UnitY, dir);
+            Box(dir * (r * 0.55), axes, new DVec3(r * 0.85, p.Height - 0.5, 0.3), body);
+            Material = Mat.Plain;
+            for (var j = 0; j < 4; j++)
+                Box(dir * (r * 0.55 + 0.16) + DVec3.UnitY * (-h + 0.6 + j * 0.4), axes, new DVec3(0.08, 0.04, 0.01),
+                    j < 3 ? Color(0.2, 1.0, 0.3, Finish.Emissive) : Color(0.15, 0.2, 0.15, Finish.Matte));
+            Material = Mat.Panels;
+        }
+        Material = Mat.Brushed;
+        Lathe([(0.12, -h + 0.15), (0.12, h - 0.15)], Copper, segs: 12);
+    }
+
+    /// <summary>Pile à combustible : empilement de cellules, réservoirs d'hydrogène et d'oxygène, conduites.</summary>
+    private void FuelCell(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var r = p.Radius;
+        EndCollars(p, 0.15);
+        Material = Mat.Plain;
+        for (var i = 0; i < 12; i++)
+            Box(DVec3.UnitY * (-h + 0.35 + i * 0.1), Axes, new DVec3(0.7, 0.07, 0.7), i % 2 == 0 ? Color(0.25, 0.45, 0.8, Finish.Matte) : Steel);
+        foreach (var (az, c) in new[] { (60.0, WhitePaint), (240.0, Color(0.2, 0.6, 0.3)) })
+        {
+            var a = az * Math.PI / 180.0;
+            var at = new DVec3(Math.Cos(a), 0.0, Math.Sin(a)) * (r * 0.68);
+            Capsule(at, 0.22, p.Height - 0.5, c);
+            Material = Mat.Brushed;
+            Strut(at + DVec3.UnitY * 0.3, DVec3.UnitY * 0.3 + at * 0.45, 0.03, Copper);
+            Material = Mat.Plain;
+        }
+    }
+
     /// <summary>Usine électronique : salle propre blanche, bande bleue, fenêtres cyan, ventilateurs de toit.</summary>
     private void ElectronicsPlant(Part p, uint body)
     {
@@ -773,6 +843,114 @@ public sealed partial class PartModel
             HullPlate(r * 0.86, az + 22.5, 0.35, 0.35, 0.25, 0.02, glow);
         foreach (var x in new[] { -0.35, 0.35 })
             Fan(new DVec3(x, h - 0.12, 0.3), 0.18, 10.0);
+    }
+
+    /// <summary>
+    /// Dôme d'habitat (pièce : centre à mi-hauteur, sol à −h) : couronne d'acier, verrière en
+    /// demi-sphère à résille (méridiens et parallèles), dalle, allées, pelouse et arbres, pavillons
+    /// à fenêtres allumées, sas vers l'extérieur.
+    /// </summary>
+    private void Dome(Part p)
+    {
+        var h = p.Height * 0.5;
+        var r = p.Radius;
+        var floor = -h;
+        Material = Mat.Brushed;
+        Lathe([(r * 0.98, floor), (r * 1.02, floor), (r * 1.02, floor + 0.6), (r * 0.98, floor + 0.6)], Steel, segs: 48, caps: true);
+        // Verrière : demi-sphère posée sur la couronne (passe transparente) et sa résille.
+        var glass = Glass ??= new PartModel { Material = Mat.Canopy };
+        var profile = Enumerable.Range(0, 13).Select(k => k * Math.PI / 24.0)
+            .Select(a => (r * Math.Cos(a), floor + 0.6 + r * Math.Sin(a) * (p.Height - 0.6) / r)).ToList();
+        profile.Add((0.0, floor + p.Height));
+        glass.Lathe(profile, Color(0.4, 0.5, 0.55, Finish.Glass), segs: 48);
+        for (var k = 0; k < 16; k++)
+        {
+            var az = k * Math.PI / 8.0;
+            var radial = new DVec3(Math.Cos(az), 0.0, Math.Sin(az));
+            for (var i = 0; i + 1 < profile.Count; i++)
+                Strut(radial * profile[i].Item1 + DVec3.UnitY * profile[i].Item2, radial * profile[i + 1].Item1 + DVec3.UnitY * profile[i + 1].Item2,
+                    0.05, WhitePaint, segs: 5);
+        }
+        foreach (var i in new[] { 3, 6, 9 })
+            Lathe([(profile[i].Item1 + 0.04, profile[i].Item2 - 0.04), (profile[i].Item1 + 0.04, profile[i].Item2 + 0.04)], WhitePaint, segs: 48);
+
+        // Dalle, pelouse, allées en croix.
+        Material = Mat.Plain;
+        Lathe([(r * 0.98, floor + 0.05), (r * 0.98, floor + 0.15)], Color(0.55, 0.53, 0.5, Finish.Matte), segs: 48, caps: true);
+        Lathe([(r * 0.7, floor + 0.16), (r * 0.7, floor + 0.2)], Color(0.3, 0.55, 0.25, Finish.Matte), segs: 40, caps: true);
+        foreach (var axes in new[] { (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), (DVec3.UnitZ, DVec3.UnitY, -DVec3.UnitX) })
+            Box(new DVec3(0.0, floor + 0.21, 0.0), axes, new DVec3(r * 1.9, 0.02, 1.4), Color(0.75, 0.72, 0.66, Finish.Matte));
+        // Arbres.
+        var trunk = Color(0.4, 0.28, 0.18, Finish.Matte);
+        var leaves = new[] { Color(0.2, 0.5, 0.2, Finish.Matte), Color(0.28, 0.58, 0.22, Finish.Matte) };
+        for (var k = 0; k < 8; k++)
+        {
+            var az = (k + 0.5) * Math.PI / 4.0;
+            var at = new DVec3(Math.Cos(az), 0.0, Math.Sin(az)) * (r * (k % 2 == 0 ? 0.45 : 0.3));
+            Strut(at + DVec3.UnitY * floor, at + DVec3.UnitY * (floor + 2.2), 0.12, trunk, segs: 6);
+            Sphere(at + DVec3.UnitY * (floor + 2.8), 1.0 + 0.2 * (k % 3), leaves[k % 2], 10);
+        }
+        // Pavillons (logements) au bord, fenêtres allumées.
+        var lit = Color(1.0, 0.85, 0.55, Finish.Emissive);
+        for (var k = 0; k < 4; k++)
+        {
+            var az = k * Math.PI / 2.0 + Math.PI / 4.0;
+            var radial = new DVec3(Math.Cos(az), 0.0, Math.Sin(az));
+            var tangent = new DVec3(-Math.Sin(az), 0.0, Math.Cos(az));
+            var at = radial * (r * 0.8) + DVec3.UnitY * (floor + 1.4);
+            Box(at, (tangent, DVec3.UnitY, radial), new DVec3(4.0, 2.6, 2.4), Color(0.88, 0.86, 0.8));
+            Box(at + DVec3.UnitY * 1.4, (tangent, DVec3.UnitY, radial), new DVec3(4.3, 0.2, 2.7), Color(0.5, 0.3, 0.25));
+            foreach (var x in new[] { -1.1, 0.0, 1.1 })
+                Box(at + tangent * x - radial * 1.21 + DVec3.UnitY * 0.3, (tangent, DVec3.UnitY, radial), new DVec3(0.6, 0.7, 0.03), lit);
+        }
+        // Sas vers l'extérieur (est).
+        Material = Mat.Panels;
+        Strut(new DVec3(r * 0.95, floor + 1.4, 0.0), new DVec3(r + 2.0, floor + 1.4, 0.0), 1.4, Color(0.86, 0.85, 0.82), segs: 16);
+        Material = Mat.Plain;
+        Box(new DVec3(r + 2.02, floor + 1.2, 0.0), Axes, new DVec3(0.05, 2.0, 1.2), Yellow);
+    }
+
+    /// <summary>Ancrage d'ascenseur orbital : socle octogonal, tour à quatre pieds, poulie et treuils, sas de chargement.</summary>
+    private void ElevatorAnchor(Part p)
+    {
+        var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
+        var ground = -sy * 0.5;
+        Material = Mat.Plain;
+        Lathe([(sx * 0.5, ground), (sx * 0.5, ground + 0.6), (sx * 0.42, ground + 0.9)], Color(0.55, 0.54, 0.5, Finish.Matte), segs: 8, caps: true);
+        Material = Mat.Brushed;
+        foreach (var (x, z) in new[] { (-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0) })
+            Strut(new DVec3(x * sx * 0.3, ground + 0.9, z * sz * 0.3), new DVec3(x * 0.6, -ground - 0.4, z * 0.6), 0.18, Steel, segs: 8);
+        Lathe([(1.0, -ground - 0.6), (1.0, -ground)], DarkSteel, segs: 24, caps: true);
+        foreach (var x in new[] { -2.5, 2.5 })
+            Lathe([(0.8, -0.6), (0.8, 0.6)], Yellow, segs: 16, caps: true, rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ), offset: new DVec3(x, ground + 1.6, 0.0));
+        Material = Mat.Panels;
+        Box(new DVec3(0.0, ground + 2.0, sz * 0.38), Axes, new DVec3(4.0, 2.2, 2.0), Color(0.82, 0.82, 0.8));
+        Material = Mat.Plain;
+        Box(new DVec3(0.0, ground + 1.7, sz * 0.38 + 1.01), Axes, new DVec3(2.4, 1.6, 0.03), Color(0.35, 0.37, 0.4));
+        Box(new DVec3(0.0, -ground + 0.1, 0.0), Axes, new DVec3(0.4, 0.2, 0.4), Color(1.0, 0.25, 0.15, Finish.Emissive));
+    }
+
+    /// <summary>Processeur atmosphérique : cuve de compression, prise d'air à grille et ventilateur, sphère de Sabatier, évents.</summary>
+    private void AtmosphereProcessor(Part p, uint body)
+    {
+        var h = p.Height * 0.5;
+        var r = p.Radius;
+        EndCollars(p, 0.15);
+        Material = Mat.Panels;
+        Lathe([(r * 0.8, -h + 0.15), (r * 0.8, h * 0.3)], body, segs: 12);
+        Material = Mat.Plain;
+        Band(-0.5, 0.15, r * 0.81, Color(0.85, 0.45, 0.15));
+        // Prise d'air : grille et ventilateur au sommet.
+        Lathe([(r * 0.55, h * 0.3), (r * 0.55, h - 0.2)], DarkSteel, segs: 16, caps: true);
+        Fan(new DVec3(0.0, h - 0.15, 0.0), r * 0.45, 0.0);
+        // Réacteur de Sabatier (sphère) et évents.
+        Material = Mat.Brushed;
+        Lathe([(0.0, -0.35), (0.25, -0.25), (0.35, 0.0), (0.25, 0.25), (0.0, 0.35)], Steel, segs: 16, smooth: true,
+            offset: new DVec3(r * 0.85, -h * 0.3, 0.0));
+        foreach (var z in new[] { -0.3, 0.3 })
+            Strut(new DVec3(-r * 0.7, h * 0.2, z), new DVec3(-r * 0.7, h + 0.4, z), 0.05, Steel);
+        Material = Mat.Plain;
+        HullPlate(r * 0.81, 90.0, -0.1, 0.4, 0.3, 0.02, Color(0.3, 1.0, 0.5, Finish.Emissive));
     }
 
     /// <summary>Atelier de pièces : hangar, porte roulante, palan sur rail, caisses de pièces.</summary>

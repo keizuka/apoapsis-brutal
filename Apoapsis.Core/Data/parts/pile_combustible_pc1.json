@@ -1,0 +1,29 @@
+{
+	"id": "pile_combustible_pc1",
+	"name": "Pile à combustible PC-1",
+	"category": "Énergie",
+	"pattern": "pile",
+	"description": "Pile de secours : 150 kW à la demande (batteries du réseau sous 30 %, arrêt au-dessus de 60 %), en brûlant 40 kg/h d'ergols et 20 kg/h d'oxygène ; elle rend de l'eau.",
+	"mass": 2500,
+	"height": 2.0,
+	"radius": 1.0,
+	"color": [
+		0.85,
+		0.87,
+		0.9
+	],
+	"modules": [
+		{
+			"type": "converter",
+			"inputs": {
+				"ergols": 40,
+				"oxygene": 20
+			},
+			"outputs": {
+				"eau": 15
+			},
+			"power": 150000,
+			"on_demand": true
+		}
+	]
+}

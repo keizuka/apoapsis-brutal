@@ -3,7 +3,7 @@
 	"name": "Gare de marchandises GM-24",
 	"category": "Colonie",
 	"pattern": "gare",
-	"description": "Quai de 24 m sous auvent, guichet et silos de 40 t de ressources brutes : un dépôt où les trains déchargent et chargent sans autre module.",
+	"description": "Quai de 24 m sous auvent, guichet et silos de 40 t de ressources brutes : un dépôt où les trains déchargent et chargent sans autre module 2 quais.",
 	"mass": 12000,
 	"shape": "box",
 	"size": [
@@ -21,7 +21,8 @@
 		"abri": 1,
 		"batiment": 1,
 		"stockage": 1,
-		"capacite": 40
+		"capacite": 40,
+		"quais": 2
 	},
 	"modules": [
 		{

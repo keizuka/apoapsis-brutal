@@ -40,6 +40,8 @@ public sealed partial class Game
     {
         if (!CanMine(rover))
             return "Il faut un rover à roues avec une foreuse et une benne.";
+        if (!Researched("automatisation"))
+            return "Il faut d'abord la recherche « Automatisation » (fenêtre Recherche).";
         if (!rover.Landed)
             return "Le rover doit être posé.";
         var here = BodyFrame.At(rover.RefBody, System.Ut).ToBody(rover.Position);
@@ -101,6 +103,7 @@ public sealed partial class Game
                     {
                         var put = ColonyEconomy.Add(group, r, ColonyEconomy.Available([rover], r));
                         ColonyEconomy.Take([rover], r, put);
+                        Delivered(group, r, put);
                         unloaded += put;
                     }
                     rover.Rebuild();
@@ -157,6 +160,12 @@ public sealed partial class Game
 /// </summary>
 public sealed partial class Game
 {
+    /// <summary>Latitude maximale d'un ascenseur orbital (°) : le câble doit tenir à l'aplomb d'une orbite équatoriale.</summary>
+    public const double ElevatorLatitude = 10.0;
+
+    /// <summary>Durée d'un aller de la cabine de l'ascenseur (s) ; le dessin la fait grimper au fil du fret.</summary>
+    public const double ElevatorTrip = 3600.0;
+
     private void UpdateMassDrivers(double delta)
     {
         foreach (var v in Fleet())
@@ -166,15 +175,32 @@ public sealed partial class Game
                 md.Active = false;
                 if (!md.On)
                     continue;
-                if (!v.Landed)
+                if (md.Elevator)
                 {
-                    md.State = "pas au sol";
+                    if (!v.Landed)
+                    {
+                        md.State = "doit être posé";
+                        continue;
+                    }
+                    var latitude = Math.Asin(Math.Clamp(BodyFrame.At(v.RefBody, System.Ut).ToBody(v.Position).Normalized().Y, -1.0, 1.0)) * 180.0 / Math.PI;
+                    if (Math.Abs(latitude) > ElevatorLatitude)
+                    {
+                        md.State = $"trop loin de l'équateur ({Math.Abs(latitude):0.0}°, {ElevatorLatitude:0}° au plus)";
+                        continue;
+                    }
+                }
+                else if (v.Landed == md.Down)
+                {
+                    md.State = md.Down ? "doit être en orbite" : "pas au sol";
                     continue;
                 }
-                var station = Colonies.FirstOrDefault(c => !c.Landed && c.RefBody == v.RefBody);
+                // Autre bout : la colonie orbitale (catapulte, ascenseur) ou la colonie posée la plus proche (capsules de rentrée).
+                var station = md.Down && !md.Elevator
+                    ? Colonies.Where(c => c.Landed && c.RefBody == v.RefBody).OrderBy(c => (c.Position - v.Position).Length()).FirstOrDefault()
+                    : Colonies.FirstOrDefault(c => !c.Landed && c.RefBody == v.RefBody);
                 if (station is null)
                 {
-                    md.State = "aucune colonie orbitale fondée";
+                    md.State = md.Down && !md.Elevator ? "aucune colonie fondée au sol" : "aucune colonie orbitale fondée";
                     continue;
                 }
                 if (!MachinesPowered(v))
@@ -182,9 +208,11 @@ public sealed partial class Game
                     md.State = "pas de courant";
                     continue;
                 }
-                var ground = NetworkOf(v, LinkKind.Pipe);
-                var orbit = NetworkOf(station, LinkKind.Pipe);
-                var (_, load) = StationRoles(v, null);
+                // Ascenseur qui descend : la station charge, le sol reçoit.
+                var reversed = md.Elevator && md.Down;
+                var ground = NetworkOf(reversed ? station : v, LinkKind.Pipe);
+                var orbit = NetworkOf(reversed ? v : station, LinkKind.Pipe);
+                var (_, load) = StationRoles(reversed ? station : v, null);
                 var budget = md.Rate * delta;
                 var sent = 0.0;
                 foreach (var r in Resources.All.Where(load.Contains))
@@ -194,11 +222,15 @@ public sealed partial class Game
                         continue;
                     ColonyEconomy.Take(ground, r, amount);
                     ColonyEconomy.Add(orbit, r, amount);
+                    Delivered(orbit, r, amount);
                     sent += amount;
                 }
                 md.Active = sent > 0.0;
                 md.Sent += sent;
-                md.State = sent > 0.0 ? $"{sent / delta * 3600.0:0} kg/h vers {station.Name}" : $"rien à envoyer à {station.Name}";
+                if (md.Active && md.Elevator)
+                    md.Climber = ((md.Climber + (md.Down ? -1.0 : 1.0) * delta / ElevatorTrip) % 1.0 + 1.0) % 1.0;
+                var target = reversed ? v.Name : station.Name;
+                md.State = sent > 0.0 ? $"{sent / delta * 3600.0:0} kg/h vers {target}" : reversed ? $"rien à descendre de {station.Name}" : $"rien à envoyer à {station.Name}";
                 if (sent > 0.0)
                 {
                     foreach (var g in ground.Concat(orbit))

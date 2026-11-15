@@ -30,6 +30,33 @@ layout(set = 0, binding = 0, std430) readonly buffer Bodies
 layout(set = 1, binding = 3) uniform sampler2DArray u_models;
 layout(set = 1, binding = 4) uniform sampler2D u_shadow;
 
+// Projecteurs des colonies (emplacements 253 et 254 du tampon des corps, cinq lampes chacun :
+// xyz en km relatifs à la caméra, w : puissance) ; lumière chaude atténuée sur ~80 m.
+vec4 lampAt(int i)
+{
+    BodyGpu b = u_scene.bodies[253 + i / 5];
+    int k = i % 5;
+    return k == 0 ? b.pos_radius : k == 1 ? b.color : k == 2 ? b.tex : k == 3 ? b.atmo : b.extra;
+}
+
+vec3 colonyLamps(vec3 p, vec3 n)
+{
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 10; i++)
+    {
+        vec4 l = lampAt(i);
+        if (l.w <= 0.0)
+            break;
+        vec3 to = l.xyz - p;
+        float meters = length(to) * 1000.0;
+        if (meters > 600.0)
+            continue;
+        float fall = l.w / (1.0 + meters * meters / 6400.0);
+        sum += vec3(1.0, 0.9, 0.72) * fall * (0.35 + 0.65 * max(dot(n, normalize(to)), 0.0));
+    }
+    return sum;
+}
+
 // Part éclairée par le Soleil (1) ou dans l'ombre d'un maillage (0), filtrage 3 × 3.
 float sunVisibility(vec3 viewPos)
 {
@@ -390,6 +417,7 @@ void main()
         float fall = u.padLight.w / (1.0 + meters * meters / 6400.0);
         flood = vec3(1.0, 0.9, 0.72) * fall * (0.35 + 0.65 * max(dot(n, normalize(toLamp)), 0.0));
     }
+    flood = min(flood + colonyLamps(v_viewPos, n), vec3(1.2));
     vec3 lit = baseColor * (0.06 + 0.9 * ndl + skyLight + flood) + env + specColor * spec;
     // Verrière (passe transparente) : on voit au travers, le reflet monte en incidence rasante.
     if (mat == M_CANOPY)

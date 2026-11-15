@@ -54,7 +54,7 @@ public static partial class Program
     }
 
     /// <summary>
-    /// APOAPSIS_POSE=gare[:id]|voie|evitement|tuyau|ligne : arme un mode de pose au démarrage
+    /// APOAPSIS_POSE=gare[:id]|voie|evitement|tuyau|ligne|couloir : arme un mode de pose au démarrage
     /// depuis le vaisseau actif (essais de bout en bout avec APOAPSIS_CLICS).
     /// </summary>
     private static void ArmPoseFromEnvironment(Apoapsis.Game.Game game)
@@ -76,7 +76,8 @@ public static partial class Program
                 break;
             case "tuyau":
             case "ligne":
-                ColonyUi.ArmLink(game, pose == "tuyau" ? LinkKind.Pipe : LinkKind.Power);
+            case "couloir":
+                ColonyUi.ArmLink(game, ColonyNetwork.FromKey(pose));
                 break;
         }
     }
@@ -108,7 +109,7 @@ public static partial class Program
             return;
         }
 
-        var picking = ColonyUi.Picking is not null || ColonyUi.PickingTrackFrom is not null || ColonyUi.PickingLoop;
+        var picking = ColonyUi.Picking is not null || ColonyUi.PickingTrackFrom is not null || ColonyUi.PickingLoop || ColonyUi.PickingEdit;
         if (!picking || ray is not { } linkRay)
             return;
 
@@ -131,7 +132,9 @@ public static partial class Program
 
         if (!click)
             return;
-        if (ColonyUi.PickingLoop)
+        if (ColonyUi.PickingEdit)
+            ColonyUi.PickEdit(game, track is { } onEdit ? (onEdit.Track, onEdit.S) : null, ground2);
+        else if (ColonyUi.PickingLoop)
             ColonyUi.PickLoop(game, track is { } onLoop ? (onLoop.Track, onLoop.S) : null);
         else if (ColonyUi.PickingTrackFrom is not null)
         {

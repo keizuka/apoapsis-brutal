@@ -520,6 +520,8 @@ public sealed class PartCatalog
                     Inputs = ColonyEconomy.PerHour(m, "inputs"),
                     Outputs = ColonyEconomy.PerHour(m, "outputs"),
                     PowerOutput = Num(m, "power", 0.0),
+                    OnDemand = Bool(m, "on_demand", false),
+                    Air = Bool(m, "air", false),
                 };
             case "antenna":
                 return new AntennaModule { Power = Num(m, "power", 2e6), Relay = Bool(m, "relay", false) };
@@ -551,7 +553,11 @@ public sealed class PartCatalog
             case "colony_core":
                 return new ColonyCoreModule();
             case "mass_driver":
-                return new MassDriverModule { Rate = Num(m, "rate", 1000.0) / 3600.0, Power = Num(m, "power", 50_000.0) };
+                return new MassDriverModule
+                {
+                    Rate = Num(m, "rate", 1000.0) / 3600.0, Power = Num(m, "power", 50_000.0), Down = Str(m, "toward", "orbite") == "sol",
+                    Elevator = Bool(m, "elevator", false),
+                };
             case "crane":
                 return new CraneModule
                 {
@@ -564,11 +570,13 @@ public sealed class PartCatalog
                 {
                     MaxSpeed = Num(m, "max_speed", 20.0), Acceleration = Num(m, "acceleration", 0.5),
                     Force = Num(m, "force", 30_000.0), BrakeForce = Num(m, "brake_force", 60_000.0),
+                    ReservePower = Num(m, "reserve_power", 5_000.0),
                 };
             case "shipyard":
             case "launch_pad":
             case "scanner":
             case "rail_station":
+            case "dome":
                 return new FlagModule(type);
             default:
                 // cockpit, aero_surface, parachute, docking, colonie…

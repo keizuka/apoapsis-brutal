@@ -1,0 +1,337 @@
+using Apoapsis.Core;
+using Brutal.ImGuiApi;
+using Brutal.Numerics;
+
+namespace Apoapsis.Editor;
+
+/// <summary>Fenêtre Colonie : gares, voies (à la souris, jalons, évitements), trains (conduite, navette, horaires, chargements).</summary>
+public static partial class ColonyUi
+{
+    /// <summary>Pose d'une voie à la souris en cours : gare de départ (identifiant du vaisseau).</summary>
+    public static string? PickingTrackFrom;
+
+    /// <summary>Pose d'une voie d'évitement à la souris en cours, et sa longueur (m).</summary>
+    public static bool PickingLoop;
+    private static float _loopLength = 400f;
+
+    /// <summary>Clic sur une voie pendant la pose d'une voie d'évitement : centrée au point visé.</summary>
+    /// <summary>Retouche du tracé à la souris : tronçon choisi, et jalon ou aiguillage en cours de déplacement.</summary>
+    public static bool PickingEdit;
+    private static string? _editTrack;
+    private static string? _movingJunction;
+
+    /// <summary>Clic pendant la retouche : une voie la choisit ; le sol y déplace le jalon choisi.</summary>
+    public static void PickEdit(Apoapsis.Game.Game game, (Track Track, double S)? onTrack, DVec3? ground)
+    {
+        if (_movingJunction is { } moving && ground is { } g)
+        {
+            _status = game.MoveJunction(moving, g);
+            if (_status.Length == 0)
+                _movingJunction = null;
+            return;
+        }
+        if (onTrack is { } hit)
+            (_editTrack, _movingJunction, _status) = (hit.Track.Id, null, "");
+    }
+
+    /// <summary>Fenêtre de retouche : le tronçon choisi, le démonter, déplacer un de ses jalons.</summary>
+    private static void BuildEdit(Apoapsis.Game.Game game)
+    {
+        if (!PickingEdit)
+            return;
+        var screen = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowPos(new float2(screen.X * 0.5f, 110f), ImGuiCond.Always, new float2(0.5f, 0f));
+        ImGui.Begin("Retoucher les voies##retouche"u8, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove);
+        if (_editTrack is { } id && game.TrackById(id) is { } t)
+        {
+            ImGui.Text($"Tronçon {game.NodeName(t.A)} - {game.NodeName(t.B)} ({Km(t.Length)})");
+            if (ImGui.SmallButton("Démonter ce tronçon"u8))
+            {
+                game.RemoveTrack(t);
+                _editTrack = null;
+            }
+            foreach (var node in new[] { t.A, t.B }.Where(Apoapsis.Game.Game.IsJunction))
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Déplacer {game.NodeName(node)}##deplacer{node}"))
+                    _movingJunction = node;
+            }
+            if (_movingJunction is { } m)
+                ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Clique sur le sol où mettre {game.NodeName(m)}.");
+        }
+        else
+            ImGui.Text("Clique sur un tronçon de voie."u8);
+        if (_status.Length > 0)
+            ImGui.TextColored(new float4(1f, 0.6f, 0.4f, 1f), _status);
+        if (ImGui.Button("Terminer##retouche"u8))
+            (PickingEdit, _editTrack, _movingJunction, _status) = (false, null, null, "");
+        ImGui.End();
+    }
+
+    public static void PickLoop(Apoapsis.Game.Game game, (Track Track, double S)? onTrack)
+    {
+        if (!PickingLoop || onTrack is not { } hit)
+            return;
+        _status = game.AddPassingLoop(hit.Track, hit.S, _loopLength);
+        if (_status.Length == 0)
+            PickingLoop = false;
+    }
+
+    /// <summary>Jalons du tracé en cours (points du sol, repère du corps).</summary>
+    private static readonly List<DVec3> RailPoints = [];
+
+    /// <summary>
+    /// Clic dans la scène pendant la pose d'une voie : sur le sol, un jalon de plus ; sur une gare,
+    /// la voie jusqu'à elle (par les jalons) ; sur une voie, un aiguillage à cet endroit.
+    /// </summary>
+    public static void PickRail(Apoapsis.Game.Game game, Vessel? station, (Track Track, double S)? onTrack, DVec3? ground)
+    {
+        // À pied : le premier clic choisit la gare de départ.
+        if (PickingTrackFrom == "")
+        {
+            if (station is not null && Apoapsis.Game.Game.StationPart(station) is not null)
+                (PickingTrackFrom, _status) = (station.Id, "");
+            else if (station is not null)
+                _status = $"{station.Name} n'a pas de gare.";
+            return;
+        }
+        if (PickingTrackFrom is null || game.VesselById(PickingTrackFrom) is not { } from)
+        {
+            (PickingTrackFrom, _status) = (null, "");
+            RailPoints.Clear();
+            return;
+        }
+        if (station is not null && station != from && Apoapsis.Game.Game.StationPart(station) is null)
+            _status = $"{station.Name} n'a pas de gare.";
+        else if (station is not null && (station != from || RailPoints.Count > 0))
+            _status = game.LayTrackVia(from, RailPoints, station, null);
+        else if (onTrack is { } hit)
+            _status = game.LayTrackVia(from, RailPoints, null, (hit.Track, hit.S));
+        else if (ground is { } g)
+        {
+            RailPoints.Add(g);
+            _status = "";
+            return;
+        }
+        else
+            return;
+        if (_status.Length == 0)
+        {
+            PickingTrackFrom = null;
+            RailPoints.Clear();
+        }
+    }
+
+    private static string Km(double m) => m >= 1000.0 ? $"{m / 1000.0:0.0} km" : $"{m:0} m";
+
+    /// <summary>Gare : voies qui en partent, gares à portée pour en poser une.</summary>
+    private static void DrawStation(Apoapsis.Game.Game game, Vessel v)
+    {
+        if (Apoapsis.Game.Game.StationPart(v) is null)
+            return;
+        ImGui.Separator();
+        if (ImGui.SmallButton("Carte du réseau"u8))
+            RailMapUi.Open = !RailMapUi.Open;
+        ImGui.SameLine();
+        ImGui.Text("Gare"u8);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(170f);
+        if (_renaming != v.Id)
+        {
+            _renaming = v.Id;
+            StationName.SetValue(v.Name);
+        }
+        if (ImGui.InputText("##nomgare"u8, StationName.Buffer, ImGuiInputTextFlags.None))
+            StationName.EvaluateLength();
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Renommer"u8))
+        {
+            var name = System.Text.Encoding.UTF8.GetString(StationName.ValueSpan).Trim();
+            if (name.Length > 0)
+                (v.Name, _status) = (name, $"Gare renommée : {name}");
+        }
+        foreach (var t in game.Tracks.Where(t => t.A == v.Id || t.B == v.Id).ToList())
+        {
+            ImGui.TextDisabled($"Voie vers {game.NodeName(t.Other(v.Id))} ({Km(t.Length)}){(game.BlockedFrom(t, t.A == v.Id) ? "  [signal fermé]" : "")}");
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Démonter##voie{t.Id}"))
+                game.RemoveTrack(t);
+        }
+        var candidates = game.TrackCandidates(v).ToList();
+        if (candidates.Count == 0 && !game.Tracks.Any(t => t.A == v.Id || t.B == v.Id))
+            ImGui.TextDisabled($"Aucune autre gare posée à moins de {Km(RailNetwork.MaxLength)}.");
+        foreach (var (other, distance) in candidates)
+        {
+            ImGui.Text($"{other.Name,-22} {Km(distance)}");
+            ImGui.SameLine();
+            var cost = game.Career ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
+            if (ImGui.SmallButton($"Poser une voie{cost}##pose{other.Id}"))
+                _status = game.LayTrack(v, other);
+        }
+        if (ImGui.SmallButton("Voie à la souris"u8))
+            (PickingTrackFrom, Picking, PickingLoop, _status) = (v.Id, null, false, "");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Retoucher"u8))
+            (PickingEdit, PickingLoop, PickingTrackFrom, Picking, _status) = (true, false, null, null, "");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Évitement à la souris"u8))
+            (PickingLoop, PickingTrackFrom, Picking, _status) = (true, null, null, "");
+        ImGui.SameLine();
+        ImGui.TextDisabled("(clic sur une gare ou une voie)"u8);
+
+        // Embranchement : un aiguillage sur une voie proche, et une voie de lui à cette gare.
+        foreach (var (track, at, distance) in game.BranchCandidates(v).ToList())
+        {
+            ImGui.Text($"Voie {game.NodeName(track.A)} - {game.NodeName(track.B)} à {Km(distance)}");
+            ImGui.SameLine();
+            var cost = game.Career ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
+            if (ImGui.SmallButton($"Embranchement{cost}##emb{track.Id}"))
+                _status = game.Branch(v, track, at);
+        }
+    }
+
+    /// <summary>Train : mise sur la voie, conduite à la main ou navette automatique entre gares.</summary>
+    private static void DrawTrain(Apoapsis.Game.Game game, Vessel v)
+    {
+        if (Apoapsis.Game.Game.Locomotive(v) is null)
+            return;
+        ImGui.Separator();
+        if (!game.Trains.TryGetValue(v.Id, out var train))
+        {
+            ImGui.Text("Train : hors de la voie"u8);
+            if (game.NearestTrackEnd(v) is { } end)
+            {
+                ImGui.SameLine();
+                if (ImGui.Button($"Mettre sur la voie ({Km(end.Distance)})"))
+                    _status = game.PutOnTrack(v);
+            }
+            else
+                ImGui.TextDisabled("Approche-toi à moins de 80 m d'une gare reliée par une voie."u8);
+            return;
+        }
+
+        ImGui.Text($"Train : {train.State}");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Carte du réseau##train"u8))
+            RailMapUi.Open = !RailMapUi.Open;
+        if (ImGui.RadioButton("Conduite (Z / S, B)"u8, !train.Auto))
+            train.Auto = false;
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Navette automatique"u8, train.Auto))
+            train.Auto = true;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Quitter la voie"u8))
+        {
+            game.LeaveTrack(v);
+            return;
+        }
+
+        // Composition : dételer le dernier wagon, atteler une rame garée tout près.
+        if (!train.Auto)
+        {
+            if (Apoapsis.Game.Game.Cars(v).Count > 1 && ImGui.SmallButton("Dételer le dernier wagon"u8))
+                _status = game.Uncouple(v);
+            if (game.RakeNear(v) is { } rake)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Atteler {rake.Rake.Name} ({rake.Gap:0} m)"))
+                    _status = game.Couple(v);
+            }
+        }
+
+        // Prochain aiguillage dans le sens de marche : où il envoie le train, et le basculer.
+        if (!train.Auto && game.NextSwitch(v) is { } sw && game.TrackById(train.Track) is { } on)
+        {
+            var toward = sw.Route is { } r ? game.NodeName(r.Other(sw.Junction)) : "bout de ligne";
+            ImGui.Text($"{game.NodeName(sw.Junction)} : vers {toward}");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Basculer"u8))
+                game.ToggleSwitch(sw.Junction, on);
+        }
+
+        var here = game.StationAt(v);
+        if (!train.Auto && here is not null)
+        {
+            if (ImGui.SmallButton($"Échanger le chargement avec {here.Name}"))
+                _status = game.Exchange(v, here);
+            foreach (var t in game.Tracks.Where(t => t.A == here.Id || t.B == here.Id))
+            {
+                var current = t.Id == train.Track && (t.A == here.Id ? train.Facing > 0 : train.Facing < 0);
+                if (current)
+                    continue;
+                if (ImGui.SmallButton($"Prendre la voie vers {game.NodeName(t.Other(here.Id))}##prendre{t.Id}"))
+                    _status = game.TakeTrack(v, t);
+            }
+        }
+
+        if (train.Auto)
+        {
+            // Horaires.
+            ImGui.Checkbox("Attendre le plein (90 %, 2 h au plus)"u8, ref train.WaitFull);
+            var interval = (float)train.Interval;
+            ImGui.SetNextItemWidth(160f);
+            if (ImGui.SliderFloat("Départ de la 1re gare toutes les"u8, ref interval, 0f, 240f, interval < 1f ? "dès que prêt" : "%.0f min"))
+                train.Interval = Math.Round(interval);
+
+            ImGui.TextDisabled("Arrêts (en boucle). Auto : décharge ce que la gare consomme, charge ce qu'elle produit."u8);
+            for (var k = 0; k < train.Stops.Count; k++)
+            {
+                var stopId = train.Stops[k];
+                var name = game.VesselById(stopId)?.Name ?? "?";
+                ImGui.Text($"{(k == train.NextStop % Math.Max(train.Stops.Count, 1) ? ">" : " ")} {k + 1}. {name}");
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Retirer##arret{k}"))
+                {
+                    train.Stops.RemoveAt(k);
+                    break;
+                }
+                // Passagers à cet arrêt.
+                ImGui.SameLine();
+                var mode = train.Passengers.GetValueOrDefault(stopId);
+                string[] modes = ["passagers : -", "montée", "descente"];
+                if (ImGui.SmallButton($"{modes[mode]}##pass{k}"))
+                    train.Passengers[stopId] = (mode + 1) % 3;
+                // Chargement de cet arrêt : automatique ou choisi ressource par ressource.
+                ImGui.SameLine();
+                var chosen = train.Rules.TryGetValue(stopId, out var rule);
+                if (ImGui.SmallButton(chosen ? $"Auto##regle{k}" : $"Choisir##regle{k}"))
+                {
+                    if (chosen)
+                        train.Rules.Remove(stopId);
+                    else if (game.VesselById(stopId) is { } st)
+                    {
+                        var (unload, load) = game.StationRoles(st, null);
+                        train.Rules[stopId] = new Apoapsis.Game.Game.StopRule { Unload = [.. unload], Load = [.. load] };
+                    }
+                }
+                if (chosen && rule is not null)
+                {
+                    ImGui.Indent();
+                    foreach (var r in Resources.All)
+                    {
+                        var down = rule.Unload.Contains(r);
+                        var up = rule.Load.Contains(r);
+                        if (ImGui.Checkbox($"##dech{k}{r}", ref down))
+                            _ = down ? rule.Unload.Add(r) : rule.Unload.Remove(r);
+                        ImGui.SameLine();
+                        if (ImGui.Checkbox($"##char{k}{r}", ref up))
+                            _ = up ? rule.Load.Add(r) : rule.Load.Remove(r);
+                        ImGui.SameLine();
+                        ImGui.Text($"{Resources.Label(r)}");
+                    }
+                    ImGui.TextDisabled("(1re case : décharger ici ; 2e case : charger ici)"u8);
+                    ImGui.Unindent();
+                }
+            }
+            var stations = new[] { game.Vessel }.Concat(game.Others)
+                .Where(o => Apoapsis.Game.Game.StationPart(o) is not null && game.Tracks.Any(t => t.A == o.Id || t.B == o.Id)).ToList();
+            foreach (var st in stations)
+            {
+                if (ImGui.SmallButton($"+ {st.Name}##ajout{st.Id}"))
+                    train.Stops.Add(st.Id);
+                ImGui.SameLine();
+            }
+            ImGui.NewLine();
+        }
+    }
+}

@@ -23,7 +23,47 @@ public sealed partial class Game
     }
 
     public bool Unlocked(Part template) =>
-        !Career || PartCost.UnlockedBy(template) is not { } contract || Missions.Done.Contains(contract);
+        !Career || ((PartCost.UnlockedBy(template) is not { } contract || Missions.Done.Contains(contract))
+                    && (TechOf(template.Id) is not { } tech || Research.Contains(tech.Id)));
+
+    /// <summary>Recherche des colonies : technologie, nom, coût en points de science, pièces débloquées.</summary>
+    public sealed record Tech(string Id, string Name, double Cost, string[] Parts, string Description);
+
+    public static readonly Tech[] Techs =
+    [
+        new("industrie", "Industrie lunaire", 30, ["usine_u1", "raffinerie_r1", "usine_vie", "serre_s1", "reserve_vie_rv1"],
+            "Fonderie, raffinerie ISRU, eau et oxygène, serre, réserve de vie."),
+        new("rail", "Chemin de fer", 60, ["gare_g1", "gare_voyageurs", "gare_marchandises", "locomotive_l1", "wagon_minerai", "wagon_plat", "wagon_citerne", "voiture_passagers"],
+            "Gares, locomotive, wagons ; voies, aiguillages et signaux."),
+        new("energie", "Stockage d'énergie", 60, ["accumulateur_ac1", "pile_combustible_pc1"], "Accumulateur colonial, pile à combustible à la demande."),
+        new("electronique", "Électronique", 90, ["usine_electronique_ue1", "atelier_pieces_ap1"], "Composants et pièces de rechange : entretien des machines."),
+        new("automatisation", "Automatisation", 100, ["grue_gr4"], "Rovers miniers automatiques, grue de rover."),
+        new("fusion", "Fusion D-³He", 250, ["reacteur_fusion_rf1"], "Réacteur à fusion à l'hélium-3 : 2 MW."),
+        new("catapulte", "Catapulte électromagnétique", 200, ["catapulte_ce1"], "Fret lancé vers la colonie orbitale."),
+        new("ascenseur", "Ascenseur orbital", 400, ["ascenseur_orbital_ao1"], "Câble en nanotubes vers la colonie orbitale : 5 t/h dans les deux sens, près de l'équateur."),
+    ];
+
+    /// <summary>Technologies recherchées (carrière).</summary>
+    public HashSet<string> Research { get; } = [];
+
+    public static Tech? TechOf(string partId) =>
+        partId.StartsWith(PartDesign.Prefix + "gare", StringComparison.Ordinal) ? Techs[1] : Techs.FirstOrDefault(t => t.Parts.Contains(partId));
+
+    /// <summary>La technologie est acquise (toujours en bac à sable).</summary>
+    public bool Researched(string tech) => !Career || Research.Contains(tech);
+
+    /// <summary>Achète une technologie avec les points de science ; "" ou la raison du refus.</summary>
+    public string Buy(Tech tech)
+    {
+        if (Research.Contains(tech.Id))
+            return "Déjà acquise.";
+        if (Missions.Science < tech.Cost)
+            return $"Il faut {tech.Cost:0} points de science ({Missions.Science:0} disponibles).";
+        Missions.Science -= tech.Cost;
+        Research.Add(tech.Id);
+        Log($"Recherche acquise : {tech.Name}");
+        return "";
+    }
 
     public double CostOf(Craft craft) =>
         craft.Parts.Sum(p => Catalog.Template(p.PartId) is { } t ? PartCost.Of(t) : 0.0);

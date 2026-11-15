@@ -1,0 +1,25 @@
+{
+	"id": "ascenseur_orbital",
+	"name": "Ascenseur orbital",
+	"version": 2,
+	"description": "Ancrage d'ascenseur orbital seul, à poser près de l'équateur et à relier à la colonie par tuyau et ligne.",
+	"parts": [
+		{
+			"part": "ascenseur_orbital_ao1",
+			"pos": [
+				0,
+				0,
+				0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

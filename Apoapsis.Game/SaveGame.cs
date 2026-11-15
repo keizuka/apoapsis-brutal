@@ -175,6 +175,7 @@ public sealed partial class Game
                 ["stops"] = new JsonArray([.. kv.Value.Stops.Select(x => (JsonNode)x)]),
                 ["route"] = new JsonArray([.. kv.Value.Route.Select(x => (JsonNode)x)]),
                 ["wait_full"] = kv.Value.WaitFull, ["interval"] = kv.Value.Interval,
+                ["trips"] = kv.Value.Trips, ["moved"] = kv.Value.Moved,
                 ["passengers"] = new JsonObject([.. kv.Value.Passengers.Select(x => KeyValuePair.Create(x.Key, (JsonNode?)x.Value))]),
                 ["last_departure"] = double.IsFinite(kv.Value.LastDeparture) ? kv.Value.LastDeparture : null,
                 ["arrived"] = kv.Value.Arrived, ["arrived_at"] = kv.Value.ArrivedAt,
@@ -189,6 +190,20 @@ public sealed partial class Game
                 ["id"] = j.Id, ["body"] = j.Body, ["pos"] = VesselSnapshot.Vec(j.Position), ["name"] = j.Name,
                 ["set"] = SwitchSet.TryGetValue(j.Id, out var set) ? set : null,
             })]),
+            // Statistiques : relevés horaires par colonie (heure, puis stocks dans l'ordre de Resources.All).
+            ["market"] = new JsonObject([.. MarketSold.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))]),
+            ["supply_contracts"] = new JsonArray([.. SupplyContracts.Select(c => (JsonNode)new JsonObject
+            {
+                ["id"] = c.Id, ["colony"] = c.Colony, ["resource"] = c.Resource, ["amount"] = c.Amount, ["reward"] = c.Reward,
+                ["deadline"] = c.Deadline, ["accepted"] = c.Accepted, ["delivered"] = c.Delivered, ["outcome"] = c.Outcome,
+            })]),
+            ["colony_life"] = new JsonObject([.. Life.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)new JsonObject
+            {
+                ["morale"] = kv.Value.Morale, ["last_arrival"] = double.IsFinite(kv.Value.LastArrival) ? kv.Value.LastArrival : null,
+            }))]),
+            ["research"] = new JsonArray([.. Research.Select(x => (JsonNode)x)]),
+            ["stats"] = new JsonObject([.. Stats.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)new JsonArray([.. kv.Value.Select(x =>
+                (JsonNode)new JsonArray([x.Ut, .. Resources.All.Select(r => (JsonNode)Math.Round(x.Stocks.GetValueOrDefault(r), 1))]))])))]),
             ["rover_jobs"] = new JsonArray([.. RoverJobs.Select(kv => (JsonNode)new JsonObject
             {
                 ["rover"] = kv.Key, ["site"] = VesselSnapshot.Vec(kv.Value.Site), ["home"] = kv.Value.Home,
@@ -338,6 +353,8 @@ public sealed partial class Game
                         Route = [.. (t["route"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>()],
                         WaitFull = (bool?)t["wait_full"] ?? false,
                         Passengers = (t["passengers"]?.AsObject() ?? []).ToDictionary(x => x.Key, x => (int?)x.Value ?? 0),
+                        Trips = (int?)t["trips"] ?? 0,
+                        Moved = (double?)t["moved"] ?? 0.0,
                         Interval = (double?)t["interval"] ?? 0.0,
                         LastDeparture = (double?)t["last_departure"] ?? double.NegativeInfinity,
                         Arrived = (bool?)t["arrived"] ?? false,
@@ -358,6 +375,32 @@ public sealed partial class Game
                     if ((string?)j["set"] is { } jset)
                         SwitchSet[jid] = jset;
                 }
+            MarketSold.Clear();
+            foreach (var (r, sold) in o["market"]?.AsObject() ?? [])
+                MarketSold[r] = (double?)sold ?? 0.0;
+            SupplyContracts.Clear();
+            foreach (var c in (o["supply_contracts"]?.AsArray() ?? []).OfType<JsonObject>())
+                SupplyContracts.Add(new SupplyContract
+                {
+                    Id = (string?)c["id"] ?? Guid.NewGuid().ToString("N"), Colony = (string?)c["colony"] ?? "", Resource = (string?)c["resource"] ?? "",
+                    Amount = (double?)c["amount"] ?? 0.0, Reward = (double?)c["reward"] ?? 0.0, Deadline = (double?)c["deadline"] ?? 0.0,
+                    Accepted = (bool?)c["accepted"] ?? false, Delivered = (double?)c["delivered"] ?? 0.0, Outcome = (string?)c["outcome"] ?? "",
+                });
+            Life.Clear();
+            foreach (var (id, node) in o["colony_life"]?.AsObject() ?? [])
+                Life[id] = new ColonyLife
+                {
+                    Morale = (double?)node?["morale"] ?? -1.0,
+                    LastArrival = (double?)node?["last_arrival"] ?? double.NegativeInfinity,
+                };
+            Research.Clear();
+            foreach (var r in (o["research"]?.AsArray() ?? []).Select(x => (string?)x).OfType<string>())
+                Research.Add(r);
+            Stats.Clear();
+            foreach (var (colonyId, samples) in o["stats"]?.AsObject() ?? [])
+                Stats[colonyId] = [.. (samples?.AsArray() ?? []).OfType<JsonArray>().Where(x => x.Count >= 1)
+                    .Select(x => ((double?)x[0] ?? 0.0, Resources.All.Select((r, i) => (r, (double?)(i + 1 < x.Count ? x[i + 1] : null) ?? 0.0))
+                        .ToDictionary(p => p.r, p => p.Item2)))];
             RoverJobs.Clear();
             foreach (var j in (o["rover_jobs"]?.AsArray() ?? []).OfType<JsonObject>())
                 if ((string?)j["rover"] is { } rid && j["site"] is JsonArray js && js.Count >= 3)
