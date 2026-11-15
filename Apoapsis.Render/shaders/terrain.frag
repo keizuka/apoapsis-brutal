@@ -22,11 +22,11 @@ layout(set = 0, binding = 0, std430) readonly buffer Bodies
     BodyGpu bodies[];
 } u_scene;
 
-// Projecteurs des colonies (emplacements 253 et 254 du tampon des corps, cinq lampes chacun :
+// Projecteurs des colonies (emplacements 1021 et 1022 du tampon des corps, cinq lampes chacun :
 // xyz en km relatifs à la caméra, w : puissance) ; lumière chaude atténuée sur ~80 m.
 vec4 lampAt(int i)
 {
-    BodyGpu b = u_scene.bodies[253 + i / 5];
+    BodyGpu b = u_scene.bodies[1021 + i / 5];
     int k = i % 5;
     return k == 0 ? b.pos_radius : k == 1 ? b.color : k == 2 ? b.tex : k == 3 ? b.atmo : b.extra;
 }

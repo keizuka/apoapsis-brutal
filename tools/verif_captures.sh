@@ -30,7 +30,9 @@ vide="$dossier/vide"
 rm -rf "$vide" && mkdir -p "$vide/config" "$vide/donnees"
 isole="XDG_CONFIG_HOME=$vide/config XDG_DATA_HOME=$vide/donnees"
 
-# nom|délai (s)|variables[|message attendu dans le journal (essai de bout en bout)]
+# nom|délai (s)|variables[|message attendu dans le journal (essai de bout en bout)[|seuil (%) propre à la vue]]
+# (seuil large pour les vues à pied : la caméra de poursuite se cale un peu différemment selon
+# l'instant de la sortie ; c'est le journal qu'elles vérifient)
 vues=(
     "menu|6|APOAPSIS_VUE=menu $isole"
     "options|6|APOAPSIS_VUE=options $isole"
@@ -55,7 +57,14 @@ vues=(
     "colonie_rover|8|APOAPSIS_VUE=hangar APOAPSIS_VAISSEAU=rover_grue APOAPSIS_CAMERA=12,120,20 $isole"
     # Poses à la souris de bout en bout : clic simulé (APOAPSIS_CLICS), résultat lu dans le journal.
     "pose_gare|12|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_CAMERA=60,150,25 APOAPSIS_POSE=gare:gare_voyageurs APOAPSIS_CLICS=9:0.5,0.8 $isole|Gare construite"
-    "pose_a_pied|13|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_EVA=1 APOAPSIS_CAMERA=30,150,25 APOAPSIS_POSE=gare:gare_g1 APOAPSIS_CLICS=10:0.5,0.85 $isole|Gare construite"
+    "pose_a_pied|13|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_EVA=1 APOAPSIS_CAMERA=30,150,25 APOAPSIS_POSE=gare:gare_g1 APOAPSIS_CLICS=10:0.5,0.85 $isole|Gare construite|20"
+    "pose_depot|13|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_CAMERA=90,200,30 APOAPSIS_POSE=gare:depot_ferroviaire_df1 APOAPSIS_CLICS=9:0.5,0.8 $isole|Gare construite"
+    # Centre de mission dans la salle vitrée du centre de contrôle : debout derrière FLIGHT, puis assis.
+    "centre_salle|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-12.6,0 $isole"
+    "centre_pupitre|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-12.6,0 APOAPSIS_PUPITRE=FLIGHT $isole"
+    "colonie_dome|8|APOAPSIS_VUE=atelier APOAPSIS_VAISSEAU=dome_habitat APOAPSIS_CAMERA=40,210,30 $isole"
+    "mars_tempete|10|APOAPSIS_SITE=jezero APOAPSIS_VAISSEAU=base_jezero APOAPSIS_UT=6400000 APOAPSIS_TEMPETE=1 APOAPSIS_CAMERA=60,150,10 $isole"
+    "eruption|10|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_ERUPTION=1 APOAPSIS_EVA=1 APOAPSIS_CAMERA=30,150,25 $isole|Éruption solaire|20"
 )
 
 # Met la fenêtre du jeu en plein écran si Hyprland est là : la taille devient
@@ -80,7 +89,7 @@ plein_ecran() {
 
 echecs=0
 for vue in "${vues[@]}"; do
-    IFS='|' read -r nom delai variables attendu <<< "$vue"
+    IFS='|' read -r nom delai variables attendu seuil_vue <<< "$vue"
     image="$dossier/$nom.png"
     rm -f "$image"
     # shellcheck disable=SC2086
@@ -113,7 +122,7 @@ for vue in "${vues[@]}"; do
         echo "• $nom : référence enregistrée"
         continue
     fi
-    verdict="$(python3 -I - "$image" "$reference/$nom.png" "$seuil" <<'EOF'
+    verdict="$(python3 -I - "$image" "$reference/$nom.png" "${seuil_vue:-$seuil}" <<'EOF'
 import os, sys
 from PIL import Image, ImageChops, ImageStat
 image, ref, seuil = sys.argv[1], sys.argv[2], float(sys.argv[3])

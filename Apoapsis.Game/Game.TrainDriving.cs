@@ -154,9 +154,10 @@ public sealed partial class Game
 
     private void DriveAuto(Vessel v, TrainState s, TrainModule loco, Track track, double h)
     {
-        if (s.Stops.Count < 2)
+        // Une gare seule : le train y va et y reste (retour au dépôt) ; deux ou plus : navette.
+        if (s.Stops.Count == 0)
         {
-            s.State = "navette : choisis au moins deux gares";
+            s.State = "navette : choisis au moins une gare";
             s.Speed = 0.0;
             return;
         }

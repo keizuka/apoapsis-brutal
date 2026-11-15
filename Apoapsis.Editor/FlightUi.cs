@@ -151,11 +151,34 @@ public static class FlightUi
         ImGui.TextColored(color, $"        {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter   {K(Command.ThrottleUp)} courir");
         if (game.CentreDeskInFront() is { } desk)
             ImGui.TextColored(new float4(1f, 0.82f, 0.35f, 1f), $"H : s'asseoir au poste {desk.Role} ({desk.Title})");
+        else if (game.NearbyLift() is var lift and >= 0)
+            ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"Ascenseur ({Apoapsis.Game.Game.LiftStops[lift].Name}) : H pour monter d'un étage");
         else if (game.NearbyEntry() is { } entry)
             ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
         else
             ImGui.TextDisabled("Les noms marqués (H) s'ouvrent avec H, sur place"u8);
         ImGui.End();
+
+        // Ascenseur : boutons des étages (fenêtre à part, cliquable).
+        if (game.NearbyLift() is var here and >= 0)
+        {
+            var display = ImGui.GetIO().DisplaySize;
+            ImGui.SetNextWindowPos(new float2(display.X * 0.5f, display.Y * 0.7f), ImGuiCond.Always, new float2(0.5f, 0f));
+            if (ImGui.Begin("Ascenseur##asc"u8, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove))
+            {
+                var stops = Apoapsis.Game.Game.LiftStops;
+                for (var i = 0; i < stops.Length; i++)
+                {
+                    if (i > 0)
+                        ImGui.SameLine();
+                    if (i == here)
+                        ImGui.TextDisabled($"[{stops[i].Name}]");
+                    else if (ImGui.Button($"{stops[i].Name}##asc{i}"))
+                        game.TakeLift(i);
+                }
+            }
+            ImGui.End();
+        }
     }
 
     /// <summary>
@@ -455,9 +478,28 @@ public static class FlightUi
                 ImGui.TextColored(color, $"            {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter   {K(Command.ThrottleUp)} courir");
             }
             // Centre spatial : un hall à portée s'ouvre avec H.
+            if (game.FlareCountdown() is { } flare)
+            {
+                var dose = game.Doses.GetValueOrDefault(v.Id);
+                ImGui.TextColored(new float4(1f, 0.35f, 0.2f, 1f), flare > 0.0
+                    ? $"ÉRUPTION SOLAIRE dans {flare:0} min : à bord, sous un dôme ou dans un couloir"
+                    : game.IsEva && !game.InPressurized
+                        ? $"ÉRUPTION SOLAIRE : à découvert ! dose {dose:0} mSv"
+                        : $"ÉRUPTION SOLAIRE : à l'abri{(dose > 0.0 ? $" (dose reçue {dose:0} mSv)" : "")}");
+            }
+            if (game.IsEva && game.Stamina < 0.999)
+            {
+                ImGui.ProgressBar((float)game.Stamina, new float2(160f, 0f), game.Sliding ? "glisse !"u8 : "souffle"u8);
+            }
             if (game.IsEva && game.CentreDeskInFront() is { } desk)
                 ImGui.TextColored(new float4(1f, 0.82f, 0.35f, 1f), $"H : s'asseoir au poste {desk.Role} ({desk.Title})");
-            else if (game.IsEva && game.BoardableShip() is null && game.NearbyEntry() is { } entry)
+            else if (game.IsEva && game.BoardableShip() is null && game.NearbyElevator() is { } ride)
+                ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : monter en cabine jusqu'à {ride.Station.Name}");
+            else if (game.IsEva && game.BoardableShip() is { } ship)
+                ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), Apoapsis.Game.Game.Locomotive(ship) is not null || ship.Parts.Any(p => p.Module<WheelModule>() is not null)
+                    ? $"H : monter dans {ship.Name} et conduire"
+                    : $"H : monter à bord de {ship.Name}");
+            else if (game.IsEva && game.NearbyEntry() is { } entry)
                 ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
             else if (v.RadioBlackout)
                 ImGui.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée"u8);

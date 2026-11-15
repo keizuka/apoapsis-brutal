@@ -29,6 +29,29 @@ public unsafe sealed partial class Renderer
     /// <summary>Maillages statiques chargés sur le GPU (gardés jusqu'à la fermeture).</summary>
     private readonly Dictionary<StaticMesh, (VkBuffer Vertices, VkDeviceMemory VertexMemory, VkBuffer Indices, VkDeviceMemory IndexMemory)> _statics = [];
 
+    /// <summary>Dernière frame où chaque maillage statique a servi ; libéré après <see cref="StaticKeep"/> frames sans servir.</summary>
+    private readonly Dictionary<StaticMesh, long> _staticUsed = [];
+    private long _staticFrame;
+    private const long StaticKeep = 600;
+
+    /// <summary>Libère les maillages statiques oubliés (voie démontée, liaison arrachée…), bien après leur dernier usage.</summary>
+    private void EvictStatics()
+    {
+        if (++_staticFrame % 120 != 0)
+            return;
+        foreach (var mesh in _staticUsed.Where(kv => _staticFrame - kv.Value > StaticKeep).Select(kv => kv.Key).ToList())
+        {
+            if (_statics.Remove(mesh, out var b))
+            {
+                _device.DestroyBuffer(b.Vertices, null);
+                _device.FreeMemory(b.VertexMemory, null);
+                _device.DestroyBuffer(b.Indices, null);
+                _device.FreeMemory(b.IndexMemory, null);
+            }
+            _staticUsed.Remove(mesh);
+        }
+    }
+
     private string? _capturePath;
 
     /// <summary>Écrit la prochaine image rendue dans <paramref name="path"/> (PNG).</summary>
@@ -86,6 +109,7 @@ public unsafe sealed partial class Renderer
     /// <summary>Tampons GPU d'un maillage statique, créés et remplis à sa première apparition.</summary>
     private (VkBuffer Vertices, VkDeviceMemory VertexMemory, VkBuffer Indices, VkDeviceMemory IndexMemory) StaticBuffers(StaticMesh mesh)
     {
+        _staticUsed[mesh] = _staticFrame;
         if (_statics.TryGetValue(mesh, out var buffers))
             return buffers;
         var (vb, vm) = CreateCoherentBuffer((ByteSize)(Math.Max(mesh.Vertices.Length, 1) * MeshVertex.Stride), VkBufferUsageFlags.VertexBufferBit);
@@ -98,13 +122,13 @@ public unsafe sealed partial class Renderer
     }
 
     /// <summary>Dessine les maillages statiques de la frame (instance k+1 : transformation de l'emplacement StaticSlot + k).</summary>
-    private void DrawStatics(CommandBuffer cb, SceneView scene)
+    private void DrawStatics(CommandBuffer cb, SceneView scene, bool shadowPass = false)
     {
         var n = Math.Min(scene.StaticDraws.Count, SceneView.MaxStatics);
         for (var k = 0; k < n; k++)
         {
             var mesh = scene.StaticDraws[k].Mesh;
-            if (mesh.Indices.Length == 0 || !_statics.TryGetValue(mesh, out var b))
+            if (mesh.Indices.Length == 0 || (shadowPass && !scene.StaticDraws[k].Shadow) || !_statics.TryGetValue(mesh, out var b))
                 continue;
             cb.BindVertexBuffers(0, [b.Vertices], [(ByteSize64)0]);
             cb.BindIndexBuffer(b.Indices, (ByteSize64)0, VkIndexType.UInt32);

@@ -17,7 +17,8 @@ namespace Apoapsis.Render;
 /// </summary>
 public unsafe sealed partial class Renderer
 {
-    public const int ShadowSize = 2048;
+    /// <summary>Côté de la carte d'ombre (pixels), choisi avant la création du moteur de rendu (réglage de qualité).</summary>
+    public static int ShadowSize { get; set; } = 2048;
 
     private VkImage _shadowImage;
     private VkDeviceMemory _shadowMemory;
@@ -136,13 +137,16 @@ public unsafe sealed partial class Renderer
         var pMain = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetReference(main));
         var stage = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.VertexBit, Module = _shadowVsModule, Name = pMain };
         var binding = new VkVertexInputBindingDescription { Binding = 0, Stride = (ByteSize32)MeshVertex.Stride, InputRate = VkVertexInputRate.Vertex };
-        var attribute = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
+        // Position, et « local » où une peau statique range ses influences (voir mesh.vert).
+        var attributes = stackalloc VkVertexInputAttributeDescription[2];
+        attributes[0] = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
+        attributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)28 };
         var vertexInput = new VkPipelineVertexInputStateCreateInfo
         {
             VertexBindingDescriptionCount = 1,
             VertexBindingDescriptions = &binding,
-            VertexAttributeDescriptionCount = 1,
-            VertexAttributeDescriptions = &attribute,
+            VertexAttributeDescriptionCount = 2,
+            VertexAttributeDescriptions = attributes,
         };
         var inputAssembly = new VkPipelineInputAssemblyStateCreateInfo { Topology = VkPrimitiveTopology.TriangleList };
         var viewportState = new VkPipelineViewportStateCreateInfo { ViewportCount = 1, ScissorCount = 1 };
@@ -228,7 +232,7 @@ public unsafe sealed partial class Renderer
                 MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
             if (indexCount > 0)
                 cb.DrawIndexed(indexCount, 1, 0, 0, 0);
-            DrawStatics(cb, scene);
+            DrawStatics(cb, scene, shadowPass: true);
         }
         cb.EndRenderPass();
     }

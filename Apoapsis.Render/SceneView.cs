@@ -187,7 +187,7 @@ public sealed class PlanetImage
 public sealed class SceneView
 {
     /// <summary>Nombre max de corps dans le storage buffer (stride 32 → 8 Ko).</summary>
-    public const int MaxBodies = 256;
+    public const int MaxBodies = 1024;
 
     /// <summary>Capacité du vertex buffer de lignes (64k sommets × 16o = 1 Mo).</summary>
     public const int MaxLineVertices = 65536;
@@ -335,8 +335,14 @@ public sealed class SceneView
     /// chaque frame avec leur seule transformation (origine en km relative à la caméra, axes),
     /// rangée dans les emplacements <see cref="StaticSlot"/>… du tampon des corps.
     /// </summary>
-    public const int StaticSlot = 160, MaxStatics = LightSlot - StaticSlot;
-    public readonly List<(StaticMesh Mesh, System.Numerics.Vector3 Origin, System.Numerics.Vector3 X, System.Numerics.Vector3 Y, System.Numerics.Vector3 Z)> StaticDraws = [];
+    public const int StaticSlot = 32, MaxStatics = LightSlot - StaticSlot;
+    public readonly List<(StaticMesh Mesh, System.Numerics.Vector3 Origin, System.Numerics.Vector3 X, System.Numerics.Vector3 Y, System.Numerics.Vector3 Z, bool Shadow)> StaticDraws = [];
+
+    /// <summary>Os des peaux déformées sur le GPU, par dessin statique (index dans <see cref="StaticDraws"/>) : lignes 3 × 4 à la suite.</summary>
+    public readonly Dictionary<int, System.Numerics.Vector4[]> StaticBones = [];
+
+    /// <summary>Emplacements encore libres pour les os ce frame (au-delà des dessins statiques).</summary>
+    public int BoneSlotsUsed;
     public readonly System.Numerics.Vector4[] Lights = new System.Numerics.Vector4[MaxLights];
     public int LightCount;
 
@@ -376,6 +382,8 @@ public sealed class SceneView
         BodyCount = 0;
         LightCount = 0;
         StaticDraws.Clear();
+        StaticBones.Clear();
+        BoneSlotsUsed = 0;
         DepthLinesStart = -1;
         LineVertexCount = 0;
         MeshVertexCount = 0;

@@ -21,6 +21,22 @@ public static class DisplaySettings
     /// <summary>Ombres projetées par le Soleil (carte de 2048²) : à couper sur une petite carte graphique.</summary>
     public static bool Shadows { get; set; } = true;
 
+    /// <summary>Qualité : 0 basse, 1 moyenne, 2 haute (carte d'ombre, détail du relief).</summary>
+    public static int Quality { get; set; } = 2;
+
+    public static readonly string[] QualityNames = ["Basse", "Moyenne", "Haute"];
+
+    /// <summary>
+    /// Applique la qualité : détail du relief tout de suite, taille de la carte d'ombre au prochain
+    /// démarrage (le moteur de rendu la crée une fois). Basse : relief plus grossier au loin,
+    /// ombres en 1024² ; moyenne : ombres en 1024² ; haute : 2048², relief le plus fin.
+    /// </summary>
+    public static void ApplyQuality()
+    {
+        Apoapsis.Game.VoxelTerrain.SplitFactor = Quality switch { 0 => 1.35, 1 => 1.7, _ => 2.0 };
+        Apoapsis.Render.Renderer.ShadowSize = Quality >= 2 ? 2048 : 1024;
+    }
+
     public static int Width { get; set; } = 1600;
     public static int Height { get; set; } = 900;
 
@@ -39,6 +55,8 @@ public static class DisplaySettings
                 Shadows = (bool)json["ombres"]!;
             if (json["hauteur"]?.GetValueKind() == JsonValueKind.Number)
                 Height = Math.Max(MinHeight, (int)json["hauteur"]!);
+            if (json["qualite"]?.GetValueKind() == JsonValueKind.Number)
+                Quality = Math.Clamp((int)json["qualite"]!, 0, 2);
 
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -49,7 +67,7 @@ public static class DisplaySettings
 
     public static void Save()
     {
-        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height, ["ombres"] = Shadows };
+        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height, ["ombres"] = Shadows, ["qualite"] = Quality };
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(File_)!);

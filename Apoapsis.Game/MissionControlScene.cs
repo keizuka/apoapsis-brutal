@@ -115,7 +115,7 @@ public sealed class MissionControlScene
     /// </summary>
     public sealed record Layout(MissionDesk[] Desks, (double X0, double X1, double Y0, double Y1) Left,
         (double X0, double X1, double Y0, double Y1) Map, (double X0, double X1, double Y0, double Y1) Right,
-        double ScreenZ, double AlarmY, bool Building);
+        double ScreenZ, double AlarmY, bool Building, DVec3? Briefing = null, DVec3 BriefingRight = default);
 
     /// <summary>Salle d'origine (MOCR) : quatre gradins de 45 cm, mur des écrans à 10 m.</summary>
     public static Layout Mocr => _mocr ??= new(Desks, LeftScreen, MapScreen, RightScreen, Front - 0.32, 6.95, true);
@@ -128,7 +128,8 @@ public sealed class MissionControlScene
     /// </summary>
     public static readonly Layout Centre = new(
         [.. Desks.Select(d => d with { Center = new DVec3(d.Center.X, 0.4 * d.Row, 6.0 - 3.2 * d.Row) })],
-        (-9.2, -3.4, 4.2, 6.45), (-2.6, 2.6, 3.95, 6.55), (3.4, 9.2, 4.2, 6.45), 14.18, 6.62, false);
+        (-9.2, -3.4, 4.2, 6.45), (-2.6, 2.6, 3.95, 6.55), (3.4, 9.2, 4.2, 6.45), 14.18, 6.62, false,
+        Briefing: new DVec3(9.0, 3.0, -6.72), BriefingRight: DVec3.UnitX); // mur du fond, face à la salle
 
     /// <summary>Sol de la tranchée de la salle du centre de contrôle, repère du centre spatial (X est, Y haut, Z sud).</summary>
     public static readonly DVec3 RoomOrigin = new(0.0, 13.8, -15.6);
@@ -181,6 +182,29 @@ public sealed class MissionControlScene
             (new DVec3(-21.5, 13.6, -29.8), new DVec3(21.5, 16.2, -10.4)), boxes);
     }
 
+    /// <summary>Porte vitrée de la salle du centre de contrôle (repère de la salle) : milieu de l'ouverture du mur du fond.</summary>
+    public static readonly DVec3 DoorCenter = new(2.6, 1.15, -6.95);
+
+    /// <summary>Vantail de la porte vitrée (1,1 × 2,3 m) : cadre alu, vitre, poignée.</summary>
+    private static readonly PartModel DoorPanel = BuildDoorPanel();
+
+    private static PartModel BuildDoorPanel()
+    {
+        var m = new PartModel { Material = PartModel.Mat.Brushed };
+        var alu = PartModel.Color(0.7, 0.72, 0.75, Finish.Metal);
+        foreach (var y in new[] { -1.12, 1.12 })
+            m.Box(new DVec3(0.0, y, 0.0), PartModel.Axes, new DVec3(1.1, 0.06, 0.06), alu);
+        foreach (var x in new[] { -0.52, 0.52 })
+            m.Box(new DVec3(x, 0.0, 0.0), PartModel.Axes, new DVec3(0.06, 2.3, 0.06), alu);
+        m.Box(new DVec3(0.38, 0.0, 0.05), PartModel.Axes, new DVec3(0.03, 0.4, 0.03), alu);
+        var glass = m.Glass ??= new PartModel { Material = PartModel.Mat.Canopy };
+        glass.Box(DVec3.Zero, PartModel.Axes, new DVec3(0.98, 2.18, 0.02), PartModel.Color(0.55, 0.65, 0.7, Finish.Glass));
+        return m;
+    }
+
+    /// <summary>Ouverture de la porte vitrée (0 fermée … 1 ouverte), tenue par le jeu.</summary>
+    public double DoorOpen { get; set; }
+
     /// <summary>Rotation de rendu salle → monde (lignes, voyants) ; identité pour la scène autonome.</summary>
     private static DQuat _frame = DQuat.Identity;
 
@@ -197,6 +221,21 @@ public sealed class MissionControlScene
         try
         {
             VesselMesh.AddModel(s, _room, frame.Rotate(-camRoom), frame);
+            // Porte vitrée : deux vantaux qui s'écartent dans le mur.
+            foreach (var side in new[] { -1.0, 1.0 })
+            {
+                var at = DoorCenter + new DVec3(side * (0.55 + DoorOpen * 1.0), 0.0, 0.0);
+                VesselMesh.AddModel(s, DoorPanel, frame.Rotate(at - camRoom), frame);
+            }
+            // Collègues aux trois quarts des postes, et les joueurs assis (multijoueur) ; pas à ma place.
+            var mine = game.CentreSeat?.Role;
+            var players = game.Session?.RoomWalkers(game) ?? [];
+            for (var i = 0; i < _layout.Desks.Length; i++)
+            {
+                var d = _layout.Desks[i];
+                if (d.Role != mine && (i % 4 != 3 || players.Any(w => w.Seat == d.Role)))
+                    VesselMesh.AddModel(s, _seated, frame.Rotate(SeatOf(d) - camRoom), frame);
+            }
             Screens(game, s, camRoom);
         }
         finally
@@ -648,7 +687,12 @@ public sealed class MissionControlScene
             if ((d.Center - camPos).Length() < 16.0)
                 Text(s, camPos, d.Center + new DVec3(0.0, 1.62, 0.05), towardZ, DVec3.UnitY, 0.07, d.Role, gold);
         if (!_layout.Building)
-            return; // dans le centre spatial : ni couloir ni hall de briefing
+        {
+            // Dans le centre spatial : ni couloir ni hall, le plan de vol est au mur du fond.
+            if (_layout.Briefing is { } board && (board - camPos).Length() < 30.0)
+                FlightPlan(game, s, camPos, v, o, plan, board, _layout.BriefingRight, DVec3.UnitY);
+            return;
+        }
 
         // Hall : enseigne au-dessus du couloir (lue depuis l'entrée) ; au-dessus de la porte de la salle.
         var door = (DoorX0 + DoorX1) * 0.5;
@@ -659,8 +703,14 @@ public sealed class MissionControlScene
         Text(s, camPos, new DVec3((TableX0 + TableX1) * 0.5, floor + 3.2, HallEnd + 0.02), fromZ, DVec3.UnitY, 0.16, "SALLE DE BRIEFING", gold);
 
         // Écran de briefing (mur ouest, lu vers −X : la droite du lecteur est −Z).
-        var (right, up) = (-DVec3.UnitZ, DVec3.UnitY);
-        var sc = new DVec3(HallX0 + 0.12, floor + 2.1, (TableZ0 + TableZ1) * 0.5);
+        FlightPlan(game, s, camPos, v, o, plan, new DVec3(HallX0 + 0.12, floor + 2.1, (TableZ0 + TableZ1) * 0.5), -DVec3.UnitZ, DVec3.UnitY);
+    }
+
+    /// <summary>Plan de vol du véhicule suivi en lignes de texte, centré sur <paramref name="sc"/>.</summary>
+    private static void FlightPlan(Game game, SceneView s, DVec3 camPos, Vessel v, Orbit o, ManeuverPlanner plan, DVec3 sc, DVec3 right, DVec3 up)
+    {
+        var gold = LineVertex.Rgb(230, 190, 90);
+        var green = LineVertex.Rgb(90, 230, 130);
         var body = v.RefBody;
         var ut = game.System.Ut;
         var next = plan.Nodes.FirstOrDefault(n => n.Ut > ut);
@@ -850,6 +900,13 @@ public sealed class MissionControlScene
         var m = new PartModel();
         AddDesks(m, layout.Desks);
         AddScreenFrames(m, layout);
+        if (layout.Briefing is { } board)
+        {
+            var normal = layout.BriefingRight.Cross(DVec3.UnitY); // vers le lecteur
+            // Cadre du plan de vol : de 0,6 m sous la dernière ligne à 0,3 m au-dessus du titre.
+            m.Box(board - normal * 0.03 + new DVec3(0.0, 0.1, 0.0), (layout.BriefingRight, DVec3.UnitY, normal),
+                new DVec3(3.4, 1.8, 0.05), PartModel.Color(0.03, 0.05, 0.06, Finish.Matte));
+        }
         return m;
     }
 

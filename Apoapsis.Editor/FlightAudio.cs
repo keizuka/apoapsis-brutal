@@ -136,6 +136,9 @@ public sealed class FlightAudio : IDisposable
         Apply(SoundLoop.Radio, radio, k);
         Apply(SoundLoop.Shuttle, shuttle, k);
         Apply(SoundLoop.EngineInside, inside, k);
+        // Salle de contrôle : celle du centre spatial (dedans ou assis), ou la salle d'origine.
+        var room = game.View == ViewMode.MissionControl ? 1.0 : flight ? game.ControlRoomPresence() : 0.0;
+        Apply(SoundLoop.ControlRoom, new SoundLevel(0.35 * room, 1.0), k);
     }
 
     private void Apply(SoundLoop kind, SoundLevel level, double k)

@@ -30,11 +30,11 @@ layout(set = 0, binding = 0, std430) readonly buffer Bodies
 layout(set = 1, binding = 3) uniform sampler2DArray u_models;
 layout(set = 1, binding = 4) uniform sampler2D u_shadow;
 
-// Projecteurs des colonies (emplacements 253 et 254 du tampon des corps, cinq lampes chacun :
+// Projecteurs des colonies (emplacements 1021 et 1022 du tampon des corps, cinq lampes chacun :
 // xyz en km relatifs à la caméra, w : puissance) ; lumière chaude atténuée sur ~80 m.
 vec4 lampAt(int i)
 {
-    BodyGpu b = u_scene.bodies[253 + i / 5];
+    BodyGpu b = u_scene.bodies[1021 + i / 5];
     int k = i % 5;
     return k == 0 ? b.pos_radius : k == 1 ? b.color : k == 2 ? b.tex : k == 3 ? b.atmo : b.extra;
 }
@@ -60,7 +60,7 @@ vec3 colonyLamps(vec3 p, vec3 n)
 // Part éclairée par le Soleil (1) ou dans l'ombre d'un maillage (0), filtrage 3 × 3.
 float sunVisibility(vec3 viewPos)
 {
-    BodyGpu s = u_scene.bodies[255];
+    BodyGpu s = u_scene.bodies[1023];
     if (s.atmo.w <= 0.0)
         return 1.0;
     vec3 p = viewPos - s.pos_radius.xyz;
@@ -69,7 +69,7 @@ float sunVisibility(vec3 viewPos)
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) || depth > 1.0)
         return 1.0;
     float lit = 0.0;
-    vec2 texel = vec2(1.0 / 2048.0);
+    vec2 texel = 1.0 / vec2(textureSize(u_shadow, 0));
     for (int i = -1; i <= 1; i++)
         for (int j = -1; j <= 1; j++)
             lit += depth - 0.0015 <= texture(u_shadow, uv + vec2(i, j) * texel).r ? 1.0 : 0.0;

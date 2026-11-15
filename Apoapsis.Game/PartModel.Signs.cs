@@ -78,6 +78,47 @@ public sealed partial class PartModel
         return Signs[text] = m;
     }
 
+    private static readonly Dictionary<string, PartModel> Boards = [];
+
+    /// <summary>
+    /// Tableau des départs (sous le panneau du nom, mêmes poteaux) : jusqu'à trois lignes de
+    /// 20 caractères en points ambre de 5 cm, sur fond noir ; un modèle par texte, en cache.
+    /// </summary>
+    public static PartModel DepartureBoard(IReadOnlyList<string> lines)
+    {
+        var rows = lines.Take(3).Select(l => l.Length > 20 ? l[..20] : l).ToList();
+        var key = string.Join("|", rows);
+        if (Boards.TryGetValue(key, out var cached))
+            return cached;
+        const double dot = 0.05, pitch = 0.3, lineHeight = 0.42, top = 1.85;
+        var width = 20 * pitch + 0.3;
+        var m = new PartModel { Material = Mat.Plain };
+        m.Box(new DVec3(0.0, top - 0.55, 0.0), Axes, new DVec3(width, 1.4, 0.08), Color(0.04, 0.04, 0.05, Finish.Matte));
+        var light = Color(1.0, 0.7, 0.15, Finish.Emissive);
+        for (var r = 0; r < rows.Count; r++)
+        {
+            var text = rows[r];
+            var start = -width * 0.5 + 0.15;
+            for (var i = 0; i < text.Length; i++)
+            {
+                var g = Glyph(text[i]);
+                for (var row = 0; row < 7; row++)
+                    for (var col = 0; col < 5; col++)
+                    {
+                        if ((g[row] >> (4 - col) & 1) == 0)
+                            continue;
+                        var x = start + i * pitch + (col + 0.5) * dot;
+                        var y = top - r * lineHeight - row * dot;
+                        m.Box(new DVec3(x, y, 0.05), Axes, new DVec3(dot * 0.8, dot * 0.8, 0.02), light);
+                        m.Box(new DVec3(-x, y, -0.05), Axes, new DVec3(dot * 0.8, dot * 0.8, 0.02), light);
+                    }
+            }
+        }
+        if (Boards.Count > 300)
+            Boards.Clear();
+        return Boards[key] = m;
+    }
+
     private static PartModel? _tether, _climber;
 
     /// <summary>Câble d'ascenseur orbital : ruban de nanotubes de <paramref name="length"/> m (+Y), balisé tous les 50 m.</summary>

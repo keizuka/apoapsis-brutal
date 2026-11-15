@@ -36,12 +36,40 @@ public sealed partial class Game
     /// Fabrique un train d'après le plan <paramref name="craftId"/> et le pose au bout de voie du
     /// dépôt ; "" ou la raison du refus. En carrière, payé en matériaux par le réseau de tuyaux du dépôt.
     /// </summary>
-    public string BuildTrain(Vessel depot, string craftId)
+    public string BuildTrain(Vessel depot, string craftId) =>
+        Craft.Catalog().FirstOrDefault(c => c.Id == craftId).Craft is { } craft ? BuildTrain(depot, craft) : "Plan introuvable.";
+
+    /// <summary>Voitures et wagons qu'un dépôt sait atteler (pièces de la recherche « rail » qui ne sont ni gares ni locomotives).</summary>
+    public IReadOnlyList<Part> RollingStock() =>
+        [.. Techs.First(t => t.Id == "rail").Parts.Select(id => Catalog.Templates.GetValueOrDefault(id))
+            .OfType<Part>().Where(p => p.Module("rail_station") is null && p.Module<TrainModule>() is null)];
+
+    /// <summary>
+    /// Plan d'un train composé au dépôt : la locomotive puis les voitures dans l'ordre, attelées
+    /// tous les 7,5 m (comme les plans du jeu), caisses calées sur le bas de la locomotive.
+    /// </summary>
+    public Craft ComposeTrain(IReadOnlyList<string> cars, string locomotive = "locomotive_l1")
+    {
+        var loco = Catalog.Templates[locomotive];
+        var parts = new System.Text.StringBuilder();
+        parts.Append($$"""{"part": "{{locomotive}}", "pos": [0, 0, 0], "rot": [0, 0, 0, 1], "parent": -1, "stage": -1, "sym": -1}""");
+        for (var i = 0; i < cars.Count; i++)
+        {
+            var car = Catalog.Templates[cars[i]];
+            var z = -(loco.SizeZ - car.SizeZ) * 0.5;
+            var empty = car.Module<TankModule>() is not null ? ", \"fuel\": 0.0" : "";
+            parts.Append(FormattableString.Invariant(
+                $$""", {"part": "{{cars[i]}}", "pos": [0, {{-7.5 * (i + 1)}}, {{z}}], "rot": [0, 0, 0, 1], "parent": {{i}}, "stage": -1, "sym": -1{{empty}}}"""));
+        }
+        var name = cars.Count == 0 ? "Locomotive" : $"Rame {cars.Count + 1} véhicules";
+        return Craft.ParseOrThrow($$"""{"id": "rame", "name": "{{name}}", "version": 2, "parts": [{{parts}}]}""");
+    }
+
+    /// <summary>Fabrique le train <paramref name="craft"/> et le pose au bout de voie du dépôt ; "" ou la raison du refus.</summary>
+    public string BuildTrain(Vessel depot, Craft craft)
     {
         if (!IsDepot(depot) || !depot.Landed)
             return "Ce n'est pas un dépôt posé.";
-        if (Craft.Catalog().FirstOrDefault(c => c.Id == craftId).Craft is not { } craft)
-            return "Plan introuvable.";
         var exits = Tracks.Where(t => t.A == depot.Id || t.B == depot.Id).ToList();
         if (exits.Count == 0)
             return "Le dépôt n'est relié à aucune voie : pose d'abord une voie vers une gare.";
@@ -83,6 +111,68 @@ public sealed partial class Game
         return "";
     }
 
+    /// <summary>Dépôt le plus proche d'un train par les voies (null sans dépôt relié).</summary>
+    public Vessel? NearestDepot(Vessel train)
+    {
+        if (!Trains.TryGetValue(train.Id, out var state) || TrackById(state.Track) is not { } track)
+            return null;
+        Vessel? best = null;
+        var bestLength = double.PositiveInfinity;
+        foreach (var depot in Others.Append(Vessel).Where(o => o.RefBody == train.RefBody && IsDepot(o)))
+            foreach (var (node, along) in new[] { (track.A, state.S), (track.B, track.Length - state.S) })
+            {
+                var length = node == depot.Id ? 0.0 : RailNetwork.Path(Tracks, node, depot.Id)?.Sum(t => t.Length) ?? double.PositiveInfinity;
+                if (length + along < bestLength)
+                    (best, bestLength) = (depot, length + along);
+            }
+        return best;
+    }
+
+    /// <summary>Renvoie un train au dépôt le plus proche (navette d'un seul arrêt : il y reste) ; "" ou la raison.</summary>
+    public string SendToDepot(Vessel train)
+    {
+        if (!Trains.TryGetValue(train.Id, out var state))
+            return "Le train n'est pas sur la voie.";
+        if (NearestDepot(train) is not { } depot)
+            return "Aucun dépôt relié à cette voie.";
+        state.Stops = [depot.Id];
+        state.NextStop = 0;
+        state.Auto = true;
+        Log($"{train.Name} rentre au dépôt {depot.Name}");
+        return "";
+    }
+
+    /// <summary>Vitesse de la dépanneuse sur la voie (m/s) et durée de la réparation sur place (s).</summary>
+    public const double RescueSpeed = 15.0, RescueWork = 1200.0;
+
+    /// <summary>
+    /// Panne d'une locomotive : elle s'arrête sur la voie ; la dépanneuse part du dépôt le plus
+    /// proche par les voies (trajet à 15 m/s puis 20 min de réparation), sinon réparation à pied.
+    /// </summary>
+    public void BreakDown(Vessel v, TrainModule loco, TrainState state)
+    {
+        loco.Broken = true;
+        loco.RescueUt = double.NaN;
+        if (TrackById(state.Track) is not { } track)
+            return;
+        var best = double.PositiveInfinity;
+        Vessel? from = null;
+        foreach (var depot in Others.Append(Vessel).Where(o => o.RefBody == v.RefBody && IsDepot(o)))
+            foreach (var (node, along) in new[] { (track.A, state.S), (track.B, track.Length - state.S) })
+            {
+                var length = node == depot.Id ? 0.0 : RailNetwork.Path(Tracks, depot.Id, node)?.Sum(t => t.Length) ?? double.PositiveInfinity;
+                if (length + along < best)
+                    (best, from) = (length + along, depot);
+            }
+        if (from is null)
+        {
+            Log($"Panne : {v.Name} arrêtée sur la voie ; aucun dépôt relié : réparation à pied ({ColonyEconomy.RepairSpares:0} kg de pièces).");
+            return;
+        }
+        loco.RescueUt = System.Ut + best / RescueSpeed + RescueWork;
+        Log($"Panne : {v.Name} arrêtée sur la voie ; dépanneuse partie du dépôt {from.Name} ({(loco.RescueUt - System.Ut) / 60.0:0} min).");
+    }
+
     /// <summary>
     /// Usure des locomotives (heures de roulage) et révision au dépôt : un train arrêté au quai d'un
     /// dépôt repart à neuf, batteries pleines.
@@ -93,12 +183,32 @@ public sealed partial class Game
         {
             if (VesselById(id) is not { } v || Locomotive(v) is not { } loco)
                 continue;
+            // Navette sans arrêt : le train rentre de lui-même au dépôt (s'il y en a un).
+            if (state.Auto && state.Stops.Count == 0 && NearestDepot(v) is { } home)
+            {
+                state.Stops = [home.Id];
+                state.NextStop = 0;
+                Log($"{v.Name} sans mission : retour au dépôt {home.Name}");
+            }
+            if (loco.Broken)
+            {
+                if (!double.IsNaN(loco.RescueUt) && System.Ut >= loco.RescueUt)
+                {
+                    (loco.Broken, loco.Wear, loco.RescueUt) = (false, 0.0, double.NaN);
+                    Log($"{v.Name} réparée par la dépanneuse : elle repart.");
+                }
+                continue;
+            }
             if (Math.Abs(state.Speed) > 0.5)
             {
                 var before = loco.Wear;
                 loco.Wear += delta / 3600.0;
                 if (before <= TrainModule.ServiceHours && loco.Wear > TrainModule.ServiceHours)
                     Log($"{v.Name} : locomotive usée ({TrainModule.ServiceHours:0} h), traction réduite : passe au dépôt.");
+                // Panne : 0,3 % par heure de roulage, jusqu'à 3 % une fois usée.
+                var perHour = loco.Wear > TrainModule.ServiceHours ? 0.03 : 0.003;
+                if (_faults.NextDouble() < 1.0 - Math.Exp(-perHour * delta / 3600.0))
+                    BreakDown(v, loco, state);
                 continue;
             }
             if (StationAt(v) is not { } station || !IsDepot(station))

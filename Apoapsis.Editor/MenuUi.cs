@@ -661,6 +661,20 @@ public static class MenuUi
         ImGui.TextDisabled("Taille appliquée au prochain démarrage."u8);
         ImGui.Spacing();
         ImGui.SetCursorPosX(left);
+        ImGui.Text("Qualité :"u8);
+        for (var q = 0; q < DisplaySettings.QualityNames.Length; q++)
+        {
+            ImGui.SameLine();
+            if (ImGui.RadioButton($"{DisplaySettings.QualityNames[q]}##qualite{q}", DisplaySettings.Quality == q))
+            {
+                DisplaySettings.Quality = q;
+                DisplaySettings.ApplyQuality();
+                DisplaySettings.Save();
+            }
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled("(relief : tout de suite ; ombres : au prochain démarrage)"u8);
+        ImGui.SetCursorPosX(left);
         var shadows = DisplaySettings.Shadows;
         if (ImGui.Checkbox("Ombres projetées (coûteuses sur petite carte)"u8, ref shadows))
         {

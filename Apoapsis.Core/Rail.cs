@@ -57,6 +57,10 @@ public sealed class TrainModule : PartModule
     public const double ServiceHours = 300.0;
     /// <summary>Effort de traction tenu : 60 % seulement pour une locomotive usée.</summary>
     public double EffectiveForce => Wear > ServiceHours ? Force * 0.6 : Force;
+    /// <summary>En panne : arrêtée sur la voie jusqu'à la dépanneuse d'un dépôt (<see cref="RescueUt"/>) ou une réparation à pied.</summary>
+    public bool Broken;
+    /// <summary>Arrivée de la dépanneuse (temps universel), NaN sans dépôt relié.</summary>
+    public double RescueUt = double.NaN;
     public override PartModule Clone() => (TrainModule)MemberwiseClone();
 }
 

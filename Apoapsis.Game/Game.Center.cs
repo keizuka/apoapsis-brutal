@@ -215,8 +215,16 @@ public sealed partial class Game
         var camRoom = RoomPoint(room, camPos);
         if (camRoom.Length() > 400.0)
             return;
+        // Porte vitrée : s'ouvre quand l'astronaute en est à moins de 3 m (0,6 s).
+        var near = IsEva && (RoomPoint(room, VesselPosition()) - MissionControlScene.DoorCenter).Length() < 3.0;
+        var now = global::System.Diagnostics.Stopwatch.GetTimestamp();
+        var dt = _doorClock == 0 ? 0.0 : Math.Min((now - _doorClock) / (double)global::System.Diagnostics.Stopwatch.Frequency, 0.1);
+        _doorClock = now;
+        CentreRoom.DoorOpen = Math.Clamp(CentreRoom.DoorOpen + (near ? 1.0 : -1.0) * dt / 0.6, 0.0, 1.0);
         CentreRoom.AppendTo(this, scene, camRoom, room.Turn);
     }
+
+    private long _doorClock;
 
     /// <summary>Pupitre devant lequel se tient l'astronaute à pied dans la salle du centre de contrôle, ou null.</summary>
     public MissionDesk? CentreDeskInFront()
@@ -259,5 +267,59 @@ public sealed partial class Game
             return;
         CentreSeat = null;
         Log("Debout dans la salle de contrôle");
+    }
+
+    /// <summary>
+    /// Présence dans la salle du centre de mission (0 … 1) : 1 dedans ou assis, puis décroît
+    /// sur 10 m hors de la salle (couloir, escalier) ; pour l'ambiance sonore.
+    /// </summary>
+    public double ControlRoomPresence()
+    {
+        if (CentreSeat is not null)
+            return 1.0;
+        if (!IsEva || MissionRoomFrame(System.Ut) is not { } room)
+            return 0.0;
+        var p = RoomPoint(room, VesselPosition());
+        var dx = Math.Max(Math.Abs(p.X) - 22.0, 0.0);
+        var dy = Math.Max(Math.Max(-1.0 - p.Y, p.Y - 8.0), 0.0);
+        var dz = Math.Max(Math.Max(-7.1 - p.Z, p.Z - 14.9), 0.0);
+        return Math.Clamp(1.0 - Math.Sqrt(dx * dx + dy * dy + dz * dz) / 10.0, 0.0, 1.0);
+    }
+
+    /// <summary>
+    /// Ascenseur du noyau du centre de contrôle : paliers (repère du centre, cap) devant la porte
+    /// sud du noyau à chaque niveau de bureaux, et dans la salle de contrôle, juste après sa porte.
+    /// </summary>
+    public static readonly (string Name, DVec3 Local, DVec3 Forward)[] LiftStops =
+    [
+        ("Rez-de-chaussée", new DVec3(0.0, 0.2, -1.0), new DVec3(0.0, 0.0, 1.0)),
+        ("Niveau 1", new DVec3(0.0, 4.7, -1.0), new DVec3(0.0, 0.0, 1.0)),
+        ("Niveau 2", new DVec3(0.0, 9.2, -1.0), new DVec3(0.0, 0.0, 1.0)),
+        ("Salle de contrôle", new DVec3(-2.6, 13.9, -9.6), new DVec3(0.0, 0.0, -1.0)),
+    ];
+
+    /// <summary>Palier d'ascenseur où se tient l'astronaute (moins de 2,5 m), ou −1.</summary>
+    public int NearbyLift()
+    {
+        if (!IsEva || CentreSeat is not null || CenterOnFoot() is not { } onFoot || !onFoot.Center.Anchors.ContainsKey("Lift.MCC.Core"))
+            return -1;
+        for (var i = 0; i < LiftStops.Length; i++)
+        {
+            var d = LiftStops[i].Local - onFoot.Local;
+            if (Math.Sqrt(d.X * d.X + d.Z * d.Z) < 2.5 && Math.Abs(d.Y + 0.9) < 1.5)
+                return i;
+        }
+        return -1;
+    }
+
+    /// <summary>Prend l'ascenseur jusqu'au palier <paramref name="stop"/> ; false hors d'un palier.</summary>
+    public bool TakeLift(int stop)
+    {
+        if (NearbyLift() < 0 || stop < 0 || stop >= LiftStops.Length || CenterOnFoot() is not { } onFoot)
+            return false;
+        var (name, local, forward) = LiftStops[stop];
+        PlaceOnFoot(onFoot.Center, local, forward);
+        Log($"Ascenseur : {name}");
+        return true;
     }
 }

@@ -199,7 +199,7 @@ public static partial class ColonyUi
             if (game.Life.TryGetValue(v.Id, out var life) && life.Morale >= 0.0)
             {
                 var color = life.Morale >= 0.7 ? new float4(0.5f, 1f, 0.6f, 1f) : life.Morale >= 0.4 ? new float4(1f, 0.85f, 0.4f, 1f) : new float4(1f, 0.45f, 0.35f, 1f);
-                ImGui.TextColored(color, $"Colons {life.Crew}/{life.Seats}, moral {life.Morale * 100.0:0} %, rendement {life.Efficiency * 100.0:0} %");
+                ImGui.TextColored(color, $"{(life.City ? $"Ville de {life.Domes} dômes : habitants" : "Colons")} {life.Crew}/{life.Seats}, moral {life.Morale * 100.0:0} %, rendement {life.Efficiency * 100.0:0} %");
                 ImGui.TextDisabled($"   {life.Detail}");
                 ImGui.TextDisabled($"   mineurs {life.Miners}/{life.MinersNeeded}, ingénieurs {life.Engineers}/{life.EngineersNeeded}"
                                    + (life.Morale >= 0.7 && life.Seats > life.Crew ? $" ; prochain colon dans {Math.Max(0.0, (life.LastArrival + Apoapsis.Game.Game.ArrivalPeriod - game.System.Ut) / 86400.0):0.0} j" : ""));
@@ -253,6 +253,9 @@ public static partial class ColonyUi
         // Machines.
         var drills = v.Parts.Select(p => p.Module<DrillModule>()).OfType<DrillModule>().ToList();
         var converters = v.Parts.Where(p => p.Module<ConverterModule>() is not null).ToList();
+        // Colonie orbitale au-dessus d'un ascenseur : on peut descendre en cabine.
+        if (!v.Landed && !game.IsEva && core is { Founded: true } && ImGui.SmallButton("Descendre par l'ascenseur orbital"u8))
+            _status = game.RideElevatorDown();
         foreach (var md in v.Parts.Select(p => p.Module<MassDriverModule>()).OfType<MassDriverModule>())
         {
             ImGui.Separator();

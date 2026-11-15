@@ -133,7 +133,14 @@ public static class VesselMesh
                     }
                 }
                 else
-                    AddModel(scene, (split is { } s && part == host ? s.Base : null) ?? visual, drawAt, q, Glow(part), part.Rotation);
+                {
+                    var drawn = (split is { } s && part == host ? s.Base : null) ?? visual;
+                    // Pièce d'un vaisseau posé, froide, sans peau d'orbiteur : chargée une fois sur le GPU.
+                    if (vessel.Landed && !thrusting.Contains(part) && Glow(part) <= 0.0 && StaticOk(drawn))
+                        AddStatic(scene, drawn, drawAt, q);
+                    else
+                        AddModel(scene, drawn, drawAt, q, Glow(part), part.Rotation);
+                }
                 // Pièces mobiles des modules (tarière, four, ventilateurs, bras), selon leur activité.
                 if (visual == model && model.Movings.Count > 0)
                 {
@@ -509,9 +516,9 @@ public static class VesselMesh
     /// Modèle immobile et lourd (bâtiment du centre spatial) : chargé une fois sur le GPU, puis
     /// seulement placé à chaque frame (pas de recopie des sommets) ; ses vitrages restent dynamiques.
     /// </summary>
-    public static void AddStatic(SceneView scene, PartModel model, DVec3 center, DQuat q)
+    public static void AddStatic(SceneView scene, PartModel model, DVec3 center, DQuat q, bool castsShadow = true)
     {
-        if (scene.StaticDraws.Count >= SceneView.MaxStatics)
+        if (scene.StaticDraws.Count + scene.BoneSlotsUsed >= SceneView.MaxStatics - 1)
         {
             AddModel(scene, model, center, q); // plus de place : recopié comme un modèle ordinaire
             return;
@@ -520,8 +527,14 @@ public static class VesselMesh
             DeferredGlass.Add((glassModel, center, q, null));
         var mesh = Statics.GetValue(model, BuildStatic);
         static System.Numerics.Vector3 F(DVec3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
-        scene.StaticDraws.Add((mesh, F(center * 1e-3), F(q.Rotate(DVec3.UnitX)), F(q.Rotate(DVec3.UnitY)), F(q.Rotate(DVec3.UnitZ))));
+        scene.StaticDraws.Add((mesh, F(center * 1e-3), F(q.Rotate(DVec3.UnitX)), F(q.Rotate(DVec3.UnitY)), F(q.Rotate(DVec3.UnitZ)), castsShadow));
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, object> StaticVerdicts = new();
+
+    /// <summary>Le modèle peut-il être statique ? Pas s'il a la peau d'orbiteur (ventre ombré selon l'assiette).</summary>
+    private static bool StaticOk(PartModel model) =>
+        (bool)StaticVerdicts.GetValue(model, m => !m.Frozen().Materials.Contains(PartModel.Mat.Orbiter));
 
     private static StaticMesh BuildStatic(PartModel model)
     {
@@ -636,9 +649,73 @@ public static class VesselMesh
 
     private static bool _suitLogged;
 
-    /// <summary>Ajoute un modèle articulé : chaque sommet est déformé par ses influences.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Models.SkinnedModel, StaticMesh> Skins = new();
+
+    /// <summary>Peau chargée une fois sur le GPU : sommets au repos, quatre os et quatre poids rangés dans « local ».</summary>
+    private static StaticMesh BuildSkin(Models.SkinnedModel suit)
+    {
+        var frozen = suit.Mesh.Frozen();
+        var n = frozen.Materials.Length;
+        var vertices = new MeshVertex[n];
+        for (var i = 0; i < n; i++)
+        {
+            uint joints = 0, weights = 0;
+            for (var k = 0; k < 4; k++)
+            {
+                var w = suit.Weights[i * 4 + k];
+                var j = suit.Joints[i * 4 + k];
+                if (w <= 1e-5f || j is < 0 or > 255)
+                    continue;
+                joints |= (uint)j << (8 * k);
+                weights |= (uint)Math.Clamp((int)Math.Round(w * 255.0), 0, 255) << (8 * k);
+            }
+            vertices[i] = new MeshVertex
+            {
+                X = frozen.Positions[i * 3], Y = frozen.Positions[i * 3 + 1], Z = frozen.Positions[i * 3 + 2],
+                Nx = frozen.Normals[i * 3], Ny = frozen.Normals[i * 3 + 1], Nz = frozen.Normals[i * 3 + 2],
+                Color = frozen.Colors[i],
+                Lx = BitConverter.UInt32BitsToSingle(joints), Ly = BitConverter.UInt32BitsToSingle(weights), Lz = 0f,
+                Material = frozen.Materials[i],
+                U = frozen.Tex[i * 3], V = frozen.Tex[i * 3 + 1], Layer = frozen.Tex[i * 3 + 2],
+            };
+        }
+        return new StaticMesh { Vertices = vertices, Indices = [.. frozen.Indices.Select(i => (uint)i)] };
+    }
+
+    /// <summary>APOAPSIS_PEAU_CPU=1 : déformation des personnages sur le processeur (comparaison).</summary>
+    private static readonly bool CpuSkin = Environment.GetEnvironmentVariable("APOAPSIS_PEAU_CPU") == "1";
+
+    /// <summary>
+    /// Personnage déformé sur le GPU : la peau reste chargée, seules les matrices des os partent
+    /// chaque frame ; false (et rien n'est ajouté) s'il n'y a plus de place pour ses os.
+    /// </summary>
+    private static bool AddSkinnedGpu(SceneView scene, Models.SkinnedModel suit, DVec3 center, DQuat q, double[][] skin)
+    {
+        var bones = skin.Length;
+        if (CpuSkin || bones > 256 || scene.StaticDraws.Count >= SceneView.MaxStatics
+            || SceneView.StaticSlot + scene.StaticDraws.Count + 1 + scene.BoneSlotsUsed + bones > SceneView.LightSlot - 8)
+            return false;
+        var rows = new System.Numerics.Vector4[bones * 3];
+        for (var b = 0; b < bones; b++)
+        {
+            var m = skin[b];
+            rows[b * 3] = new((float)m[0], (float)m[4], (float)m[8], (float)m[12]);
+            rows[b * 3 + 1] = new((float)m[1], (float)m[5], (float)m[9], (float)m[13]);
+            rows[b * 3 + 2] = new((float)m[2], (float)m[6], (float)m[10], (float)m[14]);
+        }
+        var index = scene.StaticDraws.Count;
+        static System.Numerics.Vector3 F(DVec3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
+        scene.StaticDraws.Add((Skins.GetValue(suit, BuildSkin), F(center * 1e-3), F(q.Rotate(DVec3.UnitX)), F(q.Rotate(DVec3.UnitY)), F(q.Rotate(DVec3.UnitZ)), true));
+        scene.StaticBones[index] = rows;
+        scene.BoneSlotsUsed += bones;
+        return true;
+    }
+
+    /// <summary>Ajoute un modèle articulé : chaque sommet est déformé par ses influences (sur le GPU si possible).</summary>
     public static void AddSkinned(SceneView scene, Models.SkinnedModel suit, DVec3 center, DQuat q, double[][] skin)
     {
+        if (AddSkinnedGpu(scene, suit, center, q, skin))
+            return;
         var model = suit.Mesh;
         var count = model.Positions.Count;
         if (scene.MeshVertexCount + count > SceneView.MaxMeshVertices

@@ -871,4 +871,97 @@ public class TrainTests(ITestOutputHelper output)
         Assert.True(copy.LoadState(game.SaveState()));
         Assert.True(copy.Trains.ContainsKey(train.Id));
     }
+
+    /// <summary>À pied, on monte dans la locomotive depuis le bout de sa cabine (pièce en boîte de 10 m) et on la conduit.</summary>
+    [Fact]
+    public void Astronaut_Boards_The_Locomotive()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        var train = Make(game, "train_minerai", basis, 0.0, -30.0);
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var loco = train.Parts.First(p => p.Module<TrainModule>() is not null);
+        Assert.True(game.StartEva());
+        // À 1 m du bout de la locomotive, dans son axe (le plus long : Y).
+        var along = train.Attitude.Rotate(loco.Rotation.Rotate(DVec3.UnitY));
+        var tip = train.Position + train.Attitude.Rotate(loco.Position - train.CenterOfMassLocal) + along * (loco.SizeY * 0.5 + 1.0);
+        game.PlaceOnGround(game.Vessel, BodyFrame.At(train.RefBody, game.System.Ut).ToBody(tip).Normalized());
+        for (var t = 0.0; t < 0.5; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        output.WriteLine($"locomotive {loco.SizeX:0.0} × {loco.SizeY:0.0} × {loco.SizeZ:0.0} m ; à bord possible : {game.BoardableShip()?.Name}");
+        Assert.Same(train, game.BoardableShip());
+        Assert.True(game.Board());
+        Assert.Same(train, game.Vessel);
+        Assert.True(loco.Crew >= 1);
+    }
+
+    /// <summary>
+    /// Dépôt : rame composée (locomotive + deux wagons), tableau des départs du terminus, panne
+    /// en ligne réparée par la dépanneuse du dépôt, puis retour au dépôt sur ordre.
+    /// </summary>
+    [Fact]
+    public void Depot_Composes_Rescues_And_Recalls()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        var field = game.GroundFor(basis.RefBody)!.Field;
+        var here = BodyFrame.At(basis.RefBody, game.System.Ut).ToBody(basis.Position).Normalized();
+        var east = DVec3.UnitY.Cross(here).Normalized();
+        DVec3 Spot(double meters)
+        {
+            var dir = (here + east * (meters / basis.RefBody.Radius)).Normalized();
+            return dir * (field.Radius + field.Height(dir));
+        }
+        Assert.Equal("", game.BuildStation(game.Catalog.Templates["depot_ferroviaire_df1"], "Dépôt", Spot(300.0), 0.0));
+        var depot = game.Others.Last();
+        Assert.Equal("", game.BuildStation(game.Catalog.Templates["gare_g1"], "Terminus", Spot(2300.0), 0.0));
+        var terminus = game.Others.Last();
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.Equal("", game.LayTrack(depot, terminus));
+
+        Assert.Contains(game.RollingStock(), p => p.Id == "wagon_minerai");
+        var rake = game.ComposeTrain(["wagon_minerai", "wagon_plat"]);
+        Assert.Equal("", game.BuildTrain(depot, rake));
+        var train = game.Others.Last();
+        Assert.Equal(3, train.Parts.Count);
+        var loco = Apoapsis.Game.Game.Locomotive(train)!;
+        var state = game.Trains[train.Id];
+        state.Auto = true;
+        state.Stops = [terminus.Id];
+
+        // En route : le terminus annonce le train ; une panne l'arrête, la dépanneuse le répare.
+        game.System.WarpIndex = 2;
+        for (var i = 0; i < 2000 && Math.Abs(state.Speed) < 5.0; i++)
+            game.Update(0.25);
+        Assert.True(Math.Abs(state.Speed) >= 5.0, $"le train part vers le terminus ({state.State})");
+        var board = game.Departures(terminus);
+        output.WriteLine($"tableau du terminus : {string.Join(" / ", board)}");
+        Assert.Contains(board, l => l.Contains("MIN"));
+        game.BreakDown(train, loco, state);
+        output.WriteLine($"panne : dépanneuse dans {(loco.RescueUt - game.System.Ut) / 60.0:0} min");
+        Assert.False(double.IsNaN(loco.RescueUt));
+        var s0 = state.S;
+        game.System.WarpIndex = 3;
+        for (var i = 0; i < 3000 && loco.Broken; i++)
+            game.Update(0.5);
+        Assert.False(loco.Broken, "réparée par la dépanneuse");
+        output.WriteLine($"réparée ; {state.State}, à {state.S:0} m sur la voie (panne à {s0:0} m)");
+        Assert.Null(game.StationAt(train)); // en ligne, loin du dépôt
+
+        // Ordre de rentrer : le train revient au dépôt et y reste.
+        Assert.Equal("", game.SendToDepot(train));
+        for (var i = 0; i < 6000 && game.StationAt(train) != depot; i++)
+            game.Update(0.5);
+        game.System.WarpIndex = 0;
+        Assert.Same(depot, game.StationAt(train));
+        Assert.Contains(game.Departures(depot), l => l.Contains("A QUAI"));
+    }
 }

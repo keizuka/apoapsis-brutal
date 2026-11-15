@@ -222,6 +222,60 @@ public class SpaceCenterTests(ITestOutputHelper output)
         Assert.True(north.Z < -2.0 && Math.Abs(north.X) < 0.8, $"devait aller au nord : {north}");
     }
 
+    /// <summary>Ascenseur du noyau : du rez-de-chaussée à la salle de contrôle, puis retour.</summary>
+    [Fact]
+    public void Lift_Goes_Up_To_The_Control_Room()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        var c = game.CenterOf()!;
+        var ground = Apoapsis.Game.Game.LiftStops[0];
+        game.PlaceOnFoot(c, ground.Local, ground.Forward);
+        Run(game, 1.0);
+        Assert.Equal(0, game.NearbyLift());
+        Assert.True(game.TakeLift(3));
+        Run(game, 1.5);
+        var top = Local(game, c);
+        output.WriteLine($"en haut : {top} ({Apoapsis.Game.Game.ZoneOf(c, top)}), présence salle {game.ControlRoomPresence():0.00}");
+        Assert.InRange(top.Y, 14.0, 15.5);
+        Assert.Equal(3, game.NearbyLift());
+        Assert.True(game.ControlRoomPresence() > 0.9, "dans la salle de contrôle");
+        Assert.True(game.TakeLift(0));
+        Run(game, 1.5);
+        Assert.InRange(Local(game, c).Y, 0.0, 1.5);
+    }
+
+    /// <summary>Course (Maj) : plus vite qu'en marchant, jusqu'à bout de souffle ; on récupère en marchant.</summary>
+    [Fact]
+    public void Running_Is_Faster_Until_Out_Of_Breath()
+    {
+        if (!Present)
+            return;
+        var game = AtCanaveral();
+        Assert.True(game.VisitCenter());
+        var c = game.CenterOf()!;
+        game.PlaceOnFoot(c, new DVec3(125.0, 0.0, -360.0), new DVec3(0, 0, -1));
+        Run(game, 1.0);
+        var start = Local(game, c);
+        Run(game, 3.0, () => { game.Vessel.Translate = new DVec3(0, 1, 0); game.Running = true; });
+        var run = (Local(game, c) - start).Length() / 3.0;
+        output.WriteLine($"course : {run:0.0} m/s, souffle {game.Stamina:0.00}");
+        Assert.InRange(run, 3.3, 4.6);
+        var walkedWinded = false;
+        Run(game, 25.0, () =>
+        {
+            game.Vessel.Translate = new DVec3(0, 1, 0);
+            game.Running = true;
+            walkedWinded |= game.Winded && game.FootSpeed == Apoapsis.Game.Game.WalkSpeed;
+        });
+        output.WriteLine($"après 28 s : souffle {game.Stamina:0.00}, essoufflé {game.Winded}, vitesse {game.FootSpeed:0.0} m/s");
+        Assert.True(walkedWinded, "à bout de souffle, on marche");
+        Run(game, 6.0, () => { game.Vessel.Translate = DVec3.Zero; game.Running = false; });
+        Assert.True(game.Stamina > 0.5, "on reprend son souffle à l'arrêt");
+    }
+
     /// <summary>Arrivées à pied : debout et intact, les pieds au niveau de l'ancre.</summary>
     [Theory]
     [InlineData("Spawn.Lobby")]

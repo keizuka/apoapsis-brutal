@@ -586,6 +586,10 @@ public sealed partial class Game
             Console.WriteLine($"[apoapsis] AGC indisponible : {ex.Message}");
         }
         ReadStartOverride();
+        // APOAPSIS_UT=secondes : date de départ (temps universel depuis J2000), pour les captures.
+        if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_UT"), global::System.Globalization.NumberStyles.Float,
+                global::System.Globalization.CultureInfo.InvariantCulture, out var startUt))
+            System.Ut = startUt;
         if (Environment.GetEnvironmentVariable("APOAPSIS_SITE") is { Length: > 0 } siteId)
             Site = LaunchSite.Find(siteId);
 
@@ -1001,6 +1005,7 @@ public sealed partial class Game
         else if (rate <= 1.0)
         {
             Walk(dt);
+            UpdateStamina(dt);
             Vessel.StepPhysics(dt);
         }
         else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0 || Vessel.GroundedWheels > 0)
@@ -1211,13 +1216,15 @@ public sealed partial class Game
             AppendStationGhost(scene, camPos, ut);
             AppendStationSigns(scene, camPos, ut);
             AppendElevators(scene, camPos, ut);
+            // Salle du centre de mission (pupitres opaques : avant les vitrages) et câbles vus de loin.
+            AppendMissionRoom(scene, camPos, ut);
+            AppendElevatorCables(scene, camPos, ut);
             AppendLinkPreview(scene, camPos, ut);
             // Vitrages puis fumée et vapeur : passe transparente, après tous les maillages opaques.
             VesselMesh.FlushGlass(scene);
             Smoke.Append(scene, System.AbsolutePosition(Vessel.RefBody, ut), camPos);
             var tTerrain = global::System.Diagnostics.Stopwatch.GetTimestamp();
             BuildTerrain(camPos, ut, scene);
-            AppendMissionRoom(scene, camPos, ut);
             var tEnd = global::System.Diagnostics.Stopwatch.GetTimestamp();
             var f = 1000.0 / global::System.Diagnostics.Stopwatch.Frequency;
             SceneTimings = ((tComplex - tVessel) * f, (tTerrain - tComplex) * f, (tEnd - tTerrain) * f);
@@ -1488,8 +1495,15 @@ public sealed partial class Game
         scene.TerrainNightLayer = ExtraLayer(body, "night.jpg");
         scene.TerrainSurfaceReady = _surfaceReady;
         (scene.TerrainHaze, scene.TerrainHazeScale) = HazeOf(body);
+        // Tempête de poussière (Mars) : le relief se noie dans une brume ocre (le ciel, lui, ne
+        // supporte pas d'être épaissi : il virerait au bleu).
+        var thick = (float)DustThickening(body, ut);
+        scene.TerrainHaze = new System.Numerics.Vector4(scene.TerrainHaze.X * thick, scene.TerrainHaze.Y * thick, scene.TerrainHaze.Z * thick, scene.TerrainHaze.W);
         TerrainVisible = true;
     }
+
+    /// <summary>Épaississement de l'air par la poussière (1 hors tempête, jusqu'à ~6 au plus fort d'une tempête martienne).</summary>
+    public static double DustThickening(CelestialBody body, double ut) => 1.0 + 7.0 * (1.0 - DustStorm(body, ut));
 
     /// <summary>Brume du terrain : diffusion au sol (1/km, RVB ; w = 1 si atmosphère) et hauteur d'échelle (km).</summary>
     private static (System.Numerics.Vector4 Haze, float ScaleHeight) HazeOf(CelestialBody body) =>

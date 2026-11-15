@@ -547,7 +547,9 @@ public sealed class SpaceCenter : TerrainField.IStructure
                 // suffit pas (celle des liaisons couvre presque tout le centre, celle des antennes
                 // leur champ : dehors, couloirs et façades perdaient leurs vitres).
                 mesh.Glass = m.Interior && Inside(m, camLocal) ? null : m.GlassMesh;
-                VesselMesh.AddStatic(scene, mesh, origin - camPos, q); // chargé une fois sur le GPU
+                // Chargé une fois sur le GPU ; le sol et les abords (plats) ne projettent pas d'ombre.
+                var flat = m.File.EndsWith("sol.glb", StringComparison.Ordinal) || m.File.EndsWith("abords.glb", StringComparison.Ordinal);
+                VesselMesh.AddStatic(scene, mesh, origin - camPos, q, castsShadow: !flat);
             }
         }
         if (night < 0.05)

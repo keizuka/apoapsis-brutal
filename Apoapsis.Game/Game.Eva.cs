@@ -21,8 +21,47 @@ public sealed partial class Game
     /// <summary>L'astronaute court (Maj maintenue à pied), mis à jour par les commandes.</summary>
     public bool Running { get; set; }
 
+    /// <summary>
+    /// Souffle (0 … 1) : la course le vide en 25 s (15 s en scaphandre), la marche et l'arrêt le
+    /// rendent en 10 s ; à bout de souffle on marche jusqu'à 50 %.
+    /// </summary>
+    public double Stamina { get; private set; } = 1.0;
+    private bool _winded;
+
+    /// <summary>À bout de souffle : on ne peut plus courir avant d'avoir repris haleine.</summary>
+    public bool Winded => _winded;
+
+    /// <summary>On court vraiment : Maj, du souffle, et on avance.</summary>
+    public bool Sprinting => Running && !_winded && Vessel.Translate.LengthSquared() > 0.01;
+
     /// <summary>Vitesse de marche du moment (m/s) : marche, ou course selon la tenue.</summary>
-    public double FootSpeed => !Running ? WalkSpeed : Vessel.Avatar == Civilian ? RunSpeed : SuitRunSpeed;
+    public double FootSpeed => !Sprinting ? WalkSpeed : Vessel.Avatar == Civilian ? RunSpeed : SuitRunSpeed;
+
+    /// <summary>Souffle et oxygène : en scaphandre, courir consomme l'oxygène deux fois plus vite.</summary>
+    private void UpdateStamina(double dt)
+    {
+        if (!IsEva)
+        {
+            (Stamina, _winded) = (1.0, false);
+            return;
+        }
+        var suited = Vessel.Avatar != Civilian;
+        if (Sprinting && OnFoot)
+        {
+            Stamina = Math.Max(0.0, Stamina - dt / (suited ? 15.0 : 25.0));
+            if (suited && Vessel.Parts[0].Module<SuitModule>() is { } suit)
+                suit.Oxygen = Math.Max(0.0, suit.Oxygen - dt); // en plus de la consommation normale
+            if (Stamina <= 0.0)
+            {
+                _winded = true;
+                Log("À bout de souffle : on marche un moment.");
+            }
+        }
+        else
+            Stamina = Math.Min(1.0, Stamina + dt / 10.0);
+        if (_winded && Stamina >= 0.5)
+            _winded = false;
+    }
 
     public bool IsEva => Vessel.Parts is [{ Id: "astronaute" }];
 
@@ -31,6 +70,9 @@ public sealed partial class Game
     /// deviennent celles de la marche (Z/S avancer, Q/D tourner, A/E pas de côté, Espace sauter).
     /// </summary>
     public bool OnFoot => IsEva && (EvaGrounded || RadarAltitude < 3.0);
+
+    /// <summary>L'astronaute glisse dans une pente trop raide (en courant).</summary>
+    public bool Sliding { get; private set; }
 
     /// <summary>Rotation de l'astronaute à pied (+1 = à gauche), mise à jour par les commandes.</summary>
     public double WalkTurn { get; set; }
@@ -86,8 +128,13 @@ public sealed partial class Game
         var p = Vessel.Position;
         return Others.Where(o => o.RefBody == Vessel.RefBody && o.Parts.Any(s => s.Crew < s.CrewCapacity && s.Id != "astronaute"))
             .FirstOrDefault(o => o.Parts.Any(part =>
-            (o.Position + o.Attitude.Rotate(part.Position - o.CenterOfMassLocal) - p).Length() < Math.Max(part.Radius, part.Height * 0.5) + BoardRange));
+            (o.Position + o.Attitude.Rotate(part.Position - o.CenterOfMassLocal) - p).Length() < Reach(part) + BoardRange));
     }
+
+    /// <summary>Demi-taille d'une pièce pour la portée de montée à bord (boîtes : locomotive, voiture, cabine de rover).</summary>
+    private static double Reach(Part part) => part.Shape is "box" or "wing"
+        ? Math.Max(Math.Max(part.SizeX, part.SizeY), part.SizeZ) * 0.5
+        : Math.Max(part.Radius, part.Height * 0.5);
 
     /// <summary>L'astronaute remonte à bord du vaisseau habité à portée.</summary>
     public bool Board()
@@ -159,6 +206,24 @@ public sealed partial class Game
                 }
             }
         }
+        // Pente raide (plus de 30°) en courant : on glisse vers le bas, le pas ne tient plus.
+        Sliding = false;
+        if (Sprinting && v.Ground is { } slope)
+        {
+            const double e = 0.5;
+            var feet0 = v.Position - up * 0.95;
+            var t1 = up.AnyPerpendicular().Normalized();
+            var t2 = up.Cross(t1);
+            var grad = t1 * (slope.Distance(feet0 + t1 * e, v.Ut) - slope.Distance(feet0 - t1 * e, v.Ut)) / (2 * e)
+                       + t2 * (slope.Distance(feet0 + t2 * e, v.Ut) - slope.Distance(feet0 - t2 * e, v.Ut)) / (2 * e);
+            // Pente : la distance au sol grandit vers l'aval ; tan(30°) ≈ 0,58.
+            if (grad.Length() > 0.58)
+            {
+                Sliding = true;
+                wish = wish * 0.4 + grad.Normalized() * 0.8;
+            }
+        }
+
         // Marches et rampes : les pieds sous la surface qui les porte (moins de 50 cm) montent
         // dessus d'un coup ; le ressort de contact serait trop lent à la vitesse de marche.
         if (v.Ground is { } floor)

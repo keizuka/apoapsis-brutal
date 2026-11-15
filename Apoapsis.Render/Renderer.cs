@@ -1200,12 +1200,29 @@ public unsafe sealed partial class Renderer : IDisposable
             if (count > 0)
                 scene.Bodies.AsSpan(0, Math.Min(count, SceneView.StaticSlot)).CopyTo(bodies);
             // Maillages statiques : tampons GPU (première apparition) et transformation de la frame.
+            EvictStatics();
             for (var k = 0; k < Math.Min(scene.StaticDraws.Count, SceneView.MaxStatics); k++)
             {
-                var (mesh, origin, ax, ay, az) = scene.StaticDraws[k];
+                var (mesh, origin, ax, ay, az, _) = scene.StaticDraws[k];
                 StaticBuffers(mesh);
                 var t = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.StaticSlot + k, 1));
                 (t[0], t[1], t[2], t[3], t[4]) = (new(origin, 0f), new(ax, 0f), new(ay, 0f), new(az, 0f), default);
+            }
+            // Os des peaux : un emplacement par os, après les dessins statiques.
+            var boneSlot = SceneView.StaticSlot + Math.Min(scene.StaticDraws.Count, SceneView.MaxStatics);
+            foreach (var (k, rows) in scene.StaticBones)
+            {
+                var bones = rows.Length / 3;
+                if (k >= SceneView.MaxStatics || boneSlot + bones > SceneView.LightSlot)
+                    continue;
+                var t = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.StaticSlot + k, 1));
+                t[4] = new System.Numerics.Vector4(boneSlot, 1f, 0f, 0f);
+                for (var b = 0; b < bones; b++)
+                {
+                    var slotRows = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(boneSlot + b, 1));
+                    (slotRows[0], slotRows[1], slotRows[2]) = (rows[b * 3], rows[b * 3 + 1], rows[b * 3 + 2]);
+                }
+                boneSlot += bones;
             }
             var lights = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.LightSlot, 2));
             for (var i = 0; i < SceneView.MaxLights; i++)

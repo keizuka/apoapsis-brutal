@@ -46,6 +46,9 @@ public static class VesselSnapshot
                         break;
                     case TrainModule tr:
                         modules["train_wear"] = tr.Wear;
+                        modules["train_broken"] = tr.Broken;
+                        if (!double.IsNaN(tr.RescueUt))
+                            modules["train_rescue"] = tr.RescueUt;
                         break;
                     case SuitModule su:
                         modules["oxygen"] = su.Oxygen;
@@ -219,6 +222,8 @@ public static class VesselSnapshot
                         break;
                     case TrainModule tr:
                         tr.Wear = (double?)modules?["train_wear"] ?? 0.0;
+                        tr.Broken = (bool?)modules?["train_broken"] ?? false;
+                        tr.RescueUt = (double?)modules?["train_rescue"] ?? double.NaN;
                         break;
                     case ConverterModule cv:
                         cv.On = (bool?)modules?["converter"] ?? true;

@@ -43,7 +43,8 @@ public sealed partial class Game
         if (!IsEva)
             yield break;
         foreach (var v in Others.Where(o => o.RefBody == Vessel.RefBody))
-            foreach (var p in v.Parts.Where(p => p.Module<DrillModule>() is { Broken: true } || p.Module<ConverterModule>() is { Broken: true }))
+            foreach (var p in v.Parts.Where(p => p.Module<DrillModule>() is { Broken: true } || p.Module<ConverterModule>() is { Broken: true }
+                                                 || p.Module<TrainModule>() is { Broken: true }))
             {
                 var at = v.Position + v.Attitude.Rotate(p.Position - v.CenterOfMassLocal);
                 if ((at - Vessel.Position).Length() <= RepairRange + p.MaxRadius)
@@ -63,6 +64,8 @@ public sealed partial class Game
             (d.Broken, d.Wear) = (false, 0.0);
         if (p.Module<ConverterModule>() is { } c)
             (c.Broken, c.Wear) = (false, 0.0);
+        if (p.Module<TrainModule>() is { } t)
+            (t.Broken, t.Wear, t.RescueUt) = (false, 0.0, double.NaN);
         Log($"{p.Name} réparée");
         return "";
     }

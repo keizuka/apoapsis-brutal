@@ -56,6 +56,7 @@ public static partial class Program
             return;
         }
         DisplaySettings.Load();
+        DisplaySettings.ApplyQuality();
         using var renderer = new Renderer("Apoapsis", DisplaySettings.Width, DisplaySettings.Height);
         Console.WriteLine($"[affichage] fenêtre {renderer.Width} × {renderer.Height} (demandé {DisplaySettings.Width} × {DisplaySettings.Height})");
         Controls.Load();
@@ -1186,6 +1187,13 @@ public static partial class Program
             game.StandUpFromCentreDesk();
         else if (evaKey && game.IsEva && game.CentreDeskInFront() is not null)
             game.SitAtCentreDesk();
+        else if (evaKey && game.IsEva && game.BoardableShip() is null && game.NearbyElevator() is not null)
+        {
+            if (game.RideElevatorUp() is { Length: > 0 } why)
+                game.Log(why);
+        }
+        else if (evaKey && game.NearbyLift() is var lift and >= 0)
+            game.TakeLift((lift + 1) % Apoapsis.Game.Game.LiftStops.Length); // H : l'étage au-dessus
         else if (evaKey && game.IsEva && game.BoardableShip() is null && game.NearbyEntry() is { } entry)
             EnterScene(game, entry.Scene);
         else if (evaKey)

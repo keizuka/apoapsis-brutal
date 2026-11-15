@@ -429,7 +429,18 @@ public sealed partial class Game
                 var h = Math.Min(step, delta - done);
                 done += h;
                 foreach (var (state, vessel, loco) in running)
-                    Drive(vessel!, state, loco!, h);
+                {
+                    if (loco!.Broken)
+                    {
+                        // En panne : immobile sur la voie (le canton reste occupé).
+                        state.Speed = 0.0;
+                        state.State = double.IsNaN(loco.RescueUt)
+                            ? "en panne : à réparer à pied (pièces)"
+                            : $"en panne : dépanneuse dans {Math.Max(0.0, loco.RescueUt - System.Ut) / 60.0:0} min";
+                        continue;
+                    }
+                    Drive(vessel!, state, loco, h);
+                }
             }
         }
         finally
@@ -480,7 +491,7 @@ public sealed partial class Game
                     chunk = (anchor, PartModel.TrackChunk(points, ups));
                     _trackChunks[(t.Id, c)] = chunk;
                 }
-                VesselMesh.AddModel(scene, chunk.Model, bodyAbs + frame.ToInertial(chunk.Anchor) - camPos, turn);
+                VesselMesh.AddStatic(scene, chunk.Model, bodyAbs + frame.ToInertial(chunk.Anchor) - camPos, turn);
             }
         }
         foreach (var gone in _trackChunks.Keys.Where(k => !all.Any(t => t.Id == k.Track)).ToList())

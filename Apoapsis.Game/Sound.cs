@@ -3,7 +3,7 @@ using Apoapsis.Core;
 namespace Apoapsis.Game;
 
 /// <summary>Boucles sonores générées au lancement (aucun fichier audio).</summary>
-public enum SoundLoop { Engine, Wind, Cabin, Plasma, Radio, Shuttle, EngineInside }
+public enum SoundLoop { Engine, Wind, Cabin, Plasma, Radio, Shuttle, EngineInside, ControlRoom }
 
 /// <summary>
 /// Synthèse procédurale des boucles : bruits filtrés et harmoniques, en PCM 16 bits
@@ -140,6 +140,38 @@ public static class SoundSynth
                              + fan2 * 2.2 + 0.025 * Math.Sin(apuPhase);
                 }
                 break;
+            }
+        }
+
+        if (loop == SoundLoop.ControlRoom)
+        {
+            // Salle de contrôle : ventilation douce, bips de consoles, claviers, et bribes de
+            // voix à la radio (bruit passe-bande haché au rythme des syllabes, de loin en loin).
+            double fan = 0.0, fan2 = 0.0, low = 0.0, band = 0.0;
+            var beepUntil = -1;
+            var beepFreq = 1000.0;
+            var talk = 0.0;
+            var talking = false;
+            for (var i = 0; i < raw.Length; i++)
+            {
+                var t = (double)i / SampleRate;
+                fan += (White() - fan) * 0.03;
+                fan2 += (fan - fan2) * 0.03;
+                var sample = fan2 * 2.0;
+                if (beepUntil < i && rng.NextDouble() < 0.00002)
+                    (beepUntil, beepFreq) = (i + (int)(SampleRate * 0.09), rng.NextDouble() < 0.5 ? 1200.0 : 1800.0);
+                if (i < beepUntil)
+                    sample += 0.12 * Math.Sin(2.0 * Math.PI * beepFreq * t);
+                if (rng.NextDouble() < 0.00012)
+                    sample += White() * 0.35; // touche de clavier
+                if (rng.NextDouble() < 0.00003)
+                    talking = !talking;
+                talk += ((talking ? 1.0 : 0.0) - talk) * 0.0005;
+                var high = White() - low - band * 0.5;
+                band += 0.12 * high;
+                low += 0.12 * band;
+                var syllables = Math.Max(0.0, Math.Sin(2.0 * Math.PI * 4.3 * t) * Math.Sin(2.0 * Math.PI * 0.7 * t));
+                raw[i] = sample + band * 0.35 * talk * syllables;
             }
         }
 

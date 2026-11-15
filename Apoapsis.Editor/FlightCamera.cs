@@ -153,8 +153,9 @@ public sealed class FlightCamera
 
         if (Cockpit)
         {
-            // Œil à 1,72 m au-dessus des pieds (l'origine de la pièce est au centre du corps).
-            position = vesselAbsolute + q.Rotate(new DVec3(0.0, 0.78, 0.12));
+            // Œil à 1,72 m au-dessus des pieds (l'origine de la pièce est au centre du corps),
+            // qui monte et descend avec les pas.
+            position = vesselAbsolute + q.Rotate(new DVec3(0.0, 0.78, 0.12)) + vertical * Apoapsis.Game.SuitAnimation.HeadBob(vessel);
             var yawed = DQuat.FromAxisAngle(vertical, HeadYaw).Rotate(face);
             var right = yawed.Cross(vertical);
             right = right.LengthSquared() > 1e-9 ? right.Normalized() : q.Rotate(DVec3.UnitX);

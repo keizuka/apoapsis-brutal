@@ -17,6 +17,7 @@
 		0.12
 	],
 	"crew_capacity": 2,
+	"crew_start": 0,
 	"crash_tolerance": 15,
 	"modules": [
 		{

@@ -197,3 +197,26 @@ affichés au-dessus d'elles en vol (3 km). Tests : StationTests. Mise au point :
     10° de l'équateur au plus ; câble et cabine dessinés (MassDriverModule.Elevator, Climber).
 20-22. Essais : vues pose_gare et pose_a_pied de verif_captures (message attendu au journal),
     tests de bout en bout (ColonyTests, TrainTests, StationTests), 0 avertissement.
+
+## Phase 10 — Les 22 améliorations suivantes (faite le 2026-11-15, non publiée)
+
+Centre spatial : collègues assis aux trois quarts des postes de la salle du MCC (et les joueurs
+assis en multijoueur), plan de vol au mur du fond, porte vitrée coulissante, ascenseur du noyau
+(Game.LiftStops : H monte d'un étage, fenêtre « Ascenseur »), ambiance sonore (SoundLoop.ControlRoom).
+À pied : balancement de tête en vue subjective (SuitAnimation.HeadBob), réception de saut,
+glissade en courant dans les pentes de plus de 30°, souffle (Game.Stamina : 25 s de course, 15 s
+en scaphandre, oxygène doublé), montée dans la cabine d'une locomotive ou d'un rover (portée des
+pièces en boîte ; locomotive sans équipage au départ).
+Fluidité : voies, liaisons et pièces des vaisseaux posés en maillages statiques GPU, tampon des
+corps à 1 024 emplacements, parcours du terrain avec enfants gardés par nœud (5 → 2,7 ms),
+réglage Qualité (basse/moyenne/haute : carte d'ombre 1024/2048, détail du relief), sol et abords
+du centre sans ombre, peau des personnages déformée sur le GPU (APOAPSIS_PEAU_CPU=1 pour comparer).
+Trains : rame composée au dépôt (Game.ComposeTrain), pannes en ligne et dépanneuse du dépôt le
+plus proche (Game.BreakDown, 15 m/s + 20 min), « Rentrer au dépôt » et retour seul d'un train
+sans mission, navette d'une seule gare (y aller et y rester), tableau des départs sous le nom des gares.
+Colonies : câble de l'ascenseur orbital visible depuis l'orbite, montée et descente en cabine,
+ville de dômes reliés par couloirs (places en commun, arrivées tous les 3,5 jours), brume ocre
+des tempêtes martiennes (APOAPSIS_TEMPETE=1), éruptions solaires (Game.Events.cs : dose dehors,
+abri à bord / sous dôme / dans un couloir ; APOAPSIS_ERUPTION=1) et micrométéorites.
+Outils : FluidityTests (image médiane, pire image, à-coups), vues pose_depot, centre_salle,
+centre_pupitre, colonie_dome, mars_tempete, eruption ; APOAPSIS_UT=secondes (date de départ).

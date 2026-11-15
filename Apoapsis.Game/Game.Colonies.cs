@@ -170,6 +170,9 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>APOAPSIS_TEMPETE=1 : tempête martienne permanente (captures).</summary>
+    private static readonly bool ForceStorm = Environment.GetEnvironmentVariable("APOAPSIS_TEMPETE") == "1";
+
     /// <summary>Durée d'un sol martien (s).</summary>
     public const double MarsSol = 88_775.0;
 
@@ -182,6 +185,8 @@ public sealed partial class Game
     {
         if (body.Id != "mars")
             return 1.0;
+        if (ForceStorm)
+            return 0.35;
         var season = Math.Floor(ut / (45.0 * MarsSol));
         var hash = Math.Sin(season * 12.9898 + 78.233) * 43758.5453;
         hash -= Math.Floor(hash);
@@ -231,6 +236,7 @@ public sealed partial class Game
         UpdateMassDrivers(delta);
         UpdateBreakdowns(delta);
         UpdateDepots(delta);
+        UpdateEvents(delta);
         UpdateTrade(delta);
         UpdateColonists(delta);
         UpdateSurveys(delta);

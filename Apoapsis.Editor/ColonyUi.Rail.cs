@@ -193,6 +193,7 @@ public static partial class ColonyUi
     }
 
     private static string _trainCraft = "";
+    private static readonly List<string> _compose = [];
 
     /// <summary>Dépôt : fabrication d'un train d'après un plan, posé sur la voie du dépôt ; état des locomotives.</summary>
     private static void DrawDepot(Apoapsis.Game.Game game, Vessel depot)
@@ -220,6 +221,30 @@ public static partial class ColonyUi
         var cost = game.Career ? $" ({chosen.Mass / 1000.0:0.0} t de matériaux)" : "";
         if (ImGui.Button($"Construire le train{cost}"))
             _status = game.BuildTrain(depot, _trainCraft);
+        // Composer une rame : la locomotive puis les voitures choisies.
+        ImGui.Text("Composer :"u8);
+        foreach (var car in game.RollingStock())
+        {
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"+ {car.Name}##ajout{car.Id}") && _compose.Count < 12)
+                _compose.Add(car.Id);
+        }
+        ImGui.TextDisabled("Locomotive L-1"u8);
+        for (var i = 0; i < _compose.Count; i++)
+        {
+            ImGui.SameLine();
+            var name = game.Catalog.Templates.GetValueOrDefault(_compose[i])?.Name ?? _compose[i];
+            if (ImGui.SmallButton($"{name} ×##retrait{i}"))
+            {
+                _compose.RemoveAt(i);
+                break;
+            }
+        }
+        var rake = game.ComposeTrain(_compose);
+        var rakeMass = rake.Parts.Sum(p => game.Catalog.Templates.GetValueOrDefault(p.PartId)?.DryMass ?? 0.0);
+        if (ImGui.Button(game.Career ? $"Construire cette rame ({rakeMass / 1000.0:0.0} t de matériaux)" : "Construire cette rame"))
+            _status = game.BuildTrain(depot, rake);
+
         // Locomotives du réseau : usure et passage au dépôt.
         foreach (var (id, _) in game.Trains)
         {
@@ -264,6 +289,9 @@ public static partial class ColonyUi
         ImGui.SameLine();
         if (ImGui.RadioButton("Navette automatique"u8, train.Auto))
             train.Auto = true;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Rentrer au dépôt"u8))
+            _status = game.SendToDepot(v);
         ImGui.SameLine();
         if (ImGui.SmallButton("Quitter la voie"u8))
         {

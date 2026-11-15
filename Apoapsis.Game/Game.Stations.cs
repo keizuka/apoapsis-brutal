@@ -154,7 +154,56 @@ public sealed partial class Game
             var q = (st.Attitude * part.Rotation).Normalized();
             var foot = abs + q.Rotate(new DVec3(0.0, -part.SizeY * 0.5, part.SizeZ * 0.5 - 0.4));
             VesselMesh.AddModel(scene, PartModel.StationSign(st.Name), foot - camPos, q);
+            if (CachedDepartures(st) is { Count: > 0 } lines)
+                VesselMesh.AddModel(scene, PartModel.DepartureBoard(lines), foot - camPos, q);
         }
+    }
+
+    private readonly Dictionary<string, (long Stamp, List<string> Lines)> _departures = [];
+
+    /// <summary>Tableau des départs recalculé une fois par seconde (temps réel) : les trajets coûtent.</summary>
+    private List<string> CachedDepartures(Vessel station)
+    {
+        var now = global::System.Diagnostics.Stopwatch.GetTimestamp();
+        if (_departures.TryGetValue(station.Id, out var c) && now - c.Stamp < global::System.Diagnostics.Stopwatch.Frequency)
+            return c.Lines;
+        var lines = Departures(station);
+        _departures[station.Id] = (now, lines);
+        return lines;
+    }
+
+    /// <summary>
+    /// Tableau des départs d'une gare : les trains à quai, puis ceux qui y vont ensuite, avec
+    /// leur arrivée estimée (trajet par les voies à leur vitesse, 8 m/s au moins) ; trois au plus.
+    /// </summary>
+    public List<string> Departures(Vessel station)
+    {
+        var lines = new List<(double Eta, string Text)>();
+        foreach (var (id, state) in Trains)
+        {
+            if (VesselById(id) is not { } train || TrackById(state.Track) is not { } track)
+                continue;
+            var name = train.Name.ToUpperInvariant();
+            name = name.Length > 12 ? name[..12] : name;
+            if (StationAt(train) == station)
+            {
+                lines.Add((0.0, $"{name,-12} A QUAI"));
+                continue;
+            }
+            if (!state.Auto || state.Stops.Count == 0 || state.Stops[state.NextStop % state.Stops.Count] != station.Id)
+                continue;
+            var best = double.PositiveInfinity;
+            foreach (var (node, along) in new[] { (track.A, state.S), (track.B, track.Length - state.S) })
+            {
+                var length = node == station.Id ? 0.0 : RailNetwork.Path(Tracks, node, station.Id)?.Sum(t => t.Length) ?? double.PositiveInfinity;
+                best = Math.Min(best, length + along);
+            }
+            if (double.IsInfinity(best))
+                continue;
+            var minutes = best / Math.Max(Math.Abs(state.Speed), 8.0) / 60.0;
+            lines.Add((minutes, $"{name,-12} {Math.Max(1.0, Math.Ceiling(minutes)),3:0} MIN"));
+        }
+        return [.. lines.OrderBy(l => l.Eta).Take(3).Select(l => l.Text)];
     }
 
     /// <summary>Hauteur dessinée du câble d'un ascenseur orbital (m) : au-delà, il se perd dans le ciel.</summary>
@@ -182,6 +231,96 @@ public sealed partial class Game
                 VesselMesh.AddModel(scene, PartModel.ElevatorClimber(), top + up * (4.0 + md.Climber * ElevatorDrawn) - camPos, q, md.Active ? 0.4 : 0.0);
             }
         }
+    }
+
+    /// <summary>Ancrage d'ascenseur orbital posé sur le corps du vaisseau actif, et sa pièce.</summary>
+    private IEnumerable<(Vessel Anchor, Part Part, MassDriverModule Lift)> ElevatorAnchors() =>
+        new[] { Vessel }.Concat(Others)
+            .Where(v => v.RefBody == Vessel.RefBody && v.Landed)
+            .SelectMany(v => v.Parts.Select(p => (v, p, p.Module<MassDriverModule>())))
+            .Where(t => t.Item3 is { Elevator: true })
+            .Select(t => (t.v, t.p, t.Item3!));
+
+    /// <summary>Colonie orbitale fondée autour du corps (le haut du câble).</summary>
+    private Vessel? OrbitalColony(CelestialBody body) => Colonies.FirstOrDefault(c => !c.Landed && c.RefBody == body);
+
+    /// <summary>
+    /// Câbles des ascenseurs orbitaux vus de loin (jusqu'à 3 000 km, depuis l'orbite) : un trait
+    /// jusqu'à l'altitude de la colonie orbitale (100 km sans elle), caché par la planète.
+    /// </summary>
+    private void AppendElevatorCables(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
+    {
+        foreach (var (v, p, md) in ElevatorAnchors())
+        {
+            var abs = (v == Vessel ? VesselPosition() : System.AbsolutePosition(v.RefBody, ut) + v.Position)
+                      + v.Attitude.Rotate(p.Position - v.CenterOfMassLocal);
+            if ((abs - camPos).Length() > 3_000_000.0)
+                continue;
+            if (scene.DepthLinesStart < 0)
+                scene.DepthLinesStart = scene.LineVertexCount;
+            var up = v.Position.Normalized();
+            var height = OrbitalColony(v.RefBody) is { } top ? top.Position.Length() - v.Position.Length() : 100_000.0;
+            var color = Apoapsis.Render.LineVertex.Rgb(200, 205, 215);
+            AddSegment(abs + up * ElevatorDrawn - camPos, abs + up * height - camPos, color, scene);
+            // Cabine vue de loin : une croix sur le câble.
+            var cabin = abs + up * (md.Climber * height) - camPos;
+            AddCross(cabin, Math.Max(200.0, (cabin).Length() * 0.004), Apoapsis.Render.LineVertex.Rgb(255, 200, 80), scene);
+        }
+    }
+
+    /// <summary>Ancrage d'ascenseur à moins de 25 m de l'astronaute à pied, et la colonie orbitale où il mène.</summary>
+    public (Vessel Anchor, Vessel Station)? NearbyElevator()
+    {
+        if (!IsEva || OrbitalColony(Vessel.RefBody) is not { } station)
+            return null;
+        foreach (var (v, p, _) in ElevatorAnchors())
+        {
+            var at = v.Position + v.Attitude.Rotate(p.Position - v.CenterOfMassLocal);
+            if ((at - Vessel.Position).Length() < Math.Max(p.SizeX, p.SizeZ) * 0.5 + 25.0)
+                return (v, station);
+        }
+        return null;
+    }
+
+    /// <summary>Monte en cabine jusqu'à la colonie orbitale (une place libre) ; "" ou la raison.</summary>
+    public string RideElevatorUp()
+    {
+        if (NearbyElevator() is not { } ride)
+            return "Approche-toi de l'ancrage d'un ascenseur orbital (25 m), avec une colonie orbitale fondée.";
+        if (ride.Station.Parts.FirstOrDefault(s => s.Crew < s.CrewCapacity) is not { } seat)
+            return $"Plus de place à bord de {ride.Station.Name}.";
+        seat.Crew++;
+        Others.Remove(ride.Station);
+        Vessel = ride.Station;
+        Target = null;
+        Log($"Montée en cabine le long du câble : arrivée à {ride.Station.Name} ({(ride.Station.Position.Length() - ride.Station.RefBody.Radius) / 1000.0:0} km)");
+        return "";
+    }
+
+    /// <summary>Descend par le câble : un astronaute de la colonie orbitale active sort au pied de l'ancrage ; "" ou la raison.</summary>
+    public string RideElevatorDown()
+    {
+        var station = Vessel;
+        if (IsEva || station.Landed || OrbitalColony(station.RefBody) != station)
+            return "Il faut être à bord de la colonie orbitale.";
+        if (ElevatorAnchors().FirstOrDefault() is not ({ } anchor, { } part, _))
+            return "Aucun ascenseur orbital posé sous la station.";
+        if (station.Parts.FirstOrDefault(p => p.Crew > 0) is not { } cabin)
+            return "Personne à bord pour descendre.";
+        var entry = Craft.Catalog().FirstOrDefault(c => c.Id == "astronaute");
+        if (entry.Craft is null || Vessel.FromCraft(entry.Craft, Catalog) is not { } eva)
+            return "Astronaute introuvable.";
+        var at = anchor.Position + anchor.Attitude.Rotate(part.Position - anchor.CenterOfMassLocal);
+        var up = anchor.Position.Normalized();
+        var side = up.AnyPerpendicular().Normalized();
+        (eva.Name, eva.RefBody, eva.Ground, eva.Ut, eva.CurrentStage) = ("Astronaute", anchor.RefBody, GroundFor(anchor.RefBody), anchor.Ut, -1);
+        cabin.Crew--;
+        Others.Add(station);
+        Vessel = eva;
+        PlaceOnGround(eva, BodyFrame.At(anchor.RefBody, System.Ut).ToBody(at + side * (Math.Max(part.SizeX, part.SizeZ) * 0.5 + 3.0)).Normalized());
+        eva.Attitude = DQuat.FromTo(DVec3.UnitY, eva.Position.Normalized());
+        Log($"Descente en cabine depuis {station.Name} : arrivée au pied de {anchor.Name}");
+        return "";
     }
 
     /// <summary>Le vaisseau a des projecteurs : gare, cœur de colonie fondée, foreuse, usine, ou locomotive (phares).</summary>

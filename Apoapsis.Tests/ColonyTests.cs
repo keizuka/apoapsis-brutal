@@ -665,5 +665,106 @@ public class ColonyTests(ITestOutputHelper output)
         output.WriteLine($"descente : {lift.State}, Éole {top:0} -> {Up():0} kg, {lift.Sent - sent:0} kg descendus, cabine à {lift.Climber * 100.0:0} %");
         Assert.True(top - Up() > 500.0, "l'ascenseur ramène du fret");
         Assert.Equal(lift.Sent - sent, top - Up(), 1.0);
+
+        // On monte soi-même en cabine depuis l'ancrage, puis on redescend.
+        Assert.True(game.StartEva());
+        var anchorDir = BodyFrame.At(moon, game.System.Ut).ToBody(anchor.Position).Normalized();
+        game.PlaceOnGround(game.Vessel, (anchorDir + DVec3.UnitY.Cross(anchorDir).Normalized() * (12.0 / moon.Radius)).Normalized());
+        for (var t = 0.0; t < 0.5; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.Same(station, game.NearbyElevator()?.Station);
+        var habitat = station.Parts.First(p => p.CrewCapacity > 0);
+        habitat.Crew = habitat.CrewCapacity;
+        Assert.StartsWith("Plus de place", game.RideElevatorUp());
+        habitat.Crew--; // une place libre
+        var crew = station.Parts.Sum(p => p.Crew);
+        Assert.Equal("", game.RideElevatorUp());
+        Assert.Same(station, game.Vessel);
+        Assert.Equal(crew + 1, station.Parts.Sum(p => p.Crew));
+        Assert.Equal("", game.RideElevatorDown());
+        Assert.True(game.IsEva);
+        output.WriteLine($"redescendu à {(game.Vessel.Position - anchor.Position).Length():0} m de l'ancrage");
+        Assert.True((game.Vessel.Position - anchor.Position).Length() < 30.0);
+    }
+
+    /// <summary>Deux dômes reliés à la base par des couloirs : une ville (places en commun, arrivées plus fréquentes).</summary>
+    [Fact]
+    public void Domes_Linked_By_Corridors_Make_A_City()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        var basis = game.Vessel;
+        Assert.Equal("", game.Found("Tranquillité"));
+        var moon = basis.RefBody;
+        var here = BodyFrame.At(moon, game.System.Ut).ToBody(basis.Position).Normalized();
+        var east = DVec3.UnitY.Cross(here).Normalized();
+        var north = here.Cross(east);
+        Vessel Dome(DVec3 dir)
+        {
+            var d = Vessel.FromCraft(Craft.Catalog().First(c => c.Id == "dome_habitat").Craft, game.Catalog)!;
+            (d.Name, d.RefBody, d.Ground, d.Ut) = ("Dôme", moon, basis.Ground, game.System.Ut);
+            game.PlaceOnGround(d, (here + dir * (40.0 / moon.Radius)).Normalized());
+            game.Others.Add(d);
+            return d;
+        }
+        var a = Dome(east);
+        var b = Dome(north);
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.Equal("", game.Link(basis, a, LinkKind.Corridor));
+        Assert.Equal("", game.Link(basis, b, LinkKind.Corridor));
+        game.System.WarpIndex = 3;
+        for (var i = 0; i < 400 && game.System.Ut < 2.0 * 3600.0; i++)
+            game.Update(0.5);
+        game.System.WarpIndex = 0;
+        var life = game.Life[basis.Id];
+        output.WriteLine($"ville : {life.Domes} dômes, {life.Crew}/{life.Seats} habitants, moral {life.Morale:0.00} ({life.Detail})");
+        Assert.True(life.City);
+        Assert.True(life.Seats >= 24, "les places des dômes comptent");
+    }
+
+    /// <summary>Éruption solaire sur la Lune : dehors on prend une dose, sous un dôme on est à l'abri.</summary>
+    [Fact]
+    public void Solar_Flare_Doses_Astronauts_Outside_Only()
+    {
+        var start = 0.0;
+        for (var ut = 0.0; ut < 200.0 * 86400.0; ut += 86400.0)
+            if (Apoapsis.Game.Game.FlareWindow(ut) is { } w)
+            {
+                start = w.Start + 60.0;
+                break;
+            }
+        Assert.True(start > 0.0, "une éruption dans les 200 premiers jours");
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        game.System.Ut = start;
+        Assert.True(game.Launch("base_selene"));
+        for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
+            game.Update(1.0 / 50.0);
+        Assert.True(game.FlareActive);
+        var basis = game.Vessel;
+        var moon = basis.RefBody;
+        var here = BodyFrame.At(moon, game.System.Ut).ToBody(basis.Position).Normalized();
+        var dome = Vessel.FromCraft(Craft.Catalog().First(c => c.Id == "dome_habitat").Craft, game.Catalog)!;
+        (dome.Name, dome.RefBody, dome.Ground, dome.Ut) = ("Dôme", moon, basis.Ground, game.System.Ut);
+        var domeDir = (here + DVec3.UnitY.Cross(here).Normalized() * (40.0 / moon.Radius)).Normalized();
+        game.PlaceOnGround(dome, domeDir);
+        game.Others.Add(dome);
+
+        Assert.True(game.StartEva());
+        var astronaut = game.Vessel;
+        for (var t = 0.0; t < 300.0; t += 0.5)
+            game.Update(0.5);
+        var outside = game.Doses.GetValueOrDefault(astronaut.Id);
+        output.WriteLine($"5 min dehors : {outside:0.0} mSv");
+        Assert.InRange(outside, 25.0, 45.0);
+
+        game.PlaceOnGround(astronaut, domeDir);
+        for (var t = 0.0; t < 300.0; t += 0.5)
+            game.Update(0.5);
+        var sheltered = game.Doses.GetValueOrDefault(astronaut.Id) - outside;
+        output.WriteLine($"5 min sous le dôme : +{sheltered:0.0} mSv");
+        Assert.True(sheltered < 1.0, "à l'abri sous le dôme");
     }
 }

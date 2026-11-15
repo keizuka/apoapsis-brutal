@@ -15,6 +15,9 @@ public sealed partial class Game
         public double Morale = -1.0;
         public double Staffing = 1.0;
         public int Crew, Seats, Miners, MinersNeeded, Engineers, EngineersNeeded;
+        /// <summary>Dômes d'habitat de la colonie (reliés par tuyaux ou couloirs) ; deux ou plus : une ville.</summary>
+        public int Domes;
+        public bool City => Domes >= 2;
         public double LastArrival = double.NegativeInfinity;
         public string Detail = "";
         public double Efficiency => Staffing * (0.6 + 0.4 * Math.Max(Morale, 0.0));
@@ -47,8 +50,10 @@ public sealed partial class Game
         {
             if (!Life.TryGetValue(colony.Id, out var life))
                 Life[colony.Id] = life = new ColonyLife();
-            var group = NetworkOf(colony, LinkKind.Pipe);
+            // La colonie : ses modules reliés par tuyaux, et ceux reliés par couloirs (une ville de dômes).
+            var group = NetworkOf(colony, LinkKind.Pipe).Union(NetworkOf(colony, LinkKind.Corridor)).ToList();
             var parts = group.SelectMany(v => v.Parts).ToList();
+            life.Domes = parts.Count(p => p.Module("dome") is not null);
             life.Crew = group.Sum(LifeSupport.Crew);
             life.Seats = group.Sum(v => v.Parts.Sum(p => p.CrewCapacity));
 
@@ -69,6 +74,9 @@ public sealed partial class Game
             var hall = parts.Any(p => p.Module("rail_station") is not null && p.Options.GetValueOrDefault("batiment") >= 2);
             var dome = parts.Any(p => p.Module("dome") is not null);
             var leisure = Math.Min(1.0, 0.5 + (greenhouse ? 0.25 : 0.0) + (hall ? 0.25 : 0.0) + (dome ? 0.5 : 0.0));
+            // Éruption solaire : sans dôme, les colons restent confinés dans les modules.
+            if (!dome && Exposed(colony.RefBody) && FlareWindow(System.Ut) is { } flare && System.Ut >= flare.Start && System.Ut <= flare.End)
+                leisure *= 0.3;
             var power = MachinesPowered(colony) ? 1.0 : 0.5;
             var target = 0.35 * space + 0.35 * supplies + 0.2 * leisure + 0.1 * power;
             life.Morale = life.Morale < 0.0 ? target : life.Morale + (target - life.Morale) * Math.Min(1.0, 0.1 * elapsed / 3600.0);
@@ -79,7 +87,7 @@ public sealed partial class Game
                 life.LastArrival = System.Ut;
             var food = ColonyEconomy.Available(group, Resources.Food) + LifeSupport.Modules(colony).Sum(m => m.Food);
             if (life.Morale >= 0.7 && life.Seats > life.Crew && food >= (life.Crew + 1) * LifeSupport.FoodPerDay * 30.0
-                && System.Ut - life.LastArrival >= ArrivalPeriod)
+                && System.Ut - life.LastArrival >= (life.City ? ArrivalPeriod * 0.5 : ArrivalPeriod))
             {
                 var seat = group.SelectMany(v => v.Parts).FirstOrDefault(p => p.CrewCapacity > p.Crew && p.Module<CommandModule>() is not null)
                            ?? group.SelectMany(v => v.Parts).FirstOrDefault(p => p.CrewCapacity > p.Crew);
@@ -87,7 +95,7 @@ public sealed partial class Game
                 {
                     seat.Crew++;
                     life.LastArrival = System.Ut;
-                    Log($"Un colon arrive à {colony.Name} ({life.Crew + 1} colons)");
+                    Log($"Un colon arrive à {colony.Name} ({life.Crew + 1} {(life.City ? "habitants" : "colons")})");
                 }
             }
         }

@@ -197,7 +197,7 @@ public sealed partial class Game
                 cached = (from, to, PartModel.Link(link.Kind, DVec3.Zero, to - from, ground, from.Normalized()));
                 _linkModels[link] = cached;
             }
-            VesselMesh.AddModel(scene, cached.Model, bodyAbs + frame.ToInertial(from) - camPos, turn);
+            VesselMesh.AddStatic(scene, cached.Model, bodyAbs + frame.ToInertial(from) - camPos, turn);
         }
         foreach (var gone in _linkModels.Keys.Where(l => !all.Contains(l)).ToList())
             _linkModels.Remove(gone);

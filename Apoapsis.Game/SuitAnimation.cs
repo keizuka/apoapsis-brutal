@@ -19,6 +19,8 @@ public static class SuitAnimation
         /// <summary>Part de course (0 marche … 1 course franche), lissée.</summary>
         public double Run;
         public double Air;
+        /// <summary>Réception d'un saut (1 au contact, décroît en 0,35 s) : genoux fléchis.</summary>
+        public double Landing;
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Vessel, State> States = new();
@@ -41,7 +43,22 @@ public static class SuitAnimation
         st.Phase += speed * dt * (2.0 * Math.PI / (1.5 + 1.1 * st.Run));
         st.Walk += (Math.Clamp(speed / 1.2, 0.0, 1.0) - st.Walk) * Math.Min(dt * 8.0, 1.0);
         var grounded = v.Landed || v.ContactCount > 0 || v.GroundedWheels > 0;
+        if (grounded && st.Air > 0.5)
+            st.Landing = Math.Min(1.0, st.Air); // on retombe : amorti
+        st.Landing = Math.Max(0.0, st.Landing - dt / 0.35);
         st.Air += ((grounded ? 0.0 : 1.0) - st.Air) * Math.Min(dt * 6.0, 1.0);
+    }
+
+    /// <summary>
+    /// Balancement de la tête (m, vertical) pour la vue subjective à pied : deux creux par cycle
+    /// (un par pas), plus marqués en courant, et l'amorti d'une réception de saut.
+    /// </summary>
+    public static double HeadBob(Vessel v)
+    {
+        if (!States.TryGetValue(v, out var st))
+            return 0.0;
+        var step = -Math.Abs(Math.Sin(st.Phase)) * (0.035 + 0.05 * st.Run) * st.Walk;
+        return step - 0.12 * Math.Sin(st.Landing * Math.PI * 0.5);
     }
 
     /// <summary>Rotations locales des articulations pour la frame courante.</summary>
@@ -86,8 +103,10 @@ public static class SuitAnimation
         // repasse devant (phase de suspension, cos > 0), à peine au contact du sol.
         var swing = Math.Sin(phase) * (24.0 + 18.0 * run) * walk;
         double Knee(double c) => -(5.0 + (8.0 + 6.0 * run) * walk + (40.0 + 55.0 * run) * Math.Pow(Math.Max(0.0, c), 1.4) * walk);
-        var kneeL = Knee(Math.Cos(phase)) - 18.0 * air;
-        var kneeR = Knee(-Math.Cos(phase)) - 18.0 * air;
+        // Réception : genoux et hanches fléchis, puis on se relève.
+        var land = Math.Sin(st.Landing * Math.PI * 0.5);
+        var kneeL = Knee(Math.Cos(phase)) - 18.0 * air - 45.0 * land;
+        var kneeR = Knee(-Math.Cos(phase)) - 18.0 * air - 45.0 * land;
 
         // Torse : léger souffle au repos, inclinaison en marche (plus en course), buste relâché en vol.
         Add(suit.Bone("Spine_") >= 0 ? "Spine_" : ":Spine", x: 2.0 + breathe * idle + 4.0 * walk + 8.0 * run + 6.0 * air);
@@ -102,8 +121,8 @@ public static class SuitAnimation
 
         // Jambes : cuisses en opposition, genoux qui se plient au retour.
         // En course, la cuisse remonte un peu plus devant (montée de genou).
-        Add("LeftUpLeg", x: -swing - 10.0 * run * Math.Max(0.0, Math.Cos(phase)) + 12.0 * air);
-        Add("RightUpLeg", x: swing - 10.0 * run * Math.Max(0.0, -Math.Cos(phase)) + 12.0 * air);
+        Add("LeftUpLeg", x: -swing - 10.0 * run * Math.Max(0.0, Math.Cos(phase)) + 12.0 * air - 30.0 * land);
+        Add("RightUpLeg", x: swing - 10.0 * run * Math.Max(0.0, -Math.Cos(phase)) + 12.0 * air - 30.0 * land);
         Add("LeftLeg", x: kneeL);
         Add("RightLeg", x: kneeR);
         Add("LeftFoot", x: -kneeL * 0.55 + swing * 0.15);

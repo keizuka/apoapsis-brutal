@@ -29,7 +29,7 @@ public sealed class VoxelTerrain
     private const int Samples = Cells + 3;
 
     /// <summary>Subdivision quand la caméra est à moins de SplitFactor × taille du nœud.</summary>
-    public const double SplitFactor = 2.0;
+    public static double SplitFactor { get; set; } = 2.0;
 
     /// <summary>Plus petite cellule (m).</summary>
     public const double FinestCell = 2.0;
@@ -133,7 +133,10 @@ public sealed class VoxelTerrain
         _requests.Clear();
         var drawn = 0;
         var deepest = 0;
-        Visit(new ChunkKey(0, 0, 0, 0), frame, bodyCenterRelCamera, scene, ref drawn, ref deepest);
+        var rootKey = new ChunkKey(0, 0, 0, 0);
+        var (rootMin, rootSize) = Bounds(rootKey);
+        if (ShellRelevant(rootMin, rootSize))
+            Visit(GetOrCreate(rootKey, rootMin, rootSize), frame, bodyCenterRelCamera, scene, ref drawn, ref deepest);
         DrawnChunks = drawn;
         DeepestDrawnLevel = deepest;
 
@@ -154,38 +157,33 @@ public sealed class VoxelTerrain
 
     // ------------------------------------------------------------------ octree
 
-    private void Visit(ChunkKey key, BodyFrame frame, DVec3 bodyRelCam, SceneView scene, ref int drawn, ref int deepest)
+    private void Visit(Chunk chunk, BodyFrame frame, DVec3 bodyRelCam, SceneView scene, ref int drawn, ref int deepest)
     {
-        var (min, size) = Bounds(key);
-        if (!Relevant(min, size))
+        chunk.LastSeen = _frame;
+        var size = chunk.Size;
+        var distance = DistanceToBox(_camera, chunk.Min, size);
+        if (BeyondHorizon(distance, size))
             return;
-        var chunk = GetOrCreate(key, min, size);
 
-        var distance = DistanceToBox(_camera, min, size);
-
-        if (key.Level < MaxLevel && distance < SplitFactor * size)
+        if (chunk.Key.Level < MaxLevel && distance < SplitFactor * size)
         {
             // Les enfants ne remplacent le parent que lorsqu'ils sont tous prêts.
+            var kids = KidsOf(chunk);
             var ready = true;
-            for (var i = 0; i < 8; i++)
+            foreach (var c in kids)
             {
-                var child = key.Child(i);
-                var (cmin, csize) = Bounds(child);
-                if (!Relevant(cmin, csize))
+                c.LastSeen = _frame;
+                var d = DistanceToBox(_camera, c.Min, c.Size);
+                if (BeyondHorizon(d, c.Size) || c.IsMeshed)
                     continue;
-                var c = GetOrCreate(child, cmin, csize);
-
-                if (!c.IsMeshed)
-                {
-                    Request(c, DistanceToBox(_camera, cmin, csize));
-                    ready = false;
-                }
+                Request(c, d);
+                ready = false;
             }
 
             if (ready)
             {
-                for (var i = 0; i < 8; i++)
-                    Visit(key.Child(i), frame, bodyRelCam, scene, ref drawn, ref deepest);
+                foreach (var c in kids)
+                    Visit(c, frame, bodyRelCam, scene, ref drawn, ref deepest);
                 return;
             }
         }
@@ -201,12 +199,34 @@ public sealed class VoxelTerrain
         Request(chunk, distance);
 
         // Repli pendant la fusion : les enfants encore en cache tiennent la place.
+        if (chunk.Kids is { } cached)
+            foreach (var c in cached)
+                if (!c.Removed && c.IsMeshed)
+                    Draw(c, frame, bodyRelCam, scene, ref drawn, ref deepest);
+    }
+
+    /// <summary>
+    /// Enfants utiles d'un nœud (ceux qui coupent la coquille du relief), gardés sur le nœud :
+    /// recalculés après un creusement ou l'éviction de l'un d'eux. Le parcours de chaque frame
+    /// ne refait que les tests d'horizon et de distance.
+    /// </summary>
+    private Chunk[] KidsOf(Chunk chunk)
+    {
+        if (chunk.Kids is { } kids && chunk.KidsRevision == Field.Revision && !kids.Any(k => k.Removed))
+            return kids;
+        var list = new List<Chunk>(8);
         for (var i = 0; i < 8; i++)
         {
-            if (_chunks.TryGetValue(key.Child(i), out var c) && c.IsMeshed)
-                Draw(c, frame, bodyRelCam, scene, ref drawn, ref deepest);
+            var child = chunk.Key.Child(i);
+            var (cmin, csize) = Bounds(child);
+            if (ShellRelevant(cmin, csize))
+                list.Add(GetOrCreate(child, cmin, csize));
         }
+        chunk.KidsRevision = Field.Revision;
+        return chunk.Kids = [.. list];
     }
+
+    private bool BeyondHorizon(double distance, double size) => _cullHorizon && distance > _horizon + size / Cells * 2.0;
 
     private void Draw(Chunk chunk, BodyFrame frame, DVec3 bodyRelCam, SceneView scene, ref int drawn, ref int deepest)
     {
@@ -227,8 +247,8 @@ public sealed class VoxelTerrain
         deepest = Math.Max(deepest, chunk.Key.Level);
     }
 
-    /// <summary>Le nœud coupe la coquille locale du relief et n'est pas caché par l'horizon.</summary>
-    private bool Relevant((double X, double Y, double Z) min, double size)
+    /// <summary>Le nœud coupe la coquille du relief (bornes globales puis locales de la pyramide).</summary>
+    private bool ShellRelevant((double X, double Y, double Z) min, double size)
     {
         // Coquille globale d'abord (gratuit), puis bornes locales de la pyramide.
         var (near, far) = RadialRange(min, size);
@@ -240,7 +260,7 @@ public sealed class VoxelTerrain
         if (far < Body.Radius + low - margin || near > Body.Radius + high + margin)
             return false;
 
-        return !_cullHorizon || DistanceToBox(_camera, min, size) <= _horizon + margin;
+        return true;
     }
 
     private Chunk GetOrCreate(ChunkKey key, (double X, double Y, double Z) min, double size)
@@ -572,6 +592,7 @@ public sealed class VoxelTerrain
         {
             FreeGpu(chunk, scene);
             _chunks.Remove(chunk.Key);
+            chunk.Removed = true;
         }
         EvictedChunks += old.Count;
     }
@@ -644,6 +665,12 @@ public sealed class VoxelTerrain
         public ChunkKey Key { get; } = key;
         public DVec3 Center { get; } = center;
         public double Size { get; } = size;
+        public (double X, double Y, double Z) Min { get; } = (center.X - size * 0.5, center.Y - size * 0.5, center.Z - size * 0.5);
+
+        /// <summary>Enfants utiles (voir KidsOf), révision du relief à leur calcul ; retiré du cache.</summary>
+        public Chunk[]? Kids;
+        public int KidsRevision;
+        public bool Removed;
 
         public bool IsMeshed;
         public bool Stale;
