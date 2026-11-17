@@ -56,6 +56,17 @@ public sealed partial class Game
         public double ConnectionSince = double.NaN;
         /// <summary>Attendre les correspondances (un autre train qui arrive dans les 3 minutes).</summary>
         public bool WaitConnections = true;
+        /// <summary>Quai voulu par arrêt (gare à plusieurs quais, 0 = le premier) ; absent : le premier libre.</summary>
+        public Dictionary<string, int> Platform = [];
+        /// <summary>Entretien automatique : usé, le train passe de lui-même au dépôt entre deux arrêts.</summary>
+        public bool AutoService = true;
+        /// <summary>Dépôt où il va se faire réviser (détour avant l'arrêt suivant), sinon null.</summary>
+        public string? Service;
+        /// <summary>Bilan : passagers transportés, distance parcourue (m), heures de marche, valeur livrée (crédits au cours de référence).</summary>
+        public int Riders;
+        public double Odometer;
+        public double Hours;
+        public double Value;
     }
 
     public const int Boarding = 1, Alighting = 2;
@@ -148,7 +159,7 @@ public sealed partial class Game
         ["b"] = t.B, ["part_b"] = t.PartB, ["end_b"] = VesselSnapshot.Vec(t.EndB),
         ["offset"] = t.Offset, ["open_b"] = t.OpenAtB,
         ["tan_a"] = t.Curved ? VesselSnapshot.Vec(t.TanA) : null, ["tan_b"] = t.Curved ? VesselSnapshot.Vec(t.TanB) : null,
-        ["quai"] = t.Platform,
+        ["quai"] = t.Platform, ["nivele"] = t.Graded ? true : null, ["elec"] = t.Electrified ? true : null,
     };
 
     public static Track? TrackFromJson(JsonNode? node)
@@ -160,7 +171,7 @@ public sealed partial class Game
         return new Track(id, (string?)o["body"] ?? "moon", a, (int?)o["part_a"] ?? 0, V(ea), b, (int?)o["part_b"] ?? 0, V(eb),
             (double?)o["offset"] ?? 0.0, (bool?)o["open_b"] ?? false,
             o["tan_a"] is JsonArray { Count: >= 3 } ta ? V(ta) : default, o["tan_b"] is JsonArray { Count: >= 3 } tb ? V(tb) : default,
-            (int?)o["quai"] ?? 0);
+            (int?)o["quai"] ?? 0, (bool?)o["nivele"] ?? false, (bool?)o["elec"] ?? false);
     }
 
     public static int? StationPart(Vessel v)
@@ -197,7 +208,7 @@ public sealed partial class Game
             var (curveDir, tangent) = TrackCurve.Of(t).At(s);
             if (t.Offset != 0.0)
                 curveDir = (curveDir * t.EndA.Length() + curveDir.Cross(tangent).Normalized() * t.OffsetAt(s)).Normalized();
-            return OnGround(t, curveDir);
+            return OnGround(t, curveDir, s);
         }
         var length = Math.Max(t.Length, 1e-6);
         var f = Math.Clamp(s / length, 0.0, 1.0);
@@ -211,12 +222,15 @@ public sealed partial class Game
             var side = a.Cross(b).Normalized();
             dir = (dir * t.EndA.Length() + side * t.OffsetAt(s)).Normalized();
         }
-        return OnGround(t, dir);
+        return OnGround(t, dir, s);
     }
 
     /// <summary>Dessus des rails à la verticale de <paramref name="dir"/> (posé sur le relief).</summary>
-    private DVec3 OnGround(Track t, DVec3 dir)
+    private DVec3 OnGround(Track t, DVec3 dir, double s)
     {
+        // Voie nivelée : à la hauteur de son profil en long (pont, tranchée), pas sur le relief.
+        if (t.Graded && ProfileOf(t) is { } profile)
+            return dir * (profile.Radius + profile.RailAt(s) + RailTop);
         var body = System.GetBody(t.Body);
         var field = body is null ? null : GroundFor(body)?.Field;
         var ground = field is null ? (t.EndA.Length() + t.EndB.Length()) * 0.5 : field.Radius + field.Height(dir);
@@ -364,7 +378,7 @@ public sealed partial class Game
             return "Aucune gare avec une voie à moins de 80 m.";
         foreach (var link in Links.Where(l => l.A == v.Id || l.B == v.Id).ToList())
             Unlink(link);
-        var margin = Margin(v);
+        var margin = StopDistance(v, end.Track, end.AtA ? end.Track.A : end.Track.B);
         Trains[v.Id] = new TrainState
         {
             Track = end.Track.Id,
@@ -393,6 +407,34 @@ public sealed partial class Game
         return Math.Max(-min, max) + 8.0;
     }
 
+    /// <summary>Demi-longueur du quai à chaque bout d'une voie (NaN : pas encore calculée, 0 : aiguillage ou ancienne voie).</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, double[]> PlatformHalves = new();
+
+    /// <summary>
+    /// Distance du centre du train au bout de voie <paramref name="node"/> quand il s'y arrête : au milieu
+    /// du quai quand le train y tient, sinon la tête à 8 m du bout (aiguillage, quai trop court).
+    /// </summary>
+    private double StopDistance(Vessel v, Track t, string node)
+    {
+        var halves = PlatformHalves.GetValue(t, _ => [double.NaN, double.NaN]);
+        var i = node == t.A ? 0 : 1;
+        if (double.IsNaN(halves[i]))
+            halves[i] = PlatformHalf(t, i == 0);
+        return Math.Max(Margin(v), halves[i]);
+    }
+
+    /// <summary>Demi-longueur du quai au bout A (ou B) d'une voie qui finit au bout du quai ; 0 sinon.</summary>
+    private double PlatformHalf(Track t, bool atA)
+    {
+        var (id, part, end) = atA ? (t.A, t.PartA, t.EndA) : (t.B, t.PartB, t.EndB);
+        if (IsJunction(id) || VesselById(id) is not { } station || StationPart(station) is null)
+            return 0.0;
+        var (center, axis, _, length, _) = StationFrame(station, part);
+        // Voie d'une ancienne partie (au milieu de la dalle) : pas de quai à longer.
+        var along = Math.Abs((end.Normalized() * center.Length() - center).Dot(axis));
+        return along > length * 0.25 ? length * 0.5 : 0.0;
+    }
+
     /// <summary>Place le vaisseau sur sa voie : roues sur les rails, avant dans le sens <see cref="TrainState.Facing"/>.</summary>
     private void PlaceTrain(Vessel v, TrainState s)
     {
@@ -418,10 +460,9 @@ public sealed partial class Game
     {
         if (!Trains.TryGetValue(v.Id, out var s) || TrackById(s.Track) is not { } t)
             return null;
-        var margin = Margin(v);
-        if (s.S <= margin + 1.0)
+        if (s.S <= StopDistance(v, t, t.A) + 1.0)
             return VesselById(t.A);
-        if (s.S >= t.Length - margin - 1.0)
+        if (s.S >= t.Length - StopDistance(v, t, t.B) - 1.0)
             return VesselById(t.B);
         return null;
     }
@@ -441,6 +482,7 @@ public sealed partial class Game
         var group = NetworkOf(station, LinkKind.Pipe);
         var (unload, load) = StationRoles(station, rule);
         var (down, up) = (0.0, 0.0);
+        _lastExchangeValue = 0.0;
         foreach (var r in Resources.All.Where(unload.Contains))
         {
             var put = ColonyEconomy.Add(group, r, ColonyEconomy.Available([train], r));
@@ -449,6 +491,7 @@ public sealed partial class Game
             ColonyEconomy.Take([train], r, put);
             Delivered(group, r, put);
             down += put;
+            _lastExchangeValue += put * BasePrices.GetValueOrDefault(r, 10.0);
         }
         foreach (var r in Resources.All.Where(load.Contains))
         {
@@ -466,6 +509,9 @@ public sealed partial class Game
         return $"{station.Name} : déchargé {down / 1000.0:0.0} t, chargé {up / 1000.0:0.0} t";
     }
 
+    /// <summary>Valeur (crédits au cours de référence) de ce qu'a déchargé le dernier échange en gare.</summary>
+    private double _lastExchangeValue;
+
     /// <summary>Prend la voie <paramref name="track"/> qui part de la gare où le train est à quai.</summary>
     public string TakeTrack(Vessel v, Track track)
     {
@@ -475,9 +521,24 @@ public sealed partial class Game
             return "Cette voie ne part pas de cette gare.";
         if (track.Id != s.Track && Blocked(track.Id, station.Id, v))
             return "Signal fermé : la voie est occupée par un autre train.";
-        var margin = Margin(v);
         var fromA = track.A == station.Id;
-        (s.Track, s.S, s.Facing, s.Speed) = (track.Id, fromA ? margin : track.Length - margin, fromA ? 1 : -1, 0.0);
+        var stop = StopDistance(v, track, station.Id);
+        var at = fromA ? stop : track.Length - stop;
+        // Gare de passage : la voie suivante longe le même quai, le train y garde sa place (pas de saut).
+        if (TrackById(s.Track) is { } current && track.Id != current.Id && current.Offset == 0.0 && track.Offset == 0.0)
+        {
+            // Sur l'arc (sans le relief, qui coûte cher) : même point à 60 cm près.
+            var here = ArcPoint(current, s.S).Normalized();
+            var radius = (track.EndA.Length() + track.EndB.Length()) * 0.5;
+            var reach = Math.Min(track.Length - Margin(v), stop + 200.0);
+            for (var d = Margin(v); d <= reach; d += 0.5)
+                if ((ArcPoint(track, fromA ? d : track.Length - d).Normalized() - here).Length() * radius < 0.6)
+                {
+                    at = fromA ? d : track.Length - d;
+                    break;
+                }
+        }
+        (s.Track, s.S, s.Facing, s.Speed) = (track.Id, at, fromA ? 1 : -1, 0.0);
         PlaceTrain(v, s);
         return "";
     }
@@ -521,6 +582,7 @@ public sealed partial class Game
         if (delta <= 0.0 || (Trains.Count == 0 && Tracks.Count == 0))
             return;
         PruneTracks();
+        SyncCuttings();
         var running = Trains.ToList()
             .Select(kv => (State: kv.Value, Vessel: VesselById(kv.Key), Loco: VesselById(kv.Key) is { } x ? Locomotive(x) : null))
             .Where(t => t.Vessel is not null && t.Loco is not null && TrackById(t.State.Track) is not null).ToList();
@@ -619,13 +681,16 @@ public sealed partial class Game
                     var anchor = TrackPoint(t, s0);
                     var points = new List<DVec3>();
                     var ups = new List<DVec3>();
+                    var profile = ProfileOf(t);
+                    var clearance = profile is null ? null : new List<double>();
                     for (var x = s0; x < s1 + 1.0; x += 2.0)
                     {
                         var at = TrackPoint(t, Math.Min(x, s1));
                         points.Add(at - anchor);
                         ups.Add(at.Normalized());
+                        clearance?.Add(profile!.Clearance(Math.Min(x, s1)));
                     }
-                    chunk = (anchor, PartModel.TrackChunk(points, ups));
+                    chunk = (anchor, PartModel.TrackChunk(points, ups, clearance, s0, t.Electrified));
                     _trackChunks[(t, c)] = chunk;
                 }
                 VesselMesh.AddStatic(scene, chunk.Model, bodyAbs + frame.ToInertial(chunk.Anchor) - camPos, turn);

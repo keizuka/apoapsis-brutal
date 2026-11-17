@@ -451,13 +451,24 @@ public sealed partial class PartModel
     /// 0,65 m, deux rails. <paramref name="points"/> : dessus des rails le long de l'axe ;
     /// <paramref name="ups"/> : verticales locales.
     /// </summary>
-    public static PartModel TrackChunk(IReadOnlyList<DVec3> points, IReadOnlyList<DVec3> ups)
+    /// <summary>
+    /// Tronçon de voie : ballast, traverses et rails le long des points (dessus des rails). <paramref name="clearance"/> :
+    /// vide sous le ballast à chaque point (voie nivelée) : remblai jusqu'à <see cref="Game.BridgeClearance"/>, pont au-delà
+    /// (tablier à garde-corps, piles tous les 20 m jusqu'au sol).
+    /// </summary>
+    public static PartModel TrackChunk(IReadOnlyList<DVec3> points, IReadOnlyList<DVec3> ups, IReadOnlyList<double>? clearance = null,
+        double startRun = 0.0, bool electrified = false)
     {
+        var nextMast = Math.Ceiling(startRun / 50.0) * 50.0 - startRun;
+        var mastColor = Color(0.35, 0.37, 0.4, Finish.Paint);
         var m = new PartModel { Material = Mat.Plain };
         var ballast = Color(0.42, 0.4, 0.38, Finish.Matte);
         var sleeper = Color(0.38, 0.36, 0.34, Finish.Matte);
+        var concrete = Color(0.6, 0.59, 0.56, Finish.Matte);
         var run = 0.0;
         var next = 0.0;
+        // Piles aux abscisses multiples de 20 m (depuis le bout A de la voie : les tronçons se raccordent).
+        var nextPier = Math.Ceiling(startRun / 20.0) * 20.0 - startRun;
         for (var i = 0; i + 1 < points.Count; i++)
         {
             var (a, b) = (points[i], points[i + 1]);
@@ -470,7 +481,49 @@ public sealed partial class PartModel
             up = side.Cross(along);
             var axes = (side, along, up);
             m.Material = Mat.Plain;
+            var gap = clearance is null ? 0.0 : Math.Min(clearance[i], clearance[i + 1]);
+            var deep = clearance is null ? 0.0 : Math.Max(clearance[i], clearance[i + 1]);
+            var bottom = (a + b) * 0.5 - up * Game.RailTop; // base du ballast
+            if (gap >= Game.BridgeClearance)
+            {
+                // Pont : tablier sous le ballast, garde-corps, piles jusqu'au sol (enfoncées de 1 m).
+                m.Box(bottom - up * 0.6, axes, new DVec3(4.4, length + 0.02, 1.2), concrete);
+                foreach (var x in new[] { -2.1, 2.1 })
+                    m.Box(bottom + side * x + up * 0.45, axes, new DVec3(0.2, length + 0.02, 0.9), concrete);
+                while (nextPier <= run + length)
+                {
+                    var f = (nextPier - run) / length;
+                    var c = clearance![i] * (1.0 - f) + clearance[i + 1] * f;
+                    var foot = a + along * (nextPier - run) - up * Game.RailTop;
+                    m.Box(foot - up * (1.2 + (c - 1.2 + 1.0) * 0.5), axes, new DVec3(2.2, 1.4, c - 1.2 + 1.0), concrete);
+                    nextPier += 20.0;
+                }
+            }
+            else if (deep > 0.15)
+            {
+                // Remblai : plus large en bas, enfoncé de 30 cm.
+                var h = deep + 0.3;
+                m.Box(bottom - up * (h * 0.5), axes, new DVec3(3.6 + deep, length + 0.02, h), ballast);
+            }
+            while (gap < Game.BridgeClearance && nextPier <= run + length)
+                nextPier += 20.0;
             m.Box((a + b) * 0.5 - up * (Game.RailTop - 0.12), axes, new DVec3(3.4, length + 0.02, 0.24), ballast);
+            if (electrified)
+            {
+                // Caténaire : fil de contact à 5,5 m, poteaux à console tous les 50 m.
+                m.Material = Mat.Brushed;
+                m.Box((a + b) * 0.5 + up * 5.5, axes, new DVec3(0.03, length + 0.02, 0.03), Rail);
+                m.Box((a + b) * 0.5 + up * 6.6, axes, new DVec3(0.02, length + 0.02, 0.02), Rail);
+                m.Material = Mat.Plain;
+                while (nextMast <= run + length)
+                {
+                    var foot = a + along * (nextMast - run);
+                    m.Box(foot + side * 2.9 + up * 3.1, axes, new DVec3(0.25, 0.25, 7.6), mastColor);
+                    m.Box(foot + side * 1.45 + up * 6.7, axes, new DVec3(3.0, 0.12, 0.12), mastColor);
+                    m.Box(foot + up * 6.05, axes, new DVec3(0.04, 0.04, 1.1), mastColor);
+                    nextMast += 50.0;
+                }
+            }
             while (next <= run + length)
             {
                 var at = a + along * (next - run);

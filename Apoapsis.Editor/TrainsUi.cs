@@ -35,6 +35,11 @@ public static class TrainsUi
                 Trains(game);
                 ImGui.EndTabItem();
             }
+            if (ImGui.BeginTabItem("Lignes"u8))
+            {
+                Lines(game);
+                ImGui.EndTabItem();
+            }
             if (ImGui.BeginTabItem("Gares"u8))
             {
                 Stations(game);
@@ -101,7 +106,13 @@ public static class TrainsUi
             if (s is not null && game.TrackById(s.Track) is { } t && game.StationAt(v) is null)
             {
                 ImGui.SameLine();
-                ImGui.TextDisabled($"entre {game.NodeName(t.A)} et {game.NodeName(t.B)}");
+                // Entre les gares (ou aiguillages) des deux bouts de la ligne, jalons sautés.
+                ImGui.TextDisabled($"entre {game.NodeName(game.LineEnd(t, t.B).Node)} et {game.NodeName(game.LineEnd(t, t.A).Node)}");
+            }
+            if (game.UnderCatenary(v))
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(new float4(0.55f, 0.85f, 1f, 1f), "sous caténaire"u8);
             }
             ImGui.SameLine();
             var worn = loco.Wear > TrainModule.ServiceHours;
@@ -109,7 +120,79 @@ public static class TrainsUi
                 $"usure {loco.Wear:0} / {TrainModule.ServiceHours:0} h");
             Rename(v);
             ImGui.Indent();
+            if (s is not null)
+                Stats(s);
             Actions(game, v, s);
+            ImGui.Unindent();
+        }
+    }
+
+    /// <summary>Bilan du train : arrêts, tonnage, passagers, distance, heures de marche, valeur livrée.</summary>
+    private static void Stats(Apoapsis.Game.Game.TrainState s)
+    {
+        ImGui.TextDisabled($"{s.Trips} arrêt{(s.Trips > 1 ? "s" : "")}, {s.Moved / 1000.0:0.0} t échangées, {s.Riders} passager{(s.Riders > 1 ? "s" : "")}, "
+                           + $"{Km(s.Odometer)} en {s.Hours:0.0} h de marche, livraisons {s.Value:N0} cr");
+        if (s.Service is not null)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(new float4(1f, 0.75f, 0.4f, 1f), "(passe au dépôt)"u8);
+        }
+    }
+
+    private static readonly Dictionary<string, float> Headways = [];
+
+    /// <summary>Lignes : trains qui font la même navette, ajout d'un train, espacement des départs.</summary>
+    private static void Lines(Apoapsis.Game.Game game)
+    {
+        var lines = game.Lines();
+        if (lines.Count == 0)
+        {
+            ImGui.TextDisabled("Aucune ligne : donne au moins deux arrêts à la navette d'un train (fenêtre Colonie, à ses commandes)."u8);
+            return;
+        }
+        ImGui.TextDisabled("Une ligne : les trains qui font la même navette. Espacer : départs de la 1re gare à tour de rôle."u8);
+        var free = game.Trains.Keys.Select(game.VesselById).OfType<Vessel>().Where(v => v.RefBody == game.Vessel.RefBody).OrderBy(v => v.Name).ToList();
+        foreach (var (stops, trains) in lines)
+        {
+            var key = string.Join(">", stops);
+            ImGui.Separator();
+            ImGui.TextColored(new float4(0.6f, 0.85f, 1f, 1f), string.Join(" → ", stops.Select(game.NodeName)) + " → " + game.NodeName(stops[0]));
+            ImGui.SameLine();
+            ImGui.TextDisabled($"{trains.Count} train{(trains.Count > 1 ? "s" : "")}");
+            ImGui.Indent();
+            ImGui.Text(string.Join(", ", trains.Select(t => t.Name)));
+            var headway = Headways.GetValueOrDefault(key, 30f);
+            ImGui.SetNextItemWidth(160f);
+            if (ImGui.SliderFloat($"##intervalle{key}", ref headway, 5f, 240f, "un départ toutes les %.0f min"))
+                Headways[key] = headway;
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Espacer##espacer{key}"))
+                _status = game.SpaceLine(trains, Math.Round(headway));
+            // Caténaire sur toutes les voies de la ligne (d'arrêt en arrêt, quais compris).
+            var line = stops.Select((id, k) => (game.VesselById(id), game.VesselById(stops[(k + 1) % stops.Count])))
+                .Where(p => p.Item1 is not null && p.Item2 is not null && p.Item1 != p.Item2)
+                .SelectMany(p => game.LineTracks(p.Item1!, p.Item2!)).Distinct().ToList();
+            var bare = line.Where(t => !t.Electrified).Sum(t => t.Length);
+            if (bare > 0.0)
+            {
+                var cost = game.PaysColonies ? $" ({bare * Apoapsis.Game.Game.CatenaryCostPerMeter / 1000.0:0.0} t)" : "";
+                if (ImGui.SmallButton($"Électrifier la ligne : {Km(bare)}{cost}##elec{key}"))
+                    _status = game.Electrify(line);
+                ImGui.SameLine();
+            }
+            else
+            {
+                ImGui.TextColored(new float4(0.55f, 0.85f, 1f, 1f), "Ligne électrifiée"u8);
+                ImGui.SameLine();
+            }
+            ImGui.SetNextItemWidth(200f);
+            if (ImGui.BeginCombo($"##ajouter{key}", "Ajouter un train à la ligne..."u8))
+            {
+                foreach (var t in free.Where(t => !trains.Contains(t)))
+                    if (ImGui.Selectable($"{t.Name}##ajout{key}{t.Id}"))
+                        _status = game.CopyMission(trains[0], t);
+                ImGui.EndCombo();
+            }
             ImGui.Unindent();
         }
     }
@@ -141,6 +224,11 @@ public static class TrainsUi
             ImGui.SameLine();
             if (ImGui.SmallButton($"Sur la voie##voie{v.Id}"))
                 _status = game.PutOnTrack(v);
+        }
+        if (s is not null)
+        {
+            ImGui.SameLine();
+            ImGui.Checkbox($"Entretien auto##entretien{v.Id}", ref s.AutoService);
         }
         ImGui.SameLine();
         if (ImGui.SmallButton($"Renommer##ren{v.Id}"))

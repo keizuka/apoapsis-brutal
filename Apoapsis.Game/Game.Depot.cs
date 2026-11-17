@@ -98,7 +98,7 @@ public sealed partial class Game
         train.Velocity = depot.Velocity;
         Others.Add(train);
         var atA = track.A == depot.Id;
-        var margin = Margin(train);
+        var margin = StopDistance(train, track, depot.Id);
         Trains[train.Id] = new TrainState
         {
             Track = track.Id,

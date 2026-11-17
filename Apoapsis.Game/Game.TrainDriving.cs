@@ -33,11 +33,12 @@ public sealed partial class Game
     /// </summary>
     private (double Authority, Track? Next, bool Red) Authority(Vessel v, TrainState s, Track track, int motion, Track? next)
     {
-        var margin = Margin(v);
         var toNode = motion > 0 ? track.Length - s.S : s.S;
         var node = motion > 0 ? track.B : track.A;
         var red = next is not null && Blocked(next.Id, node, v);
-        var authority = next is not null && !red ? toNode + next.Length - margin : toNode - margin;
+        // Au bout : en gare, au milieu du quai ; à un signal fermé, la tête à 8 m du nœud.
+        var authority = next is not null && !red ? toNode + next.Length - StopDistance(v, next, next.Other(node))
+            : red ? toNode - Margin(v) : toNode - StopDistance(v, track, node);
         return (Math.Min(authority, GapAhead(v, s, motion)), red ? null : next, red);
     }
 
@@ -74,6 +75,9 @@ public sealed partial class Game
     {
         var track = TrackById(s.Track)!;
         var before = s.Track;
+        s.Odometer += Math.Abs(s.Speed) * h;
+        if (Math.Abs(s.Speed) > 0.5)
+            s.Hours += h / 3600.0;
         if (s.Auto)
             DriveAuto(v, s, loco, track, h);
         else
@@ -177,11 +181,26 @@ public sealed partial class Game
             return;
         }
         s.NextStop %= s.Stops.Count;
-        var stop = s.Stops[s.NextStop];
+        // Détour par le dépôt pour une révision, puis l'arrêt suivant de la navette.
+        if (s.Service is { } depotId && VesselById(depotId) is null)
+            s.Service = null;
+        var stop = s.Service ?? s.Stops[s.NextStop];
 
         // À quai : arrêt de la navette (échange), puis itinéraire vers la gare suivante.
         if (Math.Abs(s.Speed) < 1e-3 && StationAt(v) is { } station)
         {
+            if (s.Service == station.Id)
+            {
+                // Au dépôt : la révision (UpdateDepots) remet l'usure à zéro, puis on reprend la navette.
+                if (loco.Wear > 1.0)
+                {
+                    s.State = $"révision au dépôt {station.Name}";
+                    return;
+                }
+                (s.Service, stop) = (null, s.Stops[s.NextStop]);
+                s.Route.Clear();
+                Log($"{v.Name} révisée : reprend sa navette vers {NodeName(stop)}");
+            }
             if (stop == station.Id)
             {
                 var rule = s.Rules.GetValueOrDefault(station.Id);
@@ -196,6 +215,9 @@ public sealed partial class Game
                     var mode = s.Passengers.GetValueOrDefault(station.Id);
                     var people = mode == Alighting ? MoveCrew(v, station, int.MaxValue)
                         : mode == Boarding ? MoveCrew(station, v, int.MaxValue, keepOne: true) : 0;
+                    if (mode == Boarding)
+                        s.Riders += people;
+                    s.Value += _lastExchangeValue;
                     if (people > 0)
                         Log($"{v.Name} - {station.Name} : {people} passager{(people > 1 ? "s" : "")} {(mode == Alighting ? "descendu" : "monté")}{(people > 1 ? "s" : "")}");
                     (s.Arrived, s.ArrivedAt, s.Dwell) = (true, System.Ut, DwellTime);
@@ -247,6 +269,13 @@ public sealed partial class Game
                 s.NextStop = (s.NextStop + 1) % s.Stops.Count;
                 s.Route.Clear();
                 stop = s.Stops[s.NextStop];
+                // Entretien automatique : usé, il passe au dépôt le plus proche avant l'arrêt suivant.
+                if (s.AutoService && loco.Wear > TrainModule.ServiceHours * ServiceDue && !s.Stops.Any(id => VesselById(id) is { } x && IsDepot(x))
+                    && NearestDepot(v) is { } depot)
+                {
+                    (s.Service, stop) = (depot.Id, depot.Id);
+                    Log($"{v.Name} ({loco.Wear:0} h de roulage) passe se faire réviser au dépôt {depot.Name}");
+                }
                 if (stop == station.Id)
                     return;
             }
@@ -259,7 +288,13 @@ public sealed partial class Game
                     s.State = $"pas de voie vers {NodeName(stop)}";
                     return;
                 }
-                if (Blocked(path[0].Id, station.Id, v) && FreeParallel(path[0], station.Id, v) is { } freeStart)
+                var pinned = PinPlatform(path, s, stop);
+                // Gare de passage : on repart par le quai où l'on est (voies parallèles de chaque côté de la gare).
+                if ((path.Count > 1 || !pinned) && path[0].Id != track.Id
+                    && Tracks.FirstOrDefault(t => (t.Id == path[0].Id || t.Parallel(path[0])) && t.Platform == track.Platform) is { } same
+                    && !Blocked(same.Id, station.Id, v))
+                    path[0] = same;
+                if ((path.Count > 1 || !pinned) && Blocked(path[0].Id, station.Id, v) && FreeParallel(path[0], station.Id, v) is { } freeStart)
                     path[0] = freeStart;
                 if (path[0].Id != track.Id || !leaving)
                 {
@@ -294,7 +329,10 @@ public sealed partial class Game
         {
             var front = s.Facing > 0 ? track.B : track.A;
             if (front != stop && RailNetwork.Path(Tracks, front, stop) is { Count: > 0 } replan)
+            {
+                PinPlatform(replan, s, stop);
                 s.Route = [.. replan.Select(t => t.Id)];
+            }
             else if (front != stop && RailNetwork.Path(Tracks, s.Facing > 0 ? track.A : track.B, stop) is { Count: > 0 } back
                      && Math.Abs(s.Speed) < 0.05)
             {
@@ -308,7 +346,8 @@ public sealed partial class Game
         var next = s.Route.Count > 0 ? TrackById(s.Route[0]) : null;
         var ahead = s.Facing > 0 ? track.B : track.A;
         // Signal d'entrée : voie occupée, ou quai réservé par un autre train qui arrive → un quai parallèle libre.
-        if (next is not null && (Blocked(next.Id, ahead, v) || Reserved(next.Id, v)) && FreeParallel(next, ahead, v) is { } free)
+        var pinnedLast = s.Route.Count == 1 && s.Platform.ContainsKey(stop) && VesselById(stop) is { } pinStation && Platforms(pinStation) > 1;
+        if (next is not null && !pinnedLast && (Blocked(next.Id, ahead, v) || Reserved(next.Id, v)) && FreeParallel(next, ahead, v) is { } free)
         {
             next = free; // voie d'évitement libre : l'aiguillage y envoie le train
             s.Route[0] = free.Id;
@@ -342,10 +381,31 @@ public sealed partial class Game
         if (Move(v, s, track, s.Facing, speed, h, authority, allowed))
             s.Route.RemoveAt(0);
         DetectDeadlock(v, s, red && Math.Abs(s.Speed) < 0.05 ? next : null, h);
+        // Rampe : la pente ralentit le train chargé en montée (traction limitée) et le pousse en descente.
+        var climb = slope / Math.Max(SurfaceGravity(track), 1e-6);
+        var ramp = Math.Abs(climb) >= 0.02 ? $", {(climb > 0.0 ? "montée" : "descente")} {Math.Abs(climb) * 100.0:0} %" : "";
         s.State = red && Math.Abs(s.Speed) < 0.05
             ? $"signal fermé : {NodeName(s.Facing > 0 ? track.B : track.A)}, voie suivante occupée"
             : s.Slowing.Length > 0 ? $"vers {NodeName(stop)} : {Math.Abs(s.Speed) * 3.6:0} km/h, ralentit ({s.Slowing})"
-            : $"vers {NodeName(stop)} : {Math.Abs(s.Speed) * 3.6:0} km/h";
+            : $"vers {NodeName(stop)} : {Math.Abs(s.Speed) * 3.6:0} km/h{ramp}";
+    }
+
+    /// <summary>Part des heures de service à partir de laquelle l'entretien automatique envoie le train au dépôt.</summary>
+    public const double ServiceDue = 0.85;
+
+    /// <summary>
+    /// Quai choisi pour l'arrêt <paramref name="stop"/> : la dernière voie du chemin devient celle de ce quai
+    /// (voies parallèles de la gorge au quai). Vrai si un quai est imposé.
+    /// </summary>
+    private bool PinPlatform(List<Track> path, TrainState s, string stop)
+    {
+        if (path.Count == 0 || !s.Platform.TryGetValue(stop, out var q))
+            return false;
+        var last = path[^1];
+        if (Tracks.FirstOrDefault(t => (t.Id == last.Id || t.Parallel(last)) && t.Platform == q && (t.A == stop || t.B == stop)) is not { } chosen)
+            return false;
+        path[^1] = chosen;
+        return true;
     }
 
     /// <summary>Accélération du train (m/s²) : effort de traction sur sa masse, au plus celle de la locomotive.</summary>

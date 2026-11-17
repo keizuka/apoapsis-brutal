@@ -187,7 +187,54 @@ public sealed partial class Game
             return "Il faut d'abord la recherche « Chemin de fer » (fenêtre Recherche).";
         if (AutoRoute(from, pf, to, pt, out var why) is not { } route)
             return why;
-        return LayTrackVia(from, route, to, null);
+        return LayTrackVia(from, route, to, null, graded: true);
+    }
+
+    /// <summary>Tracé automatique prévu entre deux gares (rien n'est construit) : jalons, tronçons, longueur, pente la plus forte sur 200 m, coût.</summary>
+    public sealed record LinkPlan(string From, string To, List<DVec3> Waypoints, List<Track> Route, double Length, double MaxGrade, double Cost);
+
+    /// <summary>Aperçu de la liaison automatique (affiché dans la scène et sur la carte du réseau), sinon null.</summary>
+    public LinkPlan? PlannedLink { get; set; }
+
+    /// <summary>Calcule le tracé automatique de <paramref name="from"/> à <paramref name="to"/> sans le construire ; null et la raison si impossible.</summary>
+    public LinkPlan? PlanLink(Vessel from, Vessel to, out string why)
+    {
+        why = "";
+        if (StationPart(from) is not { } pf || StationPart(to) is not { } pt || from == to || from.RefBody != to.RefBody)
+        {
+            why = "Il faut deux gares posées sur le même astre.";
+            return null;
+        }
+        if (Linked(from, to))
+        {
+            why = "Ces deux gares sont déjà reliées.";
+            return null;
+        }
+        if (AutoRoute(from, pf, to, pt, out why) is not { } waypoints)
+            return null;
+        var route = PlanRoute(from, waypoints, to, PartOnBody(to, pt), null, graded: true);
+        var length = route.Sum(t => t.Length);
+        // Pente sur 200 m (les petites bosses du relief n'y comptent pas).
+        var grade = 0.0;
+        foreach (var t in route)
+            for (var x = 0.0; x + 200.0 <= t.Length; x += 50.0)
+                grade = Math.Max(grade, Math.Abs(TrackPoint(t, x + 200.0).Length() - TrackPoint(t, x).Length()) / 200.0);
+        return new LinkPlan(from.Id, to.Id, waypoints, route, length, grade, PaysColonies ? length * RailNetwork.CostPerMeter : 0.0);
+    }
+
+    /// <summary>Construit le tracé prévu (celui de l'aperçu) ; "" ou la raison du refus.</summary>
+    public string BuildLink(LinkPlan plan)
+    {
+        if (VesselById(plan.From) is not { } from || VesselById(plan.To) is not { } to)
+            return "Une des deux gares a disparu.";
+        if (Linked(from, to))
+            return "Ces deux gares sont déjà reliées.";
+        if (!Researched("rail"))
+            return "Il faut d'abord la recherche « Chemin de fer » (fenêtre Recherche).";
+        var why = LayTrackVia(from, plan.Waypoints, to, null, graded: true);
+        if (why.Length == 0 && PlannedLink == plan)
+            PlannedLink = null;
+        return why;
     }
 
     /// <summary>
@@ -233,7 +280,8 @@ public sealed partial class Game
                 points.Add((dirs[i - 1] * (1.0 - (double)k / cuts) + dirs[i] * ((double)k / cuts)).Normalized());
             points.Add(dirs[i]);
         }
-        return [.. points.Select(d => d * (field.Radius + field.Height(d)))];
+        // Jalons à la hauteur du profil lissé de la ligne : ponts sur les creux, tranchées sous les bosses.
+        return GradeWaypoints(from, to, [.. points.Select(d => d * (field.Radius + field.Height(d)))], field);
     }
 
     /// <summary>Sortie d'une gare (direction, repère du corps) : dans l'axe du faisceau des quais, côté <paramref name="toward"/>, au-delà de la gorge.</summary>

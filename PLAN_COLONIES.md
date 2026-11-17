@@ -288,3 +288,40 @@ Les anciennes voies (sans tangentes) restent en ligne droite.
   usure ; commandes via Game.SwitchTo, navette, dépôt, voie, renommer, démanteler : Game.ScrapTrain,
   moitié des matériaux rendue au dépôt) et toutes les gares (déplacer, renommer, relier).
 - Tests : RailRouteTests (bord du quai, quais multiples, déplacement, liaison à 23 km, gestion).
+
+## Phase 14 — Les 12 améliorations proposées après la phase 13 (2026-11-17)
+
+- Arrêt au milieu du quai (Game.StopDistance) quand le train y tient, sinon la tête à 8 m du bout ;
+  gare de passage : en repartant par une voie qui longe le même quai, le train garde sa place
+  (TakeTrack) et son quai (voies parallèles de même Track.Platform).
+- Gorge d'entrée aux DEUX bouts d'une ligne directe entre deux gares à plusieurs quais (avant, seule
+  la gare d'arrivée en avait une) : un dépôt DF-1 relié à une gare a donc ses 3 voies sous la rotonde.
+- Quai choisi par arrêt (TrainState.Platform, « quais » ; bouton « quai : au choix / 1 / 2… »).
+- Entretien automatique (TrainState.AutoService, Service) : usé à 85 % des heures de service, le
+  train passe au dépôt le plus proche entre deux arrêts puis reprend sa navette.
+- Bilan par train : passagers transportés, distance, heures de marche, valeur livrée (cours de
+  référence), en plus des arrêts et du tonnage.
+- Lignes (Game.Fleet.cs) : trains qui font la même navette ; « Ajouter un train à la ligne »
+  (CopyMission), « Espacer » (SpaceLine : départs de la 1re gare à tour de rôle).
+- Noms de ligne à travers les jalons (Game.LineEnd) : « Voie vers Gare B (25,7 km, 15 jalons) »,
+  « entre Gare A et Gare B ».
+- Aperçu du tracé automatique (Game.PlanLink / BuildLink, PlannedLink) : longueur, jalons, pente
+  maxi, coût ; dessiné dans la scène et sur la carte avant de construire.
+- Carte du réseau cliquable (RailMapUi) : gare puis autre gare → aperçu de liaison ; train →
+  commandes, navette, dépôt ; molette = zoom, glisser = déplacement ; gares non reliées affichées.
+- Voies nivelées (Track.Graded, « nivele » ; Game.RailGrade.cs) : toute voie de ligne posée est
+  nivelée : profil en long = milieu des enveloppes remblai/déblai de pente ≤ 4 %, ramené aux
+  hauteurs des bouts ; jalons du tracé auto relevés sur le profil de toute la ligne. Remblai
+  jusqu'à 1,5 m, pont au-delà (tablier, garde-corps, piles tous les 20 m) ; sous le sol, tube de
+  8 m creusé dans le terrain (TerrainField.Bore, index par cases de 64 m) : tranchée ouverte,
+  tunnel au-delà de ~15 m. Les tubes ne sont pas sauvegardés : refaits d'après les voies
+  (SyncCuttings). Une voie démontée laisse sa tranchée.
+- Électrification (Track.Electrified, « elec » ; Game.Catenary.cs) : caténaire posée sur une ligne
+  (fenêtre Lignes ou section Gare, 6 kg/m en carrière) ; un train dessous est relié au réseau
+  électrique de la gare qui l'alimente (liaisons virtuelles dans UpdatePower) : traction et
+  recharge par la colonie. La gare doit elle-même être reliée au réseau (ligne de 60 m au plus).
+- Pente affichée dans l'état du train en navette (« montée 3 % ») ; l'effet de la pente sur la
+  vitesse et la consommation existait déjà.
+- Tests : RailFleetTests (milieu du quai et passage, quai choisi, entretien auto + bilan, lignes,
+  noms de ligne, voie nivelée et creusement, caténaire). APOAPSIS_EXPORT_VOIES=f.json
+  (+ APOAPSIS_SCENE_TRANCHEE=1, APOAPSIS_UT=1650000 pour le jour) : scène de pont ou de tranchée.

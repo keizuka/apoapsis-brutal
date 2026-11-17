@@ -222,7 +222,9 @@ public sealed partial class Game
     /// <summary>Dessine l'aperçu de pose (refait quand un bout bouge de plus de 20 cm).</summary>
     private void AppendLinkPreview(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut)
     {
-        if (RailPreview is { Count: > 0 } route)
+        // Aperçu d'une liaison automatique : quand aucune voie n'est en cours de pose à la souris.
+        var planned = PlannedLink is { } plan && VesselById(plan.From)?.RefBody == Vessel.RefBody ? plan.Route : null;
+        if ((RailPreview ?? planned) is { Count: > 0 } route)
         {
             var frame0 = BodyFrame.At(Vessel.RefBody, ut);
             var bodyAbs0 = System.AbsolutePosition(Vessel.RefBody, ut);
@@ -236,13 +238,16 @@ public sealed partial class Game
                     var anchor = TrackPoint(t, 0.0);
                     var points = new List<DVec3>();
                     var ups = new List<DVec3>();
+                    var profile = ProfileOf(t);
+                    var clearance = profile is null ? null : new List<double>();
                     for (var x = 0.0; x < length + step; x += step)
                     {
                         var on = TrackPoint(t, Math.Min(x, length));
                         points.Add(on - anchor);
                         ups.Add(on.Normalized());
+                        clearance?.Add(profile!.Clearance(Math.Min(x, length)));
                     }
-                    models.Add((anchor, PartModel.TrackChunk(points, ups)));
+                    models.Add((anchor, PartModel.TrackChunk(points, ups, clearance)));
                 }
                 _railPreviewModels = kept = (route, models);
             }

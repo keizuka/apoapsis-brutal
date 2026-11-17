@@ -146,7 +146,8 @@ public sealed partial class Game
         _powered.Clear();
         // Ombre des astres : même réponse pour des vaisseaux à moins de 2 km l'un de l'autre (posés).
         var shadows = new Dictionary<(string, long, long, long), bool>();
-        foreach (var group in ColonyNetwork.Groups(Fleet(), Links, LinkKind.Power))
+        // Trains sous caténaire : branchés sur le réseau électrique de la gare qui l'alimente.
+        foreach (var group in ColonyNetwork.Groups(Fleet(), Links.Concat(CatenaryLinks()), LinkKind.Power))
         {
             var produced = 0.0;
             foreach (var v in group)

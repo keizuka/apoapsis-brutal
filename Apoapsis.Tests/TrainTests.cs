@@ -842,7 +842,17 @@ public class TrainTests(ITestOutputHelper output)
         var train = game.Others.Last();
         Assert.True(game.Trains.ContainsKey(train.Id), "le train est sur la voie");
         Assert.Same(depot, game.StationAt(train));
+        // Trois voies sous la rotonde : deux trains de plus, puis plus de place.
+        var spares = new List<Vessel>();
+        for (var k = 0; k < 2; k++)
+        {
+            Assert.Equal("", game.BuildTrain(depot, "train_minerai"));
+            spares.Add(game.Others.Last());
+        }
+        Assert.Equal(3, spares.Append(train).Select(t => game.Trains[t.Id].Track).Distinct().Count());
         Assert.StartsWith("La voie du dépôt est occupée", game.BuildTrain(depot, "train_minerai"));
+        foreach (var spare in spares)
+            Assert.Equal("", game.ScrapTrain(spare));
 
         // Navette dépôt - terminus : la locomotive s'use en roulant.
         var loco = Apoapsis.Game.Game.Locomotive(train)!;

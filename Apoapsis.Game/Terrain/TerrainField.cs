@@ -156,16 +156,75 @@ public sealed class TerrainField
     /// <summary>Distance pour une hauteur déjà connue (les tronçons la calculent par lot).</summary>
     public double Carve(DVec3 p, double distance)
     {
-        var craters = _craters;
-        foreach (var c in craters)
+        var holes = _holes;
+        foreach (var c in holes)
         {
-            if (c.Pad)
-                continue;
             var inside = c.Radius - (p - c.Center).Length();
             if (inside > distance)
                 distance = inside;
         }
+        // Tubes (voies ferrées) : seulement ceux de la case du point (ils sont des centaines le long d'une ligne).
+        if (_tubes.Count > 0 && _tubes.TryGetValue(TubeCell(p), out var near))
+            foreach (var c in near)
+            {
+                var inside = c.Radius - TubeGap(p, c);
+                if (inside > distance)
+                    distance = inside;
+            }
         return distance;
+    }
+
+    /// <summary>Creusements sphériques (ni pas de tir ni tubes), pour <see cref="Carve"/>.</summary>
+    private Crater[] _holes = [];
+
+    /// <summary>Tubes par case de <see cref="TubeCellSize"/> m (repère du corps) qu'ils touchent ; remplacé en entier à chaque ajout.</summary>
+    private Dictionary<(long, long, long), Crater[]> _tubes = [];
+
+    private const double TubeCellSize = 64.0;
+
+    private static (long, long, long) TubeCell(DVec3 p) =>
+        ((long)Math.Floor(p.X / TubeCellSize), (long)Math.Floor(p.Y / TubeCellSize), (long)Math.Floor(p.Z / TubeCellSize));
+
+    /// <summary>Distance de <paramref name="p"/> à l'axe d'un tube (segment de ±HalfLength selon Axis autour de Center).</summary>
+    private static double TubeGap(DVec3 p, Crater c)
+    {
+        var d = p - c.Center;
+        var along = Math.Clamp(d.Dot(c.Axis), -c.HalfLength, c.HalfLength);
+        return (d - c.Axis * along).Length();
+    }
+
+    /// <summary>
+    /// Creuse un tube de <paramref name="radius"/> m de rayon de <paramref name="a"/> à <paramref name="b"/>
+    /// (repère du corps) : tranchée d'une voie ferrée (ouverte quand le tube dépasse du sol) ou tunnel.
+    /// Pas sauvegardé : on le refait d'après la voie au chargement.
+    /// </summary>
+    public void Bore(IReadOnlyList<(DVec3 A, DVec3 B)> pieces, double radius)
+    {
+        if (pieces.Count == 0)
+            return;
+        var tubes = _tubes.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+        var added = new List<Crater>();
+        foreach (var (a, b) in pieces)
+        {
+            var half = (b - a).Length() * 0.5;
+            var axis = half > 1e-9 ? (b - a) / (2.0 * half) : DVec3.UnitX;
+            var tube = new Crater((a + b) * 0.5, radius, Axis: axis, HalfLength: half, Permanent: true, Tube: true);
+            added.Add(tube);
+            var lo = TubeCell(new DVec3(Math.Min(a.X, b.X) - radius, Math.Min(a.Y, b.Y) - radius, Math.Min(a.Z, b.Z) - radius));
+            var hi = TubeCell(new DVec3(Math.Max(a.X, b.X) + radius, Math.Max(a.Y, b.Y) + radius, Math.Max(a.Z, b.Z) + radius));
+            for (var x = lo.Item1; x <= hi.Item1; x++)
+                for (var y = lo.Item2; y <= hi.Item2; y++)
+                    for (var z = lo.Item3; z <= hi.Item3; z++)
+                    {
+                        if (!tubes.TryGetValue((x, y, z), out var list))
+                            tubes[(x, y, z)] = list = [];
+                        list.Add(tube);
+                    }
+        }
+        // Copie à l'écriture : les tâches de maillage lisent sans verrou.
+        _tubes = tubes.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray());
+        _craters = [.. _craters, .. added];
+        Revision += added.Count;
     }
 
     /// <summary>
@@ -218,8 +277,9 @@ public sealed class TerrainField
             var dx = Math.Max(Math.Max(min.X - c.Center.X, 0.0), c.Center.X - max.X);
             var dy = Math.Max(Math.Max(min.Y - c.Center.Y, 0.0), c.Center.Y - max.Y);
             var dz = Math.Max(Math.Max(min.Z - c.Center.Z, 0.0), c.Center.Z - max.Z);
-            if (dx * dx + dy * dy + dz * dz <= c.Radius * c.Radius)
-                range.Low = Math.Min(range.Low, c.Center.Length() - c.Radius - Radius);
+            var reach = c.Radius + c.HalfLength;
+            if (dx * dx + dy * dy + dz * dz <= reach * reach)
+                range.Low = Math.Min(range.Low, c.Center.Length() - reach - Radius);
         }
         return range;
     }
@@ -241,6 +301,7 @@ public sealed class TerrainField
     {
         // Copie à l'écriture : les tâches de maillage lisent le tableau sans verrou.
         _craters = [.. _craters, new Crater(center, radius)];
+        _holes = [.. _holes, new Crater(center, radius)];
         Revision++;
     }
 
@@ -254,7 +315,8 @@ public sealed class TerrainField
             var dx = Math.Max(Math.Max(min.X - c.Center.X, 0.0), c.Center.X - max.X);
             var dy = Math.Max(Math.Max(min.Y - c.Center.Y, 0.0), c.Center.Y - max.Y);
             var dz = Math.Max(Math.Max(min.Z - c.Center.Z, 0.0), c.Center.Z - max.Z);
-            if (dx * dx + dy * dy + dz * dz <= c.Radius * c.Radius)
+            var reach = c.Tube ? c.Radius + c.HalfLength : c.Radius;
+            if (dx * dx + dy * dy + dz * dz <= reach * reach)
                 return true;
         }
         return false;
@@ -368,7 +430,7 @@ public sealed class TerrainField
                 if (!pad.Permanent)
                     yield return (true, pad.Center, c.Radius);
             }
-            else
+            else if (!c.Tube)
                 yield return (false, c.Center, c.Radius);
         }
     }
@@ -387,7 +449,7 @@ public sealed class TerrainField
 
     /// <summary>Retouche : creusement (sphère vidée) ou pas de tir (Center = direction, Level = altitude).</summary>
     private readonly record struct Crater(DVec3 Center, double Radius, bool Pad = false, double Level = 0.0,
-        DVec3 Axis = default, double HalfLength = 0.0, double Deck = 0.0, bool Permanent = false);
+        DVec3 Axis = default, double HalfLength = 0.0, double Deck = 0.0, bool Permanent = false, bool Tube = false);
 
     private static double Signed(DVec3 p) => Noise(p) * 2.0 - 1.0;
 

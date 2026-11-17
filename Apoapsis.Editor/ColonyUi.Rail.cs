@@ -162,10 +162,25 @@ public static partial class ColonyUi
         }
         foreach (var t in game.Tracks.Where(t => t.A == v.Id || t.B == v.Id).ToList())
         {
-            ImGui.TextDisabled($"Voie vers {game.NodeName(t.Other(v.Id))} ({Km(t.Length)}){(game.BlockedFrom(t, t.A == v.Id) ? "  [signal fermé]" : "")}");
+            // Ligne tracée par jalons : la gare du bout et toute sa longueur, pas le premier jalon.
+            var (end, length, jalons) = game.LineEnd(t, v.Id);
+            var via = jalons > 0 ? $", {jalons} jalon{(jalons > 1 ? "s" : "")}" : "";
+            ImGui.TextDisabled($"Voie vers {game.NodeName(end)} ({Km(length)}{via}){(game.BlockedFrom(t, t.A == v.Id) ? "  [signal fermé]" : "")}");
             ImGui.SameLine();
-            if (ImGui.SmallButton($"Démonter##voie{t.Id}"))
+            if (ImGui.SmallButton(jalons > 0 ? $"Démonter le 1er tronçon##voie{t.Id}" : $"Démonter##voie{t.Id}"))
                 game.RemoveTrack(t);
+            // Caténaire jusqu'à la gare du bout (voies à quai comprises).
+            if (game.VesselById(end) is { } other && !t.Electrified)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"Électrifier##elec{t.Id}"))
+                    _status = game.Electrify(game.LineTracks(v, other));
+            }
+            else if (t.Electrified)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(new float4(0.55f, 0.85f, 1f, 1f), "caténaire"u8);
+            }
         }
         if (v.Parts.Count == 1 && ImGui.SmallButton(Apoapsis.Game.Game.IsDepot(v) ? "Déplacer le dépôt"u8 : "Déplacer la gare"u8))
             StationUi.StartMove(game, v);
@@ -207,16 +222,46 @@ public static partial class ColonyUi
         {
             ImGui.Text($"{other.Name,-22} {Km(distance)}");
             ImGui.SameLine();
-            var cost = game.PaysColonies ? $" (~{distance * 1.15 * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
-            if (ImGui.SmallButton($"Relier (tracé auto){cost}##relier{v.Id}{other.Id}"))
-                status = game.LinkStations(v, other);
+            if (ImGui.SmallButton($"Tracé auto...##relier{v.Id}{other.Id}"))
+                status = PlanLink(game, v, other);
             if (distance <= RailNetwork.MaxLength)
             {
                 ImGui.SameLine();
                 if (ImGui.SmallButton($"Voie directe##pose{v.Id}{other.Id}"))
                     status = game.LayTrack(v, other);
             }
+            if (game.PlannedLink is { } plan && ((plan.From == v.Id && plan.To == other.Id) || (plan.From == other.Id && plan.To == v.Id)))
+            {
+                ImGui.Indent();
+                status = PlanControls(game, plan) ?? status;
+                ImGui.Unindent();
+            }
         }
+        return status;
+    }
+
+    /// <summary>Calcule l'aperçu du tracé automatique (dessiné dans la scène et sur la carte) ; renvoie la raison d'un refus.</summary>
+    internal static string? PlanLink(Apoapsis.Game.Game game, Vessel from, Vessel to)
+    {
+        game.PlannedLink = game.PlanLink(from, to, out var why);
+        return game.PlannedLink is null ? why : null;
+    }
+
+    /// <summary>Aperçu prévu : longueur, pente, coût ; construire ou abandonner. Renvoie le résultat de la construction.</summary>
+    internal static string? PlanControls(Apoapsis.Game.Game game, Apoapsis.Game.Game.LinkPlan plan)
+    {
+        var steep = plan.MaxGrade > Apoapsis.Game.Game.RouteMaxGrade;
+        ImGui.TextColored(steep ? new float4(1f, 0.6f, 0.4f, 1f) : new float4(0.6f, 0.9f, 0.65f, 1f),
+            $"Tracé prévu : {Km(plan.Length)}, {plan.Waypoints.Count} jalon{(plan.Waypoints.Count > 1 ? "s" : "")}, pente maxi {plan.MaxGrade * 100.0:0.0} %"
+            + (plan.Cost > 0.0 ? $", {plan.Cost / 1000.0:0.0} t de matériaux" : ""));
+        string? status = null;
+        if (ImGui.SmallButton("Construire ce tracé"u8))
+            status = game.BuildLink(plan);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Abandonner"u8))
+            game.PlannedLink = null;
+        ImGui.SameLine();
+        ImGui.TextDisabled("(aperçu dans la scène et sur la carte du réseau)"u8);
         return status;
     }
 
@@ -374,6 +419,7 @@ public static partial class ColonyUi
             if (ImGui.SliderFloat("Départ de la 1re gare toutes les"u8, ref interval, 0f, 240f, interval < 1f ? "dès que prêt" : "%.0f min"))
                 train.Interval = Math.Round(interval);
             ImGui.Checkbox("Attendre les correspondances (3 min, 5 au plus)"u8, ref train.WaitConnections);
+            ImGui.Checkbox("Entretien automatique (passe au dépôt quand il est usé)"u8, ref train.AutoService);
             // Horaire du tour en cours : prévu, estimé, retard.
             if (game.Timetable(v) is { Count: > 0 } rows && ImGui.BeginTable("horaire"u8, 4, ImGuiTableFlags.Borders | ImGuiTableFlags.SizingStretchProp))
             {
@@ -419,6 +465,22 @@ public static partial class ColonyUi
                 string[] modes = ["passagers : -", "montée", "descente"];
                 if (ImGui.SmallButton($"{modes[mode]}##pass{k}"))
                     train.Passengers[stopId] = (mode + 1) % 3;
+                // Quai de cet arrêt (gare à plusieurs quais) : au choix (le premier libre) ou imposé.
+                if (game.VesselById(stopId) is { } stopStation && Apoapsis.Game.Game.Platforms(stopStation) is var count and > 1)
+                {
+                    ImGui.SameLine();
+                    var pinned = train.Platform.TryGetValue(stopId, out var q);
+                    if (ImGui.SmallButton(pinned ? $"quai {q + 1}##quai{k}" : $"quai : au choix##quai{k}"))
+                    {
+                        if (!pinned)
+                            train.Platform[stopId] = 0;
+                        else if (q + 1 < count)
+                            train.Platform[stopId] = q + 1;
+                        else
+                            train.Platform.Remove(stopId);
+                        train.Route.Clear();
+                    }
+                }
                 // Chargement de cet arrêt : automatique ou choisi ressource par ressource.
                 ImGui.SameLine();
                 var chosen = train.Rules.TryGetValue(stopId, out var rule);
