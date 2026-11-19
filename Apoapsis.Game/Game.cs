@@ -611,6 +611,7 @@ public sealed partial class Game
         }
         else if (string.IsNullOrWhiteSpace(craft) || !Launch(craft))
             Launch("aurore");
+        WorldStarted = false; // vaisseau de démonstration du démarrage : le premier vrai lancement le remplace
         // APOAPSIS_PROCEDURE=sps_burn : procédure lancée au départ (captures).
         // APOAPSIS_PROCEDURE=poussee : nœud de 20 m/s prograde dans 10 min et poussée guidée.
         if (Environment.GetEnvironmentVariable("APOAPSIS_PROCEDURE") == "poussee")
@@ -701,7 +702,10 @@ public sealed partial class Game
     }
 
     /// <summary>Place un plan en orbite basse circulaire, nez prograde, SAS actif.</summary>
-    public bool Launch(Craft craft)
+    public bool Launch(Craft craft) => Launch(craft, false);
+
+    /// <summary>Lancement ; <paramref name="alternatePad"/> : depuis l'aire de secours du site (pas de tir occupé).</summary>
+    public bool Launch(Craft craft, bool alternatePad)
     {
         // Carrière : pièces débloquées et crédits suffisants, puis on paie.
         if (CareerRefusal(craft) is { Length: > 0 } refusal)
@@ -751,9 +755,10 @@ public sealed partial class Game
             }
             else
             {
-                var up = frame.ToInertial(site.BodyDirection());
-                var level = complex?.PadLevel
-                            ?? (GroundFor(earth) is { } ground ? ground.Field.FlattenPad(site.BodyDirection(), PadRadius) : 0.0);
+                var (padDir, padLevel) = alternatePad ? AlternatePad(site) : (site.BodyDirection(), double.NaN);
+                var up = frame.ToInertial(padDir);
+                var level = !double.IsNaN(padLevel) ? padLevel
+                            : complex?.PadLevel ?? (GroundFor(earth) is { } ground ? ground.Field.FlattenPad(site.BodyDirection(), PadRadius) : 0.0);
                 if (craft.Editor == "hangar")
                 {
                     // Rover sur un site sans piste (Lune, Mars) : à plat sur ses roues au milieu de l'aire.
@@ -804,11 +809,35 @@ public sealed partial class Game
         if (vessel.MaxStage >= 0 && !firstHasSolids)
             vessel.ActivateNextStage();
 
+        // Le monde continue : le vaisseau qu'on pilotait (en orbite, posé ailleurs), les colonies, les
+        // gares et les trains restent ; seul ce qui encombre le départ (l'ancienne fusée encore sur le
+        // pas de tir) est retiré.
+        bool InTheWay(Vessel o) => o.RefBody == vessel.RefBody
+            && (o.Position - vessel.Position).Length() < o.BoundingRadius + vessel.BoundingRadius + 2.0;
+        var previous = Vessel;
+        if (!WorldStarted)
+        {
+            // Premier lancement : ce qui précède n'est que la démonstration du démarrage.
+            Others.Clear();
+            Debris.Clear();
+        }
+        foreach (var gone in Others.Where(InTheWay).ToList())
+        {
+            Others.Remove(gone);
+            Log($"{gone.Name} retiré du pas de tir");
+        }
+        Debris.RemoveAll(InTheWay);
+        var keep = WorldStarted && previous != _recovered && previous is not null && previous != vessel && !previous.IsDebris && !Others.Contains(previous);
+        if (keep && InTheWay(previous!))
+            Log($"{previous!.Name} retiré du pas de tir");
+        else if (keep)
+            Others.Add(previous!);
+        foreach (var gone in Trains.Keys.Where(id => VesselById(id) is null && id != vessel.Id).ToList())
+            Trains.Remove(gone);
         Vessel = vessel;
         Craft = craft;
         Maneuvers.Nodes.Clear();
         Transfers.Clear();
-        Others.Clear();
         Target = null;
         MissionStart = -1.0;
         ResetCallouts();
@@ -816,9 +845,9 @@ public sealed partial class Game
         if (Apollo is not null)
             Apollo.Engaged = false;
         SelectRope();
-        Debris.Clear();
         System.WarpIndex = 0;
         Paused = false;
+        WorldStarted = true;
         LaunchState = SaveState();
         Recorder.Start(this);
         return true;

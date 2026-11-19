@@ -30,7 +30,8 @@ public static class KneeboardUi
     {
         Step(game);
         // Postes sans DSKY (Gemini, Friendship 7, navette) : pas de lecture en vue intérieure.
-        var noDsky = cockpit && game.CockpitIfBuilt?.SwitchTableId is Apoapsis.Game.GeminiSwitchActions.Table or "mercury_ma6" or "navette_ov104";
+        var noDsky = cockpit && (game.CockpitIfBuilt?.SwitchTableId is Apoapsis.Game.GeminiSwitchActions.Table or "mercury_ma6" or "navette_ov104"
+                                 || game.CockpitIfBuilt?.Config.Style == "train");
         if (Help && game.Apollo is not null && !noDsky && (cockpit || Open || DskyUi.Open || game.Checklist.Active is not null))
             Reading(game);
         if (!Open)

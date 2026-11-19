@@ -129,6 +129,30 @@ public sealed partial class Game
         return [.. waypoints.Select((w, k) => w.Normalized() * (field.Radius + rail[at[Math.Min(k, at.Count - 1)]]))];
     }
 
+    private static readonly ConditionalWeakTable<Track, List<DVec3>> TunnelLampCache = new();
+
+    /// <summary>
+    /// Lampes d'une voie en tunnel (repère du corps), aux mêmes places que celles du modèle de la voie
+    /// (tous les <see cref="PartModel.TunnelLampSpacing"/> m, sol à plus de <see cref="PartModel.PortalDepth"/> au-dessus).
+    /// </summary>
+    public List<DVec3> TunnelLamps(Track t)
+    {
+        if (TunnelLampCache.TryGetValue(t, out var cached))
+            return cached;
+        var lamps = new List<DVec3>();
+        if (ProfileOf(t) is { } profile)
+            for (var s = 0.0; s <= t.Length; s += PartModel.TunnelLampSpacing)
+                if (-profile.Clearance(s) > PartModel.PortalDepth)
+                {
+                    var p = TrackPoint(t, s);
+                    var up = p.Normalized();
+                    var side = TangentAt(t, s).Cross(up).Normalized();
+                    lamps.Add(p + side * 3.15 + up * (5.4 - RailTop));
+                }
+        TunnelLampCache.AddOrUpdate(t, lamps);
+        return lamps;
+    }
+
     /// <summary>Voies nivelées déjà creusées, par terrain (un terrain neuf, après chargement, les recreuse).</summary>
     private static readonly ConditionalWeakTable<TerrainField, HashSet<Track>> Bored = new();
 

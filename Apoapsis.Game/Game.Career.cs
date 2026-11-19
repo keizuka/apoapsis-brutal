@@ -17,6 +17,7 @@ public sealed partial class Game
 
     public void StartCareer()
     {
+        ResetWorld();
         Career = true;
         Missions = new Missions { Funds = CareerStartFunds };
         Research.Clear();
@@ -29,12 +30,35 @@ public sealed partial class Game
     /// </summary>
     public void StartSandbox()
     {
+        ResetWorld();
         Career = false;
         FreeColonies = true;
         (Difficulty, Debt, GoalReached) = (Difficulty.Normal, 0.0, double.NaN);
         Missions = new Missions();
         Research.Clear();
         Log("Nouvelle partie bac à sable : tout est débloqué et gratuit");
+    }
+
+    /// <summary>
+    /// La partie a commencé (un lancement ou un chargement) : un nouveau lancement garde alors le
+    /// vaisseau qu'on pilotait ; avant, ce n'est que le vaisseau de démonstration du démarrage.
+    /// </summary>
+    public bool WorldStarted { get; set; }
+
+    /// <summary>Nouvelle partie : plus d'autres vaisseaux, de débris, de voies, de trains ni de liaisons.</summary>
+    private void ResetWorld()
+    {
+        Others.Clear();
+        Debris.Clear();
+        Tracks.Clear();
+        Trains.Clear();
+        Junctions.Clear();
+        SwitchSet.Clear();
+        Links.Clear();
+        Carried.Clear();
+        PlannedLink = null;
+        Target = null;
+        WorldStarted = false;
     }
 
     /// <summary>
@@ -107,43 +131,61 @@ public sealed partial class Game
     }
 
     /// <summary>Vaisseau actif posé sur Terre : récupérable contre crédits.</summary>
-    public bool CanRecover => Vessel != _recovered && Vessel.RefBody.Id == "earth" && Vessel.Landed && !Vessel.Crashed && !IsPassenger;
+    public bool CanRecover => Vessel != _recovered && RecoveryRefusal(Vessel).Length == 0 && !IsPassenger;
 
     private Vessel? _recovered;
 
-    public double RecoveryValue(Vessel v) => RecoveryShare * v.Parts.Sum(PartCost.Of);
+    /// <summary>Valeur rendue : 80 % des pièces, moins selon la distance au site terrestre le plus proche.</summary>
+    public double RecoveryValue(Vessel v) => RecoveryShare * RecoveryFactor(v) * v.Parts.Sum(PartCost.Of);
 
-    /// <summary>Récupère le vaisseau actif : crédits, puis retour au menu (aucun vaisseau en vol).</summary>
-    public bool Recover()
+    /// <summary>Récupère le vaisseau actif (voir <see cref="Recover(Vessel)"/>).</summary>
+    public bool Recover() => CanRecover && Recover(Vessel).Length == 0;
+
+    /// <summary>
+    /// Récupère un vaisseau posé ou amerri sur Terre : il quitte la partie ; en carrière, sa valeur (selon la
+    /// distance au site le plus proche), ses échantillons et sa science reviennent en crédits. Le vaisseau
+    /// actif passe la main à un autre s'il y en a ; sinon il reste affiché (l'interface revient au menu)
+    /// et le prochain lancement ne le garde pas. "" ou la raison du refus.
+    /// </summary>
+    public string Recover(Vessel v)
     {
-        if (!CanRecover)
-            return false;
-        var value = Career ? RecoveryValue(Vessel) : 0.0;
+        if (RecoveryRefusal(v) is { Length: > 0 } why)
+            return why;
+        if (v == _recovered)
+            return "Déjà récupéré.";
+        var value = Career ? RecoveryValue(v) : 0.0;
         // Échantillons ramenés : payés une fois chacun.
-        var fresh = Vessel.Samples.Where(Missions.Samples.Add).ToList();
+        var fresh = v.Samples.Where(Missions.Samples.Add).ToList();
         value += fresh.Sum(SampleValue);
         // Mesures scientifiques ramenées.
         var before = Missions.Funds;
-        var points = Vessel.ScienceData.Sum(Credit);
-        Vessel.ScienceData.Clear();
+        var points = v.ScienceData.Sum(Credit);
+        v.ScienceData.Clear();
         value += Missions.Funds - before;
         if (points > 0.0)
             Log($"Science ramenée : {points:0.#} points");
         Missions.Funds = before;
         Missions.Funds += value;
-        Log(fresh.Count > 0
-            ? $"{Vessel.Name} récupéré avec {fresh.Count} échantillon(s) : +{value:N0} crédits"
-            : $"{Vessel.Name} récupéré : +{value:N0} crédits");
-        var recovered = Vessel;
-        _recovered = recovered;
-        // Un autre vaisseau en vol ? On le reprend ; sinon l'interface revient au menu.
-        if (Controllable.Count > 1)
+        var crew = v.Parts.Sum(p => p.Crew);
+        Log($"{v.Name} récupéré{(crew > 0 ? $" avec {crew} membre{(crew > 1 ? "s" : "")} d'équipage" : "")}"
+            + (fresh.Count > 0 ? $" et {fresh.Count} échantillon(s)" : "") + $" : +{value:N0} crédits");
+        if (v == Vessel)
         {
-            SwitchVessel(1);
-            Others.Remove(recovered);
-            if (Target == recovered)
-                Target = null;
+            _recovered = v;
+            // Un autre vaisseau en vol ? On le reprend ; sinon l'interface revient au menu.
+            if (Controllable.FirstOrDefault(o => o != v && o.Owner is null) is { } next)
+            {
+                SwitchTo(next);
+                Others.Remove(v);
+            }
         }
-        return true;
+        else
+        {
+            Others.Remove(v);
+            Debris.Remove(v);
+        }
+        if (Target == v)
+            Target = null;
+        return "";
     }
 }

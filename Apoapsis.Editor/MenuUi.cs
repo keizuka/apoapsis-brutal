@@ -511,15 +511,23 @@ public static class MenuUi
             if (ImGui.Button("Enregistrer"u8, new float2(92f, 0f)))
                 game.Save(Apoapsis.Game.Game.SlotPath(name.Length > 0 ? name : $"{game.Vessel.Name} {DateTime.Now:yyyy-MM-dd HH-mm}"));
 
-            // Retours en arrière : état gardé au lancement.
+            // Atelier sans rien perdre : la partie continue (vaisseaux en vol, colonies, voies, trains).
+            ImGui.SetCursorPosX(left);
+            if (ImGui.Button("Aller à l'atelier (la partie continue)"u8, new float2(330f, 0f)))
+                game.View = ViewMode.Vab;
+            // Retours en arrière : état gardé au lancement ; tout ce qui a été fait depuis est perdu.
             if (game.LaunchState is not null)
             {
                 ImGui.SetCursorPosX(left);
-                if (ImGui.Button("Revenir au lancement"u8, new float2(160f, 0f)) && game.RevertToLaunch())
+                if (ImGui.Button("Annuler le vol : revenir au lancement"u8, new float2(330f, 0f)) && game.RevertToLaunch())
                     game.View = ViewMode.Flight;
-                ImGui.SameLine();
-                if (ImGui.Button("Revenir à l'atelier"u8, new float2(160f, 0f)) && game.RevertToEditor())
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip("Recharge l'état du dernier lancement : ce qui a été fait depuis est perdu."u8);
+                ImGui.SetCursorPosX(left);
+                if (ImGui.Button("Annuler le vol : revenir à l'atelier"u8, new float2(330f, 0f)) && game.RevertToEditor())
                     EditorUi.ReloadVab(game);
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip("Recharge l'état du dernier lancement et rembourse le vaisseau : ce qui a été fait depuis est perdu."u8);
             }
         }
 

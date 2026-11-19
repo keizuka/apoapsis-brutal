@@ -145,10 +145,12 @@ public sealed class CockpitInterior
             _staticIndexCount = _indices.Count;
             return;
         }
-        if (Config.Style is "navette" or "avion")
+        if (Config.Style is "navette" or "avion" or "train")
         {
             if (Config.Style == "navette")
                 BuildShuttleDeck();
+            else if (Config.Style == "train")
+                BuildTrainCab();
             else
                 BuildAircraftCockpit();
             AddCrewmates();
@@ -2977,6 +2979,154 @@ public sealed class CockpitInterior
         // Éclairage d'ambiance (rampe sous la casquette).
         Box(hood - DVec3.UnitZ * 0.03 - DVec3.UnitY * 0.08, (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(PanelWidth * PanelScale, 0.02, 0.01),
             MeshVertex.Rgba(1f, 0.85f, 0.6f, 0f));
+    }
+
+    /// <summary>
+    /// Cabine de conduite de la locomotive (repère de la pièce : X droite, Y avant, Z haut), calée sur
+    /// la caisse du modèle (PartModel.Locomotive) : plancher, parois et plafond clairs, pare-brise
+    /// incliné en deux vitres, vitres de portes et custodes, pupitre en travers avec les écrans (la
+    /// toile) devant le conducteur, manipulateur de traction à gauche, robinet de frein à droite,
+    /// tachymètre et manomètres, interrupteurs côté aide, deux sièges, pare-soleil, porte vers le
+    /// compartiment machines, extincteur, radio, plafonnier.
+    /// </summary>
+    private void BuildTrainCab()
+    {
+        var c = Config;
+        Eye = c.Eye;
+        var d = c.Look.Normalized();
+        var z0 = -d;
+        var x0 = c.Up.Cross(z0).Normalized();
+        Look = (x0, z0.Cross(x0), z0);
+
+        // Cotes de la caisse (comme le modèle extérieur).
+        var (sx, sy, sz) = (Part.SizeX, Part.SizeY, Part.SizeZ);
+        var deck = -sz * 0.5 + 0.42 * 2.0 + 0.25;
+        var hw = sx * 0.48 - 0.06;          // face intérieure des parois
+        var roof = sz * 0.5 - 0.3 - 0.08;   // plafond
+        var front = sy * 0.5 - 0.1;
+        var cab = front - 1.85;
+        var sill = deck + 1.2;
+        var head = roof - 0.2;
+        double Shield(double z) => front + 0.02 - 0.4 * (z - sill) / (head - sill);
+
+        var wall = Rgb(0.74, 0.75, 0.72);
+        var trim = Rgb(0.32, 0.33, 0.35);
+        var floorColor = Rgb(0.2, 0.21, 0.22);
+        var desk = Rgb(0.24, 0.25, 0.27);
+        var deskTop = Rgb(0.13, 0.14, 0.15);
+        var cloth = Rgb(0.2, 0.32, 0.55);
+
+        // Plancher (tôle striée), plafond, cloison arrière et sa porte vitrée.
+        BoxAt(0.0, (cab + front) * 0.5, deck + 0.08, hw * 2.0, front - cab, 0.02, floorColor);
+        for (var k = 0; k < 12; k++)
+            BoxAt(0.0, cab + 0.1 + k * (front - cab - 0.2) / 11.0, deck + 0.095, hw * 2.0 - 0.1, 0.02, 0.005, trim);
+        BoxAt(0.0, (cab + Shield(head)) * 0.5, roof, hw * 2.0, Shield(head) - cab, 0.02, wall);
+        foreach (var s in new[] { -1.0, 1.0 })
+            BoxAt(s * (hw * 0.5 + 0.25), cab, (deck + roof) * 0.5, hw - 0.5, 0.03, roof - deck, wall);
+        BoxAt(0.0, cab, roof - 0.15, 0.5, 0.03, 0.3, wall);
+        BoxAt(0.0, cab + 0.01, deck + 0.95, 0.5, 0.02, 1.7, trim);                 // porte du compartiment machines
+        BoxAt(0.0, cab + 0.025, deck + 1.45, 0.3, 0.01, 0.35, Rgb(0.08, 0.09, 0.1));   // son hublot (sombre : machines)
+        BoxAt(0.18, cab + 0.04, deck + 0.95, 0.04, 0.04, 0.15, Rgb(0.6, 0.6, 0.62));  // poignée
+
+        // Parois latérales : sous les vitres, au-dessus, montants ; vitres de porte et de custode.
+        foreach (var s in new[] { -1.0, 1.0 })
+        {
+            var x = s * hw;
+            BoxAt(x, (cab + front) * 0.5, (deck + sill) * 0.5, 0.03, front - cab, sill - deck, wall);
+            BoxAt(x, (cab + Shield(head)) * 0.5, (head + roof) * 0.5, 0.03, Shield(head) - cab, roof - head, wall);
+            BoxAt(x, cab + 0.08, (sill + head) * 0.5, 0.04, 0.16, head - sill, trim);
+            BoxAt(x, cab + 1.05, (sill + head) * 0.5, 0.04, 0.12, head - sill, trim);
+            Quad(new DVec3(x, Shield(head) - 0.1, head), new DVec3(x, Shield(head), head), new DVec3(x, Shield(sill), sill),
+                new DVec3(x, Shield(sill) - 0.12, sill), trim);
+            Quad(new DVec3(x, Shield(sill) - 0.12, sill), new DVec3(x, Shield(sill), sill), new DVec3(x, Shield(head), head),
+                new DVec3(x, Shield(head) - 0.1, head), trim);
+            var o = s * (hw + 0.03);
+            _glass.Add((new DVec3(o, cab + 0.16, sill), new DVec3(o, cab + 0.99, sill), new DVec3(o, cab + 0.99, head), new DVec3(o, cab + 0.16, head)));
+            _glass.Add((new DVec3(o, cab + 1.11, sill), new DVec3(o, Shield(sill) - 0.12, sill), new DVec3(o, Shield(head) - 0.1, head),
+                new DVec3(o, cab + 1.11, head)));
+            BoxAt(x - s * 0.03, cab + 0.6, sill - 0.02, 0.06, 0.8, 0.03, trim);         // appui de vitre
+            BoxAt(x - s * 0.04, cab + 0.35, deck + 1.0, 0.03, 0.03, 0.5, Rgb(0.85, 0.7, 0.15)); // main montoire
+        }
+
+        // Pare-brise : deux vitres, montant central, traverses ; fronton et pare-soleil.
+        foreach (var s in new[] { -1.0, 1.0 })
+            _glass.Add((new DVec3(s * 0.04, Shield(sill), sill), new DVec3(s * hw, Shield(sill), sill),
+                new DVec3(s * hw, Shield(head), head), new DVec3(s * 0.04, Shield(head), head)));
+        Strip3(new DVec3(0.0, Shield(sill), sill), new DVec3(0.0, Shield(head), head), 0.07, trim);
+        Strip3(new DVec3(-hw, Shield(sill) - 0.02, sill), new DVec3(hw, Shield(sill) - 0.02, sill), 0.06, trim);
+        Strip3(new DVec3(-hw, Shield(head) - 0.02, head), new DVec3(hw, Shield(head) - 0.02, head), 0.06, trim);
+        Quad(new DVec3(-hw, Shield(head), head), new DVec3(hw, Shield(head), head), new DVec3(hw, Shield(head), roof), new DVec3(-hw, Shield(head), roof), wall);
+        Quad(new DVec3(-hw, Shield(head), roof), new DVec3(hw, Shield(head), roof), new DVec3(hw, Shield(head), head), new DVec3(-hw, Shield(head), head), wall);
+        foreach (var s in new[] { -1.0, 1.0 })
+            BoxAt(s * hw * 0.5, Shield(head) - 0.12, head - 0.08, hw * 0.8, 0.22, 0.01, Rgb(0.12, 0.13, 0.1));
+        BoxAt(0.0, front + 0.02, (deck + sill) * 0.5, hw * 2.0, 0.03, sill - deck, wall);   // nez sous le pare-brise
+
+        // Pupitre en travers : coffre, plateau, visière des écrans, repose-pieds, pédale de veille.
+        var deskBack = front - 0.75;
+        BoxAt(0.0, (deskBack + front) * 0.5, deck + 0.55, hw * 2.0, front - deskBack, 0.9, desk);
+        BoxAt(0.0, (deskBack + front) * 0.5 - 0.03, deck + 1.02, hw * 2.0, front - deskBack + 0.06, 0.04, deskTop);
+        BoxAt(Eye.X, deskBack - 0.01, deck + 0.45, 0.6, 0.02, 0.5, Rgb(0.08, 0.08, 0.09));   // logement des genoux
+        BoxAt(Eye.X, deskBack + 0.1, deck + 0.18, 0.5, 0.25, 0.04, trim);                   // repose-pieds
+        BoxAt(Eye.X + 0.15, deskBack - 0.05, deck + 0.12, 0.18, 0.22, 0.04, Rgb(0.6, 0.15, 0.1)); // pédale de veille
+
+        // Écrans du conducteur (la toile) sur la visière inclinée.
+        PanelScale = 0.4;
+        PanelCenter = new DVec3(Eye.X, front - 0.38, deck + 1.1);
+        var pz = new DVec3(0.0, -0.55, 1.0).Normalized();
+        var py = (DVec3.UnitZ - pz * DVec3.UnitZ.Dot(pz)).Normalized();
+        PanelAxes = (py.Cross(pz), py, pz);
+        Box(PanelCenter - pz * 0.03, PanelAxes, new DVec3(PanelWidth * PanelScale + 0.08, PanelHeight * PanelScale + 0.06, 0.05), deskTop);
+        PanelFace();
+        if (CockpitDeck.IsPlayerDeck(c.Deck) && LoadDeck() is { } playerDeck && (playerDeck.Controls.Count > 0 || playerDeck.Shapes.Count > 0))
+            BuildGenericConsole(playerDeck);
+
+        // Instruments à aiguille côté aide : tachymètre et deux manomètres de frein, voyants.
+        var dials = new DVec3(-Eye.X, front - 0.38, deck + 1.1);
+        Box(dials - pz * 0.03, PanelAxes, new DVec3(0.62, 0.3, 0.05), deskTop);
+        foreach (var (dx, r) in new[] { (-0.18, 0.11), (0.03, 0.07), (0.19, 0.07) })
+        {
+            var center = dials + PanelAxes.X * dx + pz * 0.005;
+            Disc3(center, pz, r, Rgb(0.92, 0.92, 0.88));
+            Disc3(center + pz * 0.002, pz, r * 0.12, Rgb(0.1, 0.1, 0.1));
+            Strip3(center + pz * 0.004, center + pz * 0.004 + (PanelAxes.X * 0.6 + PanelAxes.Y * 0.8).Normalized() * r * 0.8, 0.006, Rgb(0.85, 0.15, 0.1));
+        }
+        for (var k = 0; k < 5; k++)
+            Disc3(dials + PanelAxes.X * (-0.24 + k * 0.12) - PanelAxes.Y * 0.12 + pz * 0.005, pz, 0.015,
+                k == 0 ? MeshVertex.Rgba(0.2f, 1f, 0.3f, 0f) : k == 3 ? MeshVertex.Rgba(1f, 0.6f, 0.1f, 0f) : Rgb(0.25, 0.25, 0.25));
+        SwitchGrid(new DVec3(-Eye.X - 0.3, front - 0.62, deck + 1.045), DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ, 7, 3, 0.08);
+
+        // Manipulateur de traction à gauche du conducteur (la poignée suit la commande), robinet de frein à droite.
+        _consoleCenter = new DVec3(Eye.X - 0.36, deskBack + 0.22, deck + 1.06);
+        var cz = (Eye - _consoleCenter).Normalized();
+        var cy = (DVec3.UnitY - cz * DVec3.UnitY.Dot(cz)).Normalized();
+        _consoleAxes = (cy.Cross(cz), cy, cz);
+        Box(_consoleCenter, _consoleAxes, new DVec3(0.1, 0.3, 0.04), deskTop);
+        var brake = new DVec3(Eye.X + 0.36, deskBack + 0.3, deck + 1.04);
+        BoxAt(brake.X, brake.Y, brake.Z + 0.02, 0.1, 0.1, 0.04, trim);
+        Strip3(brake + new DVec3(0.0, 0.0, 0.04), brake + new DVec3(-0.04, 0.1, 0.07), 0.018, Rgb(0.15, 0.15, 0.16));
+        BoxAt(brake.X - 0.04, brake.Y + 0.11, brake.Z + 0.075, 0.035, 0.035, 0.03, Rgb(0.75, 0.12, 0.08));
+        BoxAt(Eye.X + 0.24, deskBack + 0.42, deck + 1.05, 0.025, 0.025, 0.02, Rgb(0.9, 0.75, 0.1));   // avertisseur
+        BoxAt(Eye.X - 0.26, deskBack + 0.42, deck + 1.055, 0.03, 0.03, 0.03, Rgb(0.8, 0.1, 0.08));    // arrêt d'urgence
+
+        // Sièges : pied, assise, dossier, appui-tête, accoudoirs.
+        foreach (var s in new[] { -1.0, 1.0 })
+        {
+            var seat = new DVec3(s * Math.Abs(Eye.X), Eye.Y - 0.05, deck + 0.55);
+            BoxAt(seat.X, seat.Y, deck + 0.3, 0.1, 0.1, 0.42, trim);
+            BoxAt(seat.X, seat.Y, deck + 0.5, 0.36, 0.36, 0.05, trim);
+            BoxAt(seat.X, seat.Y, seat.Z, 0.5, 0.48, 0.1, cloth);
+            BoxAt(seat.X, seat.Y - 0.27, seat.Z + 0.38, 0.5, 0.1, 0.72, cloth);
+            BoxAt(seat.X, seat.Y - 0.29, seat.Z + 0.82, 0.3, 0.1, 0.18, Rgb(0.15, 0.24, 0.42));
+            foreach (var a in new[] { -1.0, 1.0 })
+                BoxAt(seat.X + a * 0.28, seat.Y - 0.02, seat.Z + 0.22, 0.05, 0.36, 0.04, trim);
+        }
+
+        // Extincteur, radio, plafonnier.
+        BoxAt(hw - 0.15, cab + 0.12, deck + 0.4, 0.14, 0.14, 0.5, Rgb(0.8, 0.08, 0.06));
+        BoxAt(-hw + 0.08, cab + 0.6, deck + 1.35, 0.08, 0.25, 0.18, Rgb(0.12, 0.12, 0.13));
+        BoxAt(-hw + 0.13, cab + 0.6, deck + 1.32, 0.04, 0.06, 0.12, Rgb(0.2, 0.2, 0.22));
+        Box(new DVec3(0.0, (cab + front) * 0.5 - 0.2, roof - 0.02), (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ), new DVec3(0.6, 0.25, 0.02),
+            MeshVertex.Rgba(1f, 0.92f, 0.78f, 0f));
     }
 
     /// <summary>Arceau de verrière en demi-ellipse (plan XZ à <paramref name="y"/>), en 12 segments.</summary>

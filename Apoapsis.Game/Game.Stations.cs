@@ -171,35 +171,67 @@ public sealed partial class Game
         return lines;
     }
 
+    /// <summary>Ligne du tableau des départs : train, heure de départ (temps universel), destination, quai (0 : inconnu), retard (min), état.</summary>
+    public sealed record BoardRow(Vessel Train, double Departure, string Destination, int Platform, double Delay, string Status);
+
     /// <summary>
-    /// Tableau des départs d'une gare : les trains à quai, puis ceux qui y vont ensuite, avec
-    /// leur arrivée estimée (trajet par les voies à leur vitesse, 8 m/s au moins) ; trois au plus.
+    /// Départs d'une gare, du plus proche au plus lointain : les trains à quai (départ à la fin de leur arrêt),
+    /// puis les navettes qui y vont ensuite (arrivée estimée par les voies, plus le temps d'arrêt), avec leur
+    /// destination (l'arrêt suivant), leur quai et leur retard.
     /// </summary>
-    public List<string> Departures(Vessel station)
+    public List<BoardRow> Board(Vessel station, int count = 5)
     {
-        var lines = new List<(double Eta, string Text)>();
+        var rows = new List<BoardRow>();
         foreach (var (id, state) in Trains)
         {
             if (VesselById(id) is not { } train || TrackById(state.Track) is not { } track)
                 continue;
-            var name = train.Name.ToUpperInvariant();
-            name = name.Length > 12 ? name[..12] : name;
+            var n = state.Stops.Count;
+            var delay = state.LastDelay >= 2.0 ? state.LastDelay : 0.0;
             if (StationAt(train) == station)
             {
-                lines.Add((0.0, $"{name,-12} A QUAI"));
+                // À quai : vers l'arrêt suivant celui-ci (ou celui visé s'il n'y est pas arrêté pour la navette).
+                var dest = !state.Auto || n == 0 ? "" : state.Stops[state.NextStop % n] == station.Id
+                    ? state.Stops[(state.NextStop + 1) % n] : state.Stops[state.NextStop % n];
+                // Sans navette, ou navette dont c'est le seul arrêt (retour au dépôt) : il reste là.
+                var wait = state.Auto && dest != station.Id ? Math.Max(state.Dwell, 0.0) : double.PositiveInfinity;
+                if (state.Auto && state.Interval > 0.0 && state.NextStop % Math.Max(n, 1) == 0)
+                    wait = Math.Max(wait, state.LastDeparture + state.Interval * 60.0 - System.Ut);
+                rows.Add(new BoardRow(train, System.Ut + wait, dest == station.Id ? "" : NodeName(dest), track.Platform + 1, delay,
+                    state.Service is not null ? "révision" : "à quai"));
                 continue;
             }
-            if (!state.Auto || state.Stops.Count == 0 || state.Stops[state.NextStop % state.Stops.Count] != station.Id)
+            if (!state.Auto || n == 0 || state.Service is not null || state.Stops[state.NextStop % n] != station.Id)
                 continue;
             var eta = EtaTo(state, station);
             if (double.IsInfinity(eta))
                 continue;
-            var minutes = eta / 60.0;
-            // Retard annoncé au tableau (plus de 2 minutes à la dernière arrivée).
-            var late = state.LastDelay >= 2.0 ? $" +{state.LastDelay:0}" : "";
-            lines.Add((minutes, $"{name,-12} {Math.Max(1.0, Math.Ceiling(minutes)),3:0} MIN{late}"));
+            var platform = state.Platform.TryGetValue(station.Id, out var q) ? q + 1
+                : state.Route.Count > 0 && TrackById(state.Route[^1]) is { } last && (last.A == station.Id || last.B == station.Id) ? last.Platform + 1 : 0;
+            var next = state.Stops[(state.NextStop + 1) % n];
+            rows.Add(new BoardRow(train, System.Ut + eta + DwellTime, next == station.Id ? "" : NodeName(next), platform, delay,
+                $"arrive dans {Math.Max(1.0, Math.Ceiling(eta / 60.0)):0} min"));
         }
-        return [.. lines.OrderBy(l => l.Eta).Take(3).Select(l => l.Text)];
+        return [.. rows.OrderBy(r => r.Departure).Take(count)];
+    }
+
+    /// <summary>
+    /// Tableau des départs en points lumineux (20 caractères) : « 14:32 CENTRALE  Q2 », ou le retard à la place
+    /// du quai ; « A QUAI » pour un train arrêté sans navette. Quatre lignes au plus.
+    /// </summary>
+    public List<string> Departures(Vessel station)
+    {
+        var lines = new List<string>();
+        foreach (var row in Board(station, 4))
+        {
+            var dest = (row.Destination.Length > 0 ? row.Destination : row.Train.Name).ToUpperInvariant();
+            dest = dest.Length > 9 ? dest[..9] : dest;
+            var tail = row.Delay >= 2.0 ? $"+{Math.Min(row.Delay, 99.0):0}" : row.Platform > 0 ? $"Q{row.Platform}" : "";
+            lines.Add(double.IsInfinity(row.Departure)
+                ? $"{(row.Train.Name.ToUpperInvariant() is var name && name.Length > 13 ? name[..13] : row.Train.Name.ToUpperInvariant()),-13} A QUAI"
+                : $"{SolarSystem.UtcDate(row.Departure):HH:mm} {dest,-9} {tail}".TrimEnd());
+        }
+        return lines;
     }
 
     /// <summary>Hauteur dessinée du câble d'un ascenseur orbital (m) : au-delà, il se perd dans le ciel.</summary>
@@ -448,6 +480,14 @@ public sealed partial class Game
                 lamps.Add((-1.0, abs + face * 2.0 + up * 0.4, 0.9 * night));
             }
         }
+        // Lampes des tunnels proches de la caméra (allumées jour et nuit : il fait noir dedans).
+        var frame = BodyFrame.At(Vessel.RefBody, ut);
+        var bodyAbs = System.AbsolutePosition(Vessel.RefBody, ut);
+        var camBody = frame.ToBody(camPos - bodyAbs);
+        foreach (var t in Tracks.Where(t => t.Graded && t.Body == Vessel.RefBody.Id))
+            foreach (var lamp in TunnelLamps(t))
+                if ((lamp - camBody).Length() is var d && d < 120.0)
+                    lamps.Add((d, bodyAbs + frame.ToInertial(lamp), 0.35));
         foreach (var (_, at, power) in lamps.OrderBy(l => l.Distance).Take(Apoapsis.Render.SceneView.MaxLights))
         {
             var lamp = (at - camPos) * km;

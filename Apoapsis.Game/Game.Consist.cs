@@ -11,6 +11,28 @@ public sealed partial class Game
     /// <summary>Voitures du train (pièces de chemin de fer : locomotive et wagons).</summary>
     public static List<Part> Cars(Vessel v) => [.. v.Parts.Where(p => p.Pattern is "locomotive" or "wagon")];
 
+    /// <summary>
+    /// Cale le bas de chaque voiture du train sur celui de la locomotive (roues sur les rails) : un train
+    /// d'une ancienne partie, dont les voitures ont changé de hauteur, retrouve ses roues sur la voie.
+    /// </summary>
+    public static void AlignRailCars(Vessel v)
+    {
+        var cars = Cars(v);
+        if (cars.Count < 2)
+            return;
+        // Le bas de la locomotive s'il y en a une, sinon de la plus basse.
+        var bottom = cars.FirstOrDefault(p => p.Pattern == "locomotive") is { } loco ? loco.Position.Z - loco.SizeZ * 0.5
+            : cars.Min(p => p.Position.Z - p.SizeZ * 0.5);
+        var moved = false;
+        foreach (var car in cars.Where(p => Math.Abs(p.Position.Z - p.SizeZ * 0.5 - bottom) > 0.01))
+        {
+            car.Position = new DVec3(car.Position.X, car.Position.Y, bottom + car.SizeZ * 0.5);
+            moved = true;
+        }
+        if (moved)
+            v.Rebuild();
+    }
+
     /// <summary>Dernier wagon (le plus loin de la locomotive, à l'arrière dans le repère du train).</summary>
     private static Part? LastCar(Vessel v) =>
         Cars(v).Where(p => p.Pattern == "wagon" && p.Parent is not null).OrderBy(p => p.Position.Y).FirstOrDefault();

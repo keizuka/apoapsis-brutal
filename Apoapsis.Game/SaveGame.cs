@@ -510,6 +510,9 @@ public sealed partial class Game
             Remote.AddRange(remote);
             foreach (var v in others.Concat(debris).Concat(remote).Append(active))
                 v.Ground = GroundFor(v.RefBody);
+            foreach (var v in others.Append(active))
+                AlignRailCars(v);
+            WorldStarted = true;
 
             var all = Others.Concat(Debris).ToList();
             var target = (int?)o["target"] ?? -1;

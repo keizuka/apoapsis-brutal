@@ -105,7 +105,7 @@ public static class CrewFigure
                 if (n > 1)
                     eyes.Add(new DVec3(-c.Eye.X, c.Eye.Y, c.Eye.Z));
                 break;
-            case "avion":
+            case "avion" or "train":
                 eyes.Add(c.Eye);
                 if (n > 1)
                     eyes.Add(new DVec3(-c.Eye.X, c.Eye.Y, c.Eye.Z));
@@ -126,7 +126,7 @@ public static class CrewFigure
         // joueur a changé de place) ; capsule : au milieu.
         if (c.Style == "biplace" && c.RightSeat && n > 1)
             return 1;
-        return c.Style is "navette" or "lm" or "avion" or "biplace" ? 0 : (n - 1) / 2;
+        return c.Style is "navette" or "lm" or "avion" or "train" or "biplace" ? 0 : (n - 1) / 2;
     }
 
     /// <summary>Position des hanches et rotation de la figure pour un œil donné (repère de la pièce).</summary>

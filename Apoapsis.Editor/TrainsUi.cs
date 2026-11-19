@@ -249,6 +249,42 @@ public static class TrainsUi
         }
     }
 
+    /// <summary>Tableau des départs de la gare : heure, train, destination, quai, retard, état.</summary>
+    private static void DepartureTable(Apoapsis.Game.Game game, Vessel station)
+    {
+        var rows = game.Board(station, 8);
+        if (rows.Count == 0)
+        {
+            ImGui.TextDisabled("Aucun départ prévu (aucune navette ne dessert cette gare)."u8);
+            return;
+        }
+        if (!ImGui.BeginTable($"##depart{station.Id}", 6, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
+            return;
+        foreach (var title in new[] { "Départ", "Train", "Destination", "Quai", "Retard", "État" })
+            ImGui.TableSetupColumn(title);
+        ImGui.TableHeadersRow();
+        foreach (var row in rows)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.Text(double.IsInfinity(row.Departure) ? "-" : $"{SolarSystem.UtcDate(row.Departure):HH:mm}");
+            ImGui.TableNextColumn();
+            ImGui.Text(row.Train.Name);
+            ImGui.TableNextColumn();
+            ImGui.Text(row.Destination.Length > 0 ? row.Destination : "-");
+            ImGui.TableNextColumn();
+            ImGui.Text(row.Platform > 0 ? $"{row.Platform}" : "-");
+            ImGui.TableNextColumn();
+            if (row.Delay >= 2.0)
+                ImGui.TextColored(new float4(1f, 0.55f, 0.35f, 1f), $"+{row.Delay:0} min");
+            else
+                ImGui.TextColored(new float4(0.5f, 0.95f, 0.6f, 1f), "à l'heure"u8);
+            ImGui.TableNextColumn();
+            ImGui.Text(row.Status);
+        }
+        ImGui.EndTable();
+    }
+
     /// <summary>Gares de l'astre : voies, trains à quai, déplacer, relier.</summary>
     private static void Stations(Apoapsis.Game.Game game)
     {
@@ -274,6 +310,7 @@ public static class TrainsUi
             Rename(v);
             if (!open)
                 continue;
+            DepartureTable(game, v);
             if (ColonyUi.LinkList(game, v) is { } linked)
                 _status = linked;
             ImGui.TreePop();

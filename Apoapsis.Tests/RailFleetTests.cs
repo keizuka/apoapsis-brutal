@@ -272,7 +272,7 @@ public class RailFleetTests(ITestOutputHelper output)
     {
         if (Environment.GetEnvironmentVariable("APOAPSIS_EXPORT_VOIES") is not { Length: > 0 } export)
             return;
-        var cutting = Environment.GetEnvironmentVariable("APOAPSIS_SCENE_TRANCHEE") == "1";
+        var cutting = Environment.GetEnvironmentVariable("APOAPSIS_SCENE_TRANCHEE") is "1" or "portail";
         var game = Moon();
         var depot = Build(game, "depot_ferroviaire_df1", "Dépôt", Ground(game, 0.0, 45.0), 90.0);
         // Gare d'arrivée : celle des directions et distances essayées qui donne le plus haut pont (ou la plus profonde tranchée).
@@ -306,7 +306,9 @@ public class RailFleetTests(ITestOutputHelper output)
         var line = game.Tracks.Where(t => t.Graded).OrderByDescending(t => t.Length).First();
         var p = game.ProfileOf(line)!;
         // En tranchée : là où elle est ouverte (6 m sous le sol), à l'entrée du tunnel.
-        var at = Enumerable.Range(0, (int)(line.Length / 5.0)).Select(k => k * 5.0).MaxBy(x => cutting ? -Math.Abs(p.Clearance(x) + 6.0) : p.Clearance(x));
+        // APOAPSIS_SCENE_TRANCHEE=portail : juste avant l'entrée du tunnel (le portail devant le train).
+        var depth = Environment.GetEnvironmentVariable("APOAPSIS_SCENE_TRANCHEE") == "portail" ? PartModel.PortalDepth - 5.0 : 6.0;
+        var at = Enumerable.Range(0, (int)(line.Length / 5.0)).Select(k => k * 5.0).MaxBy(x => cutting ? -Math.Abs(p.Clearance(x) + depth) : p.Clearance(x));
         var s = game.Trains[train.Id];
         (s.Track, s.S, s.Facing, s.Speed) = (line.Id, at, 1, 0.0);
         for (var t = 0.0; t < 2.0; t += 1.0 / 50.0)
@@ -314,5 +316,72 @@ public class RailFleetTests(ITestOutputHelper output)
         output.WriteLine($"{train.Name} sur la voie à {at:0} m : vide {p.Clearance(at):0.0} m, caténaire {game.UnderCatenary(train)}");
         game.SwitchTo(train);
         File.WriteAllText(export, game.SaveState().ToJsonString());
+    }
+
+    [Fact]
+    public void Locomotive_Has_A_Cab_And_Old_Trains_Sit_On_The_Rails()
+    {
+        var game = Moon();
+        var (_, _, _, _, train) = Line(game);
+        // Aux commandes de la locomotive : une cabine de conduite (pupitre, sièges, vitres), pas de DSKY.
+        game.SwitchTo(train);
+        var cab = game.Cockpit;
+        Assert.NotNull(cab);
+        Assert.Equal("train", cab!.Config.Style);
+        Assert.Equal("locomotive_l1", cab.Part.Id);
+
+        // Train d'une ancienne partie (voitures plus basses) : elles sont recalées sur le bas de la locomotive.
+        var craft = Craft.Catalog().First(c => c.Id == "train_mixte").Craft;
+        var old = Vessel.FromCraft(craft, game.Catalog)!;
+        foreach (var car in Apoapsis.Game.Game.Cars(old).Where(p => p.Pattern == "wagon"))
+            car.Position = new DVec3(car.Position.X, car.Position.Y, -0.3);
+        Apoapsis.Game.Game.AlignRailCars(old);
+        var bottoms = Apoapsis.Game.Game.Cars(old).Select(p => p.Position.Z - p.SizeZ * 0.5).ToList();
+        output.WriteLine($"bas des voitures : {string.Join(", ", bottoms.Select(b => b.ToString("0.00")))}");
+        Assert.All(bottoms, b => Assert.Equal(bottoms[0], b, 3));
+    }
+
+    [Fact]
+    public void Station_Board_Shows_Departures_With_Destination_Platform_And_Delay()
+    {
+        var game = Moon();
+        var (_, small, central, _, train) = Line(game);
+        var s = game.Trains[train.Id];
+        (s.Auto, s.Stops, s.WaitConnections) = (true, [small.Id, central.Id], false);
+        s.Platform[central.Id] = 1;
+        Run(game, () => game.StationAt(train) == small && s.Arrived);
+        var here = Assert.Single(game.Board(small), r => r.Train == train);
+        output.WriteLine($"à quai : départ {SolarSystem.UtcDate(here.Departure):HH:mm:ss} vers {here.Destination}, quai {here.Platform}, {here.Status}");
+        Assert.Equal("Centrale", here.Destination);
+        Assert.Equal("à quai", here.Status);
+        Assert.InRange(here.Departure, game.System.Ut, game.System.Ut + Apoapsis.Game.Game.DwellTime + 1.0);
+
+        // En route : la gare suivante l'annonce (quai choisi, destination d'après), le tableau lumineux aussi.
+        Run(game, () => game.StationAt(train) is null);
+        var coming = Assert.Single(game.Board(central), r => r.Train == train);
+        output.WriteLine($"à Centrale : {coming.Status}, quai {coming.Platform}, puis vers {coming.Destination} ; tableau : {string.Join(" / ", game.Departures(central))}");
+        Assert.StartsWith("arrive dans", coming.Status);
+        Assert.Equal(2, coming.Platform);
+        Assert.Equal("Petite", coming.Destination);
+        Assert.Contains(game.Departures(central), l => l.Contains("PETITE") && l.Contains("Q2"));
+    }
+
+    [Fact]
+    public void Deep_Track_Gets_Portals_And_Lamps_And_High_Bridge_Gets_Arches()
+    {
+        // Voie droite de 200 m : la moitié en tunnel profond, puis un viaduc de 30 m.
+        var points = Enumerable.Range(0, 101).Select(k => new DVec3(0.0, k * 2.0, 0.0)).ToList();
+        var ups = points.Select(_ => DVec3.UnitZ).ToList();
+        var flat = PartModel.TrackChunk(points, ups, points.Select(_ => 0.0).ToList());
+        var tunnel = PartModel.TrackChunk(points, ups, points.Select((_, k) => k < 50 ? -25.0 : 0.0).ToList());
+        var low = PartModel.TrackChunk(points, ups, points.Select(_ => 5.0).ToList());
+        var high = PartModel.TrackChunk(points, ups, points.Select(_ => 30.0).ToList());
+        output.WriteLine($"sommets : à plat {flat.Positions.Count}, tunnel {tunnel.Positions.Count}, pont bas {low.Positions.Count}, viaduc {high.Positions.Count}");
+        Assert.True(tunnel.Positions.Count > flat.Positions.Count + 8 * 24, "portail et lampes");
+        Assert.True(high.Positions.Count > low.Positions.Count, "semelles et chapiteaux des hautes piles");
+        // Les lampes du modèle ont leur lumière : même pas de 25 m.
+        Assert.Equal(25.0, PartModel.TunnelLampSpacing);
+        Assert.NotNull(PartModel.LightSignal(true));
+        Assert.NotSame(PartModel.LightSignal(true), PartModel.LightSignal(false));
     }
 }

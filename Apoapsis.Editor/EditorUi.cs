@@ -83,7 +83,7 @@ public static class EditorUi
                     }
                     else
                     {
-                        if (game.Launch(Vab(game).Craft.ToCraft()))
+                        if (game.Launch(Vab(game).Craft.ToCraft(), Vab(game).AlternatePad))
                             game.View = Apoapsis.Game.ViewMode.Flight;
                         else
                             Vab(game).Status = game.FlightLog.Count > 0 ? game.FlightLog[^1].Text : "";
@@ -105,6 +105,7 @@ public static class EditorUi
             StationUi.Build(game);
             RailMapUi.Build(game);
             TrainsUi.Build(game);
+            VesselsUi.Build(game);
             StatsUi.Build(game);
             ResearchUi.Build(game);
             TradeUi.Build(game);
@@ -158,6 +159,14 @@ public static class EditorUi
             ImGui.SameLine();
             ModeButton(game, "Menu"u8, Apoapsis.Game.ViewMode.Menu);
             Tip("Menu principal : sauvegardes, tutoriels, options, journal (Échap)."u8);
+            ImGui.SameLine();
+            if (ImGui.Button("Vaisseaux"u8))
+            {
+                VesselsUi.Open = !VesselsUi.Open;
+                if (game.View is not (Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map))
+                    game.View = Apoapsis.Game.ViewMode.Flight;
+            }
+            Tip("Tous les vaisseaux de la partie : prendre les commandes, viser, récupérer."u8);
 
             ImGui.SameLine();
             if (game.Apollo is not null)

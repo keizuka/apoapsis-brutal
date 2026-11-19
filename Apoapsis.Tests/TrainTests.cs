@@ -956,7 +956,8 @@ public class TrainTests(ITestOutputHelper output)
         Assert.True(Math.Abs(state.Speed) >= 5.0, $"le train part vers le terminus ({state.State})");
         var board = game.Departures(terminus);
         output.WriteLine($"tableau du terminus : {string.Join(" / ", board)}");
-        Assert.Contains(board, l => l.Contains("MIN"));
+        Assert.Contains(game.Board(terminus), r => r.Train == train && r.Status.StartsWith("arrive dans", StringComparison.Ordinal));
+        Assert.NotEmpty(board);
         game.BreakDown(train, loco, state);
         output.WriteLine($"panne : dépanneuse dans {(loco.RescueUt - game.System.Ut) / 60.0:0} min");
         Assert.False(double.IsNaN(loco.RescueUt));

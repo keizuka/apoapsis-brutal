@@ -724,6 +724,12 @@ public sealed partial class Game
                 var side = up.Cross(outward).Normalized();
                 var basis = DQuat.FromBasis(side, up, outward);
                 var foot = at + side * 2.6 - up * RailTop;
+                if (t.Electrified)
+                {
+                    // Ligne électrifiée : signal lumineux (rouge / vert), pas de sémaphore.
+                    VesselMesh.AddModel(scene, PartModel.LightSignal(!red), bodyAbs + frame.ToInertial(foot) - camPos, (turn * basis).Normalized());
+                    continue;
+                }
                 VesselMesh.AddModel(scene, PartModel.Signal(!red), bodyAbs + frame.ToInertial(foot) - camPos, (turn * basis).Normalized());
                 var arm = SignalArms.TryGetValue((t.Id, fromA), out var a) ? a : (red ? 0.0 : 1.0);
                 arm = red ? Math.Max(arm - step / 1.5, 0.0) : Math.Min(arm + step / 1.5, 1.0);

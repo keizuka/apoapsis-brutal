@@ -325,3 +325,35 @@ Les anciennes voies (sans tangentes) restent en ligne droite.
 - Tests : RailFleetTests (milieu du quai et passage, quai choisi, entretien auto + bilan, lignes,
   noms de ligne, voie nivelée et creusement, caténaire). APOAPSIS_EXPORT_VOIES=f.json
   (+ APOAPSIS_SCENE_TRANCHEE=1, APOAPSIS_UT=1650000 pour le jour) : scène de pont ou de tranchée.
+
+## Phase 15 — Modèle 3D du train et cabine de conduite (2026-11-18)
+
+- Locomotive L-1 agrandie (2,8 × 7 × 3,9 m, on tient debout dans la cabine) : cabine avancée creuse
+  et vitrée (pare-brise incliné en deux vitres, essuie-glaces, vitres de portes et custodes), pupitre,
+  écrans et sièges visibles de dehors, nez jaune, phares et feux, chasse-pierres, marchepieds, mains
+  courantes, grilles et portes de visite, toit à ventilateurs, pantographe à isolateurs, avertisseurs.
+- Bogies détaillés (longerons, boîtes d'essieux à ressorts, sabots, cylindres de frein), traverses de
+  tête à chevrons, tampons à plateau, réservoirs sous caisse (PartModel.RailCar, commun à tous).
+- Voiture de voyageurs creuse (3,7 m de haut) : baies vitrées, portes coulissantes, intercirculation
+  vitrée ; dedans, carrés de quatre sièges, tablettes, porte-bagages, plafonniers (PartModel.Coach).
+- Vue intérieure de la locomotive (module cockpit style « train », CockpitInterior.BuildTrainCab) :
+  cabine calée sur la caisse, pupitre en travers, écrans (la toile) devant le conducteur, cadrans et
+  voyants côté aide, interrupteurs, manipulateur de traction, robinet de frein, deux sièges,
+  pare-soleil, porte du compartiment machines, extincteur, radio, plafonnier. Pas de « Lecture du DSKY ».
+- Trains des anciennes parties : voitures recalées sur le bas de la locomotive au chargement
+  (Game.AlignRailCars). Plans train_minerai / train_mixte recalés.
+
+## Phase 16 — Partie continue, vaisseaux, ouvrages et tableaux (2026-11-18)
+
+- Lancer depuis l'atelier garde le monde (vaisseau piloté, colonies, voies, trains) ; seul ce qui
+  encombre le départ est retiré (Game.WorldStarted, ResetWorld à la nouvelle partie). Menu : « Aller à
+  l'atelier (la partie continue) » ; les retours en arrière s'appellent « Annuler le vol : … ».
+- Fenêtre « Vaisseaux » (VesselsUi, bouton de la barre, APOAPSIS_LISTE=1) : état, altitude, distance,
+  commandes, cible, récupération. Récupération de tout vaisseau posé sur Terre (Game.Recover(Vessel),
+  80 % × facteur de distance au site terrestre le plus proche). Pas de tir occupé : avertissement dans
+  l'atelier et aire de lancement de secours à 300 m (Game.AlternatePad, Launch(craft, alternatePad)).
+- Ouvrages : arches sous le tablier au-delà de 12 m de vide, piles évasées avec semelle et chapiteau ;
+  portails de tunnel (sol à 2 × BoreRadius au-dessus du ballast), lampes tous les 25 m avec vraie
+  lumière (Game.TunnelLamps dans ColonyLights). Signaux lumineux (PartModel.LightSignal) sur les lignes
+  électrifiées. Tableau des départs (Game.Board) : heure, destination, quai, retard, état ; 4 lignes en
+  gare, table dans l'onglet Gares.

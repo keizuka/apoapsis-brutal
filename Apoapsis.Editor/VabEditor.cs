@@ -802,11 +802,29 @@ public sealed class VabEditor
             ImGui.TextDisabled($"Coût : {materials / 1000.0:0.0} t de matériaux ({ColonyEconomy.Available(at, Resources.Materials) / 1000.0:0.0} t en stock),");
             ImGui.TextDisabled($"ergols {propellant / 1000.0:0.0} t ({ColonyEconomy.Available(at, Resources.Propellant) / 1000.0:0.0} t en stock)");
         }
-        if (Craft.Root is not null && ImGui.Button(BuildColony is not null ? "Construire à la colonie"u8 : Hangar ? "Rouler jusqu'à la piste"u8 : "Lancer"u8, new float2(-1f, 36f)))
+        // Pas de tir encombré (ancienne fusée, base posée dessus) : prévenir, proposer l'aire de secours.
+        if (BuildColony is null && !Hangar && Craft.Root is not null && _game.Site is not null)
+        {
+            if (--_obstacleTimer <= 0)
+                (_obstacles, _obstacleTimer) = (_game.LaunchObstacles(Craft.ToCraft()), 30);
+        }
+        else
+            _obstacles = [];
+        if (_obstacles.Count > 0)
+        {
+            ImGui.TextColored(new float4(1f, 0.6f, 0.3f, 1f), $"Pas de tir occupé : {string.Join(", ", _obstacles.Select(o => o.Name))}.");
+            ImGui.TextWrapped($"« Lancer » le{(_obstacles.Count > 1 ? "s" : "")} retire de la partie ; l'aire de secours, à {Apoapsis.Game.Game.AlternatePadDistance:0} m, le{(_obstacles.Count > 1 ? "s" : "")} laisse en place.");
+            if (ImGui.Button("Lancer depuis l'aire de secours"u8, new float2(-1f, 30f)))
+                (AlternatePad, launch) = (true, true);
+        }
+        var launchLabel = BuildColony is not null ? "Construire à la colonie" : Hangar ? "Rouler jusqu'à la piste"
+            : _obstacles.Count > 0 ? $"Lancer (retire {_obstacles.Count} vaisseau{(_obstacles.Count > 1 ? "x" : "")})" : "Lancer";
+        if (Craft.Root is not null && ImGui.Button(launchLabel, new float2(-1f, 36f)))
         {
             if (Hangar && _game.Site is null && BuildColony is null)
                 _game.Site = LaunchSite.Find("kourou");
-            launch = true;
+            (AlternatePad, launch) = (false, true);
+            _obstacleTimer = 0;
         }
 
         if (_status.Length > 0)
@@ -816,6 +834,13 @@ public sealed class VabEditor
         }
         ImGui.End();
     }
+
+    /// <summary>Lancer depuis l'aire de secours du site (pas de tir occupé), choisi avec le bouton.</summary>
+    public bool AlternatePad;
+
+    /// <summary>Vaisseaux sur le pas de tir (recalculés toutes les 30 images).</summary>
+    private List<Vessel> _obstacles = [];
+    private int _obstacleTimer;
 
     // Ligne d'étage tirée à la souris : pièces de ce nom dans cet étage.
     private (int Stage, string Name)? _stageDrag;
