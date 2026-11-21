@@ -1011,6 +1011,17 @@ public static class VesselMesh
                 AddFrustum(scene, top, armRot, 0.1, 0.1, 0.05, MeshVertex.Rgba(0.2f, 0.2f, 0.22f, 0.85f), PartModel.Mat.Brushed);
             }
         }
+        if (wheel.Motor > 0.0)
+        {
+            // Roue de rover : pneu vertical (essieu horizontal, tourné vers l'extérieur) quelle que soit
+            // l'inclinaison de la pièce, suspension à double triangle.
+            var upW = attitude.Rotate(DVec3.UnitZ);
+            var axleW = foreW.Cross(upW).Normalized();
+            if (axleW.Dot(legW) < 0.0 && Math.Abs(axleW.Dot(legW)) > 1e-3)
+                axleW = -axleW;
+            AddGear(scene, top, legW, foreW, axleW, wheel, upW);
+            return;
+        }
         AddGear(scene, top, legW, foreW, foreW.Cross(legW).Normalized(), wheel);
     }
 
@@ -1019,7 +1030,7 @@ public static class VesselMesh
     /// compression, compas (deux bras articulés), fourche et essieu, pneus arrondis
     /// (trois bandes), jantes à moyeu et enjoliveur ; roues jumelées pour les gros trains.
     /// </summary>
-    private static void AddGear(SceneView scene, DVec3 center, DVec3 dir, DVec3 fore, DVec3 axle, WheelModule wheel)
+    private static void AddGear(SceneView scene, DVec3 center, DVec3 dir, DVec3 fore, DVec3 axle, WheelModule wheel, DVec3? roverUp = null)
     {
         var length = Math.Max((wheel.Grounded ? wheel.Reach - wheel.Compression - wheel.WheelRadius : wheel.Strut) * wheel.Extension, 0.05);
         var full = Math.Max(wheel.Strut * wheel.Extension, length);
@@ -1030,6 +1041,10 @@ public static class VesselMesh
         var chrome = MeshVertex.Rgba(0.86f, 0.87f, 0.9f, 0.85f);
         var dark = MeshVertex.Rgba(0.2f, 0.2f, 0.22f, 0.85f);
 
+        if (roverUp is { } up)
+            RoverSuspension(scene, center, center + dir * length, up, fore, axle, r);
+        else
+        {
         // Fût (fixe, 60 % de la jambe déployée) et tige coulissante jusqu'à l'essieu.
         var cylinder = full * 0.6;
         AddFrustum(scene, center + dir * (cylinder * 0.5), legRot, strutR, strutR * 1.1, cylinder, paint, PartModel.Mat.Brushed);
@@ -1046,6 +1061,8 @@ public static class VesselMesh
             AddFrustum(scene, mid, DQuat.FromTo(DVec3.UnitY, (b - a).Normalized()), strutR * 0.3, strutR * 0.3, (b - a).Length(), dark, PartModel.Mat.Brushed);
         }
 
+        }
+
         // Essieu et roues (jumelées si la roue est grosse).
         var hub = center + dir * length;
         var width = Math.Clamp(r * 0.6, 0.12, 0.45);
@@ -1057,9 +1074,11 @@ public static class VesselMesh
         {
             var c = hub + axle * offset;
             var tire = MeshVertex.Rgba(0.07f, 0.07f, 0.08f, 0.66f);
-            AddRoundedTire(scene, c, axle, dir, fore, r, width * 0.36, tire);
+            // Plan du pneu : perpendiculaire à l'essieu (la jambe pour un train, la verticale pour un rover).
+            var radialX = roverUp is { } vertical ? -vertical : dir;
+            AddRoundedTire(scene, c, axle, radialX, fore, r, width * 0.36, tire);
             if (wheel.Motor > 0.0)
-                AddTread(scene, c, axle, dir, fore, r, width, tire);
+                AddTread(scene, c, axle, radialX, fore, r, width, tire);
             AddFrustum(scene, c, axleRot, r * 0.62, r * 0.62, width * 1.02, MeshVertex.Rgba(0.72f, 0.73f, 0.76f, 0.85f), PartModel.Mat.Brushed);
             AddFrustum(scene, c, axleRot, r * 0.28, r * 0.28, width * 1.08, MeshVertex.Rgba(0.45f, 0.46f, 0.5f, 0.85f), PartModel.Mat.Brushed);
             // Jante : écrous du moyeu (et, roue motrice, le carter du moteur-roue à ailettes).
@@ -1067,18 +1086,66 @@ public static class VesselMesh
             {
                 var (s, co) = Math.SinCos(k * Math.PI / 3.0);
                 foreach (var face in new[] { -1.0, 1.0 })
-                    AddFrustum(scene, c + (dir * co + fore * s) * (r * 0.2) + axle * (face * width * 0.55), axleRot,
+                    AddFrustum(scene, c + ((roverUp is { } vu ? -vu : dir) * co + fore * s) * (r * 0.2) + axle * (face * width * 0.55), axleRot,
                         r * 0.035, r * 0.03, width * 0.04, MeshVertex.Rgba(0.82f, 0.83f, 0.86f, 0.85f), PartModel.Mat.Brushed);
             }
             if (wheel.Motor > 0.0)
                 for (var k = 0; k < 10; k++)
                 {
                     var (s, co) = Math.SinCos(k * Math.PI / 5.0);
-                    var radial = dir * co + fore * s;
+                    var radial = (roverUp is { } vu2 ? -vu2 : dir) * co + fore * s;
                     AddBox(scene, c + radial * (r * 0.45), DQuat.FromBasis(radial, axle, radial.Cross(axle)), r * 0.3, width * 1.06, r * 0.04,
                         MeshVertex.Rgba(0.35f, 0.36f, 0.38f, 0.85f));
                 }
         }
+    }
+
+    /// <summary>
+    /// Suspension de rover entre le point d'attache <paramref name="top"/> (flanc du châssis) et le moyeu
+    /// <paramref name="hub"/> : porte-moyeu, double triangle (deux bras supérieurs, deux inférieurs) articulé
+    /// sur des chapes, combiné ressort-amortisseur jaune incliné du support haut au triangle inférieur,
+    /// câble d'alimentation du moteur-roue.
+    /// </summary>
+    private static void RoverSuspension(SceneView scene, DVec3 top, DVec3 hub, DVec3 up, DVec3 fore, DVec3 axle, double r)
+    {
+        var steel = MeshVertex.Rgba(0.32f, 0.33f, 0.36f, 0.85f);
+        var bright = MeshVertex.Rgba(0.75f, 0.76f, 0.78f, 0.85f);
+        var spring = MeshVertex.Rgba(0.95f, 0.72f, 0.1f, 0.6f);
+        void Tube(DVec3 a, DVec3 b, double radius, uint color)
+        {
+            var d = b - a;
+            if (d.Length() > 1e-3)
+                AddFrustum(scene, (a + b) * 0.5, DQuat.FromTo(DVec3.UnitY, d.Normalized()), radius, radius, d.Length(), color, PartModel.Mat.Brushed);
+        }
+        var width = Math.Clamp(r * 0.6, 0.12, 0.45);
+        var twin = r > 0.42;
+        var inner = hub - axle * ((twin ? width * 1.2 : width * 0.6) + 0.05);   // face intérieure de la roue
+        var spread = Math.Clamp(r * 0.5, 0.18, 0.4);
+        // Porte-moyeu vertical et ses rotules.
+        var (kTop, kBottom) = (inner + up * (r * 0.4), inner - up * (r * 0.32));
+        AddBox(scene, inner, DQuat.FromBasis(axle, up, axle.Cross(up)), 0.09, r * 0.85, 0.16, steel);
+        // Chapes sur le châssis, puis bras (deux par triangle).
+        var (cTop, cBottom) = (top + up * (r * 0.32), top - up * (r * 0.28));
+        foreach (var (pivot, knuckle) in new[] { (cTop, kTop), (cBottom, kBottom) })
+            foreach (var f in new[] { -1.0, 1.0 })
+            {
+                var root = pivot + fore * (f * spread);
+                AddBox(scene, root, DQuat.FromBasis(axle, up, axle.Cross(up)), 0.08, 0.1, 0.12, steel);
+                Tube(root, knuckle, 0.028, bright);
+            }
+        // Combiné ressort-amortisseur : du support au-dessus du châssis au milieu du triangle inférieur.
+        var (sa, sb) = (top + up * (r * 0.75) + axle * 0.05, (cBottom + kBottom) * 0.5 + up * 0.04);
+        Tube(sa, sb, 0.035, steel);
+        var along = sb - sa;
+        var coils = 9;
+        for (var k = 1; k < coils; k++)
+        {
+            var at = sa + along * (0.15 + 0.6 * k / coils);
+            AddFrustum(scene, at, DQuat.FromTo(DVec3.UnitY, along.Normalized()), 0.075, 0.075, 0.022, spring, PartModel.Mat.Brushed);
+        }
+        AddBox(scene, sa, DQuat.FromBasis(axle, up, axle.Cross(up)), 0.14, 0.08, 0.14, steel);
+        // Câble d'alimentation (gaine noire) du châssis au moteur-roue.
+        Tube(top + fore * 0.05, inner + fore * 0.05, 0.015, MeshVertex.Rgba(0.08f, 0.08f, 0.09f, 0.7f));
     }
 
     /// <summary>Sculptures d'un pneu tout-terrain : pavés en chevrons sur la bande de roulement.</summary>

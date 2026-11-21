@@ -114,36 +114,122 @@ public sealed partial class PartModel
     // ------------------------------------------------------------------ par type
 
     /// <summary>
-    /// Rover lunaire (LRV) : plateau en aluminium, garde-boue, deux sièges, console de
-    /// commande, antenne grand gain « parapluie » et caméra de télévision. Repère : Y vers
-    /// l'avant, Z vers le haut.
+    /// Rover lunaire (LRV d'Apollo 15 à 17) : châssis en tubes d'aluminium à trois sections, plancher strié,
+    /// garde-boue dorés cintrés au-dessus des roues, deux sièges tubulaires à sangles avec accoudoirs et
+    /// ceintures, console à cadrans et poignée de commande en T entre les sièges, batteries sous capot
+    /// blanc à l'avant, antenne grand gain « parapluie » grillagée, antenne hélicoïdale, caméra de
+    /// télévision sur son mât, porte-outils et sacs d'échantillons à l'arrière. Repère : Y vers l'avant,
+    /// Z vers le haut ; roues aux coins (±1 m, ±1,15 m), moyeux 30 cm sous leur attache.
     /// </summary>
     private void Rover(Part p)
     {
-        var alu = Color(0.72, 0.72, 0.74, Finish.Metal);
-        var dark = Color(0.18, 0.18, 0.2, Finish.Matte);
-        var seat = Color(0.35, 0.42, 0.5, Finish.Matte);
-        var tan = Color(0.78, 0.66, 0.42, Finish.Matte);
-        var white = Color(0.92, 0.92, 0.9, Finish.Paint);
+        var alu = Color(0.74, 0.74, 0.76, Finish.Metal);
+        var dark = Color(0.16, 0.16, 0.18, Finish.Matte);
+        var webbing = Color(0.42, 0.55, 0.68, Finish.Matte);
+        var gold = Color(0.85, 0.68, 0.32, Finish.Metal);
+        var white = Color(0.93, 0.93, 0.91, Finish.Matte);
         var axes = (DVec3.UnitX, DVec3.UnitY, DVec3.UnitZ);
-        Box(DVec3.Zero, axes, new DVec3(1.3, 3.1, 0.12), alu);                       // plateau
-        Box(new DVec3(0, 0, -0.1), axes, new DVec3(0.5, 2.9, 0.1), dark);            // longerons
+        void Tube(DVec3 a, DVec3 b, double r, uint c) => Strut(a, b, r, c, segs: 8);
+
+        // Châssis : deux longerons tubulaires, traverses, plancher strié de la section centrale.
+        Material = Mat.Brushed;
+        foreach (var x in new[] { -0.62, 0.62 })
+            Tube(new DVec3(x, -1.5, 0.0), new DVec3(x, 1.5, 0.0), 0.025, alu);
+        foreach (var y in new[] { -1.5, -1.15, -0.75, 0.0, 0.75, 1.15, 1.5 })
+            Tube(new DVec3(-0.62, y, 0.0), new DVec3(0.62, y, 0.0), 0.02, alu);
+        Box(new DVec3(0.0, 0.0, -0.02), axes, new DVec3(1.2, 1.45, 0.02), alu);
+        for (var k = 0; k < 12; k++)
+            Box(new DVec3(-0.55 + k * 0.1, 0.0, 0.0), axes, new DVec3(0.015, 1.4, 0.012), Color(0.6, 0.6, 0.62, Finish.Metal));
+        // Bras porte-roues jusqu'aux attaches.
         foreach (var x in new[] { -1.0, 1.0 })
             foreach (var y in new[] { -1.15, 1.15 })
-                Box(new DVec3(x, y, 0.28), axes, new DVec3(0.34, 0.95, 0.04), tan);  // garde-boue
-        foreach (var x in new[] { -0.36, 0.36 })
+            {
+                Tube(new DVec3(x * 0.62, y - 0.15, 0.0), new DVec3(x * 1.0, y, 0.1), 0.02, alu);
+                Tube(new DVec3(x * 0.62, y + 0.15, 0.0), new DVec3(x * 1.0, y, 0.1), 0.02, alu);
+            }
+
+        // Garde-boue : demi-cylindres dorés au-dessus des roues, rabats d'extension relevés.
+        Material = Mat.Plain;
+        foreach (var x in new[] { -1.0, 1.0 })
+            foreach (var y in new[] { -1.15, 1.15 })
+            {
+                var hub = new DVec3(x, y, -0.2);
+                Lathe([(0.5, -0.17), (0.5, 0.17)], gold, segs: 16, rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitX), offset: hub,
+                    start: Math.PI * 0.12, sweep: Math.PI * 0.76);
+                Box(hub + new DVec3(0.0, y > 0 ? 0.47 : -0.47, 0.22), axes, new DVec3(0.34, 0.12, 0.015), gold);
+            }
+
+        // Sièges : cadre tubulaire, assise et dossier en sangles, accoudoir extérieur, ceinture.
+        foreach (var x in new[] { -0.33, 0.33 })
         {
-            Box(new DVec3(x, -0.25, 0.22), axes, new DVec3(0.5, 0.48, 0.08), seat);  // assise
-            Box(new DVec3(x, -0.5, 0.48), axes, new DVec3(0.5, 0.06, 0.5), seat);    // dossier
+            Material = Mat.Brushed;
+            Tube(new DVec3(x - 0.22, -0.5, 0.02), new DVec3(x - 0.22, -0.05, 0.22), 0.015, alu);
+            Tube(new DVec3(x + 0.22, -0.5, 0.02), new DVec3(x + 0.22, -0.05, 0.22), 0.015, alu);
+            Tube(new DVec3(x - 0.22, -0.52, 0.02), new DVec3(x - 0.22, -0.6, 0.6), 0.015, alu);
+            Tube(new DVec3(x + 0.22, -0.52, 0.02), new DVec3(x + 0.22, -0.6, 0.6), 0.015, alu);
+            Material = Mat.Plain;
+            for (var k = 0; k < 4; k++)
+            {
+                Box(new DVec3(x, -0.45 + k * 0.1, 0.06 + k * 0.04), axes, new DVec3(0.42, 0.07, 0.01), webbing);
+                Box(new DVec3(x, -0.565 - k * 0.012, 0.15 + k * 0.12), axes, new DVec3(0.42, 0.01, 0.08), webbing);
+            }
+            var outside = x > 0 ? 0.25 : -0.25;
+            Material = Mat.Brushed;
+            Tube(new DVec3(x + outside, -0.45, 0.32), new DVec3(x + outside, -0.15, 0.3), 0.015, alu);
+            Tube(new DVec3(x + outside, -0.15, 0.3), new DVec3(x + outside, -0.15, 0.2), 0.015, alu);
+            Material = Mat.Plain;
+            Box(new DVec3(x, -0.2, 0.28), axes, new DVec3(0.42, 0.04, 0.012), Color(0.85, 0.82, 0.75, Finish.Matte)); // ceinture
         }
-        Box(new DVec3(0, 0.35, 0.45), axes, new DVec3(0.08, 0.08, 0.75), alu);       // pied de console
-        Box(new DVec3(0, 0.42, 0.85), axes, new DVec3(0.46, 0.08, 0.3), dark);       // console
-        Box(new DVec3(0.38, 1.0, 0.75), axes, new DVec3(0.04, 0.04, 1.4), alu);      // mât d'antenne
-        Lathe([(0.0, 0.16), (0.2, 0.12), (0.48, 0.0)], white, segs: 24, offset: new DVec3(0.38, 1.0, 1.45),
-            rotation: DQuat.FromTo(DVec3.UnitY, new DVec3(0.0, 0.5, 1.0).Normalized()));          // antenne parapluie
-        Box(new DVec3(-0.38, 1.05, 0.95), axes, new DVec3(0.04, 0.04, 0.9), alu);    // mât caméra
-        Box(new DVec3(-0.38, 1.12, 1.42), axes, new DVec3(0.16, 0.3, 0.16), white);  // caméra TV
-        Box(new DVec3(0, -1.35, 0.25), axes, new DVec3(1.1, 0.35, 0.3), white);      // coffre arrière
+
+        // Console de commande et poignée en T entre les sièges.
+        Material = Mat.Brushed;
+        Tube(new DVec3(0.0, 0.35, 0.0), new DVec3(0.0, 0.42, 0.72), 0.025, alu);
+        Material = Mat.Plain;
+        Box(new DVec3(0.0, 0.45, 0.85), axes, new DVec3(0.46, 0.1, 0.3), dark);
+        foreach (var (cx, cz) in new[] { (-0.12, 0.92), (0.0, 0.92), (0.12, 0.92), (-0.12, 0.8), (0.12, 0.8) })
+            Lathe([(0.035, 0.0), (0.035, 0.01)], white, segs: 12, caps: true, rotation: DQuat.FromTo(DVec3.UnitY, -DVec3.UnitY),
+                offset: new DVec3(cx, 0.395, cz));
+        Box(new DVec3(0.0, 0.396, 0.71), axes, new DVec3(0.3, 0.005, 0.03), Color(1.0, 0.75, 0.2, Finish.Emissive));
+        Material = Mat.Brushed;
+        Tube(new DVec3(0.0, 0.05, 0.05), new DVec3(0.0, 0.05, 0.32), 0.02, dark);
+        Tube(new DVec3(-0.06, 0.05, 0.33), new DVec3(0.06, 0.05, 0.33), 0.022, dark);
+
+        // Batteries sous capot blanc (radiateurs miroirs) à l'avant.
+        Material = Mat.Plain;
+        Box(new DVec3(0.0, 1.25, 0.12), axes, new DVec3(1.0, 0.45, 0.22), white);
+        foreach (var x in new[] { -0.25, 0.25 })
+            Box(new DVec3(x, 1.25, 0.235), axes, new DVec3(0.4, 0.35, 0.01), Color(0.85, 0.87, 0.9, Finish.Metal));
+
+        // Antenne grand gain parapluie (rayons et grillage) sur mât, à l'avant droit.
+        Material = Mat.Brushed;
+        Tube(new DVec3(0.38, 1.0, 0.0), new DVec3(0.38, 1.0, 1.45), 0.02, alu);
+        var dish = new DVec3(0.38, 1.0, 1.45);
+        var aim = DQuat.FromTo(DVec3.UnitY, new DVec3(0.0, 0.5, 1.0).Normalized());
+        Lathe([(0.0, 0.16), (0.2, 0.12), (0.48, 0.0)], Color(0.95, 0.95, 0.92, Finish.Matte), segs: 24, offset: dish, rotation: aim);
+        for (var k = 0; k < 10; k++)
+        {
+            var a = k * Math.PI * 0.2;
+            Tube(dish + aim.Rotate(new DVec3(0.0, 0.16, 0.0)), dish + aim.Rotate(new DVec3(Math.Cos(a) * 0.49, -0.005, Math.Sin(a) * 0.49)), 0.006, alu);
+        }
+        // Antenne hélicoïdale basse fréquence, à gauche.
+        Tube(new DVec3(-0.45, 0.9, 0.0), new DVec3(-0.45, 0.9, 0.9), 0.015, alu);
+        Lathe([(0.05, 0.9), (0.05, 1.25), (0.0, 1.3)], white, segs: 12, caps: true, offset: new DVec3(-0.45, 0.9, 0.0),
+            rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ));
+        // Caméra de télévision et son mât.
+        Tube(new DVec3(-0.38, 1.05, 0.0), new DVec3(-0.38, 1.05, 0.95), 0.02, alu);
+        Material = Mat.Plain;
+        Box(new DVec3(-0.38, 1.12, 1.05), axes, new DVec3(0.16, 0.3, 0.16), white);
+        Lathe([(0.04, 0.0), (0.05, 0.12)], dark, segs: 12, caps: true, rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitY),
+            offset: new DVec3(-0.38, 1.27, 1.05));
+
+        // Porte-outils à l'arrière : pelle, râteau, marteau, sacs d'échantillons.
+        Box(new DVec3(0.0, -1.32, 0.18), axes, new DVec3(1.0, 0.3, 0.32), alu);
+        Material = Mat.Brushed;
+        foreach (var x in new[] { -0.35, -0.15, 0.1 })
+            Tube(new DVec3(x, -1.45, 0.05), new DVec3(x + 0.05, -1.5, 0.95), 0.012, alu);
+        Material = Mat.Plain;
+        Box(new DVec3(0.3, -1.42, 0.42), axes, new DVec3(0.25, 0.12, 0.2), Color(0.9, 0.88, 0.8, Finish.Matte));
+        Box(new DVec3(-0.32, -1.5, 0.95), axes, new DVec3(0.14, 0.05, 0.05), dark);
     }
 
     /// <summary>Toile de drapeau (plan XY, deux faces) : 13 bandes rouges et blanches, canton bleu.</summary>
@@ -236,10 +322,24 @@ public sealed partial class PartModel
                 m.RcsBlock(p, body);
             else if (p.Leg)
                 m.LandingLeg(p, body);
-            else if (p.Module<WheelModule>() is not null)
+            else if (p.Module<WheelModule>() is { } wheelModule)
             {
-                var gearSize = new DVec3(p.SizeX, p.SizeY, p.SizeZ) * 0.6;
-                m.RoundedBox(DVec3.Zero, Axes, gearSize, Math.Min(gearSize.X, Math.Min(gearSize.Y, gearSize.Z)) * 0.24, body);
+                if (wheelModule.Motor > 0.0)
+                {
+                    // Roue de rover : platine de fixation boulonnée contre le châssis (la suspension est dessinée à part).
+                    m.Material = Mat.Brushed;
+                    var plate = Color(0.28, 0.29, 0.32, Finish.Metal);
+                    m.RoundedBox(new DVec3(-p.SizeX * 0.3, 0.0, 0.0), Axes, new DVec3(p.SizeX * 0.25, p.SizeY * 0.9, p.SizeZ * 0.9), 0.02, plate);
+                    foreach (var y in new[] { -0.3, 0.3 })
+                        foreach (var z in new[] { -0.3, 0.3 })
+                            m.Lathe([(0.02, 0.0), (0.02, 0.02)], Steel, segs: 8, caps: true, rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitX),
+                                offset: new DVec3(-p.SizeX * 0.17, y * p.SizeY, z * p.SizeZ));
+                }
+                else
+                {
+                    var gearSize = new DVec3(p.SizeX, p.SizeY, p.SizeZ) * 0.6;
+                    m.RoundedBox(DVec3.Zero, Axes, gearSize, Math.Min(gearSize.X, Math.Min(gearSize.Y, gearSize.Z)) * 0.24, body);
+                }
             }
             else if (p.Module("intake") is not null)
                 m.RadialIntake(p, body);

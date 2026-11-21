@@ -50,6 +50,7 @@ public sealed partial class PartModel
             case "cabine_rover": RoverCabin(p, body); break;
             case "boitier": ControlBox(p, body); break;
             case "rtg": Rtg(p, body); break;
+            case "projecteur": Floodlight(p, body); break;
             case "benne": Bucket(p, body); break;
             case "plateau": Flatbed(p, body); break;
             case "grue": Crane(p, body); break;

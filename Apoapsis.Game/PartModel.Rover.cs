@@ -9,76 +9,155 @@ namespace Apoapsis.Game;
 public sealed partial class PartModel
 {
     /// <summary>
-    /// Châssis : deux longerons, traverses, plancher strié, supports de roue sur les flancs,
-    /// pare-chocs, feux avant blancs et arrière rouges, attelage.
+    /// Châssis de rover : cadre en tubes carrés (deux longerons, traverses), tôle de ventre, plancher en
+    /// plaques composites blanches antidérapantes, rails d'arrimage sur les bords, batteries carénées à la
+    /// couleur du rover sur les flancs (ouïes, voyants), pare-chocs à rampes de phares et feux, capteur lidar
+    /// à l'avant, attelage à l'arrière.
     /// </summary>
     private void Chassis(Part p, uint body)
     {
         var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
+        var frame = Color(0.24, 0.25, 0.28, Finish.Metal);
+        var deckWhite = Color(0.86, 0.87, 0.86, Finish.Paint);
+        var top = sz * 0.5;
+
+        // Cadre : longerons, traverses, tôle de ventre.
         Material = Mat.Brushed;
         foreach (var x in new[] { -1.0, 1.0 })
-            Box(new DVec3(x * sx * 0.36, 0.0, -sz * 0.1), Axes, new DVec3(sx * 0.12, sy * 0.96, sz * 0.7), body);
-        var cross = Math.Max(2, (int)(sy / 0.8));
+            Box(new DVec3(x * sx * 0.3, 0.0, -sz * 0.05), Axes, new DVec3(0.16, sy * 0.98, sz * 0.6), frame);
+        var cross = Math.Max(3, (int)(sy / 0.9));
         for (var i = 0; i <= cross; i++)
-            Box(new DVec3(0.0, -sy * 0.45 + sy * 0.9 * i / cross, -sz * 0.1), Axes, new DVec3(sx * 0.72, 0.1, sz * 0.45), DarkSteel);
-        Material = Mat.Panels;
-        Box(new DVec3(0.0, 0.0, sz * 0.38), Axes, new DVec3(sx * 0.9, sy * 0.9, sz * 0.24), Color(0.42, 0.43, 0.45, Finish.Metal));
+            Box(new DVec3(0.0, -sy * 0.47 + sy * 0.94 * i / cross, -sz * 0.05), Axes, new DVec3(sx * 0.6, 0.1, sz * 0.42), frame);
+        Box(new DVec3(0.0, 0.0, -sz * 0.42), Axes, new DVec3(sx * 0.66, sy * 0.92, 0.04), DarkSteel);
 
-        // Supports de roue (suspension) : un par paire de roues prévue.
+        // Plancher : plaques séparées par des joints, nervures antidérapantes.
+        Material = Mat.Plain;
+        var plates = Math.Max(2, (int)Math.Round(sy / 1.3));
+        for (var i = 0; i < plates; i++)
+        {
+            var y0 = -sy * 0.48 + sy * 0.96 * i / plates;
+            var y1 = -sy * 0.48 + sy * 0.96 * (i + 1) / plates;
+            Box(new DVec3(0.0, (y0 + y1) * 0.5, top - 0.04), Axes, new DVec3(sx * 0.9, y1 - y0 - 0.03, 0.08), deckWhite);
+            for (var k = 1; k < 6; k++)
+                Box(new DVec3(-sx * 0.38 + sx * 0.76 * k / 6.0, (y0 + y1) * 0.5, top + 0.002), Axes, new DVec3(0.02, y1 - y0 - 0.2, 0.006),
+                    Color(0.7, 0.71, 0.72, Finish.Matte));
+        }
+
+        // Rails d'arrimage et points d'ancrage.
         Material = Mat.Brushed;
-        var axles = sy > 4.0 ? new[] { -0.35, 0.0, 0.35 } : new[] { -0.36, 0.36 };
-        foreach (var a in axles)
+        foreach (var x in new[] { -1.0, 1.0 })
+        {
+            Box(new DVec3(x * sx * 0.465, 0.0, top + 0.03), Axes, new DVec3(0.05, sy * 0.94, 0.05), Steel);
+            for (var k = 0; k < 5; k++)
+                Box(new DVec3(x * sx * 0.465, -sy * 0.4 + sy * 0.8 * k / 4.0, top + 0.07), Axes, new DVec3(0.07, 0.07, 0.04), Yellow);
+        }
+
+        // Batteries carénées sur les flancs, sous le plancher : capot à la couleur du rover, ouïes, voyant.
+        Material = Mat.Plain;
+        var pods = sy > 4.0 ? 2 : 1;
+        for (var k = 0; k < pods; k++)
+        {
+            var y = pods == 1 ? 0.0 : (k == 0 ? -sy * 0.22 : sy * 0.22);
             foreach (var x in new[] { -1.0, 1.0 })
             {
-                Box(new DVec3(x * sx * 0.46, a * sy, 0.0), Axes, new DVec3(sx * 0.08, 0.35, sz * 0.8), DarkSteel);
-                Strut(new DVec3(x * sx * 0.42, a * sy - 0.15, sz * 0.3), new DVec3(x * sx * 0.5, a * sy + 0.1, -sz * 0.35), 0.035, Steel);
+                var c = new DVec3(x * sx * 0.43, y, -sz * 0.08);
+                RoundedBox(c, Axes, new DVec3(sx * 0.13, sy * 0.3, sz * 0.62), 0.05, body);
+                for (var v = 0; v < 5; v++)
+                    Box(c + new DVec3(x * sx * 0.066, -sy * 0.1 + sy * 0.05 * v, sz * 0.08), Axes, new DVec3(0.01, 0.03, sz * 0.3), Black);
+                Box(c + new DVec3(x * sx * 0.066, sy * 0.12, -sz * 0.18), Axes, new DVec3(0.01, 0.05, 0.03), Color(0.2, 1.0, 0.4, Finish.Emissive));
             }
+        }
 
-        // Pare-chocs, feux, attelage.
-        Material = Mat.Plain;
+        // Pare-chocs avant (phares, feux de gabarit, lidar) et arrière (feux rouges, attelage).
         foreach (var end in new[] { -1.0, 1.0 })
         {
-            Box(new DVec3(0.0, end * sy * 0.49, 0.0), Axes, new DVec3(sx * 0.95, 0.06, sz * 0.5), Black);
-            for (var k = 0; k < 6; k++)
-                Box(new DVec3(-sx * 0.4 + sx * 0.16 * k, end * (sy * 0.49 + 0.035), 0.0), Axes, new DVec3(sx * 0.08, 0.01, sz * 0.5), Yellow);
-            var light = end > 0 ? Color(1.0, 0.97, 0.88, Finish.Emissive) : Color(1.0, 0.12, 0.08, Finish.Emissive);
+            var face = end * sy * 0.495;
+            Material = Mat.Plain;
+            RoundedBox(new DVec3(0.0, face, -sz * 0.02), Axes, new DVec3(sx * 0.96, 0.12, sz * 0.5), 0.05, Color(0.18, 0.19, 0.21, Finish.Matte));
+            var light = end > 0 ? Color(1.0, 0.98, 0.92, Finish.Emissive) : Color(1.0, 0.12, 0.08, Finish.Emissive);
             foreach (var x in new[] { -1.0, 1.0 })
-                Box(new DVec3(x * sx * 0.4, end * (sy * 0.49 + 0.045), sz * 0.15), Axes, new DVec3(0.14, 0.02, 0.08), light);
+            {
+                Box(new DVec3(x * sx * 0.32, face + end * 0.065, sz * 0.08), Axes, new DVec3(sx * 0.22, 0.01, 0.06), light);
+                Box(new DVec3(x * sx * 0.47, face + end * 0.065, sz * 0.08), Axes, new DVec3(0.06, 0.01, 0.06), Color(1.0, 0.6, 0.1, Finish.Emissive));
+            }
+            if (end > 0)
+            {
+                // Lidar : socle et dôme sombre au milieu du pare-chocs.
+                Lathe([(0.11, 0.0), (0.11, 0.05)], DarkSteel, segs: 16, caps: true, rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ),
+                    offset: new DVec3(0.0, face + 0.02, sz * 0.23));
+                Lathe([(0.09, 0.0), (0.09, 0.08), (0.05, 0.12), (0.0, 0.13)], Color(0.08, 0.1, 0.14, Finish.Glass), segs: 16, caps: true,
+                    rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ), offset: new DVec3(0.0, face + 0.02, sz * 0.28));
+            }
+            else
+            {
+                Material = Mat.Brushed;
+                Strut(new DVec3(0.0, face, -sz * 0.1), new DVec3(0.0, face - 0.25, -sz * 0.1), 0.04, DarkSteel);
+                Sphere(new DVec3(0.0, face - 0.28, -sz * 0.1), 0.05, Steel);
+            }
         }
-        Material = Mat.Brushed;
-        Strut(new DVec3(0.0, -sy * 0.49, -sz * 0.05), new DVec3(0.0, -sy * 0.49 - 0.25, -sz * 0.05), 0.04, DarkSteel);
-        Sphere(new DVec3(0.0, -sy * 0.49 - 0.28, -sz * 0.05), 0.05, Steel);
     }
 
     /// <summary>
-    /// Cabine pressurisée : coque arrondie, pare-brise et vitres latérales (passe
-    /// transparente), deux suitports à l'arrière, rampe de feux, antenne, radiateur,
-    /// phares, bande orange.
+    /// Cabine pressurisée (type véhicule d'exploration habité) : coque blanche profilée, grand vitrage
+    /// enveloppant à l'avant incliné vers le sol (le pilote voit ses roues), montant central, hublots ronds
+    /// sur les flancs, écoutille latérale et marchepied, bande à la couleur du rover, phares sous le
+    /// vitrage, deux sas à scaphandre à l'arrière, toit équipé (rampe de feux, parabole, antenne,
+    /// radiateur, mains courantes).
     /// </summary>
     private void RoverCabin(Part p, uint body)
     {
+        var accent = Color(0.92, 0.45, 0.12, Finish.Paint); // bande orange, comme les châssis
         var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
-        Material = Mat.Panels;
-        RoundedBox(new DVec3(0.0, -sy * 0.03, 0.0), Axes, new DVec3(sx * 0.96, sy * 0.92, sz * 0.92), 0.32, body, steps: 8);
+        var shell = Color(0.92, 0.92, 0.9, Finish.Matte);
+        var tint = Color(0.12, 0.16, 0.22, Finish.Glass);
+        var frameDark = Color(0.2, 0.21, 0.23, Finish.Matte);
+        var hw = sx * 0.48;
+        uint Paint(double y, double z)
+        {
+            if (y > sy * 0.06 && z > -sz * 0.14)
+                return tint;
+            return shell;
+        }
         Material = Mat.Plain;
-        Box(new DVec3(0.0, -sy * 0.03, -sz * 0.47), Axes, new DVec3(sx * 0.9, sy * 0.85, 0.06), DarkSteel);
+        Loft([
+            (-sy * 0.5 + 0.02, hw, -sz * 0.5, sz * 0.5, 0.35),
+            (sy * 0.06, hw, -sz * 0.5, sz * 0.5, 0.4),
+            (sy * 0.26, hw * 0.98, -sz * 0.5, sz * 0.4, 0.45),
+            (sy * 0.38, hw * 0.95, -sz * 0.5 + 0.02, sz * 0.15, 0.42),
+            (sy * 0.46, hw * 0.9, -sz * 0.5 + 0.05, -sz * 0.1, 0.32),
+            (sy * 0.5, hw * 0.82, -sz * 0.5 + 0.1, -sz * 0.22, 0.2),
+        ], Paint);
+        // Montant central du vitrage, du toit au bas du pare-brise.
+        Material = Mat.Brushed;
+        Strut(new DVec3(0.0, sy * 0.08, sz * 0.5 + 0.005), new DVec3(0.0, sy * 0.27, sz * 0.4 + 0.005), 0.025, frameDark);
+        Strut(new DVec3(0.0, sy * 0.27, sz * 0.4 + 0.005), new DVec3(0.0, sy * 0.39, sz * 0.15 + 0.005), 0.025, frameDark);
+        Strut(new DVec3(0.0, sy * 0.39, sz * 0.15 + 0.005), new DVec3(0.0, sy * 0.47, -sz * 0.12), 0.025, frameDark);
+        // Bande à la couleur du rover le long des flancs (jusqu'au début du nez), et sur l'arrière.
         foreach (var x in new[] { -1.0, 1.0 })
-            Box(new DVec3(x * sx * 0.481, -sy * 0.03, -sz * 0.18), Axes, new DVec3(0.01, sy * 0.8, 0.1), Color(0.92, 0.45, 0.12));
+            Box(new DVec3(x * (hw + 0.004), (-sy * 0.48 + sy * 0.3) * 0.5, -sz * 0.32), Axes, new DVec3(0.01, sy * 0.78, 0.09), accent);
+        Box(new DVec3(0.0, -sy * 0.5 + 0.015, -sz * 0.32), Axes, new DVec3(sx * 0.8, 0.01, 0.09), accent);
+        // Soubassement sombre.
+        Material = Mat.Plain;
+        Box(new DVec3(0.0, -sy * 0.03, -sz * 0.48), Axes, new DVec3(sx * 0.9, sy * 0.85, 0.06), DarkSteel);
 
-        // Vitrage : pare-brise incliné et vitres latérales, cadres sombres.
+        // Hublots ronds sur les flancs, écoutille à gauche avec poignée et marchepied.
         var glass = Glass ??= new PartModel { Material = Mat.Canopy };
-        var tint = Color(0.16, 0.2, 0.26, Finish.Glass);
-        var tilt = DQuat.FromAxisAngle(DVec3.UnitX, -0.45);
-        var (wu, wv, wn) = (tilt.Rotate(DVec3.UnitX), tilt.Rotate(DVec3.UnitZ), tilt.Rotate(DVec3.UnitY));
-        var front = new DVec3(0.0, sy * 0.43, sz * 0.12);
-        Box(front, (wu, wv, wn), new DVec3(sx * 0.82, sz * 0.5, 0.06), DarkSteel);
-        glass.Box(front + wn * 0.035, (wu, wv, wn), new DVec3(sx * 0.76, sz * 0.44, 0.01), tint);
         foreach (var x in new[] { -1.0, 1.0 })
         {
-            var side = new DVec3(x * sx * 0.48, sy * 0.12, sz * 0.15);
-            Box(side, Axes, new DVec3(0.04, sy * 0.38, sz * 0.32), DarkSteel);
-            glass.Box(side + DVec3.UnitX * (x * 0.025), Axes, new DVec3(0.01, sy * 0.34, sz * 0.28), tint);
+            var side = DQuat.FromTo(DVec3.UnitY, DVec3.UnitX * x);
+            var at = new DVec3(x * (hw + 0.005), -sy * 0.2, sz * 0.12);
+            Lathe([(0.2, 0.0), (0.2, 0.03)], frameDark, segs: 24, caps: true, rotation: side, offset: at);
+            glass.Lathe([(0.16, 0.03), (0.16, 0.035)], tint, segs: 24, caps: true, rotation: side, offset: at);
         }
+        var hatch = new DVec3(-(hw + 0.006), -sy * 0.2 + 0.05, -sz * 0.08);
+        foreach (var (dy, dz, ly, lz) in new[] { (0.0, 0.42, 0.75, 0.03), (0.0, -0.42, 0.75, 0.03), (0.36, 0.0, 0.03, 0.87), (-0.36, 0.0, 0.03, 0.87) })
+            Box(hatch + new DVec3(0.0, dy, dz), Axes, new DVec3(0.012, ly, lz), frameDark);
+        Box(hatch + new DVec3(-0.02, 0.25, 0.0), Axes, new DVec3(0.03, 0.04, 0.18), Steel);
+        Box(new DVec3(-(hw + 0.12), -sy * 0.2 + 0.05, -sz * 0.47), Axes, new DVec3(0.25, 0.6, 0.04), DarkSteel);
+
+        // Phares sous le vitrage.
+        foreach (var x in new[] { -1.0, 1.0 })
+            Box(new DVec3(x * hw * 0.55, sy * 0.5 - 0.02, -sz * 0.33), Axes, new DVec3(0.3, 0.03, 0.08), Color(1.0, 0.97, 0.88, Finish.Emissive));
 
         // Suitports à l'arrière : collerette, dos du scaphandre, poignée.
         Material = Mat.Brushed;
@@ -91,24 +170,53 @@ public sealed partial class PartModel
             Box(at + new DVec3(0.0, -0.18, 0.16), Axes, new DVec3(0.16, 0.03, 0.04), Steel);
         }
 
-        // Toit : rampe de feux, antenne, radiateur. Phares sous le pare-brise.
-        var top = sz * 0.46;
-        Box(new DVec3(0.0, sy * 0.25, top + 0.04), Axes, new DVec3(sx * 0.6, 0.12, 0.08), DarkSteel);
-        for (var k = 0; k < 4; k++)
-            Box(new DVec3(-sx * 0.22 + sx * 0.147 * k, sy * 0.25 + 0.061, top + 0.04), Axes, new DVec3(0.12, 0.01, 0.05), Color(1.0, 0.97, 0.88, Finish.Emissive));
-        Strut(new DVec3(sx * 0.3, -sy * 0.2, top), new DVec3(sx * 0.3, -sy * 0.2, top + 0.9), 0.012, Steel);
-        Material = Mat.Panels;
-        Box(new DVec3(-sx * 0.12, -sy * 0.18, top + 0.06), Axes, new DVec3(sx * 0.5, sy * 0.4, 0.04), WhitePaint);
+        // Toit : rampe de feux, parabole sur mât, antenne fouet, radiateur, mains courantes.
+        var top = sz * 0.5;
         Material = Mat.Plain;
+        Box(new DVec3(0.0, sy * 0.04, top + 0.04), Axes, new DVec3(sx * 0.6, 0.12, 0.08), DarkSteel);
+        for (var k = 0; k < 4; k++)
+            Box(new DVec3(-sx * 0.22 + sx * 0.147 * k, sy * 0.04 + 0.061, top + 0.04), Axes, new DVec3(0.12, 0.01, 0.05), Color(1.0, 0.97, 0.88, Finish.Emissive));
+        Material = Mat.Brushed;
+        Strut(new DVec3(sx * 0.3, -sy * 0.35, top), new DVec3(sx * 0.3, -sy * 0.35, top + 0.9), 0.012, Steel);
+        var dish = new DVec3(-sx * 0.25, -sy * 0.3, top + 0.4);
+        Strut(new DVec3(dish.X, dish.Y, top), dish, 0.03, Steel);
+        Lathe([(0.0, 0.0), (0.2, 0.04), (0.3, 0.12)], shell, segs: 20, rotation: DQuat.FromTo(DVec3.UnitY, new DVec3(0.0, 0.5, 1.0).Normalized()), offset: dish);
+        Material = Mat.Plain;
+        Box(new DVec3(sx * 0.05, -sy * 0.1, top + 0.03), Axes, new DVec3(sx * 0.4, sy * 0.3, 0.03), Color(0.85, 0.86, 0.88, Finish.Metal));
+        Material = Mat.Brushed;
         foreach (var x in new[] { -1.0, 1.0 })
-            Box(new DVec3(x * sx * 0.33, sy * 0.45, -sz * 0.22), Axes, new DVec3(0.22, 0.03, 0.12), Color(1.0, 0.97, 0.88, Finish.Emissive));
+        {
+            Strut(new DVec3(x * hw * 0.85, -sy * 0.42, top + 0.12), new DVec3(x * hw * 0.85, sy * 0.0, top + 0.12), 0.015, Yellow);
+            foreach (var y in new[] { -sy * 0.42, sy * 0.0 })
+                Strut(new DVec3(x * hw * 0.85, y, top - 0.02), new DVec3(x * hw * 0.85, y, top + 0.12), 0.015, Yellow);
+        }
+    }
+
+    /// <summary>
+    /// Projecteur (radial, +X vers l'extérieur, faisceau vers +Y) : platine contre la surface, étrier, boîtier
+    /// à ailettes et glace lumineuse, visière.
+    /// </summary>
+    private void Floodlight(Part p, uint body)
+    {
+        var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
+        Material = Mat.Brushed;
+        Box(new DVec3(-sx * 0.45, 0.0, 0.0), Axes, new DVec3(0.03, sy * 0.6, sz * 0.6), DarkSteel);
+        foreach (var z in new[] { -1.0, 1.0 })
+            Box(new DVec3(-sx * 0.15, 0.0, z * sz * 0.42), Axes, new DVec3(sx * 0.6, 0.05, 0.03), DarkSteel);
+        Material = Mat.Plain;
+        var c = new DVec3(sx * 0.05, 0.0, 0.0);
+        RoundedBox(c, Axes, new DVec3(sx * 0.7, sy * 0.55, sz * 0.75), 0.04, Color(0.2, 0.21, 0.23, Finish.Matte));
+        for (var k = 0; k < 4; k++)
+            Box(c + new DVec3(-sx * 0.2 + k * sx * 0.14, -sy * 0.3, 0.0), Axes, new DVec3(0.02, 0.06, sz * 0.7), DarkSteel);
+        Box(c + new DVec3(0.0, sy * 0.28, 0.0), Axes, new DVec3(sx * 0.6, 0.01, sz * 0.64), Color(1.0, 0.98, 0.9, Finish.Emissive));
+        Box(c + new DVec3(0.0, sy * 0.33, sz * 0.36), Axes, new DVec3(sx * 0.7, 0.12, 0.02), DarkSteel);
     }
 
     /// <summary>Ordinateur de bord de rover : caisson à ailettes, mât de caméras, voyants.</summary>
     private void ControlBox(Part p, uint body)
     {
         var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
-        Material = Mat.Panels;
+        Material = Mat.Plain;
         RoundedBox(new DVec3(0.0, 0.0, -sz * 0.05), Axes, new DVec3(sx * 0.9, sy * 0.9, sz * 0.8), 0.04, body);
         Material = Mat.Brushed;
         for (var k = 0; k < 7; k++)
@@ -157,7 +265,7 @@ public sealed partial class PartModel
         var wall = 0.05;
         Material = Mat.Brushed;
         Box(new DVec3(0.0, 0.0, -sz * 0.45), Axes, new DVec3(sx, sy, sz * 0.1), DarkSteel);
-        Material = Mat.Panels;
+        Material = Mat.Plain;
         foreach (var x in new[] { -1.0, 1.0 })
             Box(new DVec3(x * (sx - wall) * 0.5, 0.0, 0.0), Axes, new DVec3(wall, sy, sz), body);
         foreach (var y in new[] { -1.0, 1.0 })
@@ -178,7 +286,7 @@ public sealed partial class PartModel
     private void Flatbed(Part p, uint body)
     {
         var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
-        Material = Mat.Panels;
+        Material = Mat.Plain;
         Box(new DVec3(0.0, 0.0, -sz * 0.42), Axes, new DVec3(sx, sy, sz * 0.16), body);
         Material = Mat.Brushed;
         var posts = 5;
@@ -188,7 +296,7 @@ public sealed partial class PartModel
                 Box(new DVec3(x * sx * 0.48, -sy * 0.46 + sy * 0.92 * k / (posts - 1), 0.0), Axes, new DVec3(0.05, 0.05, sz * 0.7), DarkSteel);
             Box(new DVec3(x * sx * 0.48, 0.0, sz * 0.3), Axes, new DVec3(0.04, sy * 0.95, 0.05), Yellow);
         }
-        Material = Mat.Panels;
+        Material = Mat.Plain;
         var floor = -sz * 0.34;
         var crates = new[] { (-0.25, -0.28, 0.6, Color(0.25, 0.45, 0.7)), (0.25, -0.28, 0.5, Color(0.85, 0.5, 0.15)), (-0.25, 0.05, 0.45, Color(0.85, 0.5, 0.15)) };
         foreach (var (x, y, size, color) in crates)
@@ -208,7 +316,7 @@ public sealed partial class PartModel
         Material = Mat.Brushed;
         Box(new DVec3(0.0, 0.0, -sz * 0.4), Axes, new DVec3(sx, sy, sz * 0.2), DarkSteel);
         Lathe([(sx * 0.45, -sz * 0.3), (sx * 0.45, -sz * 0.15)], DarkSteel, segs: 24, caps: true, rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitZ));
-        Material = Mat.Panels;
+        Material = Mat.Plain;
         RoundedBox(new DVec3(0.0, 0.05, sz * 0.12), Axes, new DVec3(sx * 0.8, sy * 0.8, sz * 0.5), 0.06, body);
         Box(new DVec3(0.0, sy * 0.42, sz * 0.12), Axes, new DVec3(sx * 0.7, sy * 0.25, sz * 0.45), DarkSteel); // contrepoids
         Material = Mat.Plain;

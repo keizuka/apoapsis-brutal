@@ -585,7 +585,21 @@ public sealed partial class PartModel
             Corner(s.HalfWidth - r, s.Top - r, r, 0.0);
             Corner(-s.HalfWidth + r, s.Top - r, r, Math.PI * 0.5);
             Corner(-s.HalfWidth + rb, s.Bottom + rb, rb, Math.PI);
-            return pts;
+            // Côtés droits découpés tous les 8 cm : les couleurs (vitrage, bandes) changent net, sans dégradé.
+            var dense = new List<(double, double, double, double)>();
+            for (var i = 0; i < pts.Count; i++)
+            {
+                var (a, b) = (pts[i], pts[(i + 1) % pts.Count]);
+                dense.Add(a);
+                var d = Math.Sqrt((b.Item1 - a.Item1) * (b.Item1 - a.Item1) + (b.Item2 - a.Item2) * (b.Item2 - a.Item2));
+                var cuts = (int)(d / 0.08);
+                for (var c = 1; c <= cuts; c++)
+                {
+                    var f = (double)c / (cuts + 1);
+                    dense.Add((a.Item1 + (b.Item1 - a.Item1) * f, a.Item2 + (b.Item2 - a.Item2) * f, a.Item3, a.Item4));
+                }
+            }
+            return dense;
         }
         var rings = sections.Select(Ring).ToList();
         var n = rings[0].Count;
@@ -637,7 +651,7 @@ public sealed partial class PartModel
     /// </summary>
     private void MaglevMotrice(Part p, uint accent)
     {
-        var body = Color(0.94, 0.95, 0.97, Finish.Paint);
+        var body = Color(0.94, 0.95, 0.97, Finish.Matte); // la finition « peinture » mouchetait les grandes faces
         var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
         var k = Math.Min(4.2, sy * 0.42) / 4.2; // échelle du nez
         var deck = RailCar(p);

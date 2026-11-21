@@ -27,19 +27,8 @@ public sealed class SkinnedModel
     /// <summary>Par articulation : W(repos)⁻¹ · P⁻¹.</summary>
     public required double[][] InverseRest { get; init; }
 
-    private readonly double[][] _world;
-    private readonly double[][] _skin;
-    private readonly double[] _tmp = new double[16];
-
-    private SkinnedModel(int bones)
+    private SkinnedModel()
     {
-        _world = new double[bones][];
-        _skin = new double[bones][];
-        for (var i = 0; i < bones; i++)
-        {
-            _world[i] = new double[16];
-            _skin[i] = new double[16];
-        }
     }
 
     /// <summary>Première articulation dont le nom contient le fragment, ou −1.</summary>
@@ -97,7 +86,7 @@ public sealed class SkinnedModel
         for (var j = 0; j < bones; j++)
             inverseRest[j] = Mat4.Multiply(Mat4.Inverse(rig.RestWorld[j]), inversePlacement);
 
-        var model = new SkinnedModel(bones)
+        var model = new SkinnedModel()
         {
             Mesh = mesh,
             Rig = rig,
@@ -113,11 +102,17 @@ public sealed class SkinnedModel
 
     /// <summary>
     /// Matrices de peau pour une pose (une rotation locale par articulation, identité
-    /// par défaut). Les tableaux rendus sont réutilisés à la frame suivante.
+    /// par défaut). Tableaux neufs à chaque appel : plusieurs personnages du même modèle
+    /// (ou une pose figée par <see cref="Game.Characters"/>) peuvent être posés en parallèle.
     /// </summary>
     public double[][] Pose(DQuat[] rotations)
     {
-        var bones = _world.Length;
+        var bones = Rig.Names.Length;
+        var world = new double[bones][];
+        var skin = new double[bones][];
+        for (var j = 0; j < bones; j++)
+            (world[j], skin[j]) = (new double[16], new double[16]);
+        var tmp = new double[16];
         for (var j = 0; j < bones; j++)
         {
             var local = Rig.Local[j];
@@ -125,26 +120,26 @@ public sealed class SkinnedModel
             if (r != DQuat.Identity)
             {
                 var rot = Mat4.FromTrs(DVec3.Zero, r, new DVec3(1, 1, 1));
-                Mat4.Multiply(local, rot, _world[j]); // scratch : local · rotation
+                Mat4.Multiply(local, rot, world[j]); // scratch : local · rotation
             }
             else
-                Array.Copy(local, _world[j], 16);
+                Array.Copy(local, world[j], 16);
 
             var parent = Rig.Parent[j];
             if (parent >= 0)
             {
                 // Produit à part : Multiply lit sa seconde entrée, l'écrire sur place la corromprait.
-                Mat4.Multiply(_world[parent], _world[j], _tmp);
-                Array.Copy(_tmp, _world[j], 16);
+                Mat4.Multiply(world[parent], world[j], tmp);
+                Array.Copy(tmp, world[j], 16);
             }
             else
             {
-                Mat4.Multiply(Rig.RootPrefix[j], _world[j], _tmp);
-                Array.Copy(_tmp, _world[j], 16);
+                Mat4.Multiply(Rig.RootPrefix[j], world[j], tmp);
+                Array.Copy(tmp, world[j], 16);
             }
         }
         for (var j = 0; j < bones; j++)
-            Mat4.Multiply(Mat4.Multiply(Placement, _world[j]), InverseRest[j], _skin[j]);
-        return _skin;
+            Mat4.Multiply(Mat4.Multiply(Placement, world[j]), InverseRest[j], skin[j]);
+        return skin;
     }
 }
