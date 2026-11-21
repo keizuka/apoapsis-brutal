@@ -46,6 +46,23 @@ public static partial class ColonyUi
             (Picking, _pickFirst) = (null, null);
     }
 
+    /// <summary>Raccordement à la souris depuis la fenêtre Surface : tuyau, ligne ou couloir (deux modules à cliquer).</summary>
+    public static void StartLink(LinkKind kind) => (Picking, _pickFirst, PickingTrackFrom, PickingLoop, PickingEdit, _status) = (kind, null, null, false, false, "");
+
+    /// <summary>Voie à la souris (gare de départ, jalons, arrivée), voie d'évitement, ou retouche du tracé.</summary>
+    public static void StartRail() => (PickingTrackFrom, Picking, PickingLoop, PickingEdit, _status) = ("", null, false, false, "");
+    public static void StartLoop() => (PickingLoop, PickingTrackFrom, Picking, PickingEdit, _status) = (true, null, null, false, "");
+    public static void StartEdit() => (PickingEdit, PickingLoop, PickingTrackFrom, Picking, _status) = (true, false, null, null, "");
+
+    /// <summary>Arrête tout raccordement à la souris.</summary>
+    public static void StopPicking() => (Picking, _pickFirst, PickingTrackFrom, PickingLoop, PickingEdit) = (null, null, null, false, false);
+
+    /// <summary>Raccordement à la souris en cours.</summary>
+    public static bool PickingAny => Picking is not null || PickingTrackFrom is not null || PickingLoop || PickingEdit;
+
+    /// <summary>Dernier message des raccordements.</summary>
+    public static string Status => _status;
+
     /// <summary>Pose d'un tuyau ou d'une ligne armée depuis le vaisseau actif (essais, APOAPSIS_POSE).</summary>
     public static void ArmLink(Apoapsis.Game.Game game, LinkKind kind) =>
         (Picking, _pickFirst, PickingTrackFrom, PickingLoop, _status) = (kind, game.IsEva ? null : game.Vessel.Id, null, false, "");
@@ -102,7 +119,7 @@ public static partial class ColonyUi
             if (RailPoints.Count > 0)
             {
                 ImGui.Text($"{RailPoints.Count} jalon{(RailPoints.Count > 1 ? "s" : "")} posé{(RailPoints.Count > 1 ? "s" : "")}");
-                ImGui.SameLine();
+                Flow.Next("Retirer le dernier"u8);
                 if (ImGui.SmallButton("Retirer le dernier"u8))
                     RailPoints.RemoveAt(RailPoints.Count - 1);
             }
@@ -139,13 +156,20 @@ public static partial class ColonyUi
         BuildPicking(game);
         if (!Open)
             return;
-        var v = game.Vessel;
         ImGui.SetNextWindowSize(new float2(420f, 0f), ImGuiCond.FirstUseEver);
         if (!ImGui.Begin("Colonie (F3)"u8, ref Open))
         {
             ImGui.End();
             return;
         }
+        Flow.Wrapped(() => Draw(game));
+        ImGui.End();
+    }
+
+    /// <summary>Contenu de la fenêtre (aussi un onglet de la fenêtre Surface).</summary>
+    internal static void Draw(Apoapsis.Game.Game game)
+    {
+        var v = game.Vessel;
         // Bac à sable : triche « colonies sans coût », à cocher ou non.
         if (!game.Career && ImGui.CollapsingHeader("Triches du bac à sable"u8))
             Cheats(game, "");
@@ -158,24 +182,24 @@ public static partial class ColonyUi
             ImGui.TextColored(new float4(0.5f, 0.85f, 1f, 1f), "Construction à pied"u8);
             if (ImGui.Button("Gare..."u8))
                 StationUi.Show(game);
-            ImGui.SameLine();
+            Flow.Next("Tuyau"u8);
             if (ImGui.Button("Tuyau"u8))
                 (Picking, _pickFirst, PickingTrackFrom, PickingLoop, _status) = (LinkKind.Pipe, null, null, false, "");
-            ImGui.SameLine();
+            Flow.Next("Ligne électrique"u8);
             if (ImGui.Button("Ligne électrique"u8))
                 (Picking, _pickFirst, PickingTrackFrom, PickingLoop, _status) = (LinkKind.Power, null, null, false, "");
-            ImGui.SameLine();
+            Flow.Next("Couloir"u8);
             if (ImGui.Button("Couloir"u8))
                 (Picking, _pickFirst, PickingTrackFrom, PickingLoop, _status) = (LinkKind.Corridor, null, null, false, "");
-            ImGui.SameLine();
+            Flow.Next("Voie ferrée"u8);
             if (ImGui.Button("Voie ferrée"u8))
                 (PickingTrackFrom, Picking, PickingLoop, _status) = ("", null, false, "");
-            ImGui.SameLine();
+            Flow.Next("Évitement"u8);
             if (ImGui.Button("Évitement"u8))
                 (PickingLoop, PickingTrackFrom, Picking, _status) = (true, null, null, "");
-            ImGui.SameLine();
+            Flow.Next("Gares et trains"u8);
             if (ImGui.Button("Gares et trains"u8))
-                TrainsUi.Open = !TrainsUi.Open;
+                SurfaceUi.Show(SurfaceUi.Tab.Trains);
             // Caisse de pièces portée à la main : pour réparer loin d'un réseau (train en panne en ligne).
             if (game.HeldCrate is { } crate)
             {
@@ -185,7 +209,7 @@ public static partial class ColonyUi
                     _status = game.DropCrate();
                 if (game.DepositTarget() is { } into)
                 {
-                    ImGui.SameLine();
+                    Flow.Next($"Déposer dans {into.Name}");
                     if (ImGui.SmallButton($"Déposer dans {into.Name}"))
                         _status = game.DepositCrate();
                 }
@@ -196,7 +220,7 @@ public static partial class ColonyUi
                     _status = game.TakeSparesCrate();
                 foreach (var r in game.CrateResources().ToList())
                 {
-                    ImGui.SameLine();
+                    Flow.Next($"{Resources.Label(r)}##caisse{r}");
                     if (ImGui.SmallButton($"{Resources.Label(r)}##caisse{r}"))
                         _status = game.TakeCrate(r);
                 }
@@ -208,14 +232,14 @@ public static partial class ColonyUi
             foreach (var (broken, part) in game.RepairCandidates().ToList())
             {
                 ImGui.TextColored(new float4(1f, 0.55f, 0.35f, 1f), $"En panne : {part.Name} ({broken.Name})");
-                ImGui.SameLine();
+                Flow.Next($"Réparer ({ColonyEconomy.RepairSpares:0} kg de pièces)##rep{part.GetHashCode()}");
                 if (ImGui.SmallButton($"Réparer ({ColonyEconomy.RepairSpares:0} kg de pièces)##rep{part.GetHashCode()}"))
                     _status = game.Repair(broken, part);
             }
             foreach (var (dusty, dust) in game.DustyPanels().ToList())
             {
                 ImGui.TextColored(new float4(0.9f, 0.6f, 0.35f, 1f), $"Panneaux poussiéreux : {dusty.Name} ({dust * 100.0:0} %)");
-                ImGui.SameLine();
+                Flow.Next($"Nettoyer##dust{dusty.Id}");
                 if (ImGui.SmallButton($"Nettoyer##dust{dusty.Id}"))
                     _status = game.CleanPanels(dusty);
             }
@@ -231,13 +255,13 @@ public static partial class ColonyUi
         if (core is { Founded: true })
         {
             ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"Colonie {core.ColonyName}  -  {v.RefBody.Name}");
-            ImGui.SameLine();
+            Flow.Next("Statistiques"u8);
             if (ImGui.SmallButton("Statistiques"u8))
-                StatsUi.Open = !StatsUi.Open;
-            ImGui.SameLine();
+                SurfaceUi.Show(SurfaceUi.Tab.Stats);
+            Flow.Next("Recherche"u8);
             if (ImGui.SmallButton("Recherche"u8))
-                ResearchUi.Open = !ResearchUi.Open;
-            ImGui.SameLine();
+                SurfaceUi.Show(SurfaceUi.Tab.Research);
+            Flow.Next("Commerce"u8);
             if (ImGui.SmallButton("Commerce"u8))
                 TradeUi.Open = !TradeUi.Open;
             if (game.Life.TryGetValue(v.Id, out var life) && life.Morale >= 0.0)
@@ -251,11 +275,11 @@ public static partial class ColonyUi
         }
         else if (core is not null)
         {
-            ImGui.Text("Module de fondation à bord."u8);
+            ImGui.TextWrapped("Module de fondation à bord."u8);
             ImGui.SetNextItemWidth(220f);
             if (ImGui.InputTextWithHint("##nom"u8, "Nom de la colonie"u8, Name.Buffer, ImGuiInputTextFlags.None))
                 Name.EvaluateLength();
-            ImGui.SameLine();
+            Flow.Next("Fonder"u8);
             if (ImGui.Button("Fonder"u8))
                 _status = game.Found(System.Text.Encoding.UTF8.GetString(Name.ValueSpan));
         }
@@ -266,10 +290,10 @@ public static partial class ColonyUi
         ImGui.Separator();
         if (v.Landed)
         {
-            ImGui.Text("Gisement sous le vaisseau :"u8);
+            ImGui.TextWrapped("Gisement sous le vaisseau :"u8);
             var ground = Deposits.Under(v, game.System.Ut, game.GroundFor(v.RefBody)?.Field);
             foreach (var r in Resources.Raw)
-                ImGui.Text($"   {Resources.Label(r),-12} {Concentration(r, ground.GetValueOrDefault(r))}");
+                ImGui.TextWrapped($"   {Resources.Label(r),-12} {Concentration(r, ground.GetValueOrDefault(r))}");
         }
         else
             ImGui.TextDisabled("Posé, le vaisseau lit le gisement sous lui."u8);
@@ -286,12 +310,12 @@ public static partial class ColonyUi
             if (!any)
             {
                 ImGui.Separator();
-                ImGui.Text(pipes.Count > 1 ? $"Stocks du réseau ({pipes.Count} modules reliés par tuyaux)" : "Stocks");
+                ImGui.TextWrapped(pipes.Count > 1 ? $"Stocks du réseau ({pipes.Count} modules reliés par tuyaux)" : "Stocks");
                 any = true;
             }
             ImGui.ProgressBar((float)(have / (have + room)), new float2(220f, 0f), $"{have / 1000.0:0.00} / {(have + room) / 1000.0:0.0} t");
             ImGui.SameLine();
-            ImGui.Text(Resources.Label(r));
+            ImGui.TextWrapped(Resources.Label(r));
         }
 
         // Machines.
@@ -315,7 +339,7 @@ public static partial class ColonyUi
         if (drills.Count + converters.Count > 0)
         {
             ImGui.Separator();
-            ImGui.Text("Machines"u8);
+            ImGui.TextWrapped("Machines"u8);
             for (var i = 0; i < drills.Count; i++)
             {
                 var d = drills[i];
@@ -342,9 +366,9 @@ public static partial class ColonyUi
             ImGui.Separator();
             if (ImGui.Button("Construire une gare..."u8))
                 StationUi.Show(game);
-            ImGui.SameLine();
+            Flow.Next("Gares et trains"u8);
             if (ImGui.Button("Gares et trains"u8))
-                TrainsUi.Open = !TrainsUi.Open;
+                SurfaceUi.Show(SurfaceUi.Tab.Trains);
             ImGui.SameLine();
             ImGui.TextDisabled("(où tu veux, à la souris ; ou dessine la tienne)"u8);
         }
@@ -367,7 +391,6 @@ public static partial class ColonyUi
             ImGui.Separator();
             ImGui.TextWrapped(_status);
         }
-        ImGui.End();
     }
 
     /// <summary>Rover automatique : miner au point visé sur la carte (ou ici), rapporter, recommencer.</summary>
@@ -378,12 +401,12 @@ public static partial class ColonyUi
         ImGui.Separator();
         if (game.RoverJobs.TryGetValue(v.Id, out var job))
         {
-            ImGui.Text($"Rover automatique : {job.State}  ({job.Loads} chargement{(job.Loads > 1 ? "s" : "")} rapporté{(job.Loads > 1 ? "s" : "")})");
+            ImGui.TextWrapped($"Rover automatique : {job.State}  ({job.Loads} chargement{(job.Loads > 1 ? "s" : "")} rapporté{(job.Loads > 1 ? "s" : "")})");
             if (ImGui.SmallButton("Arrêter la mission"u8))
                 game.StopRoverJob(v);
             return;
         }
-        ImGui.Text("Rover automatique"u8);
+        ImGui.TextWrapped("Rover automatique"u8);
         if (game.SurfaceTarget is { } aim && aim.Body == v.RefBody.Id)
         {
             var site = Apoapsis.Game.ResourceSurvey.Direction(aim.Lat, aim.Lon) * v.RefBody.Radius;
@@ -403,7 +426,7 @@ public static partial class ColonyUi
         if (Apoapsis.Game.Game.CraneOf(v) is not { } crane)
             return;
         ImGui.Separator();
-        ImGui.Text($"Grue ({crane.Crane.Capacity / 1000.0:0} t, {crane.Crane.Reach:0} m)");
+        ImGui.TextWrapped($"Grue ({crane.Crane.Capacity / 1000.0:0} t, {crane.Crane.Reach:0} m)");
         if (game.LoadOf(v) is { } load)
         {
             ImGui.SameLine();
@@ -417,8 +440,8 @@ public static partial class ColonyUi
             ImGui.TextDisabled("Aucun module posé à portée du crochet (recule le rover vers lui)."u8);
         foreach (var (other, distance) in candidates)
         {
-            ImGui.Text($"{other.Name,-22} {other.Mass / 1000.0,4:0.0} t  {distance,3:0} m");
-            ImGui.SameLine();
+            ImGui.TextWrapped($"{other.Name,-22} {other.Mass / 1000.0,4:0.0} t  {distance,3:0} m");
+            Flow.Next($"Soulever##{other.Id}");
             if (ImGui.SmallButton($"Soulever##{other.Id}"))
                 _status = game.Lift(v, other);
         }
@@ -435,7 +458,7 @@ public static partial class ColonyUi
             return;
         ImGui.Separator();
         var power = game.NetworkOf(v, LinkKind.Power);
-        ImGui.Text("Raccordements"u8);
+        ImGui.TextWrapped("Raccordements"u8);
         ImGui.SameLine();
         if (game.MachinesPowered(v))
             ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), power.Count > 1 ? $"courant : oui ({power.Count} modules en ligne)" : "courant : oui");
@@ -444,7 +467,7 @@ public static partial class ColonyUi
 
         foreach (var (other, distance) in candidates)
         {
-            ImGui.Text($"{other.Name,-22} {distance,4:0} m");
+            ImGui.TextWrapped($"{other.Name,-22} {distance,4:0} m");
             foreach (var kind in Enum.GetValues<LinkKind>())
             {
                 ImGui.SameLine();
@@ -470,7 +493,7 @@ public static partial class ColonyUi
         {
             var other = game.VesselById(link.A == v.Id ? link.B : link.A);
             ImGui.TextDisabled($"{ColonyNetwork.Title(link.Kind)} vers {other?.Name ?? "?"} ({link.Length:0} m)");
-            ImGui.SameLine();
+            Flow.Next($"Démonter##{link.Kind}{link.A}{link.B}");
             if (ImGui.SmallButton($"Démonter##{link.Kind}{link.A}{link.B}"))
                 game.Unlink(link);
         }
@@ -556,15 +579,15 @@ public static partial class ColonyUi
             ImGui.TextDisabled(_mapResource == Resources.Regolith ? "Le régolithe est partout."u8 : "Aucun gisement remarquable relevé pour l'instant."u8);
         foreach (var (h, n) in listed.Select((h, n) => (h, n)))
         {
-            ImGui.Text($"{Concentration(h.Resource, h.Grade),9}  {Apoapsis.Game.Game.Place(h.Lat, h.Lon)}");
-            ImGui.SameLine();
+            ImGui.TextWrapped($"{Concentration(h.Resource, h.Grade),9}  {Apoapsis.Game.Game.Place(h.Lat, h.Lon)}");
+            Flow.Next($"Viser##g{n}");
             if (ImGui.SmallButton($"Viser##g{n}"))
                 game.SurfaceTarget = (body.Id, h.Lat, h.Lon, $"{Resources.Label(h.Resource)} {Concentration(h.Resource, h.Grade)}");
         }
         if (game.TargetBearing() is { } bearing && game.SurfaceTarget is { } aim)
         {
-            ImGui.Text($"Cible ({aim.Label}) : {bearing.Distance / 1000.0:0.0} km, cap {bearing.Bearing:000}°");
-            ImGui.SameLine();
+            ImGui.TextWrapped($"Cible ({aim.Label}) : {bearing.Distance / 1000.0:0.0} km, cap {bearing.Bearing:000}°");
+            Flow.Next("Effacer"u8);
             if (ImGui.SmallButton("Effacer"u8))
                 game.SurfaceTarget = null;
         }

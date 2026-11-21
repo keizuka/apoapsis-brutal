@@ -174,7 +174,7 @@ public static class MissionControlUi
                 Tc(a.Warning ? Red : Amber, $"{(acked ? " " : "!")} {a.Role,-7} {a.VesselName} : {a.Text}");
                 if (!acked)
                 {
-                    ImGui.SameLine();
+                    Flow.Next($"Acquitter##{a.Key}");
                     if (ImGui.SmallButton($"Acquitter##{a.Key}"))
                         mc.AcknowledgeAlarm(a);
                 }
@@ -329,7 +329,7 @@ public static class MissionControlUi
                 {
                     if (ImGui.Button("GO"u8))
                         Decide(game, v, true);
-                    ImGui.SameLine();
+                    Flow.Next("NO GO"u8);
                     if (ImGui.Button("NO GO"u8))
                         Decide(game, v, false);
                 }
@@ -485,20 +485,20 @@ public static class MissionControlUi
             var ut = game.System.Ut;
             if (ImGui.Button("+ Apoapse"u8))
                 plan.AddAtApsis(v, apoapsis: true);
-            ImGui.SameLine();
+            Flow.Next("+ Périapse"u8);
             if (ImGui.Button("+ Périapse"u8))
                 plan.AddAtApsis(v, apoapsis: false);
-            ImGui.SameLine();
+            Flow.Next("+ T+10 min"u8);
             if (ImGui.Button("+ T+10 min"u8))
                 plan.AddAt(ut + 600.0);
             if (ImGui.Button("Circulariser Ap"u8))
                 plan.Circularize(v, apoapsis: true);
-            ImGui.SameLine();
+            Flow.Next("Circulariser Pe"u8);
             if (ImGui.Button("Circulariser Pe"u8))
                 plan.Circularize(v, apoapsis: false);
             ImGui.SetNextItemWidth(120f);
             ImGui.InputFloat("km##cible"u8, ref _targetKm, 10f, 100f, "%.0f"u8);
-            ImGui.SameLine();
+            Flow.Next("Hohmann"u8);
             if (ImGui.Button("Hohmann"u8))
                 MissionControl.Hohmann(v, plan, _targetKm * 1000.0);
 
@@ -521,16 +521,16 @@ public static class MissionControlUi
                 ImGui.Separator();
                 if (ImGui.Button("Suivant"u8))
                     plan.SelectNext();
-                ImGui.SameLine();
+                Flow.Next("Supprimer"u8);
                 if (ImGui.Button("Supprimer"u8))
                     plan.Remove();
                 Axis(plan, "PRO", DVec3.UnitX);
                 Axis(plan, "NRM", DVec3.UnitY);
                 Axis(plan, "RAD", DVec3.UnitZ);
-                ImGui.Text("TIG "u8);
+                ImGui.TextWrapped("TIG "u8);
                 foreach (var dt in new[] { -600.0, -60.0, -10.0, 10.0, 60.0, 600.0 })
                 {
-                    ImGui.SameLine();
+                    Flow.Next($"{dt:+0;-0}s##tig{dt}");
                     if (ImGui.SmallButton($"{dt:+0;-0}s##tig{dt}"))
                         sel.Ut = Math.Max(sel.Ut + dt, game.System.Ut + 1.0);
                 }
@@ -541,10 +541,10 @@ public static class MissionControlUi
 
     private static void Axis(ManeuverPlanner plan, string label, DVec3 axis)
     {
-        ImGui.Text($"{label} ");
+        ImGui.TextWrapped($"{label} ");
         foreach (var step in new[] { -100.0, -10.0, -1.0, 1.0, 10.0, 100.0 })
         {
-            ImGui.SameLine();
+            Flow.Next($"{step:+0;-0}##{label}{step}");
             if (ImGui.SmallButton($"{step:+0;-0}##{label}{step}"))
                 plan.Adjust(axis * step);
         }
@@ -591,7 +591,7 @@ public static class MissionControlUi
                             _program = c.Id;
                     ImGui.EndCombo();
                 }
-                ImGui.SameLine();
+                Flow.Next("Envoyer le programme"u8);
                 if (ImGui.SmallButton("Envoyer le programme"u8) && _program.Length > 0)
                     _lastResult = game.Control.SendChecklist(game, v, _program);
             }
@@ -653,7 +653,7 @@ public static class MissionControlUi
                 game.Control.Acknowledge(game);
             else if (game.Control.PadAcknowledged)
                 Tc(Green, "Reçu, lu");
-            ImGui.SameLine();
+            Flow.Next("Fermer"u8);
             if (ImGui.Button("Fermer"u8))
                 game.Control.Pad = null;
         }

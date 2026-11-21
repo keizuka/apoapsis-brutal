@@ -74,7 +74,7 @@ public static class MultiplayerUi
         if (game.Session is { } session)
         {
             ImGui.SetCursorPosX(left);
-            ImGui.Text(session.Status);
+            ImGui.TextWrapped(session.Status);
             if (session.IsHost)
             {
                 ImGui.SetCursorPosX(left);
@@ -83,7 +83,7 @@ public static class MultiplayerUi
                 ImGui.TextDisabled("Par Internet : ouvrir ce port TCP sur la box."u8);
             }
             ImGui.SetCursorPosX(left);
-            ImGui.Text($"Joueurs : {string.Join(", ", session.Players.Select(p => p.Name))}");
+            ImGui.TextWrapped($"Joueurs : {string.Join(", ", session.Players.Select(p => p.Name))}");
             ImGui.SetCursorPosX(left);
             if (ImGui.Button("Quitter la session"u8, new float2(330f, 40f)))
             {
@@ -174,23 +174,35 @@ public static class MultiplayerUi
     {
         if (!Open || game.Session is not { } session)
             return;
-        Init();
         ImGui.SetNextWindowSize(new float2(380f, 320f), ImGuiCond.FirstUseEver);
         if (!ImGui.Begin("Multijoueur (F4)"u8, ref Open))
         {
             ImGui.End();
             return;
         }
+        Flow.Wrapped(() => Draw(game));
+        ImGui.End();
+    }
+
+    /// <summary>Contenu de la fenêtre (aussi un onglet de la fenêtre Vol).</summary>
+    internal static void Draw(Apoapsis.Game.Game game)
+    {
+        if (game.Session is not { } session)
+        {
+            ImGui.TextDisabled("Pas de partie en réseau : menu → Multijoueur (héberger ou rejoindre)."u8);
+            return;
+        }
+        Init();
         ImGui.TextDisabled(session.Status);
         foreach (var p in session.Players)
-            ImGui.Text($"{p.Name,-14} {p.Vessel}{(p.Body.Length > 0 ? $"  ({p.Body})" : "")}");
+            ImGui.TextWrapped($"{p.Name,-14} {p.Vessel}{(p.Body.Length > 0 ? $"  ({p.Body})" : "")}");
         if (game.IsPassenger)
         {
             ImGui.Separator();
-            ImGui.Text($"Passager : {game.Vessel.Owner ?? "?"} pilote");
+            ImGui.TextWrapped($"Passager : {game.Vessel.Owner ?? "?"} pilote");
             if (ImGui.Button("Demander le désamarrage"u8))
                 session.Request(game, "undock");
-            ImGui.SameLine();
+            Flow.Next("Demander les commandes"u8);
             if (ImGui.Button("Demander les commandes"u8))
                 session.Request(game, "control");
         }
@@ -219,6 +231,5 @@ public static class MultiplayerUi
             session.SendChat(game, Text(Message));
             Message.SetValue("");
         }
-        ImGui.End();
     }
 }

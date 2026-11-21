@@ -94,7 +94,14 @@ public struct TerrainVertex
     public float X, Y, Z;
     public uint Packed; // offset 12 : nx, ny, nz, matière
 
-    public const int Stride = 16;
+    /// <summary>
+    /// Géomorphing (offset 16) : écart radial (m) entre ce sommet et le relief du niveau de détail parent,
+    /// et taille du tronçon (m ; 0 : pas de fondu). Le shader fait glisser le sommet vers la forme du parent
+    /// à l'approche de la distance où le parent le remplace : plus de saut quand on zoome.
+    /// </summary>
+    public float Morph, Size;
+
+    public const int Stride = 24;
 
     public static TerrainVertex Create(float x, float y, float z, float nx, float ny, float nz, byte material)
     {
@@ -300,6 +307,12 @@ public sealed class SceneView
 
     /// <summary>Hauteur d'échelle de l'atmosphère du corps survolé (km).</summary>
     public float TerrainHazeScale = 8f;
+
+    /// <summary>
+    /// Facteur de subdivision du terrain voxel (un nœud se divise à moins de ce nombre de fois sa taille) :
+    /// le géomorphing du shader cale son fondu sur la distance où le parent remplace l'enfant.
+    /// </summary>
+    public float TerrainSplitFactor = 2f;
 
     /// <summary>Couches des nuages et des lumières nocturnes du corps survolé (−1 : aucune).</summary>
     public float TerrainCloudLayer = -1f, TerrainNightLayer = -1f;

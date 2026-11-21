@@ -180,7 +180,7 @@ public static class MenuUi
         else if (DataPack.Busy)
         {
             var total = Math.Max(DataPack.Total, 1);
-            ImGui.Text($"Téléchargement des données : {DataPack.Received / 1e6:0} / {DataPack.Total / 1e6:0} Mo");
+            ImGui.TextWrapped($"Téléchargement des données : {DataPack.Received / 1e6:0} / {DataPack.Total / 1e6:0} Mo");
             ImGui.ProgressBar((float)(DataPack.Received / (double)total), new float2(330f, 0f));
         }
         else
@@ -217,6 +217,7 @@ public static class MenuUi
 
         if (FlightStarted && Big("Reprendre le vol"))
             game.View = ViewMode.Flight;
+        Continue(game);
         if (Big("Jouer"))
             _page = Page.Play;
         if (Big("Construire"))
@@ -231,10 +232,28 @@ public static class MenuUi
             renderer.RequestClose();
     }
 
+    /// <summary>
+    /// « Continuer » : la dernière sauvegarde (rapide, automatique ou nommée), tant qu'on n'a rien lancé ;
+    /// son résumé dessous (vaisseau, astre, mode).
+    /// </summary>
+    private static void Continue(Apoapsis.Game.Game game)
+    {
+        if (FlightStarted || game.Session is { IsHost: false } || Apoapsis.Game.Game.Slots().FirstOrDefault() is not { Path: { } last } slot)
+            return;
+        if (Big($"Continuer : {slot.Name}") && game.Load(last))
+        {
+            FlightStarted = true;
+            game.View = ViewMode.Flight;
+        }
+        if (Apoapsis.Game.Game.Summary(last) is { } s)
+            Note($"{s.Vessel}, {game.System.GetBody(s.Body)?.Name ?? s.Body}, {(s.Career ? "carrière" : "bac à sable")}, enregistrée le {slot.Written:dd/MM à HH:mm}.");
+    }
+
     /// <summary>Au lancement : le jeu ou l'éditeur (pièces, moteurs, postes de pilotage).</summary>
     private static void LaunchPage(Apoapsis.Game.Game game, Renderer renderer, float left)
     {
         DataPackBanner(renderer, left);
+        Continue(game);
         if (Big("Jeu"))
             _page = Page.Main;
         Note("Carrière, vol rapide, centre spatial, tutoriels, multijoueur.");
@@ -415,7 +434,7 @@ public static class MenuUi
             ImGui.SetCursorPosX(left);
             ImGui.TextDisabled(label);
             ImGui.SameLine(270f);
-            ImGui.Text(value);
+            ImGui.TextWrapped(value);
         }
 
         var v = game.Vessel;
@@ -540,7 +559,11 @@ public static class MenuUi
                 ImGui.TextDisabled("Aucune sauvegarde (F5 en vol : sauvegarde rapide)."u8);
             foreach (var (name, path, written) in slots)
             {
-                ImGui.Text(name);
+                ImGui.TextWrapped(name);
+                if (ImGui.IsItemHovered() && Apoapsis.Game.Game.Summary(path) is { } summary)
+                    ImGui.SetTooltip($"{summary.Vessel} ({game.System.GetBody(summary.Body)?.Name ?? summary.Body})\n"
+                                     + $"date du jeu : {summary.GameDate:dd/MM/yyyy HH:mm} UTC\n"
+                                     + $"{(summary.Career ? "carrière" : "bac à sable")}, {summary.Vessels} autre(s) vaisseau(x), {summary.Trains} train(s)");
                 ImGui.SameLine(170f);
                 ImGui.TextDisabled($"{written:dd/MM HH:mm}");
                 ImGui.SameLine(275f);
@@ -549,7 +572,7 @@ public static class MenuUi
                     FlightStarted = true;
                     game.View = ViewMode.Flight;
                 }
-                ImGui.SameLine();
+                Flow.Next(_deleteArmed == path ? $"Sûr ?##{path}" : $"Suppr.##{path}");
                 if (ImGui.SmallButton(_deleteArmed == path ? $"Sûr ?##{path}" : $"Suppr.##{path}"))
                 {
                     if (_deleteArmed == path)
@@ -569,7 +592,7 @@ public static class MenuUi
         ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "VOLS ENREGISTRÉS"u8);
         if (FlightStarted && game.Replay is null && game.Recorder.Duration > 1.0)
         {
-            ImGui.SameLine();
+            Flow.Next($"Garder le vol en cours ({TimeSpan.FromSeconds(game.Recorder.Duration):h\\:mm\\:ss})");
             if (ImGui.SmallButton($"Garder le vol en cours ({TimeSpan.FromSeconds(game.Recorder.Duration):h\\:mm\\:ss})"))
             {
                 var name = System.Text.Encoding.UTF8.GetString(SaveName.ValueSpan).Trim();
@@ -584,13 +607,13 @@ public static class MenuUi
                 ImGui.TextDisabled("Aucun vol gardé (le précédent l'est au lancement suivant)."u8);
             foreach (var (name, path, written) in flights)
             {
-                ImGui.Text(name);
+                ImGui.TextWrapped(name);
                 ImGui.SameLine(170f);
                 ImGui.TextDisabled($"{written:dd/MM HH:mm}");
                 ImGui.SameLine(275f);
                 if (game.Session is null && ImGui.SmallButton($"Rejouer##{path}") && FlightRecorder.Load(path) is { } flight && game.StartReplay(flight))
                     FlightStarted = true;
-                ImGui.SameLine();
+                Flow.Next(_deleteArmed == path ? $"Sûr ?##{path}" : $"Suppr.##{path}");
                 if (ImGui.SmallButton(_deleteArmed == path ? $"Sûr ?##{path}" : $"Suppr.##{path}"))
                 {
                     if (_deleteArmed == path)
@@ -614,7 +637,7 @@ public static class MenuUi
         ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "VOL RAPIDE"u8);
 
         ImGui.SetCursorPosX(left);
-        ImGui.Text("Vaisseau"u8);
+        ImGui.TextWrapped("Vaisseau"u8);
         ImGui.SetCursorPosX(left);
         if (ImGui.BeginListBox("##vaisseaux"u8, new float2(330f, 230f)))
         {
@@ -630,7 +653,7 @@ public static class MenuUi
         }
 
         ImGui.SetCursorPosX(left);
-        ImGui.Text("Départ"u8);
+        ImGui.TextWrapped("Départ"u8);
         ImGui.SetCursorPosX(left);
         ImGui.SetNextItemWidth(330f);
         var current = game.Site?.Name ?? "Orbite basse (200 km)";
@@ -670,7 +693,35 @@ public static class MenuUi
     {
         ImGui.SetCursorPosX(left);
         ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "OPTIONS"u8);
+        ImGui.SetCursorPosX(left);
+        if (!ImGui.BeginTabBar("##options"u8))
+        {
+            if (Big("Retour"))
+                _page = Page.Main;
+            return;
+        }
+        if (ImGui.BeginTabItem("Son"u8))
+        {
+            SoundOptions(audio, left);
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Affichage"u8))
+        {
+            DisplayOptions(game, left);
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Commandes"u8))
+        {
+            ControlOptions(left);
+            ImGui.EndTabItem();
+        }
+        ImGui.EndTabBar();
+        if (Big("Retour"))
+            _page = Page.Main;
+    }
 
+    private static void SoundOptions(FlightAudio audio, float left)
+    {
         ImGui.SetCursorPosX(left);
         var volume = (float)audio.Volume;
         ImGui.SetNextItemWidth(330f);
@@ -687,11 +738,13 @@ public static class MenuUi
         if (ImGui.IsItemDeactivatedAfterEdit())
             audio.SaveSettings();
 
+    }
+
+    private static void DisplayOptions(Apoapsis.Game.Game game, float left)
+    {
         // Affichage : taille de la fenêtre au prochain démarrage.
         ImGui.SetCursorPosX(left);
-        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "AFFICHAGE"u8);
-        ImGui.SetCursorPosX(left);
-        ImGui.Text($"Taille de la fenêtre : {DisplaySettings.Width} × {DisplaySettings.Height}");
+        ImGui.TextWrapped($"Taille de la fenêtre : {DisplaySettings.Width} × {DisplaySettings.Height}");
         ImGui.SetCursorPosX(left);
         foreach (var (resX, resY) in DisplaySettings.Presets)
         {
@@ -708,10 +761,10 @@ public static class MenuUi
         ImGui.TextDisabled("Taille appliquée au prochain démarrage."u8);
         ImGui.Spacing();
         ImGui.SetCursorPosX(left);
-        ImGui.Text("Qualité :"u8);
+        ImGui.TextWrapped("Qualité :"u8);
         for (var q = 0; q < DisplaySettings.QualityNames.Length; q++)
         {
-            ImGui.SameLine();
+            Flow.Next($"{DisplaySettings.QualityNames[q]}##qualite{q}", box: true);
             if (ImGui.RadioButton($"{DisplaySettings.QualityNames[q]}##qualite{q}", DisplaySettings.Quality == q))
             {
                 DisplaySettings.Quality = q;
@@ -723,10 +776,22 @@ public static class MenuUi
         ImGui.SameLine();
         ImGui.TextDisabled("(relief : tout de suite ; ombres : au prochain démarrage)"u8);
         ImGui.SetCursorPosX(left);
-        ImGui.Text("Résolution du rendu :"u8);
+        ImGui.TextWrapped("Taille de l'interface :"u8);
+        foreach (var scale in DisplaySettings.UiScales)
+        {
+            var label = scale == 0 ? "Automatique##ui0" : $"{scale} %##ui{scale}";
+            Flow.Next(label, box: true);
+            if (ImGui.RadioButton(label, DisplaySettings.UiScale == scale))
+            {
+                DisplaySettings.UiScale = scale;
+                DisplaySettings.Save();
+            }
+        }
+        ImGui.SetCursorPosX(left);
+        ImGui.TextWrapped("Résolution du rendu :"u8);
         foreach (var percent in DisplaySettings.RenderPercents)
         {
-            ImGui.SameLine();
+            Flow.Next($"{percent} %##rendu{percent}", box: true);
             if (ImGui.RadioButton($"{percent} %##rendu{percent}", DisplaySettings.RenderPercent == percent))
             {
                 DisplaySettings.RenderPercent = percent;
@@ -753,16 +818,18 @@ public static class MenuUi
         if (ImGui.Checkbox("Écrans multifonctions (F2)"u8, ref mfd))
             MfdUi.Open = mfd;
 
+    }
+
+    private static void ControlOptions(float left)
+    {
         // Touches : clic sur une touche, puis appui sur la nouvelle (Échap annule).
-        ImGui.SetCursorPosX(left);
-        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "TOUCHES"u8);
         ImGui.SetCursorPosX(left);
         var height = Math.Max(ImGui.GetIO().DisplaySize.Y - ImGui.GetCursorPosY() - 290f, 140f);
         if (ImGui.BeginChild("##touches"u8, new float2(420f, height), ImGuiChildFlags.Borders))
         {
             foreach (var (command, label) in Controls.All)
             {
-                ImGui.Text(label);
+                ImGui.TextWrapped(label);
                 ImGui.SameLine(220f);
                 var text = Controls.Listening == command ? "appuie sur une touche..." : Controls.Name(Controls.KeyOf(command));
                 if (ImGui.Button($"{text}##{command}", new float2(170f, 0f)))
@@ -793,9 +860,6 @@ public static class MenuUi
         ImGui.TextDisabled("Stick G tangage/lacet, LB/RB roulis, RT/LT gaz, stick D RCS,"u8);
         ImGui.SetCursorPosX(left);
         ImGui.TextDisabled("A étage, B SAS, X RCS, Y train, croix accéléré / pro / rétro."u8);
-
-        if (Big("Retour"))
-            _page = Page.Main;
     }
 
     /// <summary>

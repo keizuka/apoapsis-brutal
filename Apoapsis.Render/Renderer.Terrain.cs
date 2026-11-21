@@ -286,6 +286,7 @@ public unsafe sealed partial class Renderer
 
         var push = BuildPush(scene);
         push.SpinCos = scene.TerrainSpinCos;
+        push.Count = scene.TerrainSplitFactor; // misc.x : libre pour le terrain, sert au géomorphing
         push.SpinSin = scene.TerrainSpinSin;
         push.BodyRadius = scene.TerrainRadius;
         push.Layer = scene.TerrainLayer;

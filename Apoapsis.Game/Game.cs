@@ -1548,6 +1548,9 @@ public sealed partial class Game
     }
 
     /// <summary>Terrain voxel du corps survolé : LOD autour de la caméra, tronçons persistants.</summary>
+    /// <summary>Facteur de subdivision du terrain choisi par la qualité d'affichage (augmenté près du sol).</summary>
+    public static double TerrainDetail { get; set; } = 2.0;
+
     private void BuildTerrain(DVec3 camPos, double ut, SceneView scene)
     {
         var body = Vessel.RefBody;
@@ -1572,7 +1575,12 @@ public sealed partial class Game
 
         var bodyAbs = System.AbsolutePosition(body, ut);
         var frame = BodyFrame.At(body, ut);
-        Terrain.Update(frame.ToBody(camPos - bodyAbs), frame, bodyAbs - camPos, scene);
+        // Facteur de subdivision de la qualité choisie. Augmenté près du sol (× 1,5), il multipliait les tronçons à
+        // mailler : le sol autour du joueur arrivait plus tard (trous en cabine) — essayé et retiré.
+        var camBody = frame.ToBody(camPos - bodyAbs);
+        VoxelTerrain.SplitFactor = TerrainDetail;
+        scene.TerrainSplitFactor = (float)VoxelTerrain.SplitFactor;
+        Terrain.Update(camBody, frame, bodyAbs - camPos, scene);
 
         scene.TerrainSpinCos = (float)frame.Cos;
         scene.TerrainSpinSin = (float)frame.Sin;

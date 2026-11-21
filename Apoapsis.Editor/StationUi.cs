@@ -49,13 +49,42 @@ public static class StationUi
     /// <summary>Arme la pose à la souris de la gare <paramref name="id"/> (essais, APOAPSIS_POSE).</summary>
     public static void Arm(string id) => (_selected, Placing, _editing) = (id, true, null);
 
+    /// <summary>Pose ou déplacement armé depuis la fenêtre Surface (la fenêtre des gares peut rester fermée).</summary>
+    public static bool External;
+
+    /// <summary>Arme la pose à la souris de n'importe quelle pièce posable au sol (fenêtre Surface).</summary>
+    public static void ArmPart(string id) => (_selected, Placing, _editing, Moving, External, _status) = (id, true, null, null, true, "");
+
+    /// <summary>Déplacement à la souris d'une structure posée (fenêtre Surface) : une gare garde son cap, le reste tourne de l'orientation choisie.</summary>
+    public static void StartMoveExternal(Apoapsis.Game.Game game, Vessel v)
+    {
+        (Placing, Moving, External, _editing, _status) = (true, v.Id, true, null, "");
+        _heading = Apoapsis.Game.Game.StationPart(v) is not null && v.Parts.Count == 1 ? Math.Round(game.StationHeading(v)) : 0.0;
+    }
+
+    /// <summary>Arrête la pose ou le déplacement en cours.</summary>
+    public static void Cancel(Apoapsis.Game.Game game) => (Placing, Moving, External, game.StationGhost) = (false, null, false, null);
+
+    /// <summary>Cap du quai ou de la pièce (°, 0 = est) ; pour une structure déplacée, rotation ajoutée.</summary>
+    public static double Heading
+    {
+        get => _heading;
+        set => _heading = (value % 360.0 + 360.0) % 360.0;
+    }
+
+    /// <summary>Dernier message de la pose (construite, refusée…).</summary>
+    public static string Status => _status;
+
+    /// <summary>Pièce choisie pour la pose (identifiant du catalogue).</summary>
+    public static string Selected => _selected;
+
     /// <summary>Pièce choisie pour la pose : l'aperçu de l'éditeur s'il est ouvert, sinon la gare choisie.</summary>
     private static Part? Chosen(Apoapsis.Game.Game game) =>
-        MovingStation(game) is { } m ? m.Parts[Apoapsis.Game.Game.StationPart(m)!.Value]
+        MovingStation(game) is { } m ? m.Parts[Apoapsis.Game.Game.StationPart(m) ?? 0]
         : _editing is { } d ? Preview(game, d) : game.Catalog.Templates.GetValueOrDefault(_selected);
 
     private static Vessel? MovingStation(Apoapsis.Game.Game game) =>
-        Moving is { } id && game.VesselById(id) is { } v && Apoapsis.Game.Game.StationPart(v) is not null ? v : null;
+        Moving is { } id && game.VesselById(id) is { } v && v.Landed ? v : null;
 
     private static Part? _preview;
 
@@ -80,11 +109,15 @@ public static class StationUi
     {
         if (!Placing)
             return;
+        if (External)
+            SurfaceUi.Checkpoint(game); // annulable depuis la fenêtre Surface
         if (MovingStation(game) is { } moving)
         {
-            _status = game.MoveStation(moving, ground, _heading);
+            // Gare seule : au cap choisi, ses voies suivent ; autre structure : tournée de l'orientation choisie.
+            _status = Apoapsis.Game.Game.StationPart(moving) is not null && moving.Parts.Count == 1
+                ? game.MoveStation(moving, ground, _heading) : game.MoveStructure(moving, ground, _heading);
             if (_status.Length == 0)
-                (Placing, Moving, game.StationGhost, _status) = (false, null, null, $"{moving.Name} déplacée.");
+                (Placing, Moving, External, game.StationGhost, _status) = (false, null, false, null, $"{moving.Name} déplacé.");
             return;
         }
         if (_editing is { } d)
@@ -106,14 +139,20 @@ public static class StationUi
             _status = "Gare introuvable.";
             return;
         }
-        _status = game.BuildStation(part, System.Text.Encoding.UTF8.GetString(Name.ValueSpan), ground, _heading);
+        var station = part.Module("rail_station") is not null;
+        // Le nom de la fenêtre des gares ne vaut que pour une gare ; un module garde le nom de sa pièce.
+        _status = game.PlaceStructure(part, station ? System.Text.Encoding.UTF8.GetString(Name.ValueSpan) : "", ground, _heading);
         if (_status.Length == 0)
         {
-            Placing = false;
-            game.StationGhost = null;
-            Name.SetValue("");
-            Show(game);
-            _status = "Gare construite : relie-la par une voie depuis sa fenêtre Colonie (F3).";
+            // Depuis la fenêtre Surface, on garde la pose armée : plusieurs modules à la suite.
+            if (!External)
+            {
+                Placing = false;
+                game.StationGhost = null;
+                Name.SetValue("");
+                Show(game);
+            }
+            _status = station ? "Gare construite : relie-la dans l'onglet Carte (ou Construire → Voie)." : $"{part.Name} posé.";
         }
     }
 
@@ -125,7 +164,8 @@ public static class StationUi
     {
         if (!Open)
         {
-            (Placing, Moving, game.StationGhost) = (false, null, null);
+            if (!External)
+                (Placing, Moving, game.StationGhost) = (false, null, null);
             return;
         }
         ImGui.SetNextWindowSize(new float2(430f, 0f), ImGuiCond.FirstUseEver);
@@ -151,7 +191,7 @@ public static class StationUi
         ImGui.SetNextItemWidth(220f);
         if (ImGui.SliderFloat("Orientation du quai"u8, ref heading, 0f, 360f, "%.0f°"u8))
             _heading = heading;
-        ImGui.SameLine();
+        Flow.Next("+90°"u8);
         if (ImGui.SmallButton("+90°"u8))
             _heading = (_heading + 90.0) % 360.0;
 
@@ -197,7 +237,7 @@ public static class StationUi
                 game.RegisterStation(d);
             if (ImGui.RadioButton($"{d.Name}  ({d.Length:0} m)##{d.Id}", _selected == d.Id))
                 _selected = d.Id;
-            ImGui.SameLine();
+            Flow.Next($"Modifier##{d.Id}");
             if (ImGui.SmallButton($"Modifier##{d.Id}"))
                 Edit(d.Copy());
         }
@@ -259,7 +299,7 @@ public static class StationUi
                 (_selected, _status) = (saved.Id, $"Modèle enregistré ({saved.Id}) : aussi au VAB, dans « Mes pièces ».");
             _editing = null;
         }
-        ImGui.SameLine();
+        Flow.Next("Fermer l'éditeur"u8);
         if (ImGui.Button("Fermer l'éditeur"u8))
             _editing = null;
     }

@@ -26,6 +26,13 @@ public static class VesselsUi
             ImGui.End();
             return;
         }
+        Flow.Wrapped(() => Draw(game));
+        ImGui.End();
+    }
+
+    /// <summary>Contenu de la fenêtre (aussi un onglet de la fenêtre Vol).</summary>
+    internal static void Draw(Apoapsis.Game.Game game)
+    {
         ImGui.Checkbox("Montrer les débris"u8, ref _debris);
         ImGui.SameLine();
         ImGui.TextDisabled("Tab / Maj+Tab : vaisseau suivant / précédent."u8);
@@ -52,19 +59,19 @@ public static class VesselsUi
                 if (v == active)
                     ImGui.TextColored(new float4(0.95f, 0.8f, 0.45f, 1f), $"{v.Name} (aux commandes)");
                 else
-                    ImGui.Text(v.Name);
+                    ImGui.TextWrapped(v.Name);
                 ImGui.TableNextColumn();
-                ImGui.Text(state);
+                ImGui.TextWrapped(state);
                 ImGui.TableNextColumn();
-                ImGui.Text(v.Landed || state == "sur la voie" ? "au sol" : Distance(altitude));
+                ImGui.TextWrapped(v.Landed || state == "sur la voie" ? "au sol" : Distance(altitude));
                 ImGui.TableNextColumn();
-                ImGui.Text(v == active || v.RefBody != active.RefBody ? "" : Distance((v.Position - active.Position).Length()));
+                ImGui.TextWrapped(v == active || v.RefBody != active.RefBody ? "" : Distance((v.Position - active.Position).Length()));
                 ImGui.TableNextColumn();
                 if (v != active && game.Controllable.Contains(v) && ImGui.SmallButton($"Commandes##cmd{v.Id}"))
                     game.SwitchTo(v);
                 if (v != active)
                 {
-                    ImGui.SameLine();
+                    Flow.Next(game.Target == v ? $"Cible ×##cible{v.Id}" : $"Cible##cible{v.Id}");
                     if (ImGui.SmallButton(game.Target == v ? $"Cible ×##cible{v.Id}" : $"Cible##cible{v.Id}"))
                         game.SetTarget(game.Target == v ? null : v);
                 }
@@ -88,7 +95,6 @@ public static class VesselsUi
         }
         if (_status.Length > 0)
             ImGui.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);
-        ImGui.End();
     }
 
     private static string Distance(double m) =>

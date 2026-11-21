@@ -15,6 +15,9 @@ public sealed partial class Vessel
     /// <summary>Train sorti (G).</summary>
     public bool GearDown { get; set; } = true;
 
+    /// <summary>Projecteurs (pièces à module « light ») allumés : ils éclairent la nuit (touche Ù).</summary>
+    public bool LightsOn { get; set; } = true;
+
     /// <summary>Portes de soute commandées ouvertes (orbiteur).</summary>
     public bool BayDoorsOpen { get; set; }
 

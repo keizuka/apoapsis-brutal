@@ -226,4 +226,28 @@ public class TerrainTests(ITestOutputHelper output)
         var nearest = scene.TerrainDraws.Min(d => MathF.Sqrt(d.Ox * d.Ox + d.Oy * d.Oy + d.Oz * d.Oz));
         Assert.True(nearest < 1.0f, $"tronçon le plus proche à {nearest} km");
     }
+
+    /// <summary>
+    /// Vu de loin, le relief autour d'une zone aplanie (pas de tir, gare, colonie) reste à son niveau : les
+    /// tronçons grossiers étaient abaissés d'une fois et demie leur cellule (fosses de 20 à 150 m qui se
+    /// creusaient en dézoomant et se rebouchaient en rezoomant).
+    /// </summary>
+    [Fact]
+    public void Coarse_Chunks_Keep_Flattened_Zones_At_Their_Level()
+    {
+        var body = Moon();
+        var terrain = new VoxelTerrain(body);
+        var field = terrain.Field;
+        var center = new DVec3(0.3, 0.2, 0.93).Normalized();
+        var level = field.FlattenPad(center, 300.0);
+        var east = DVec3.UnitY.Cross(center).Normalized();
+        var worst = 0.0;
+        for (var lod = terrain.MaxLevel - 8; lod <= terrain.MaxLevel; lod++)
+            foreach (var offset in new[] { 0.0, 80.0, 150.0, -150.0 })
+            {
+                var dir = (center + east * (offset / body.Radius)).Normalized();
+                worst = Math.Max(worst, Math.Abs(terrain.ChunkHeight(dir, lod) - level));
+            }
+        Assert.True(worst < 1.0, $"tronçons grossiers à {worst:0.0} m du niveau de la zone aplanie");
+    }
 }

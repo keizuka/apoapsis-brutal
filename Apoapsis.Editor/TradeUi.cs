@@ -37,34 +37,34 @@ public static class TradeUi
             ImGui.SameLine();
         }
         ImGui.NewLine();
-        ImGui.Text($"Crédits : {game.Missions.Funds:N0}");
+        ImGui.TextWrapped($"Crédits : {game.Missions.Funds:N0}");
         ImGui.Separator();
-        ImGui.Text("Ressource            stock     cours (vente)   achat livré"u8);
+        ImGui.TextWrapped("Ressource            stock     cours (vente)   achat livré"u8);
         var group = game.NetworkOf(colony, LinkKind.Pipe);
         foreach (var r in Resources.All)
         {
             var have = ColonyEconomy.Available(group, r);
-            ImGui.Text($"{Resources.Label(r),-18} {have / 1000.0,7:0.0} t   {game.Price(r) * (1.0 - Apoapsis.Game.Game.SaleFreight),8:0.##} /kg   {Apoapsis.Game.Game.BuyPrice(r),8:0.##} /kg");
-            ImGui.SameLine();
+            ImGui.TextWrapped($"{Resources.Label(r),-18} {have / 1000.0,7:0.0} t   {game.Price(r) * (1.0 - Apoapsis.Game.Game.SaleFreight),8:0.##} /kg   {Apoapsis.Game.Game.BuyPrice(r),8:0.##} /kg");
+            Flow.Next($"Vendre 1 t##v1{r}");
             if (ImGui.SmallButton($"Vendre 1 t##v1{r}"))
                 _status = game.Sell(colony, r, 1000.0);
-            ImGui.SameLine();
+            Flow.Next($"10 t##v10{r}");
             if (ImGui.SmallButton($"10 t##v10{r}"))
                 _status = game.Sell(colony, r, 10_000.0);
-            ImGui.SameLine();
+            Flow.Next($"Acheter 1 t##a1{r}");
             if (ImGui.SmallButton($"Acheter 1 t##a1{r}"))
                 _status = game.Buy(colony, r, 1000.0);
         }
 
         ImGui.Separator();
-        ImGui.Text("Contrats d'approvisionnement entre colonies"u8);
+        ImGui.TextWrapped("Contrats d'approvisionnement entre colonies"u8);
         var any = false;
         foreach (var c in game.SupplyContracts.Where(c => c.Outcome.Length == 0))
         {
             any = true;
             var to = game.VesselById(c.Colony)?.Name ?? "?";
             var days = (c.Deadline - game.System.Ut) / 86400.0;
-            ImGui.Text($"{c.Amount / 1000.0:0} t de {Resources.Label(c.Resource).ToLowerInvariant()} pour {to} : {c.Reward:N0} crédits, {days:0.0} j");
+            ImGui.TextWrapped($"{c.Amount / 1000.0:0} t de {Resources.Label(c.Resource).ToLowerInvariant()} pour {to} : {c.Reward:N0} crédits, {days:0.0} j");
             ImGui.SameLine();
             if (!c.Accepted)
             {

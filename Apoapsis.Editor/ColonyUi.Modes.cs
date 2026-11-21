@@ -37,7 +37,7 @@ public static partial class ColonyUi
         ImGui.Text($"Dette : {game.Debt:N0} (plafond {Apoapsis.Game.Game.MaxDebt:N0})");
         if (ImGui.SmallButton($"Emprunter {Apoapsis.Game.Game.LoanStep:N0}"))
             _status = game.Borrow();
-        ImGui.SameLine();
+        Flow.Next("Rembourser"u8);
         if (ImGui.SmallButton("Rembourser"u8))
             _status = game.Repay();
         var (progress, detail) = game.GoalProgress();

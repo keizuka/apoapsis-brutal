@@ -58,6 +58,8 @@ vues=(
     "colonie_rover|8|APOAPSIS_VUE=hangar APOAPSIS_VAISSEAU=rover_grue APOAPSIS_CAMERA=12,120,20 $isole"
     # Poses à la souris de bout en bout : clic simulé (APOAPSIS_CLICS), résultat lu dans le journal.
     "pose_gare|12|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_CAMERA=60,150,25 APOAPSIS_POSE=gare:gare_voyageurs APOAPSIS_CLICS=9:0.5,0.8 $isole|Gare construite"
+    # Éditeur de surface : un module de colonie posé à la souris (fenêtre Surface ouverte sur Objets).
+    "pose_module|12|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_CAMERA=60,150,25 APOAPSIS_POSE=gare:usine_u1 APOAPSIS_CLICS=9:0.5,0.8 APOAPSIS_SURFACE=objets $isole|Posé : Usine de matériaux"
     "pose_a_pied|13|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_EVA=1 APOAPSIS_CAMERA=30,150,25 APOAPSIS_POSE=gare:gare_g1 APOAPSIS_CLICS=10:0.5,0.85 $isole|Gare construite|20"
     "pose_depot|13|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=base_selene APOAPSIS_CAMERA=90,200,30 APOAPSIS_POSE=gare:depot_ferroviaire_df1 APOAPSIS_CLICS=9:0.5,0.8 $isole|Gare construite"
     # Centre de mission dans la salle vitrée du centre de contrôle : debout derrière FLIGHT, puis assis.

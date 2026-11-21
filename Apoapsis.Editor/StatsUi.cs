@@ -24,11 +24,17 @@ public static class StatsUi
             ImGui.End();
             return;
         }
+        Flow.Wrapped(() => Draw(game));
+        ImGui.End();
+    }
+
+    /// <summary>Contenu de la fenêtre (aussi un onglet de la fenêtre Surface).</summary>
+    internal static void Draw(Apoapsis.Game.Game game)
+    {
         var colonies = game.Colonies.ToList();
         if (colonies.Count == 0)
         {
             ImGui.TextDisabled("Aucune colonie fondée (fenêtre Colonie, F3 : « Fonder »)."u8);
-            ImGui.End();
             return;
         }
         var colony = colonies.FirstOrDefault(c => c.Id == _colony) ?? colonies[0];
@@ -94,7 +100,6 @@ public static class StatsUi
                 if (game.VesselById(id) is { } v)
                     ImGui.Text($"{v.Name,-18} {t.Trips,4} arrêts  {Mass(t.Moved),9} transportés   {t.State}");
         }
-        ImGui.End();
     }
 
     private static string Mass(double kg) => kg >= 1000.0 ? $"{kg / 1000.0:0.0} t" : $"{kg:0} kg";

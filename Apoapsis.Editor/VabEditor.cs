@@ -673,7 +673,7 @@ public sealed class VabEditor
             Craft.Mode = "";
             Frame();
         }
-        ImGui.SameLine();
+        Flow.Next("Hangar (avion)"u8, box: true);
         if (ImGui.RadioButton("Hangar (avion)"u8, Hangar))
         {
             Craft.Mode = "hangar";
@@ -689,7 +689,7 @@ public sealed class VabEditor
         if (ImGui.Button("Rétablir"u8))
             Redo();
         ImGui.EndDisabled();
-        ImGui.SameLine();
+        Flow.Next("Nouveau"u8);
         if (ImGui.Button("Nouveau"u8))
         {
             Craft.Checkpoint();
@@ -697,7 +697,7 @@ public sealed class VabEditor
             Craft.Name = "Nouveau vaisseau";
             Frame();
         }
-        ImGui.SameLine();
+        Flow.Next("Enregistrer"u8);
         if (ImGui.Button("Enregistrer"u8))
         {
             if (Craft.Root is null)
@@ -732,7 +732,7 @@ public sealed class VabEditor
         foreach (var (tool, label) in tools)
         {
             if (tool != Tool.Place)
-                ImGui.SameLine();
+                Flow.Next(label, box: true);
             if (ImGui.RadioButton(label, _tool == tool))
                 SetTool(tool);
         }
@@ -747,10 +747,10 @@ public sealed class VabEditor
             Craft.Mirror = mirror;
         if (Craft.Mirror)
             ImGui.BeginDisabled();
-        ImGui.Text("Symétrie (X) :"u8);
+        ImGui.TextWrapped("Symétrie (X) :"u8);
         foreach (var n in CraftEditor.SymmetryChoices)
         {
-            ImGui.SameLine();
+            Flow.Next($"{n}##sym{n}", box: true);
             if (ImGui.RadioButton($"{n}##sym{n}", Craft.Symmetry == n))
                 Craft.Symmetry = n;
         }
@@ -768,8 +768,8 @@ public sealed class VabEditor
 
         ImGui.Separator();
         UpdateStats();
-        ImGui.Text($"{_stats.Count} pièces   {_stats.Mass / 1000.0:0.0} t   hauteur {_stats.Height:0.0} m");
-        ImGui.Text($"Delta-v {_stats.DvVac / 1000.0:0.00} km/s (vide), {_stats.DvAsl / 1000.0:0.00} km/s (mer)");
+        ImGui.TextWrapped($"{_stats.Count} pièces   {_stats.Mass / 1000.0:0.0} t   hauteur {_stats.Height:0.0} m");
+        ImGui.TextWrapped($"Delta-v {_stats.DvVac / 1000.0:0.00} km/s (vide), {_stats.DvAsl / 1000.0:0.00} km/s (mer)");
         if (_game.Career)
         {
             var cost = _game.CostOf(Craft.ToCraft());
@@ -899,7 +899,7 @@ public sealed class VabEditor
                 {
                     _stageDrag = (stage, group.Key);
                     ImGui.SetDragDropPayload("ETAGE"u8, default, 0, ImGuiCond.None);
-                    ImGui.Text($"{group.Key}{(group.Count() > 1 ? $" x{group.Count()}" : "")}");
+                    ImGui.TextWrapped($"{group.Key}{(group.Count() > 1 ? $" x{group.Count()}" : "")}");
                     ImGui.EndDragDropSource();
                 }
                 DropTarget(stage);
@@ -947,7 +947,12 @@ public sealed class VabEditor
                                        | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing;
         ImGui.SetNextWindowBgAlpha(0.55f);
         if (ImGui.Begin("##aide_vab"u8, flags))
+        {
+            // Fenêtre à taille automatique : repli à 90 % de l'écran (deux lignes sur un écran étroit).
+            ImGui.PushTextWrapPos(display.X * 0.9f);
             ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   1/2/3 : poser, déplacer, tourner   clic : poser / reprendre   Alt+clic : copier   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {(Craft.Mirror ? "miroir" : Craft.Symmetry.ToString())}   R : miroir   C : aimantation {(Craft.Snap ? "oui" : "non")}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
+            ImGui.PopTextWrapPos();
+        }
         ImGui.End();
     }
 

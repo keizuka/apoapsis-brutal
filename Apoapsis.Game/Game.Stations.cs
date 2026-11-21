@@ -469,6 +469,25 @@ public sealed partial class Game
                 continue;
             lamps.Add((distance, abs + up * 20.0, 0.8 * night));
         }
+        // Projecteurs (pièces « light ») allumés : une lampe 6 m devant chacun, dans l'axe du faisceau (+Y de la pièce),
+        // sur tout vaisseau proche, posé ou en route (rover qui roule de nuit).
+        foreach (var v in new[] { Vessel }.Concat(Others))
+        {
+            if (v.RefBody != Vessel.RefBody || !v.LightsOn)
+                continue;
+            var abs = v == Vessel ? VesselPosition() : System.AbsolutePosition(v.RefBody, ut) + v.Position;
+            if ((abs - camPos).Length() > 3_000.0)
+                continue;
+            var night = NightAt(v.Position.Normalized(), abs);
+            if (night <= 0.0)
+                continue;
+            foreach (var p in v.Parts.Where(p => p.Module("light") is not null))
+            {
+                var at = abs + v.Attitude.Rotate(p.Position - v.CenterOfMassLocal);
+                var beam = v.Attitude.Rotate(p.Rotation.Rotate(DVec3.UnitY));
+                lamps.Add(((at - camPos).Length() - 50.0, at + beam * 6.0, 0.7 * night)); // un peu prioritaires
+            }
+        }
         // Lampe frontale de l'astronaute à pied, la nuit : 2 m devant lui, à hauteur de poitrine (prioritaire).
         if (OnFoot)
         {

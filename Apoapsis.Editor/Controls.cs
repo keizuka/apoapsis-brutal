@@ -11,7 +11,7 @@ public enum Command
     ThrottleUp, ThrottleDown, ThrottleFull, ThrottleCut, Stage,
     Sas, Rcs, SasStability, SasPrograde, SasRetrograde, SasRadialOut, SasRadialIn, SasNormalPlus, SasNormalMinus,
     TranslateLeft, TranslateRight, TranslateForward, TranslateBack, TranslateUp, TranslateDown,
-    Gear, Brakes, BayDoors, SpeedBrake, Eva, Flag, Sample, Rover,
+    Gear, Brakes, BayDoors, SpeedBrake, Eva, Flag, Sample, Rover, Lights,
     Cockpit, Seat, CameraReset, Map, MissionControl, Kneeboard, CommNet, Dsky, WarpDown, WarpUp,
 }
 
@@ -60,6 +60,7 @@ public static class Controls
         (Command.Flag, "Planter un drapeau", Glfw.Constants.GLFW_KEY_P),
         (Command.Sample, "Échantillon", Glfw.Constants.GLFW_KEY_K),
         (Command.Rover, "Déployer le rover", Glfw.Constants.GLFW_KEY_J),
+        (Command.Lights, "Projecteurs (allumer / éteindre)", Glfw.Constants.GLFW_KEY_APOSTROPHE),
         (Command.Cockpit, "Vue cockpit", Glfw.Constants.GLFW_KEY_C),
         (Command.Seat, "Changer de place (poste biplace)", Glfw.Constants.GLFW_KEY_8),
         (Command.CameraReset, "Recentrer la caméra", Glfw.Constants.GLFW_KEY_V),

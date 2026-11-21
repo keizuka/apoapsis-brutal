@@ -8,6 +8,7 @@
 // proche, 0 à l'infini) — le D32 garde sa précision jusqu'à l'horizon.
 layout(location = 0) in vec3 in_pos;    // m, repère du corps, relatif au centre du tronçon
 layout(location = 1) in vec4 in_packed; // normale (SNORM8 ×3) + matière (0 roche, 1 eau)
+layout(location = 2) in vec2 in_morph;  // x : écart radial au relief du niveau parent (m), y : taille du tronçon (m)
 
 layout(location = 0) out vec3 v_normal;   // repère inertiel
 layout(location = 1) out vec3 v_bodyPos;  // km, repère du corps (texture, détail)
@@ -38,6 +39,15 @@ vec3 toInertial(vec3 v)
 void main()
 {
     vec3 local = in_pos * 0.001;
+    // Géomorphing : le parent remplace l'enfant quand la caméra est à 2 × facteur de subdivision tailles
+    // d'enfant (u.misc.x) ; à l'approche, le sommet glisse vers la forme du parent, sans saut.
+    if (in_morph.y > 0.0 && u.misc.x > 0.0 && abs(in_morph.x) <= in_morph.y * 0.25)
+    {
+        float d = length(u.origin.xyz + toInertial(local)) / (in_morph.y * 0.001);
+        float swap = 2.0 * max(u.misc.x, 1.0);
+        float t = clamp((d - 0.6 * swap) / (0.4 * swap), 0.0, 1.0);
+        local -= normalize(u.center.xyz + local) * (in_morph.x * 0.001 * t);
+    }
     vec3 p = u.origin.xyz + toInertial(local);
 
     vec3 f = normalize(u.forward.xyz);

@@ -109,6 +109,7 @@ public static class VesselSnapshot
             ["sas_mode"] = v.SasMode.ToString(),
             ["rcs"] = v.RcsOn,
             ["gear"] = v.GearDown,
+            ["lights"] = v.LightsOn,
             ["landed"] = v.Landed,
             ["crashed"] = v.Crashed,
             ["parts"] = parts,
@@ -142,6 +143,7 @@ public static class VesselSnapshot
             Throttle = (double?)o["throttle"] ?? 0.0,
             RcsOn = (bool?)o["rcs"] ?? false,
             GearDown = (bool?)o["gear"] ?? true,
+            LightsOn = (bool?)o["lights"] ?? true,
         };
 
         var entries = o["parts"]?.AsArray() ?? [];

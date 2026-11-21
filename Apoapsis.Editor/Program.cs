@@ -528,6 +528,7 @@ public static partial class Program
                 }
             }
             else
+                ImGui.GetStyle().FontScaleMain = DisplaySettings.UiFactor(renderer.Height);
                 EditorUi.Build(renderer, game, mapCamera, flightCamera);
 
             // Cockpit : la planche se dessine dans le contexte ImGui de la toile, avec
@@ -1051,13 +1052,13 @@ public static partial class Program
         if (Edge(window, Glfw.Constants.GLFW_KEY_F2))
             MfdUi.Toggle();
         if (Edge(window, Glfw.Constants.GLFW_KEY_F3))
-            ColonyUi.Open = !ColonyUi.Open;
+            SurfaceUi.Open = !SurfaceUi.Open; // fenêtre Surface : colonie, construction, réseau, trains
         if (Edge(window, Glfw.Constants.GLFW_KEY_F4))
-            MultiplayerUi.Open = !MultiplayerUi.Open;
+            PilotingUi.Toggle(PilotingUi.Tab.Multiplayer);
         if (Edge(window, Glfw.Constants.GLFW_KEY_F6))
-            AutopilotUi.Open = !AutopilotUi.Open;
+            PilotingUi.Toggle(PilotingUi.Tab.Autopilot);
         if (Edge(window, Glfw.Constants.GLFW_KEY_F7))
-            MissionsUi.Open = !MissionsUi.Open;
+            PilotingUi.Toggle(PilotingUi.Tab.Missions);
         if (Edge(window, Glfw.Constants.GLFW_KEY_F8))
             ScienceUi.Open = !ScienceUi.Open;
         if (Edge(window, Glfw.Constants.GLFW_KEY_F10))
@@ -1238,6 +1239,12 @@ public static partial class Program
         }
 
         // J : déploie le LRV replié d'un LM posé.
+        // Ù : projecteurs du vaisseau (pièces « light »), allumés ou éteints.
+        if (Controls.Edge(window, Command.Lights) && game.Vessel.Parts.Any(p => p.Module("light") is not null))
+        {
+            game.Vessel.LightsOn = !game.Vessel.LightsOn;
+            game.Log(game.Vessel.LightsOn ? "Projecteurs allumés" : "Projecteurs éteints");
+        }
         if (game.CanDeployRover && Controls.Edge(window, Command.Rover))
             game.DeployRover();
 

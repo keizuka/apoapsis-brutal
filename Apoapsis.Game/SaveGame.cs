@@ -128,6 +128,37 @@ public sealed partial class Game
             .OrderByDescending(s => s.Item3)];
     }
 
+    /// <summary>Résumé d'une sauvegarde pour le menu : vaisseau piloté, astre, date du jeu, mode, nombre de vaisseaux et de trains.</summary>
+    public sealed record SaveSummary(string Vessel, string Body, DateTime GameDate, bool Career, int Vessels, int Trains);
+
+    private static readonly Dictionary<string, (DateTime Written, SaveSummary? Summary)> Summaries = [];
+
+    /// <summary>Résumé lu dans le fichier (gardé tant qu'il n'a pas changé) ; null s'il est illisible.</summary>
+    public static SaveSummary? Summary(string path)
+    {
+        var written = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+        lock (Summaries)
+            if (Summaries.TryGetValue(path, out var cached) && cached.Written == written)
+                return cached.Summary;
+        SaveSummary? summary = null;
+        try
+        {
+            if (JsonNode.Parse(File.ReadAllText(path)) is JsonObject o)
+            {
+                var ut = (double?)o["ut"] ?? 0.0;
+                summary = new SaveSummary((string?)o["vessel"]?["name"] ?? "?", (string?)o["vessel"]?["body"] ?? "?",
+                    new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc).AddSeconds(Math.Clamp(ut, -3e9, 3e9)),
+                    (bool?)o["missions"]?["career"] ?? false, (o["others"] as JsonArray)?.Count ?? 0, (o["trains"] as JsonArray)?.Count ?? 0);
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
+        {
+        }
+        lock (Summaries)
+            Summaries[path] = (written, summary);
+        return summary;
+    }
+
     /// <summary>État gardé juste après le dernier lancement (retour au lancement ou à l'atelier).</summary>
     public JsonObject? LaunchState { get; private set; }
 

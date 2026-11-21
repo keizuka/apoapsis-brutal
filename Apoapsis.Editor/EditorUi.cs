@@ -92,6 +92,9 @@ public static class EditorUi
                 break;
         }
 
+        // Notifications : en vol, sur la carte et à l'atelier (pas dans le menu).
+        if (game.View is not Apoapsis.Game.ViewMode.Menu)
+            ToastsUi.Build(game);
         DskyUi.Build(game);
         if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
             KneeboardUi.Build(game, flightCamera.Cockpit && !game.IsEva && game.View == Apoapsis.Game.ViewMode.Flight);
@@ -101,6 +104,7 @@ public static class EditorUi
         if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
         {
             ColonyUi.Build(game);
+            SurfaceUi.Build(game);
             StationUi.Build(game);
             RailMapUi.Build(game);
             TrainsUi.Build(game);
@@ -111,6 +115,7 @@ public static class EditorUi
             MissionControlUi.Pad(game);
             MissionControlUi.AirGround(game);
             MultiplayerUi.Build(game);
+            PilotingUi.Build(game);
             AutopilotUi.Build(game);
             MissionsUi.Build(game);
             ScienceUi.Build(game);
@@ -164,21 +169,24 @@ public static class EditorUi
             ModeButton(game, "Menu"u8, Apoapsis.Game.ViewMode.Menu);
             Tip("Menu principal : sauvegardes, tutoriels, options, journal (Échap)."u8);
             ImGui.SameLine();
-            if (ImGui.Button("Vaisseaux"u8))
+            if (ImGui.Button("Pilotage"u8))
             {
-                VesselsUi.Open = !VesselsUi.Open;
+                PilotingUi.Toggle(PilotingUi.Tab.Vessels);
                 if (game.View is not (Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map))
                     game.View = Apoapsis.Game.ViewMode.Flight;
             }
-            Tip("Tous les vaisseaux de la partie : prendre les commandes, viser, récupérer."u8);
+            Tip("Vaisseaux (prendre les commandes, viser, récupérer), pilote automatique (F6), contrats (F7), multijoueur (F4)."u8);
             ImGui.SameLine();
-            if (ImGui.Button("Réseau"u8))
+            if (ImGui.Button("Surface"u8))
             {
-                RailMapUi.Open = !RailMapUi.Open;
+                if (SurfaceUi.Open)
+                    SurfaceUi.Open = false;
+                else
+                    SurfaceUi.Show(SurfaceUi.Tab.Build);
                 if (game.View is not (Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map))
                     game.View = Apoapsis.Game.ViewMode.Flight;
             }
-            Tip("Carte du réseau maglev : poser gares et dépôts, relier les gares (ligne normale ou à grande vitesse), suivre les trains."u8);
+            Tip("Tout ce qui est au sol (F3) : construire (bac à sable), objets posés, voies, carte du réseau, trains, colonie, statistiques, recherche."u8);
 
             ImGui.SameLine();
             if (game.Apollo is not null)
@@ -213,7 +221,7 @@ public static class EditorUi
             {
                 ImGui.SameLine();
                 if (ImGui.SmallButton($"MJ {session.Players.Count}"))
-                    MultiplayerUi.Open = !MultiplayerUi.Open;
+                    PilotingUi.Toggle(PilotingUi.Tab.Multiplayer);
             }
         }
         ImGui.End();

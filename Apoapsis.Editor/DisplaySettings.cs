@@ -87,12 +87,21 @@ public static class DisplaySettings
     /// </summary>
     public static void ApplyQuality()
     {
-        Apoapsis.Game.VoxelTerrain.SplitFactor = Quality switch { 0 => 1.35, 1 => 1.7, _ => 2.0 };
+        Apoapsis.Game.Game.TerrainDetail = Quality switch { 0 => 1.35, 1 => 1.7, _ => 2.0 };
         Apoapsis.Render.Renderer.ShadowSize = Quality >= 2 ? 2048 : 1024;
         // APOAPSIS_ECHELLE=75 : résolution du rendu imposée (captures).
         var percent = int.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_ECHELLE"), out var forced) ? forced : RenderPercent;
         Apoapsis.Render.Renderer.RenderScale = Math.Clamp(percent, 50, 100) / 100f;
     }
+
+    /// <summary>Taille de l'interface (%) ; 0 : automatique, selon la hauteur de la fenêtre (100 % en 1080p).</summary>
+    public static int UiScale { get; set; }
+
+    public static readonly int[] UiScales = [0, 80, 100, 125, 150, 200];
+
+    /// <summary>Facteur appliqué au texte de l'interface (les écrans de bord ont leur propre contexte, inchangés).</summary>
+    public static float UiFactor(float windowHeight) =>
+        UiScale > 0 ? UiScale / 100f : Math.Clamp(windowHeight / 1080f, 0.8f, 2f);
 
     public static int Width { get; set; } = 1600;
     public static int Height { get; set; } = 900;
@@ -115,6 +124,8 @@ public static class DisplaySettings
                 Height = Math.Max(MinHeight, (int)json["hauteur"]!);
             if (json["qualite"]?.GetValueKind() == JsonValueKind.Number)
                 Quality = Math.Clamp((int)json["qualite"]!, 0, 2);
+            if (json["interface"]?.GetValueKind() == JsonValueKind.Number)
+                UiScale = Math.Clamp((int)json["interface"]!, 0, 200);
             if (json["rendu"]?.GetValueKind() == JsonValueKind.Number)
                 RenderPercent = Math.Clamp((int)json["rendu"]!, 50, 100);
             // Automatique : demandé, ou fichier d'avant ce réglage resté aux valeurs par défaut.
@@ -130,7 +141,7 @@ public static class DisplaySettings
 
     public static void Save()
     {
-        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height, ["ombres"] = Shadows, ["qualite"] = Quality, ["rendu"] = RenderPercent, ["auto"] = Auto };
+        var json = new JsonObject { ["largeur"] = Width, ["hauteur"] = Height, ["ombres"] = Shadows, ["qualite"] = Quality, ["rendu"] = RenderPercent, ["auto"] = Auto, ["interface"] = UiScale };
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(File_)!);

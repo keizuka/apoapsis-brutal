@@ -67,7 +67,7 @@ public static class KneeboardUi
                         ImGui.Separator();
                         T(Ink, title);
                         T(Red, "   " + string.Join(" ", keys.Select(Key)));
-                        ImGui.SameLine();
+                        Flow.Next($"Montrer##{keys}");
                         if (ImGui.SmallButton($"Montrer##{keys}"))
                             game.Checklist.StartKeys(title, keys);
                         ImGui.TextWrapped(Latin(text));
@@ -389,10 +389,10 @@ public static class KneeboardUi
             }
             if (ImGui.Button("Fait"u8))
                 run.Next();
-            ImGui.SameLine();
+            Flow.Next("Retour"u8);
             if (ImGui.Button("Retour"u8))
                 run.Back();
-            ImGui.SameLine();
+            Flow.Next("Abandonner"u8);
             if (ImGui.Button("Abandonner"u8))
                 run.Abort();
         }

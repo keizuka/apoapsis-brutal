@@ -95,7 +95,6 @@ public static class FlightUi
         if (camera.Cockpit && game.Cockpit is not null)
         {
             BuildCockpitStrip(game, display);
-            BuildLog(game, display);
             DrawBoresight(display);
             return;
         }
@@ -107,14 +106,12 @@ public static class FlightUi
             DrawCenterMarks();
             DrawCompass(here.Center, here.Local, display);
             DrawCenterMap(here.Center, here.Local, here.Forward, display);
-            BuildLog(game, display);
             return;
         }
 
         BuildOrbitPanel(v, game);
         BuildSystemsPanel(game, v);
         BuildAttitude(v, game.LiveTarget, display);
-        BuildLog(game, display);
     }
 
     // ---------------------------------------------------------------- centre spatial à pied
@@ -416,22 +413,6 @@ public static class FlightUi
     }
 
     // ---------------------------------------------------------------- orbital
-
-    /// <summary>Journal de vol : les messages des 8 dernières secondes, sous la barre du haut.</summary>
-    private static void BuildLog(Apoapsis.Game.Game game, float2 display)
-    {
-        var recent = game.FlightLog.Where(e => (DateTime.Now - e.At).TotalSeconds < 8.0).ToList();
-        if (recent.Count == 0)
-            return;
-
-        ImGui.SetNextWindowPos(new float2(display.X * 0.5f, 64f), ImGuiCond.Always, new float2(0.5f, 0f));
-        if (ImGui.Begin("##journal"u8, Overlay | ImGuiWindowFlags.AlwaysAutoResize))
-        {
-            foreach (var (_, text) in recent)
-                ImGui.TextColored(new float4(1f, 0.8f, 0.35f, 1f), text);
-        }
-        ImGui.End();
-    }
 
     private static void BuildOrbitPanel(Vessel v, Apoapsis.Game.Game game)
     {

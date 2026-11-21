@@ -55,7 +55,7 @@ public static class TransferUi
         var destinations = TransferPlanner.Destinations(origin).ToList();
         _destination ??= destinations.FirstOrDefault(b => b.Id == "mars")?.Id ?? destinations.FirstOrDefault()?.Id;
         var destination = destinations.FirstOrDefault(b => b.Id == _destination);
-        ImGui.Text($"Départ : orbite de {origin.Name}");
+        ImGui.TextWrapped($"Départ : orbite de {origin.Name}");
         ImGui.SetNextItemWidth(200f);
         if (ImGui.BeginCombo("Cible"u8, destination?.Name ?? "-"))
         {
@@ -136,9 +136,9 @@ public static class TransferUi
             return;
         var cell = grid[s.I, s.J];
         ImGui.Separator();
-        ImGui.Text($"Départ le {SolarSystem.UtcDate(cell.Departure):yyyy-MM-dd} (dans {(cell.Departure - game.System.Ut) / 86400:0} j)");
-        ImGui.Text($"Arrivée le {SolarSystem.UtcDate(cell.Departure + cell.FlightTime):yyyy-MM-dd}, trajet {cell.FlightTime / 86400:0} j");
-        ImGui.Text($"Injection {cell.DepartureDv:0} m/s   Capture {cell.CaptureDv:0} m/s   Total {cell.Total:0} m/s");
+        ImGui.TextWrapped($"Départ le {SolarSystem.UtcDate(cell.Departure):yyyy-MM-dd} (dans {(cell.Departure - game.System.Ut) / 86400:0} j)");
+        ImGui.TextWrapped($"Arrivée le {SolarSystem.UtcDate(cell.Departure + cell.FlightTime):yyyy-MM-dd}, trajet {cell.FlightTime / 86400:0} j");
+        ImGui.TextWrapped($"Injection {cell.DepartureDv:0} m/s   Capture {cell.CaptureDv:0} m/s   Total {cell.Total:0} m/s");
         ImGui.TextDisabled($"Vitesse d'arrivée {cell.ArrivalVInf:0} m/s (aérocapture possible si la cible a de l'air)");
         if (ImGui.Button("Créer le noeud d'injection"u8))
         {

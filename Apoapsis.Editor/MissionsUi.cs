@@ -13,13 +13,20 @@ public static class MissionsUi
     {
         if (!Open)
             return;
-        var missions = game.Missions;
         ImGui.SetNextWindowSize(new float2(440f, 420f), ImGuiCond.FirstUseEver);
         if (!ImGui.Begin("Contrats (F7)"u8, ref Open))
         {
             ImGui.End();
             return;
         }
+        Flow.Wrapped(() => Draw(game));
+        ImGui.End();
+    }
+
+    /// <summary>Contenu de la fenêtre (aussi un onglet de la fenêtre Vol).</summary>
+    internal static void Draw(Apoapsis.Game.Game game)
+    {
+        var missions = game.Missions;
         ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Crédits : {missions.Funds:N0}   ({missions.Done.Count} / {Missions.All.Length} contrats)");
         {
             if (game.CanRecover)
@@ -41,7 +48,7 @@ public static class MissionsUi
                 ImGui.TextDisabled("Récupération (crédits, échantillons) : vaisseau posé sur Terre."u8);
         }
         ImGui.Separator();
-        ImGui.Text("Proposés"u8);
+        ImGui.TextWrapped("Proposés"u8);
         foreach (var c in missions.Offered)
         {
             ImGui.Bullet();
@@ -51,9 +58,8 @@ public static class MissionsUi
             ImGui.Unindent();
         }
         ImGui.Separator();
-        ImGui.Text("Remplis"u8);
+        ImGui.TextWrapped("Remplis"u8);
         foreach (var c in Missions.All.Where(c => missions.Done.Contains(c.Id)))
             ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"  {c.Title}");
-        ImGui.End();
     }
 }

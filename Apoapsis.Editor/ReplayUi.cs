@@ -37,7 +37,7 @@ public static class ReplayUi
                 if (ImGui.RadioButton(label, replay.Speed == speed))
                     replay.Speed = speed;
             }
-            ImGui.SameLine();
+            Flow.Next("Quitter la lecture"u8);
             if (ImGui.Button("Quitter la lecture"u8))
                 game.StopReplay();
 

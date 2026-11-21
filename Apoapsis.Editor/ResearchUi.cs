@@ -19,6 +19,13 @@ public static class ResearchUi
             ImGui.End();
             return;
         }
+        Flow.Wrapped(() => Draw(game));
+        ImGui.End();
+    }
+
+    /// <summary>Contenu de la fenêtre (aussi un onglet de la fenêtre Surface).</summary>
+    internal static void Draw(Apoapsis.Game.Game game)
+    {
         if (!game.Career)
             ImGui.TextDisabled("Bac à sable : tout est déjà disponible. La recherche compte en carrière."u8);
         ImGui.Text($"Points de science : {game.Missions.Science:0}");
@@ -31,7 +38,7 @@ public static class ResearchUi
             else
             {
                 ImGui.Text($"{tech.Name} ({tech.Cost:0} points)");
-                ImGui.SameLine();
+                Flow.Next($"Rechercher##{tech.Id}");
                 if (ImGui.SmallButton($"Rechercher##{tech.Id}"))
                     _status = game.Buy(tech);
             }
@@ -42,6 +49,5 @@ public static class ResearchUi
             ImGui.Separator();
             ImGui.TextWrapped(_status);
         }
-        ImGui.End();
     }
 }

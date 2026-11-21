@@ -124,6 +124,25 @@ public sealed class TerrainField
         return h;
     }
 
+    /// <summary>
+    /// Plafond d'un tronçon grossier : le niveau le plus bas des zones aplanies à moins de leur rayon +
+    /// <paramref name="margin"/> m de cette direction (+∞ sinon). Une surface grossière qui l'ignore passerait
+    /// au-dessus du revêtement et des vaisseaux posés en attendant les tronçons fins.
+    /// </summary>
+    public double ZoneCap(DVec3 direction, double margin)
+    {
+        var cap = double.PositiveInfinity;
+        foreach (var pad in _pads)
+        {
+            var reach = (pad.Radius + pad.HalfLength + margin) / Radius;
+            if (direction.Dot(pad.Center) < 1.0 - 0.5 * reach * reach)
+                continue;
+            if (ZoneArc(direction, pad) < pad.Radius + margin)
+                cap = Math.Min(cap, pad.Level);
+        }
+        return cap;
+    }
+
     /// <summary>Part (0..1) d'aplanissement d'un pas de tir ou d'une piste dans cette direction (1 = plein).</summary>
     public double FlattenWeight(DVec3 direction)
     {
@@ -303,6 +322,23 @@ public sealed class TerrainField
         _craters = [.. _craters, new Crater(center, radius)];
         _holes = [.. _holes, new Crater(center, radius)];
         Revision++;
+    }
+
+    /// <summary>Un vrai trou (foreuse, tranchée ou tunnel, pas une zone aplanie) touche la boîte [min, max].</summary>
+    public bool TouchesHoles(DVec3 min, DVec3 max)
+    {
+        foreach (var c in _craters)
+        {
+            if (c.Pad)
+                continue;
+            var dx = Math.Max(Math.Max(min.X - c.Center.X, 0.0), c.Center.X - max.X);
+            var dy = Math.Max(Math.Max(min.Y - c.Center.Y, 0.0), c.Center.Y - max.Y);
+            var dz = Math.Max(Math.Max(min.Z - c.Center.Z, 0.0), c.Center.Z - max.Z);
+            var reach = c.Tube ? c.Radius + c.HalfLength : c.Radius;
+            if (dx * dx + dy * dy + dz * dz <= reach * reach)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Un creusement touche la boîte [min, max] (repère du corps).</summary>

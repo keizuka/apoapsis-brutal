@@ -79,3 +79,36 @@ traduit l'état de l'AGC en procédures lisibles.
 (SPICE, AGC, relief, modèles) s'auto-désactivent : la CI reste verte sur un
 dépôt minimal. Les régressions de modèles sont couvertes par `ModelTests`
 (découpe des gouvernes, chargement des postes).
+
+## Audit du cœur (2026-11-21)
+
+Corrigé :
+
+- **Terrain qui se creuse en dézoomant** : les tronçons grossiers étaient abaissés d'une fois et
+  demie leur cellule au-dessus des zones aplanies (pas de tir, pistes, gares, colonies) — fosses de
+  17 à 157 m sur la Lune, qui se rebouchaient quand les tronçons fins arrivaient. Les zones aplanies
+  lisent maintenant la hauteur exacte (`VoxelTerrain.FaceGrid`) ; test
+  `Coarse_Chunks_Keep_Flattened_Zones_At_Their_Level`.
+- **Saut entre niveaux de détail** : géomorphing (`TerrainVertex.Morph/Size`, `terrain.vert`) — le
+  sommet glisse vers la forme du parent avant la bascule ; la fenêtre suit le facteur de subdivision
+  réel (`SceneView.TerrainSplitFactor` dans `misc.x`).
+- **Détail près du sol** (facteur de subdivision × 1,5 près du relief) : essayé puis retiré — le sol
+  autour du joueur arrivait plus tard (trous en cabine pendant le chargement).
+- **Relief grossier autour des zones aplanies** : plafonné au niveau de la zone sur une cellule et demie
+  (`TerrainField.ZoneCap`) ; sans cela, en attendant les tronçons fins, la surface grossière recouvrait
+  la base et les vaisseaux posés (écran noir intermittent).
+- **Creusements calculés partout** dès qu'une zone aplanie existait : seulement pour les tronçons qui
+  en touchent un.
+- **Poses de personnages en parallèle** : `SkinnedModel.Pose` réutilisait ses tableaux (déformations
+  croisées) — tableaux neufs à chaque appel.
+- **Vaisseau quitté juste après le lancement** : laissé hors physique non posé, il s'écrasait —
+  posé d'office (`Game.BecomeVisitor`).
+
+Vérifié sans défaut : creusements en copie à l'écriture (`_holes`, `_tubes`, `_pads`, `_craters`) lus
+sans verrou par les tâches de maillage ; `Revision` = nombre d'entrées de `_craters` (index de
+`TouchesEdits`) ; sol des collisions (`GroundDistance`) = champ exact + dalles + ouvrages, cohérent avec
+le maillage fin (cellules de 2 m).
+
+À surveiller : finition « peinture » (`Finish.Paint`) qui mouchette les grandes faces (préférer
+`Matte`) ; les références de `tools/verif_captures.sh` sont à refaire après chaque série de
+changements visuels.

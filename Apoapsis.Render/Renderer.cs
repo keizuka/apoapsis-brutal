@@ -1066,21 +1066,22 @@ public unsafe sealed partial class Renderer : IDisposable
         stages[0] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.VertexBit, Module = _terrainVsModule, Name = pMain };
         stages[1] = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.FragmentBit, Module = _terrainFsModule, Name = pMain };
 
-        // Sommet : position float (12 o) + normale et matière en SNORM8 (4 o) → stride 16.
+        // Sommet : position float (12 o) + normale et matière en SNORM8 (4 o) + géomorphing (2 floats) → stride 24.
         VkVertexInputBindingDescription binding = new()
         {
             Binding = 0,
             Stride = (ByteSize32)TerrainVertex.Stride,
             InputRate = VkVertexInputRate.Vertex,
         };
-        VkVertexInputAttributeDescription* attributes = stackalloc VkVertexInputAttributeDescription[2];
+        VkVertexInputAttributeDescription* attributes = stackalloc VkVertexInputAttributeDescription[3];
         attributes[0] = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
         attributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R8G8B8A8SNorm, Offset = (ByteSize32)12 };
+        attributes[2] = new VkVertexInputAttributeDescription { Location = 2, Binding = 0, Format = VkFormat.R32G32SFloat, Offset = (ByteSize32)16 };
         var vertexInput = new VkPipelineVertexInputStateCreateInfo
         {
             VertexBindingDescriptionCount = 1,
             VertexBindingDescriptions = &binding,
-            VertexAttributeDescriptionCount = 2,
+            VertexAttributeDescriptionCount = 3,
             VertexAttributeDescriptions = attributes,
         };
         var inputAssembly = new VkPipelineInputAssemblyStateCreateInfo { Topology = VkPrimitiveTopology.TriangleList };

@@ -23,7 +23,13 @@ public static class RailMapUi
     private static string _status = "";
 
     /// <summary>Outil de la carte : choisir / relier, poser une gare, poser un dépôt, déplacer la gare choisie.</summary>
-    public enum Tool { Select, Station, Depot, Move }
+    public enum Tool { Select, Station, Depot, Move, Part, Measure }
+
+    /// <summary>Règle : premier et second point cliqués (repère du corps).</summary>
+    private static DVec3? _measureA, _measureB;
+
+    /// <summary>Pièce posée par l'outil « Pièce » (choisie dans l'onglet Construire de la fenêtre Surface).</summary>
+    public static string PartId = "";
     public static Tool Mode = Tool.Select;
 
     /// <summary>Gare posée par l'outil « Gare » ; ligne à grande vitesse pour la prochaine liaison ; cap du quai (°, 0 = est ; NaN : vers la gare la plus proche).</summary>
@@ -48,6 +54,13 @@ public static class RailMapUi
             ImGui.End();
             return;
         }
+        Flow.Wrapped(() => Draw(game));
+        ImGui.End();
+    }
+
+    /// <summary>Contenu de la fenêtre (aussi un onglet de la fenêtre Surface).</summary>
+    internal static void Draw(Apoapsis.Game.Game game)
+    {
         var body = game.Vessel.RefBody;
         var tracks = game.Tracks.Where(t => t.Body == body.Id).ToList();
         var stations = new[] { game.Vessel }.Concat(game.Others)
@@ -197,8 +210,42 @@ public static class RailMapUi
         var here = Screen(frameNow.ToBody(game.Vessel.Position));
         dl.AddCircle(here, 8f, new ImColor8(255, 255, 255, 255), 16, 2f);
 
+        // Règle : deux clics ; distance au sol, dénivelé et cap affichés le long du trait.
+        if (Mode == Tool.Measure)
+        {
+            if (ImGui.IsItemHovered())
+            {
+                var (mx, my) = MapPoint(mouse);
+                var under = GroundAt(mx, my);
+                if (click)
+                {
+                    if (_measureA is null || _measureB is not null)
+                        (_measureA, _measureB) = (under, null);
+                    else
+                        _measureB = under;
+                    click = false;
+                }
+                var end = _measureB ?? (_measureA is not null ? under : (DVec3?)null);
+                if (_measureA is { } a && end is { } b)
+                {
+                    var arc = Math.Acos(Math.Clamp(a.Normalized().Dot(b.Normalized()), -1.0, 1.0)) * body.Radius;
+                    var (ea, na) = (Plane(a), Plane(b));
+                    var cap = (Math.Atan2(na.X - ea.X, na.Y - ea.Y) * 180.0 / Math.PI + 360.0) % 360.0;
+                    var (sa, sb) = (Screen(a), Screen(b));
+                    dl.AddLine(sa, sb, new ImColor8(255, 240, 120, 255), 2f);
+                    dl.AddCircleFilled(sa, 4f, new ImColor8(255, 240, 120, 255));
+                    dl.AddCircleFilled(sb, 4f, new ImColor8(255, 240, 120, 255));
+                    var label = $"{(arc >= 1000.0 ? $"{arc / 1000.0:0.00} km" : $"{arc:0} m")}, dénivelé {b.Length() - a.Length():+0;-0} m, cap {cap:0}°";
+                    dl.AddText((sa + sb) * 0.5f + new float2(8f, -18f), new ImColor8(255, 240, 120, 255), label);
+                    hover = $"Règle : {label}" + (_measureB is null ? " (clic pour fixer le second point)" : " (clic : nouvelle mesure)");
+                }
+                else
+                    hover = "Règle : clique le premier point.";
+            }
+        }
+
         // Outils de pose : fantôme de la gare sous le curseur (dalle orientée), clic pour construire.
-        var placing = Mode is Tool.Station or Tool.Depot || (Mode == Tool.Move && _station is not null);
+        var placing = Mode is Tool.Station or Tool.Depot || (Mode == Tool.Part && PartId.Length > 0) || (Mode == Tool.Move && _station is not null);
         if (placing && ImGui.IsItemHovered())
         {
             var (mx, my) = MapPoint(mouse);
@@ -211,7 +258,14 @@ public static class RailMapUi
             var tint = Mode == Tool.Depot ? new ImColor8(160, 110, 220, 200) : new ImColor8(70, 130, 230, 200);
             dl.AddQuadFilled(mouse - axis - across, mouse + axis - across, mouse + axis + across, mouse - axis + across, tint);
             var why = game.OutOfMapReach(ground);
-            hover = why.Length > 0 ? why : $"{(Mode == Tool.Depot ? "Dépôt" : Mode == Tool.Move ? "Déplacer ici" : "Gare")} : clic pour construire ici (quai au cap {heading:0}°)";
+            var what = Mode switch
+            {
+                Tool.Depot => "Dépôt",
+                Tool.Move => "Déplacer ici",
+                Tool.Part => game.Catalog.Templates.GetValueOrDefault(PartId)?.Name ?? "Pièce",
+                _ => "Gare",
+            };
+            hover = why.Length > 0 ? why : $"{what} : clic pour construire ici (cap {heading:0}°)";
             if (click)
             {
                 _status = Place(game, ground, heading);
@@ -224,7 +278,6 @@ public static class RailMapUi
             Click(game, clickedStation, clickedTrain);
         ImGui.TextDisabled(hover ?? "Vert : voie libre ; rouge : signal fermé ; blanc large : grande vitesse ; jaune : aiguillage ; orange : train ; gris : colonie ; cercle : toi.");
         Selection(game);
-        ImGui.End();
     }
 
     private static void Polyline(ImDrawListPtr dl, Track t, Func<DVec3, float2> screen, ImColor8 color, float width)
@@ -266,12 +319,19 @@ public static class RailMapUi
     /// <summary>Barre d'outils : choisir / relier, gare (type), dépôt, déplacer ; ligne à grande vitesse ; cap du quai.</summary>
     private static void Tools(Apoapsis.Game.Game game)
     {
-        foreach (var (tool, label) in new[] { (Tool.Select, "Choisir / relier"), (Tool.Station, "Poser une gare"), (Tool.Depot, "Poser un dépôt"), (Tool.Move, "Déplacer") })
+        var tools = new List<(Tool, string)> { (Tool.Select, "Choisir / relier"), (Tool.Station, "Poser une gare"), (Tool.Depot, "Poser un dépôt"), (Tool.Move, "Déplacer"), (Tool.Measure, "Mesurer") };
+        if (game.Catalog.Templates.GetValueOrDefault(PartId) is { } chosenPart)
+            tools.Add((Tool.Part, $"Poser : {chosenPart.Name}"));
+        var firstTool = true;
+        foreach (var (tool, label) in tools)
         {
+            if (!firstTool)
+                Flow.Next(label, box: true);
+            firstTool = false;
             if (ImGui.RadioButton(label, Mode == tool))
                 Mode = tool;
-            ImGui.SameLine();
         }
+        Flow.Next("Grande vitesse"u8, box: true);
         ImGui.Checkbox("Grande vitesse"u8, ref HighSpeed);
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("Liaisons suivantes en ligne à grande vitesse (500 km/h, courbes larges, +50 % de matériaux) ;\nsinon ligne normale (120 km/h)."u8);
@@ -289,7 +349,7 @@ public static class RailMapUi
             }
             ImGui.SameLine();
         }
-        if (Mode is Tool.Station or Tool.Depot or Tool.Move)
+        if (Mode is Tool.Station or Tool.Depot or Tool.Move or Tool.Part)
         {
             var auto = double.IsNaN(_heading);
             if (ImGui.Checkbox("Quai vers la gare la plus proche"u8, ref auto))
@@ -331,6 +391,7 @@ public static class RailMapUi
     /// <summary>Clic de pose : construit la gare ou le dépôt (ou déplace la gare choisie) ; la nouvelle gare est choisie pour la relier.</summary>
     private static string Place(Apoapsis.Game.Game game, DVec3 ground, double heading)
     {
+        SurfaceUi.Checkpoint(game);
         if (Mode == Tool.Move)
         {
             if (_station is not { } id || game.VesselById(id) is not { } moving)
@@ -340,12 +401,18 @@ public static class RailMapUi
                 Mode = Tool.Select;
             return moved.Length == 0 ? $"{moving.Name} déplacée." : moved;
         }
-        var partId = Mode == Tool.Depot ? "depot_ferroviaire_df1" : StationKind;
+        var partId = Mode == Tool.Depot ? "depot_ferroviaire_df1" : Mode == Tool.Part ? PartId : StationKind;
         if (game.Catalog.Templates.GetValueOrDefault(partId) is not { } part)
             return "Gare inconnue.";
         var count = game.Others.Count(o => Apoapsis.Game.Game.StationPart(o) is not null) + 1;
         var name = Mode == Tool.Depot ? $"Dépôt {count}" : $"Gare {count}";
-        var why = game.BuildStation(part, name, ground, heading, fromMap: true);
+        if (Mode == Tool.Part && part.Module("rail_station") is null)
+        {
+            // Pièce de colonie : posée, l'outil reste armé pour en poser d'autres.
+            var placed = game.PlaceStructure(part, part.Name, ground, heading, fromMap: true);
+            return placed.Length == 0 ? $"{part.Name} posé." : placed;
+        }
+        var why = game.PlaceStructure(part, name, ground, heading, fromMap: true);
         if (why.Length > 0)
             return why;
         var built = game.Others.Last();
@@ -412,15 +479,15 @@ public static class RailMapUi
             ImGui.Text($"{train.Name} : {s.State}");
             if (train != game.Vessel && ImGui.SmallButton("Prendre les commandes"u8))
                 game.SwitchTo(train);
-            ImGui.SameLine();
+            Flow.Next(s.Auto ? "Arrêter la navette"u8 : "Navette"u8);
             if (ImGui.SmallButton(s.Auto ? "Arrêter la navette"u8 : "Navette"u8))
                 s.Auto = !s.Auto && s.Stops.Count > 0;
-            ImGui.SameLine();
+            Flow.Next("Au dépôt"u8);
             if (ImGui.SmallButton("Au dépôt"u8))
                 _status = game.SendToDepot(train);
-            ImGui.SameLine();
+            Flow.Next("Gares et trains"u8);
             if (ImGui.SmallButton("Gares et trains"u8))
-                TrainsUi.Open = true;
+                SurfaceUi.Show(SurfaceUi.Tab.Trains);
         }
         if (_status.Length > 0)
             ImGui.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);

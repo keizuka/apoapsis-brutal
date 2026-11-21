@@ -387,3 +387,29 @@ Track.HighSpeed, AheadLimit sur l'itinéraire, AutoRoute(highSpeed) ; maglev_mgv
 train_grande_vitesse, recherche « grande_vitesse » ; RailMapUi (outils, relief, Réseau dans la
 barre), Game.OutOfMapReach, BuildStation/MoveStation(fromMap). Tests HighSpeedRailTests (MGV à
 500 km/h sur 43 km en 11 min, ligne normale à 120 km/h, pose depuis la carte).
+
+## Phase 18 — Éditeur de surface à onglets, bac à sable de construction (faite le 2026-11-21)
+
+Demande : à la pose de gares, voies et autres, un éditeur avec la description des objets ; déplacer,
+tourner, supprimer une gare, une voie ou une partie de voie ; tout ce qui touche aux colonies, aux
+trains et aux structures au sol dans une seule page à onglets ; construire les bases en bac à sable
+(accès aux pièces, les poser, les raccorder).
+
+- Fenêtre « Surface » (F3, bouton de la barre) à onglets : Construire, Objets, Voies, Carte,
+  Trains, Colonie, Statistiques, Recherche (les anciennes fenêtres deviennent des onglets).
+- Construire : catalogue des pièces qui se posent au sol (modules de colonie, énergie, support de
+  vie, gares, dépôt) avec leur description, masse et coût ; pose à la souris (fantôme, cap réglable)
+  ou sur la carte ; raccorder (tuyau, ligne électrique, couloir, voie, évitement). En bac à sable
+  (colonies sans coût), tout est gratuit et débloqué.
+- Objets : structures posées sur l'astre (gares, dépôts, modules, bases) avec description ;
+  déplacer (souris ou carte), tourner de 15°, démolir (voies, tuyaux et lignes qui y arrivent compris).
+- Voies : lignes (de gare à gare à travers les jalons) et leurs tronçons ; supprimer une ligne, un
+  tronçon, ou une partie d'un tronçon (entre deux abscisses) ; passer une ligne en grande vitesse ;
+  retoucher le tracé à la souris (jalons).
+
+Fait : SurfaceUi (onglets ; les fenêtres Carte, Trains, Colonie, Statistiques, Recherche ont un
+Draw réutilisé), Game.Surface.cs (Groundable, GroundParts, PlaceStructure, Structures, Kind,
+MoveStructure, RotateStructure, Demolish, TrackLines, RemoveLine, SetHighSpeed, RemoveTrackPart),
+StationUi généralisée (ArmPart, StartMoveExternal), outil « Pièce » de la carte. Ajouté en cours :
+fenêtres qui s'adaptent à leur taille (Flow.Next, Flow.Width, texte replié). Tests SurfaceEditorTests,
+essai pose_module dans verif_captures.sh.

@@ -156,6 +156,22 @@ public sealed class VoxelTerrain
         _chunks.Clear();
     }
 
+    /// <summary>
+    /// Hauteur (m) que donne au point <paramref name="directionBody"/> le tronçon de niveau <paramref name="level"/>
+    /// qui le contient (grille de hauteurs interpolée) : diagnostic et tests de l'écart au vrai relief.
+    /// </summary>
+    public double ChunkHeight(DVec3 directionBody, int level)
+    {
+        var dir = directionBody.Normalized();
+        var p = dir * (Body.Radius + Field.Height(dir));
+        var size = _rootHalf * 2.0 / (1L << level);
+        var key = new ChunkKey(level, (int)Math.Floor((p.X + _rootHalf) / size), (int)Math.Floor((p.Y + _rootHalf) / size),
+            (int)Math.Floor((p.Z + _rootHalf) / size));
+        var (min, chunkSize) = Bounds(key);
+        var chunk = new Chunk(key, new DVec3(min.X + chunkSize * 0.5, min.Y + chunkSize * 0.5, min.Z + chunkSize * 0.5), chunkSize);
+        return new FaceGrid(Field, chunk, min, chunkSize / Cells).Height(p);
+    }
+
     /// <summary>Hauteur du sol (m) sous une direction du repère du corps.</summary>
     public double SurfaceHeight(DVec3 directionBody) => Field.Height(directionBody.Normalized());
 
@@ -366,7 +382,9 @@ public sealed class VoxelTerrain
         var (low, high) = field.HeightRange(new DVec3(min.X, min.Y, min.Z), chunk.Size);
         var top = radius + high + cell * 2.0;
         var bottom = radius + low - cell * 2.0;
-        var hasCraters = field.Revision > 0;
+        // Creusements (et zones aplanies, comptées comme tels pour l'invalidation) : seulement s'ils touchent ce
+        // tronçon. Avant, une seule zone aplanie sur l'astre faisait calculer Carve partout, roche comprise.
+        var hasCraters = field.Revision > 0 && TouchesEdits(chunk, 0);
         var grid = chunk.Size < radius * 0.25 ? new FaceGrid(field, chunk, min, cell) : null;
         var any = false;
         var anyInside = false;
@@ -425,7 +443,33 @@ public sealed class VoxelTerrain
             return;
         }
 
-        chunk.Result = new MeshResult([.. vertices], [.. indices]);
+        // Géomorphing : écart de chaque sommet au relief du parent (dans sa grille de hauteurs), borné à
+        // deux cellules du parent ; rien près des creusements (tunnels, foreuses), qui ne suivent pas le relief.
+        var result = vertices.ToArray();
+        if (grid is not null && chunk.Key.Level > 0)
+        {
+            var parentKey = new ChunkKey(chunk.Key.Level - 1, chunk.Key.X >> 1, chunk.Key.Y >> 1, chunk.Key.Z >> 1);
+            var (parentMin, parentSize) = Bounds(parentKey);
+            var parentCenter = new DVec3(parentMin.X + parentSize * 0.5, parentMin.Y + parentSize * 0.5, parentMin.Z + parentSize * 0.5);
+            var parentCell = parentSize / Cells;
+            // Même source de hauteur que le maillage du parent : sa grille s'il en a une, le relief exact sinon
+            // (au-delà d'un quart du rayon, la grille n'est pas fiable — les écarts montaient à des kilomètres).
+            var parentGrid = parentSize < radius * 0.25 ? new FaceGrid(field, new Chunk(parentKey, parentCenter, parentSize), parentMin, parentCell) : null;
+            var limit = Math.Min(2.0 * parentCell, chunk.Size * 0.25);
+            var h = chunk.Size * 0.5 + cell * 2.0;
+            var carved = hasCraters && field.TouchesHoles(chunk.Center - new DVec3(h, h, h), chunk.Center + new DVec3(h, h, h));
+            var center = chunk.Center;
+            for (var k = 0; k < result.Length; k++)
+            {
+                if (carved)
+                    break;
+                var pos = center + new DVec3(result[k].X, result[k].Y, result[k].Z);
+                var delta = pos.Length() - (radius + (parentGrid?.Height(pos) ?? field.Height(pos.Normalized())));
+                result[k].Morph = (float)Math.Clamp(double.IsFinite(delta) ? delta : 0.0, -limit, limit);
+                result[k].Size = (float)chunk.Size;
+            }
+        }
+        chunk.Result = new MeshResult(result, [.. indices]);
     }
 
     private void CollectFinished(SceneView scene)
@@ -497,9 +541,14 @@ public sealed class VoxelTerrain
         private readonly double _sign;
         private readonly double _u0, _v0, _du, _dv;
         private readonly double[] _h = new double[HeightGrid * HeightGrid];
+        private readonly TerrainField _field;
+
+        /// <summary>Le tronçon touche une zone aplanie (pas de tir, piste, gare, colonie) : on y lit la hauteur exacte.</summary>
+        private readonly bool _flattened;
 
         public FaceGrid(TerrainField field, Chunk chunk, (double X, double Y, double Z) min, double cell)
         {
+            _field = field;
             var c = chunk.Center;
             _a = Math.Abs(c.X) >= Math.Abs(c.Y) && Math.Abs(c.X) >= Math.Abs(c.Z) ? 0 : Math.Abs(c.Y) >= Math.Abs(c.Z) ? 1 : 2;
             _u = (_a + 1) % 3;
@@ -528,10 +577,11 @@ public sealed class VoxelTerrain
                 for (var i = 0; i < HeightGrid; i++)
                 {
                     var dir = Compose(_sign, u0 + i * _du, v0 + j * _dv).Normalized();
-                    // Tronçon grossier sur une piste ou un pas de tir : abaissé d'une ou deux
-                    // cellules, pour que l'interpolation ne repasse pas au-dessus du revêtement
-                    // (le relief alentour est plus haut) en attendant les tronçons fins.
-                    _h[j * HeightGrid + i] = field.Height(dir) - field.FlattenWeight(dir) * Math.Max(cell - FinestCell, 0.0) * 1.5;
+                    // Autour d'une zone aplanie (sur une cellule et demie), plafonné à son niveau : la surface grossière ne
+                    // recouvre pas la base en attendant les tronçons fins, sans creuser de fosse (ancienne parade).
+                    var cap = cell > FinestCell ? field.ZoneCap(dir, cell * 1.5) : double.PositiveInfinity;
+                    _h[j * HeightGrid + i] = Math.Min(field.Height(dir), cap);
+                    _flattened |= field.FlattenWeight(dir) > 0.0 || double.IsFinite(cap);
                 }
             }
         }
@@ -552,6 +602,10 @@ public sealed class VoxelTerrain
 
         public double Height(DVec3 p)
         {
+            // Zone aplanie : hauteur exacte. L'ancienne parade (tronçon grossier abaissé d'une fois et demie
+            // sa cellule) creusait des fosses de 20 à 150 m autour des bases vues de loin.
+            if (_flattened && _field.FlattenWeight(p.Normalized()) >= 1.0)
+                return _field.Height(p.Normalized());
             var (gu, gv) = Project(p);
             var fx = Math.Clamp((gu - _u0) / _du, 0.0, HeightGrid - 1.000001);
             var fy = Math.Clamp((gv - _v0) / _dv, 0.0, HeightGrid - 1.000001);

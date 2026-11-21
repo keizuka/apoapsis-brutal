@@ -327,7 +327,43 @@ payé en matériaux (sa masse à vide) et en ergols. Un **spectromètre** en orb
 cartographie les gisements du corps (carte dans la fenêtre Colonie). Plan
 d'exemple : « Base Séléné ».
 
-## Réseau maglev (bouton « Réseau »)
+## Interface (2026-11-21)
+
+- **Fenêtre Pilotage** (bouton « Pilotage ») : Vaisseaux, Pilote automatique (F6), Contrats (F7),
+  Multijoueur (F4) en onglets ; la touche rouvre ou referme son onglet.
+- **Notifications** : chaque message du journal en bulle quelques secondes (vert : réussite, orange :
+  problème, bleu : information), en vol, sur la carte et à l'atelier.
+- **Menu** : « Continuer : <dernière sauvegarde> » avec son résumé ; résumé de chaque sauvegarde au
+  survol (vaisseau, astre, date du jeu, mode) ; options en onglets (Son, Affichage, Commandes).
+- **Taille de l'interface** (Options → Affichage) : automatique (100 % en 1080p, suit la hauteur de la
+  fenêtre) ou 80 à 200 %.
+- **Projecteurs** : les pièces « light » éclairent la nuit, 6 m devant elles ; touche Ù (allumer / éteindre).
+- **Éditeur de surface** : annuler / rétablir (Ctrl+Z / Ctrl+Y, 15 actions), sélection multiple dans
+  Objets (déplacer de x m vers l'est / le nord, tourner, démolir), outil « Mesurer » sur la carte
+  (distance au sol, dénivelé, cap).
+
+## Fenêtre Surface (F3, bouton « Surface »)
+
+Tout ce qui est au sol dans une seule fenêtre à onglets (`SurfaceUi`) :
+
+- **Construire** : catalogue des pièces qui se posent seules au sol (colonie, énergie, support
+  de vie, gares, dépôt) avec description, masse, coût, recherche ; orientation ; « Poser à la
+  souris » (fantôme, plusieurs à la suite) ou « Poser sur la carte » ; raccorder à la souris
+  (tuyau, ligne électrique, couloir, voie ferrée, évitement). Case « Bac à sable : construction
+  gratuite » hors carrière.
+- **Objets** : structures posées sur l'astre (gare, dépôt, colonie, base, module) avec leur
+  description et leurs raccordements ; déplacer à la souris, tourner (±15°, 90°), démolir (ses
+  voies, tuyaux et lignes partent avec).
+- **Voies** : lignes de gare à gare (à travers les jalons), puis voies à quai ; supprimer une
+  ligne, un tronçon ou une partie d'un tronçon (de… à… m) ; passer une ligne en grande vitesse ;
+  retoucher le tracé à la souris.
+- **Carte**, **Trains**, **Colonie**, **Statistiques**, **Recherche** : les anciennes fenêtres.
+
+Les fenêtres suivent leur taille : le texte se replie, les rangées de boutons passent à la ligne
+(`Flow`), les panneaux ont des largeurs proportionnelles. `APOAPSIS_SURFACE=1|objets|voies|carte|trains|colonie`
+l'ouvre au lancement.
+
+## Réseau maglev (onglet Carte)
 
 Les trains roulent en lévitation dans une **goulotte en U** de béton blanc (parois basses à
 bobines, bandeau lumineux cyan quand la poutre est alimentée, joints tous les 12 m) ; viaducs
@@ -343,7 +379,7 @@ sensible au relief, +50 % de matériaux). Matériel : motrice régionale L-1 (12
 « Maglev à grande vitesse »). Les limites de vitesse se lisent aussi sur les voies suivantes de
 l'itinéraire : une rame lancée freine à temps pour la courbe ou la gare d'après.
 
-**Carte du réseau** (bouton « Réseau » de la barre du haut, ou F3) : fond en relief, gares,
+**Carte du réseau** (onglet Carte de la fenêtre Surface, F3) : fond en relief, gares,
 voies, trains, colonies. Outils : « Choisir / relier » (une gare puis une autre : aperçu du tracé
 automatique, puis « Construire ce tracé » ; case « Grande vitesse »), « Poser une gare » (type),
 « Poser un dépôt », « Déplacer » ; le quai s'oriente vers la gare la plus proche ou au cap choisi.

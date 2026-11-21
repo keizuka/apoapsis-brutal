@@ -28,6 +28,13 @@ public static class TrainsUi
             ImGui.End();
             return;
         }
+        Flow.Wrapped(() => Draw(game));
+        ImGui.End();
+    }
+
+    /// <summary>Contenu de la fenêtre (aussi un onglet de la fenêtre Surface).</summary>
+    internal static void Draw(Apoapsis.Game.Game game)
+    {
         if (ImGui.BeginTabBar("##garestrains"u8))
         {
             if (ImGui.BeginTabItem("Trains"u8))
@@ -49,7 +56,6 @@ public static class TrainsUi
         }
         if (_status.Length > 0)
             ImGui.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);
-        ImGui.End();
     }
 
     private static IEnumerable<Vessel> OnBody(Apoapsis.Game.Game game) =>
@@ -65,7 +71,7 @@ public static class TrainsUi
         ImGui.SetNextItemWidth(200f);
         if (ImGui.InputText($"##nom{v.Id}", Name.Buffer, ImGuiInputTextFlags.None))
             Name.EvaluateLength();
-        ImGui.SameLine();
+        Flow.Next($"OK##nom{v.Id}");
         if (ImGui.SmallButton($"OK##nom{v.Id}"))
         {
             var name = System.Text.Encoding.UTF8.GetString(Name.ValueSpan).Trim();
@@ -102,7 +108,7 @@ public static class TrainsUi
             if (loco.Broken)
                 ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), "en panne"u8);
             else
-                ImGui.Text(s is null ? "hors de la voie" : $"{(s.Auto ? "navette" : "à la main")}, {s.State}, {Math.Abs(s.Speed) * 3.6:0} km/h");
+                ImGui.TextWrapped(s is null ? "hors de la voie" : $"{(s.Auto ? "navette" : "à la main")}, {s.State}, {Math.Abs(s.Speed) * 3.6:0} km/h");
             if (s is not null && game.TrackById(s.Track) is { } t && game.StationAt(v) is null)
             {
                 ImGui.SameLine();
@@ -160,12 +166,12 @@ public static class TrainsUi
             ImGui.SameLine();
             ImGui.TextDisabled($"{trains.Count} train{(trains.Count > 1 ? "s" : "")}");
             ImGui.Indent();
-            ImGui.Text(string.Join(", ", trains.Select(t => t.Name)));
+            ImGui.TextWrapped(string.Join(", ", trains.Select(t => t.Name)));
             var headway = Headways.GetValueOrDefault(key, 30f);
             ImGui.SetNextItemWidth(160f);
             if (ImGui.SliderFloat($"##intervalle{key}", ref headway, 5f, 240f, "un départ toutes les %.0f min"))
                 Headways[key] = headway;
-            ImGui.SameLine();
+            Flow.Next($"Espacer##espacer{key}");
             if (ImGui.SmallButton($"Espacer##espacer{key}"))
                 _status = game.SpaceLine(trains, Math.Round(headway));
             // Caténaire sur toutes les voies de la ligne (d'arrêt en arrêt, quais compris).
@@ -204,7 +210,7 @@ public static class TrainsUi
         if (s is not null)
         {
             if (v != game.Vessel)
-                ImGui.SameLine();
+                Flow.Next(s.Auto ? $"Arrêter la navette##auto{v.Id}" : $"Navette##auto{v.Id}");
             if (ImGui.SmallButton(s.Auto ? $"Arrêter la navette##auto{v.Id}" : $"Navette##auto{v.Id}"))
             {
                 if (!s.Auto && s.Stops.Count == 0)
@@ -212,16 +218,16 @@ public static class TrainsUi
                 else
                     s.Auto = !s.Auto;
             }
-            ImGui.SameLine();
+            Flow.Next($"Au dépôt##depot{v.Id}");
             if (ImGui.SmallButton($"Au dépôt##depot{v.Id}"))
                 _status = game.SendToDepot(v);
-            ImGui.SameLine();
+            Flow.Next($"Quitter la voie##quitter{v.Id}");
             if (ImGui.SmallButton($"Quitter la voie##quitter{v.Id}"))
                 game.LeaveTrack(v);
         }
         else if (game.NearestTrackEnd(v) is not null)
         {
-            ImGui.SameLine();
+            Flow.Next($"Sur la voie##voie{v.Id}");
             if (ImGui.SmallButton($"Sur la voie##voie{v.Id}"))
                 _status = game.PutOnTrack(v);
         }
@@ -230,7 +236,7 @@ public static class TrainsUi
             ImGui.SameLine();
             ImGui.Checkbox($"Entretien auto##entretien{v.Id}", ref s.AutoService);
         }
-        ImGui.SameLine();
+        Flow.Next($"Renommer##ren{v.Id}");
         if (ImGui.SmallButton($"Renommer##ren{v.Id}"))
             StartRename(v);
         ImGui.SameLine();
@@ -243,7 +249,7 @@ public static class TrainsUi
         {
             if (ImGui.SmallButton($"Confirmer##dem{v.Id}"))
                 (_status, _scrapping) = (game.ScrapTrain(v), null);
-            ImGui.SameLine();
+            Flow.Next($"Annuler##dem{v.Id}");
             if (ImGui.SmallButton($"Annuler##dem{v.Id}"))
                 _scrapping = null;
         }
@@ -267,20 +273,20 @@ public static class TrainsUi
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
-            ImGui.Text(double.IsInfinity(row.Departure) ? "-" : $"{SolarSystem.UtcDate(row.Departure):HH:mm}");
+            ImGui.TextWrapped(double.IsInfinity(row.Departure) ? "-" : $"{SolarSystem.UtcDate(row.Departure):HH:mm}");
             ImGui.TableNextColumn();
-            ImGui.Text(row.Train.Name);
+            ImGui.TextWrapped(row.Train.Name);
             ImGui.TableNextColumn();
-            ImGui.Text(row.Destination.Length > 0 ? row.Destination : "-");
+            ImGui.TextWrapped(row.Destination.Length > 0 ? row.Destination : "-");
             ImGui.TableNextColumn();
-            ImGui.Text(row.Platform > 0 ? $"{row.Platform}" : "-");
+            ImGui.TextWrapped(row.Platform > 0 ? $"{row.Platform}" : "-");
             ImGui.TableNextColumn();
             if (row.Delay >= 2.0)
                 ImGui.TextColored(new float4(1f, 0.55f, 0.35f, 1f), $"+{row.Delay:0} min");
             else
                 ImGui.TextColored(new float4(0.5f, 0.95f, 0.6f, 1f), "à l'heure"u8);
             ImGui.TableNextColumn();
-            ImGui.Text(row.Status);
+            ImGui.TextWrapped(row.Status);
         }
         ImGui.EndTable();
     }
@@ -304,7 +310,7 @@ public static class TrainsUi
             ImGui.SameLine();
             if (v.Parts.Count == 1 && ImGui.SmallButton($"Déplacer##dep{v.Id}"))
                 StationUi.StartMove(game, v);
-            ImGui.SameLine();
+            Flow.Next($"Renommer##rengare{v.Id}");
             if (ImGui.SmallButton($"Renommer##rengare{v.Id}"))
                 StartRename(v);
             Rename(v);
