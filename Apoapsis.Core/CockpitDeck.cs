@@ -153,8 +153,46 @@ public sealed class CockpitDeck
         return [.. list.OrderBy(d => d.Id, StringComparer.Ordinal)];
     }
 
+    /// <summary>
+    /// Postes aménagés reçus avec une pièce perso qu'on n'a pas (plan, sauvegarde, vaisseau d'un
+    /// autre joueur) : gardés en mémoire, jamais écrits dans le dossier du joueur.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> s_received = new();
+
+    /// <summary>Retient un poste reçu (identifiant perso/…) ; false si ce n'est pas une planche du joueur.</summary>
+    public static bool Receive(string json)
+    {
+        if (Parse(json) is not { } deck || !IsPlayerDeck(deck.Id))
+            return false;
+        s_received[deck.Id] = json;
+        return true;
+    }
+
+    /// <summary>Texte d'un poste du joueur : son fichier, sinon le poste reçu ; null sinon.</summary>
+    public static string? PlayerDeckJson(string id)
+    {
+        if (!IsPlayerDeck(id))
+            return null;
+        if (FindSourceFile(id) is { } file)
+        {
+            try
+            {
+                return File.ReadAllText(file);
+            }
+            catch (IOException)
+            {
+            }
+        }
+        return s_received.GetValueOrDefault(id);
+    }
+
+    /// <summary>Oublie les postes reçus (tests).</summary>
+    public static void ForgetReceived() => s_received.Clear();
+
     public static CockpitDeck? LoadEmbedded(string id)
     {
+        if (IsPlayerDeck(id) && s_received.TryGetValue(id, out var received))
+            return Parse(received);
         var asm = typeof(CockpitDeck).Assembly;
         foreach (var name in asm.GetManifestResourceNames())
         {

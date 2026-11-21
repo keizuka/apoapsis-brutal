@@ -241,9 +241,9 @@ public static partial class ColonyUi
     }
 
     /// <summary>Calcule l'aperçu du tracé automatique (dessiné dans la scène et sur la carte) ; renvoie la raison d'un refus.</summary>
-    internal static string? PlanLink(Apoapsis.Game.Game game, Vessel from, Vessel to)
+    internal static string? PlanLink(Apoapsis.Game.Game game, Vessel from, Vessel to, bool highSpeed = false)
     {
-        game.PlannedLink = game.PlanLink(from, to, out var why);
+        game.PlannedLink = game.PlanLink(from, to, out var why, highSpeed);
         return game.PlannedLink is null ? why : null;
     }
 
@@ -252,7 +252,7 @@ public static partial class ColonyUi
     {
         var steep = plan.MaxGrade > Apoapsis.Game.Game.RouteMaxGrade;
         ImGui.TextColored(steep ? new float4(1f, 0.6f, 0.4f, 1f) : new float4(0.6f, 0.9f, 0.65f, 1f),
-            $"Tracé prévu : {Km(plan.Length)}, {plan.Waypoints.Count} jalon{(plan.Waypoints.Count > 1 ? "s" : "")}, pente maxi {plan.MaxGrade * 100.0:0.0} %"
+            $"{(plan.HighSpeed ? "Ligne à grande vitesse" : "Tracé")} prévu : {Km(plan.Length)}, {plan.Waypoints.Count} jalon{(plan.Waypoints.Count > 1 ? "s" : "")}, pente maxi {plan.MaxGrade * 100.0:0.0} %"
             + (plan.Cost > 0.0 ? $", {plan.Cost / 1000.0:0.0} t de matériaux" : ""));
         string? status = null;
         if (ImGui.SmallButton("Construire ce tracé"u8))
@@ -267,6 +267,7 @@ public static partial class ColonyUi
 
     private static string _trainCraft = "";
     private static readonly List<string> _compose = [];
+    private static string _locomotive = "locomotive_l1";
 
     /// <summary>Dépôt : fabrication d'un train d'après un plan, posé sur la voie du dépôt ; état des locomotives.</summary>
     private static void DrawDepot(Apoapsis.Game.Game game, Vessel depot)
@@ -302,7 +303,14 @@ public static partial class ColonyUi
             if (ImGui.SmallButton($"+ {car.Name}##ajout{car.Id}") && _compose.Count < 12)
                 _compose.Add(car.Id);
         }
-        ImGui.TextDisabled("Locomotive L-1"u8);
+        // Motrice : régionale (120 km/h) ou grande vitesse (500 km/h sur ligne à grande vitesse).
+        foreach (var motor in game.Locomotives())
+        {
+            if (ImGui.RadioButton($"{motor.Name}##motrice{motor.Id}", _locomotive == motor.Id))
+                _locomotive = motor.Id;
+            ImGui.SameLine();
+        }
+        ImGui.NewLine();
         for (var i = 0; i < _compose.Count; i++)
         {
             ImGui.SameLine();
@@ -313,7 +321,7 @@ public static partial class ColonyUi
                 break;
             }
         }
-        var rake = game.ComposeTrain(_compose);
+        var rake = game.ComposeTrain(_compose, game.Catalog.Templates.ContainsKey(_locomotive) ? _locomotive : "locomotive_l1");
         var rakeMass = rake.Parts.Sum(p => game.Catalog.Templates.GetValueOrDefault(p.PartId)?.DryMass ?? 0.0);
         if (ImGui.Button(game.PaysColonies ? $"Construire cette rame ({rakeMass / 1000.0:0.0} t de matériaux)" : "Construire cette rame"))
             _status = game.BuildTrain(depot, rake);

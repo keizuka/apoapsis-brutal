@@ -4,10 +4,12 @@ using Apoapsis.Game.Models;
 namespace Apoapsis.Game;
 
 /// <summary>
-/// Animation procédurale du scaphandre (Rust Space Suit, squelette Mixamo) : les
-/// articulations tournent autour de leur axe local X pour fléchir, avec un balancement
-/// de marche proportionnel à la vitesse au sol. Aucune donnée d'animation n'est
+/// Animation procédurale du scaphandre et de la tenue de ville (squelettes Mixamo), avec un
+/// balancement de marche proportionnel à la vitesse au sol. Aucune donnée d'animation n'est
 /// embarquée : la pose est calculée à chaque frame à partir de l'état du vaisseau.
+/// Axes des articulations (vérifiés sur les deux modèles, voir CharactersTests) : jambes autour
+/// de X (cuisse vers l'avant en positif, genou plié en négatif) ; bras abaissés autour de X, portés
+/// vers l'avant autour de Z (positif à gauche, négatif à droite), coudes pliés de même autour de Z.
 /// </summary>
 public static class SuitAnimation
 {
@@ -144,16 +146,19 @@ public static class SuitAnimation
         Add("Spine1", y: swing * (0.12 + 0.08 * run));
         Add("Neck", x: -1.5 * air);
 
-        // Bras : abaissés, balancement opposé aux jambes.
-        Add("LeftArm", x: armDown + swing * (0.55 + 0.35 * run) + 8.0 * air, z: -6.0 * air);
-        Add("RightArm", x: armDown - swing * (0.55 + 0.35 * run) + 8.0 * air, z: 6.0 * air);
-        Add("LeftForeArm", x: elbow);
-        Add("RightForeArm", x: elbow + 4.0 * walk);
+        // Bras : abaissés, balancement d'avant en arrière opposé à la jambe du même côté (le
+        // gauche avance quand la cuisse gauche recule), un peu écartés en vol.
+        var armSwing = swing * (0.55 + 0.35 * run);
+        Add("LeftArm", x: armDown - 8.0 * air, z: armSwing);
+        Add("RightArm", x: armDown - 8.0 * air, z: armSwing);
+        Add("LeftForeArm", z: elbow);
+        Add("RightForeArm", z: -(elbow + 4.0 * walk));
 
         // Jambes : cuisses en opposition, genoux qui se plient au retour.
-        // En course, la cuisse remonte un peu plus devant (montée de genou).
-        Add("LeftUpLeg", x: -swing - (10.0 * run + 25.0 * climb) * Math.Max(0.0, Math.Cos(phase)) + 12.0 * air - 30.0 * land);
-        Add("RightUpLeg", x: swing - (10.0 * run + 25.0 * climb) * Math.Max(0.0, -Math.Cos(phase)) + 12.0 * air - 30.0 * land);
+        // En course et dans l'escalier, la cuisse qui repasse devant monte plus haut ; en l'air,
+        // les jambes traînent un peu ; à la réception, hanches et genoux fléchis.
+        Add("LeftUpLeg", x: -swing + (10.0 * run + 25.0 * climb) * Math.Max(0.0, Math.Cos(phase)) - 12.0 * air + 30.0 * land);
+        Add("RightUpLeg", x: swing + (10.0 * run + 25.0 * climb) * Math.Max(0.0, -Math.Cos(phase)) - 12.0 * air + 30.0 * land);
         Add("LeftLeg", x: kneeL);
         Add("RightLeg", x: kneeR);
         Add("LeftFoot", x: -kneeL * 0.55 + swing * 0.15);
@@ -164,21 +169,22 @@ public static class SuitAnimation
         {
             var k = st.Ladder;
             var reach = Math.Sin(st.LadderPhase);
-            Add("LeftArm", x: (armDown - (130.0 + 20.0 * reach)) * k + (armDown + swing * 0.55) * (1.0 - k));
-            Add("RightArm", x: (armDown - (130.0 - 20.0 * reach)) * k + (armDown - swing * 0.55) * (1.0 - k));
-            Add("LeftForeArm", x: 35.0 * k + elbow * (1.0 - k));
-            Add("RightForeArm", x: 35.0 * k + elbow * (1.0 - k));
-            Add("LeftUpLeg", x: -(20.0 + 45.0 * Math.Max(0.0, reach)) * k);
-            Add("RightUpLeg", x: -(20.0 + 45.0 * Math.Max(0.0, -reach)) * k);
-            Add("LeftLeg", x: (25.0 + 60.0 * Math.Max(0.0, reach)) * k);
-            Add("RightLeg", x: (25.0 + 60.0 * Math.Max(0.0, -reach)) * k);
+            // Bras portés vers l'avant et le haut (échelons devant soi), coudes un peu pliés.
+            Add("LeftArm", x: armDown, z: (130.0 + 20.0 * reach) * k + armSwing * (1.0 - k));
+            Add("RightArm", x: armDown, z: -(130.0 - 20.0 * reach) * k + armSwing * (1.0 - k));
+            Add("LeftForeArm", z: 35.0 * k + elbow * (1.0 - k));
+            Add("RightForeArm", z: -(35.0 * k + (elbow + 4.0 * walk) * (1.0 - k)));
+            Add("LeftUpLeg", x: (20.0 + 45.0 * Math.Max(0.0, reach)) * k);
+            Add("RightUpLeg", x: (20.0 + 45.0 * Math.Max(0.0, -reach)) * k);
+            Add("LeftLeg", x: -(25.0 + 60.0 * Math.Max(0.0, reach)) * k);
+            Add("RightLeg", x: -(25.0 + 60.0 * Math.Max(0.0, -reach)) * k);
         }
 
         return q;
     }
 
     /// <summary>Angle (°) du bras gauche au repos sous l'horizontale, d'après le squelette du fichier (Y haut).</summary>
-    private static double RestArmDrop(SkinnedModel suit)
+    internal static double RestArmDrop(SkinnedModel suit)
     {
         var arm = suit.Bone("LeftArm");
         var fore = suit.Bone("LeftForeArm");

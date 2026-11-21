@@ -55,8 +55,10 @@ public sealed partial class PartModel
             case "grue": Crane(p, body); break;
             case "gare": Station(p, body); break;
             case "depot": Station(p, body); DepotShed(p); break;
-            case "locomotive": Locomotive(p, body); break;
+            case "locomotive": MaglevMotrice(p, body); break; // motrice régionale : même ligne maglev, nez court
             case "wagon": Wagon(p, body); break;
+            case "maglev_motrice": MaglevMotrice(p, body); break;
+            case "maglev_voiture": Wagon(p, body); break;
             default: return false;
         }
         Material = keep;

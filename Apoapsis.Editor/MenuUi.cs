@@ -338,7 +338,7 @@ public static class MenuUi
         if (Big("Centre de mission"))
         {
             FlightStarted = true;
-            game.View = ViewMode.MissionControl;
+            EditorUi.OpenMissionControl(game);
             _page = Page.Main;
         }
         if (Big("Tutoriels"))

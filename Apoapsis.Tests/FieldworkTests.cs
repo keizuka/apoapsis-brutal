@@ -191,7 +191,7 @@ public class FieldworkTests(ITestOutputHelper output)
         Assert.Equal("", game.LayTrack(west, east));
         var track = game.Tracks.Single();
         Assert.Equal(Apoapsis.Game.Game.StationSpeed, game.LineSpeedLimit(track, 10.0));
-        Assert.True(double.IsInfinity(game.LineSpeedLimit(track, track.Length * 0.5)));
+        Assert.Equal(Track.NormalSpeed, game.LineSpeedLimit(track, track.Length * 0.5)); // ligne normale : 120 km/h
         Assert.True(game.AheadLimit(track, track.Length - 150.0, 1, 20.0, 1.0).Limit < 20.0, "on freine avant la gare");
 
         var train = Make(game, Craft.Catalog().First(c => c.Id == "train_minerai").Craft, west, 0.0);

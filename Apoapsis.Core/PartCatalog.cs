@@ -132,8 +132,24 @@ public sealed class PartCatalog
     {
         var defs = parts.Where(p => p.Custom && p.SourceJson is not null).DistinctBy(p => p.Id)
             .Select(p => System.Text.Json.Nodes.JsonNode.Parse(p.SourceJson!)).OfType<System.Text.Json.Nodes.JsonObject>()
-            .Select(o => (System.Text.Json.Nodes.JsonNode)o).ToArray();
+            .Select(o => (System.Text.Json.Nodes.JsonNode)WithDeck(o)).ToArray();
         return defs.Length == 0 ? null : new System.Text.Json.Nodes.JsonArray(defs);
+    }
+
+    /// <summary>Planche perso/… déclarée par le module cockpit d'une définition de pièce.</summary>
+    private static string? DeckOf(System.Text.Json.Nodes.JsonObject def) =>
+        (def["modules"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>()
+            .Where(m => (string?)m["type"] == "cockpit").Select(m => (string?)m["deck"])
+            .FirstOrDefault(d => d is not null && CockpitDeck.IsPlayerDeck(d));
+
+    /// <summary>Joint à la définition le poste aménagé (« poste ») qu'elle déclare, s'il existe.</summary>
+    private static System.Text.Json.Nodes.JsonObject WithDeck(System.Text.Json.Nodes.JsonObject def)
+    {
+        def.Remove("poste");
+        if (DeckOf(def) is { } id && CockpitDeck.PlayerDeckJson(id) is { } text
+            && System.Text.Json.Nodes.JsonNode.Parse(text) is System.Text.Json.Nodes.JsonObject deck)
+            def["poste"] = deck;
+        return def;
     }
 
     /// <summary>
@@ -147,6 +163,12 @@ public sealed class PartCatalog
         {
             if ((string?)def["id"] is not { } id || !id.StartsWith(PartDesign.Prefix, StringComparison.Ordinal) || Template(id) is not null)
                 continue;
+            if (def["poste"] is System.Text.Json.Nodes.JsonObject deck && DeckOf(def) is { } deckId)
+            {
+                deck = (System.Text.Json.Nodes.JsonObject)deck.DeepClone();
+                deck["id"] = deckId;
+                CockpitDeck.Receive(deck.ToJsonString());
+            }
             if (ParsePart(def.ToJsonString()) is { } part && Put(part))
                 added++;
         }

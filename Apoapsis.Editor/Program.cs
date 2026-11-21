@@ -67,9 +67,6 @@ public static partial class Program
         var mapCamera = new MapCamera();
         var flightCamera = new FlightCamera();
         // APOAPSIS_VUE=carte : démarre sur la carte (mise au point).
-        // APOAPSIS_VUE=centre : salle du centre de mission (captures).
-        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "centre")
-            game.View = ViewMode.MissionControl;
         if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "carte")
         {
             game.View = ViewMode.Map;
@@ -128,6 +125,10 @@ public static partial class Program
                 }
             }
         }
+
+        // APOAPSIS_VUE=centre : assis au poste FLIGHT (ou APOAPSIS_PUPITRE) de la salle du centre de mission.
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VUE") == "centre")
+            game.EnterMissionControl(Environment.GetEnvironmentVariable("APOAPSIS_PUPITRE") ?? "FLIGHT");
 
         // APOAPSIS_VUE=centre_spatial : à pied au centre spatial (APOAPSIS_ANCRE : point d'arrivée).
         // APOAPSIS_ANCRE=x,y,z,cap : point du centre (m, X est, Y haut, Z sud) et cap (°, 0 = nord).
@@ -492,15 +493,7 @@ public static partial class Program
             }
 
             var t0 = Stopwatch.GetTimestamp();
-            if (game.View == ViewMode.MissionControl)
-            {
-                // Salle de contrôle : le joueur y marche, s'assoit aux pupitres.
-                var room = EditorUi.Room;
-                room.Update(renderer, game, dt);
-                game.Session?.SendRoom(room.Position, room.Yaw, room.Seat?.Role);
-                renderer.SetScene(room.BuildScene(renderer, game));
-            }
-            else if (game.View == ViewMode.PartEditor)
+            if (game.View == ViewMode.PartEditor)
             {
                 // Éditeur de pièces : la pièce seule dans le VAB ou le hangar.
                 var parts = PartEditor.Active(game);
@@ -769,7 +762,7 @@ public static partial class Program
                 break;
             }
             case "centre":
-                game.View = ViewMode.MissionControl;
+                EditorUi.OpenMissionControl(game);
                 break;
             case "reseau":
                 game.View = ViewMode.Map;
@@ -1094,8 +1087,14 @@ public static partial class Program
         {
             if (Controls.Edge(window, Command.Map))
                 game.View = game.View == ViewMode.Map ? ViewMode.Flight : ViewMode.Map;
-            if (Controls.Edge(window, Command.MissionControl) && game.View is ViewMode.Flight or ViewMode.Map or ViewMode.MissionControl)
-                game.View = game.View == ViewMode.MissionControl ? ViewMode.Flight : ViewMode.MissionControl;
+            // Centre de mission (U) : assis au poste FLIGHT de la salle ; U de nouveau, on se lève.
+            if (Controls.Edge(window, Command.MissionControl) && game.View is ViewMode.Flight or ViewMode.Map)
+            {
+                if (game.CentreSeat is not null)
+                    game.StandUpFromCentreDesk();
+                else
+                    EditorUi.OpenMissionControl(game);
+            }
             if (Controls.Edge(window, Command.Kneeboard))
                 KneeboardUi.Open = !KneeboardUi.Open;
             if (Controls.Edge(window, Command.CommNet) && game.View == ViewMode.Map)
@@ -1122,7 +1121,7 @@ public static partial class Program
                 game.System.WarpIndex = Math.Min(game.System.WarpIndex + 1, SolarSystem.WarpRails.Length - 1);
         }
 
-        if (game.View is ViewMode.Vab or ViewMode.MissionControl or ViewMode.PartEditor)
+        if (game.View is ViewMode.Vab or ViewMode.PartEditor)
         {
             game.Vessel.UserControl = DVec3.Zero;
             game.Vessel.Translate = DVec3.Zero;

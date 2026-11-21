@@ -235,12 +235,17 @@ public sealed class MissionControl
     }
 
     /// <summary>Véhicules qu'un centre de mission peut suivre : les nôtres (avec une case de commande) et ceux des autres.</summary>
+    /// <summary>
+    /// Véhicules suivis par le centre : le vaisseau piloté, sauf le visiteur à pied du centre
+    /// spatial (le joueur assis au pupitre), puis les autres vaisseaux habitables et ceux des joueurs.
+    /// </summary>
     public static IEnumerable<Vessel> Trackable(Game game) =>
-        new[] { game.Vessel }.Concat(game.Others.Where(o => !o.IsDebris && o.Parts.Any(p => p.Module<CommandModule>() is not null)))
+        (game.Vessel.Avatar == Game.Civilian ? [] : new[] { game.Vessel })
+            .Concat(game.Others.Where(o => !o.IsDebris && o.Avatar != Game.Civilian && o.Parts.Any(p => p.Module<CommandModule>() is not null)))
             .Concat(game.Remote);
 
     public Vessel Tracked(Game game) =>
-        Trackable(game).FirstOrDefault(v => v.Id == TrackedId) ?? game.Vessel;
+        Trackable(game).FirstOrDefault(v => v.Id == TrackedId) ?? Trackable(game).FirstOrDefault() ?? game.Vessel;
 
     /// <summary>Plan en préparation pour ce véhicule (le planificateur du vol pour le vaisseau piloté ici).</summary>
     public ManeuverPlanner PlanFor(Game game, Vessel v)

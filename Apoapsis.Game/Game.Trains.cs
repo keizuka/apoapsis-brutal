@@ -160,6 +160,7 @@ public sealed partial class Game
         ["offset"] = t.Offset, ["open_b"] = t.OpenAtB,
         ["tan_a"] = t.Curved ? VesselSnapshot.Vec(t.TanA) : null, ["tan_b"] = t.Curved ? VesselSnapshot.Vec(t.TanB) : null,
         ["quai"] = t.Platform, ["nivele"] = t.Graded ? true : null, ["elec"] = t.Electrified ? true : null,
+        ["lgv"] = t.HighSpeed ? true : null,
     };
 
     public static Track? TrackFromJson(JsonNode? node)
@@ -171,7 +172,7 @@ public sealed partial class Game
         return new Track(id, (string?)o["body"] ?? "moon", a, (int?)o["part_a"] ?? 0, V(ea), b, (int?)o["part_b"] ?? 0, V(eb),
             (double?)o["offset"] ?? 0.0, (bool?)o["open_b"] ?? false,
             o["tan_a"] is JsonArray { Count: >= 3 } ta ? V(ta) : default, o["tan_b"] is JsonArray { Count: >= 3 } tb ? V(tb) : default,
-            (int?)o["quai"] ?? 0, (bool?)o["nivele"] ?? false, (bool?)o["elec"] ?? false);
+            (int?)o["quai"] ?? 0, (bool?)o["nivele"] ?? false, (bool?)o["elec"] ?? false, (bool?)o["lgv"] ?? false);
     }
 
     public static int? StationPart(Vessel v)
@@ -724,19 +725,8 @@ public sealed partial class Game
                 var side = up.Cross(outward).Normalized();
                 var basis = DQuat.FromBasis(side, up, outward);
                 var foot = at + side * 2.6 - up * RailTop;
-                if (t.Electrified)
-                {
-                    // Ligne électrifiée : signal lumineux (rouge / vert), pas de sémaphore.
-                    VesselMesh.AddModel(scene, PartModel.LightSignal(!red), bodyAbs + frame.ToInertial(foot) - camPos, (turn * basis).Normalized());
-                    continue;
-                }
-                VesselMesh.AddModel(scene, PartModel.Signal(!red), bodyAbs + frame.ToInertial(foot) - camPos, (turn * basis).Normalized());
-                var arm = SignalArms.TryGetValue((t.Id, fromA), out var a) ? a : (red ? 0.0 : 1.0);
-                arm = red ? Math.Max(arm - step / 1.5, 0.0) : Math.Min(arm + step / 1.5, 1.0);
-                SignalArms[(t.Id, fromA)] = arm;
-                var pivot = foot + basis.Rotate(PartModel.SignalArmPivot);
-                var raise = DQuat.FromAxisAngle(DVec3.UnitZ, arm * Math.PI / 4.0);
-                VesselMesh.AddModel(scene, PartModel.SignalArm(), bodyAbs + frame.ToInertial(pivot) - camPos, (turn * basis * raise).Normalized());
+                // Maglev : signal lumineux (rouge / vert) partout, plus de sémaphore.
+                VesselMesh.AddModel(scene, PartModel.LightSignal(!red), bodyAbs + frame.ToInertial(foot) - camPos, (turn * basis).Normalized());
             }
         }
         foreach (var j in Junctions.Where(j => j.Body == body.Id && (j.Position - camBody).Length() < 2_500.0))

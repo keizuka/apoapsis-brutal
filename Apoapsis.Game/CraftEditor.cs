@@ -14,6 +14,9 @@ public sealed class EditorPart(Part template)
     public int Stage = -1;
     public int Sym = -1;
 
+    /// <summary>Reflet de l'autre pièce de son groupe miroir (plan X = 0 du vaisseau).</summary>
+    public bool Mirror;
+
     public double HalfHeight => Template.Height * 0.5;
 
     /// <summary>Distance du centre de la pièce à sa face d'attache radiale (selon son +X).</summary>
@@ -31,8 +34,15 @@ public sealed class EditorPart(Part template)
 /// <summary>Point d'attache libre : position et direction sortante (repère du plan).</summary>
 public readonly record struct AttachNode(EditorPart Owner, DVec3 Pos, DVec3 Dir, bool Side);
 
-/// <summary>Où poser la pièce tenue : une pose par copie de symétrie.</summary>
-public sealed record Placement(EditorPart? Parent, List<(EditorPart Parent, DVec3 Pos, DQuat Rot)> Poses, bool Radial);
+/// <summary>
+/// Où poser la pièce tenue : une pose par copie de symétrie. <paramref name="Mirrored"/> : la
+/// pose de même rang est le reflet de la première (symétrie miroir), sous-arbre compris.
+/// </summary>
+public sealed record Placement(EditorPart? Parent, List<(EditorPart Parent, DVec3 Pos, DQuat Rot)> Poses, bool Radial,
+    bool[]? Mirrored = null)
+{
+    public bool IsMirrored(int k) => Mirrored is { } m && k < m.Length && m[k];
+}
 
 /// <summary>
 /// Éditeur de vaisseau (VAB pour les fusées, hangar pour les avions) : arbre de
@@ -66,6 +76,67 @@ public sealed class CraftEditor
     public int Symmetry = 1;
 
     public static readonly int[] SymmetryChoices = [1, 2, 3, 4, 6, 8];
+
+    /// <summary>
+    /// Symétrie miroir (R) : une pièce radiale et son reflet par le plan X = 0 du vaisseau
+    /// (plan qui contient l'axe et le dessus : ailes gauche et droite d'un avion). Remplace la
+    /// symétrie radiale tant qu'elle est active.
+    /// </summary>
+    public bool Mirror;
+
+    /// <summary>Reflet d'un point par le plan X = 0.</summary>
+    public static DVec3 MirrorPos(DVec3 p) => new(-p.X, p.Y, p.Z);
+
+    /// <summary>
+    /// Orientation du reflet d'une pièce : M·R·M_Z (M reflet du plan X = 0, M_Z celui du plan
+    /// local XY de la pièce), une vraie rotation. Le +X de la pièce (sortie de surface) et son
+    /// +Y (nez) sont reflétés ; son dessus (+Z) passe dessous, ce qui ne change rien aux pièces
+    /// symétriques dessus-dessous (ailes, ailerons, gouvernes). Involution : deux reflets = rien.
+    /// </summary>
+    public static DQuat MirrorRot(DQuat q) =>
+        (new DQuat(q.W, q.X, -q.Y, -q.Z) * DQuat.FromAxisAngle(DVec3.UnitY, Math.PI)).Normalized();
+
+    /// <summary>Pièce, position et orientation de chaque morceau de la pièce tenue à la pose <paramref name="k"/>.</summary>
+    public IEnumerable<(EditorPart Part, DVec3 Pos, DQuat Rot)> GhostParts(Placement placement, int k)
+    {
+        if (Held is not { } held)
+            yield break;
+        var (_, pos, rot) = placement.Poses[k];
+        var mirrored = placement.IsMirrored(k);
+        if (mirrored)
+            (pos, rot) = (MirrorPos(pos), MirrorRot(rot));
+        var inv = held.Rot.Conjugate();
+        foreach (var p in held.Subtree())
+        {
+            var (at, turn) = (pos + rot.Rotate(inv.Rotate(p.Pos - held.Pos)), rot * inv * p.Rot);
+            yield return mirrored ? (p, MirrorPos(at), MirrorRot(turn)) : (p, at, turn);
+        }
+    }
+
+    /// <summary>Reflète un sous-arbre posé (chaque pièce séparément) par le plan X = 0.</summary>
+    private static void Reflect(EditorPart root)
+    {
+        foreach (var p in root.Subtree())
+        {
+            p.Pos = MirrorPos(p.Pos);
+            p.Rot = MirrorRot(p.Rot);
+            p.Mirror = !p.Mirror;
+        }
+    }
+
+    /// <summary>Groupe de deux pièces reflets l'une de l'autre.</summary>
+    public bool IsMirrorGroup(EditorPart part) => part.Sym >= 0 && Group(part) is { Count: 2 } g && g[0].Mirror != g[1].Mirror;
+
+    /// <summary>
+    /// Porteuse du reflet : la pièce de même modèle à la place reflétée de <paramref name="parent"/>
+    /// (l'autre aile), elle-même si elle est sur le plan (le fuselage).
+    /// </summary>
+    private EditorPart MirrorParent(EditorPart parent)
+    {
+        var target = MirrorPos(parent.Pos);
+        return Parts.Where(q => q.PartId == parent.PartId && (q.Pos - target).LengthSquared() < 0.05 * 0.05)
+            .OrderBy(q => q == parent ? 0 : 1).FirstOrDefault() ?? parent;
+    }
 
     /// <summary>
     /// Aimantation (C) : poses radiales par pas de 15° autour de l'axe du parent, outils
@@ -178,7 +249,7 @@ public sealed class CraftEditor
                 made.Add(null);
                 continue;
             }
-            var e = new EditorPart(template.Clone()) { Pos = cp.Pos, Rot = cp.Rot, Stage = cp.Stage, Sym = cp.Sym };
+            var e = new EditorPart(template.Clone()) { Pos = cp.Pos, Rot = cp.Rot, Stage = cp.Stage, Sym = cp.Sym, Mirror = cp.Mirror };
             foreach (var (key, value) in cp.Settings)
                 Tweaks.Set(e.Template, key, value);
             if (cp.Fuel is { } fuel && e.Template.Module<TankModule>() is { } tank)
@@ -223,6 +294,7 @@ public sealed class CraftEditor
                 Parent = p.Parent is { } parent ? index[parent] : -1,
                 Stage = p.Stage,
                 Sym = p.Sym,
+                Mirror = p.Mirror,
                 Settings = Tweaks.Snapshot(p.Template),
                 Fuel = p.Template.Module<TankModule>() is { } t && t.Amount < t.Capacity - 1e-6 ? t.Amount : null,
             });
@@ -340,7 +412,14 @@ public sealed class CraftEditor
             ? (carrier.Rot.Conjugate() * part.Rot).Normalized()
             : DQuat.Identity;
         if (part.Sym >= 0)
-            Symmetry = Math.Clamp(Group(part).Count, 1, 8);
+        {
+            Mirror = IsMirrorGroup(part);
+            if (!Mirror)
+                Symmetry = Math.Clamp(Group(part).Count, 1, 8);
+        }
+        // Le reflet est repris tel qu'il apparaît : on tient l'original, il sera reflété à la pose.
+        if (part.Mirror)
+            Reflect(copy);
         MakeRelative(copy);
         Held = copy;
         _heldFromCraft = false;
@@ -376,12 +455,17 @@ public sealed class CraftEditor
 
         if (part.Sym >= 0)
         {
+            Mirror = IsMirrorGroup(part);
             var siblings = Parts.Where(p => p.Sym == part.Sym && p != part).ToList();
-            Symmetry = Math.Clamp(siblings.Count + 1, 1, 8);
+            if (!Mirror)
+                Symmetry = Math.Clamp(siblings.Count + 1, 1, 8);
             foreach (var s in siblings)
                 Detach(s);
         }
         Detach(part);
+        // Reflet repris : on tient l'original (son reflet est refait à la pose).
+        if (part.Mirror)
+            Reflect(part);
         Held = part;
         MakeRelative(part);
         Revision++;
@@ -426,7 +510,13 @@ public sealed class CraftEditor
         {
             var (parent, pos, rot) = placement.Poses[k];
             var copy = k == 0 ? held : CloneSubtree(held);
-            Transform(copy, pos, rot);
+            if (placement.IsMirrored(k))
+            {
+                Transform(copy, MirrorPos(pos), MirrorRot(rot));
+                Reflect(copy);
+            }
+            else
+                Transform(copy, pos, rot);
             if (sym >= 0)
                 copy.Sym = sym;
             if (placement.Parent is null)
@@ -464,7 +554,7 @@ public sealed class CraftEditor
 
     private static EditorPart CloneSubtree(EditorPart source)
     {
-        var copy = new EditorPart(source.Template.Clone()) { Pos = source.Pos, Rot = source.Rot, Stage = source.Stage, Sym = source.Sym };
+        var copy = new EditorPart(source.Template.Clone()) { Pos = source.Pos, Rot = source.Rot, Stage = source.Stage, Sym = source.Sym, Mirror = source.Mirror };
         foreach (var child in source.Children)
         {
             var c = CloneSubtree(child);
@@ -491,9 +581,11 @@ public sealed class CraftEditor
     public void MoveGroup(EditorPart part, DVec3 delta)
     {
         var inv = part.Rot.Conjugate();
+        var mirror = IsMirrorGroup(part);
         foreach (var member in Group(part))
         {
-            var d = (member.Rot * inv).Rotate(delta);
+            // Groupe miroir : le reflet bouge en reflet (MirrorPos est linéaire).
+            var d = mirror ? (member == part ? delta : MirrorPos(delta)) : (member.Rot * inv).Rotate(delta);
             foreach (var p in member.Subtree())
                 p.Pos += d;
         }
@@ -506,9 +598,13 @@ public sealed class CraftEditor
     /// </summary>
     public void RotateGroup(EditorPart part, DVec3 localAxis, double angle)
     {
+        var mirror = IsMirrorGroup(part);
+        var axis = part.Rot.Rotate(localAxis);
         foreach (var member in Group(part))
         {
-            var turn = DQuat.FromAxisAngle(member.Rot.Rotate(localAxis), angle);
+            // Groupe miroir : reflet de la rotation, axe −M·a même angle.
+            var turn = !mirror ? DQuat.FromAxisAngle(member.Rot.Rotate(localAxis), angle)
+                : member == part ? DQuat.FromAxisAngle(axis, angle) : DQuat.FromAxisAngle(-MirrorPos(axis), angle);
             var pivot = AttachPoint(member);
             foreach (var p in member.Subtree())
             {
@@ -601,6 +697,15 @@ public sealed class CraftEditor
         {
             // Sur la face d'une pièce radiale : axes parallèles, flanc contre la face ; symétrie du groupe.
             var group = n.Owner.Sym >= 0 ? Parts.Where(p => p.Sym == n.Owner.Sym).ToList() : [n.Owner];
+            if (IsMirrorGroup(n.Owner))
+            {
+                // Paire miroir : pose sur l'original, puis son reflet sur l'autre.
+                var original = group.First(o => !o.Mirror);
+                var at = original.Pos + original.Rot.Rotate(DVec3.UnitX) * (original.RadialOffset + held.Template.MaxRadius);
+                var turn = original.Rot * HeldRotation;
+                return new Placement(n.Owner, [(original, at, turn), (group.First(o => o.Mirror), MirrorPos(at), MirrorRot(turn))],
+                    false, [false, true]);
+            }
             var poses = group.Select(owner =>
             {
                 var dir = owner.Rot.Rotate(DVec3.UnitX);
@@ -634,7 +739,7 @@ public sealed class CraftEditor
         }
 
         var poses = new List<(EditorPart, DVec3, DQuat)>();
-        var n = Math.Max(Symmetry, 1);
+        var n = Mirror ? 1 : Math.Max(Symmetry, 1);
         for (var k = 0; k < n; k++)
         {
             // Copies réparties autour de l'axe Y du parent.
@@ -645,6 +750,16 @@ public sealed class CraftEditor
             // Pivot au point d'attache : la face (-X de la pièce tournée) reste sur le point visé.
             var center = p + rotLocal.Rotate(DVec3.UnitX) * held.RadialOffset;
             poses.Add((parent, parent.Pos + parent.Rot.Rotate(center), parent.Rot * rotLocal));
+        }
+        if (Mirror)
+        {
+            var (_, pos, rot) = poses[0];
+            // Sur le plan (dessus d'un fuselage) : pas de reflet, il tomberait sur la pièce même.
+            if (Math.Abs(pos.X) > 0.02)
+            {
+                poses.Add((MirrorParent(parent), MirrorPos(pos), MirrorRot(rot)));
+                return new Placement(parent, poses, true, [false, true]);
+            }
         }
         return new Placement(parent, poses, true);
     }

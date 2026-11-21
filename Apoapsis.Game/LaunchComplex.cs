@@ -443,7 +443,8 @@ public sealed class LaunchComplex
         var lowest = 0.0;
         foreach (var wheel in vessel.Wheels)
         {
-            var tip = wheel.Part.Position - vessel.CenterOfMassLocal + wheel.Part.Rotation.Rotate(DVec3.UnitX) * wheel.Reach;
+            var (mount, leg, _, _) = Vessel.WheelFrame(wheel.Part, wheel);
+            var tip = mount - vessel.CenterOfMassLocal + leg * wheel.Reach;
             lowest = Math.Max(lowest, -tip.Dot(upV));
         }
         if (lowest <= 0.0)

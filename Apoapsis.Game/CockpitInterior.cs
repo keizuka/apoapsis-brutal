@@ -536,18 +536,12 @@ public sealed class CockpitInterior
         _dskyKeyOrigin = key5.Position;
         _dskyCenter = key5.Position + az * 0.006;
 
-        // Voyants : une lentille par nœud, allumée selon l'état de l'AGC. Le modèle a la
-        // lentille PROG peinte allumée (LensAmber) : toutes reprennent la teinte éteinte,
-        // seul l'éclairage dessiné par-dessus dit si un voyant est allumé.
-        var lensOff = nodes.Values.FirstOrDefault(n => n.Name == dsky + "Lamp_KEY_REL" && n.VertexCount > 0) is { } off
-            ? model.Mesh.Colors[off.FirstVertex] : (uint?)null;
+        // Voyants : une lentille par nœud (toutes peintes éteintes dans le modèle), allumée
+        // selon l'état de l'AGC par l'éclairage dessiné par-dessus.
         foreach (var (nodeName, n) in nodes)
         {
             if (!nodeName.StartsWith(dsky + "Lamp_", StringComparison.Ordinal) || n.Size.LengthSquared() < 1e-12)
                 continue;
-            if (lensOff is { } offColor)
-                for (var v = n.FirstVertex; v < n.FirstVertex + n.VertexCount; v++)
-                    model.Mesh.Colors[v] = offColor;
             _modelDskyLamps.Add((nodeName[(dsky + "Lamp_").Length..], n.Position + az * 0.003,
                 Math.Abs(n.Size.Dot(ax)), Math.Abs(n.Size.Dot(ay))));
         }

@@ -16,7 +16,6 @@ public enum ViewMode
     Map,
     Vab,
     Menu,
-    MissionControl,
     /// <summary>Éditeur de pièces du joueur (hors partie).</summary>
     PartEditor,
 }
@@ -923,6 +922,10 @@ public sealed partial class Game
     /// <summary>Avance le temps : physique à ×1, rails au-delà ; gère les SOI.</summary>
     public void Update(double dt)
     {
+        // Assis au centre de mission seulement en visiteur : passer à un vaisseau (lancement,
+        // changement de vaisseau) quitte le pupitre.
+        if (CentreSeat is not null && !(IsEva && Vessel.Avatar == Civilian))
+            CentreSeat = null;
         if (Replay is not null)
         {
             StepReplay(dt);

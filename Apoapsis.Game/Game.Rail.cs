@@ -107,7 +107,7 @@ public sealed partial class Game
         var cut = track.Curved ? TangentAt(track, s) : DVec3.Zero;
         var first = track with { B = junction.Id, PartB = -1, EndB = at, TanB = cut };
         var rest = new Track(Guid.NewGuid().ToString("N"), track.Body, junction.Id, -1, at, track.B, track.PartB, track.EndB, track.Offset,
-            TanA: cut, TanB: track.TanB, Graded: track.Graded, Electrified: track.Electrified);
+            TanA: cut, TanB: track.TanB, Graded: track.Graded, Electrified: track.Electrified, HighSpeed: track.HighSpeed);
         Tracks[Tracks.IndexOf(track)] = first;
         Tracks.Add(rest);
         Junctions.Add(junction);
@@ -130,7 +130,8 @@ public sealed partial class Game
     /// corps) jusqu'à la gare de <paramref name="to"/> ou jusqu'à un point d'une voie existante
     /// (aiguillage). Chaque tronçon fait au plus <see cref="RailNetwork.MaxLength"/>. "" ou la raison du refus.
     /// </summary>
-    public string LayTrackVia(Vessel from, IReadOnlyList<DVec3> waypoints, Vessel? to, (Track Track, double S)? onTrack, bool graded = true)
+    public string LayTrackVia(Vessel from, IReadOnlyList<DVec3> waypoints, Vessel? to, (Track Track, double S)? onTrack, bool graded = true,
+        bool highSpeed = false)
     {
         if (StationPart(from) is not { } partFrom)
             return "Il faut une gare au départ.";
@@ -171,7 +172,7 @@ public sealed partial class Game
             return "Ces deux gares sont déjà reliées.";
         if (PaysColonies)
         {
-            var cost = total * RailNetwork.CostPerMeter;
+            var cost = total * RailNetwork.CostPerMeter * (highSpeed ? HighSpeedCostFactor : 1.0);
             var group = NetworkOf(from, LinkKind.Pipe);
             if (ColonyEconomy.Available(group, Resources.Materials) < cost)
                 return $"Matériaux insuffisants : {cost / 1000.0:0.0} t requises.";
@@ -222,14 +223,16 @@ public sealed partial class Game
                 else
                     (b, bPart, bAt, bTan) = (entry.Id, -1, entry.Position, -outward);
             }
-            var curve = new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, a, aPart, aAt, b, bPart, bAt, TanA: aTan, TanB: bTan, Graded: graded);
+            // Voies à quai et gorges : ligne normale (on y roule au pas) ; la ligne elle-même selon sa classe.
+            var curve = new Track(Guid.NewGuid().ToString("N"), from.RefBody.Id, a, aPart, aAt, b, bPart, bAt, TanA: aTan, TanB: bTan, Graded: graded,
+                HighSpeed: highSpeed);
             Tracks.Add(curve);
             if (TrackCurve.Of(curve).MinRadius < TightRadius)
                 Log($"Virage serré ({TrackCurve.Of(curve).MinRadius:0} m de rayon) vers {NodeName(n1.Id)} : les trains y ralentissent ; un jalon l'adoucit.");
         }
         var end = to?.Name ?? NodeName(nodes[^1].Id);
         Log(waypoints.Count > 0
-            ? $"Voie posée : {from.Name} - {end} par {waypoints.Count} jalon{(waypoints.Count > 1 ? "s" : "")} ({Distance(total)})"
+            ? $"{(highSpeed ? "Ligne à grande vitesse" : "Voie")} posée : {from.Name} - {end} par {waypoints.Count} jalon{(waypoints.Count > 1 ? "s" : "")} ({Distance(total)})"
             : to is not null ? $"Voie posée : {from.Name} - {end} ({Distance(total)})" : $"{end} posé : embranchement vers {from.Name} ({Distance(total)})");
         return "";
     }
@@ -277,7 +280,8 @@ public sealed partial class Game
     /// Tracé prévu d'une voie (aperçu de pose, rien n'est construit) : de la gare de départ par les jalons
     /// jusqu'à <paramref name="end"/> (gare <paramref name="to"/>, point d'une voie, ou sol), en courbes.
     /// </summary>
-    public List<Track> PlanRoute(Vessel from, IReadOnlyList<DVec3> waypoints, Vessel? to, DVec3 end, (Track Track, double S)? onTrack, bool graded = true)
+    public List<Track> PlanRoute(Vessel from, IReadOnlyList<DVec3> waypoints, Vessel? to, DVec3 end, (Track Track, double S)? onTrack, bool graded = true,
+        bool highSpeed = false)
     {
         if (StationPart(from) is not { } partFrom)
             return [];
@@ -291,7 +295,8 @@ public sealed partial class Game
         for (var i = 0; i + 1 < at.Count; i++)
             if ((at[i + 1] - at[i]).Length() > 1.0)
                 route.Add(new Track($"apercu-{i}", from.RefBody.Id, i == 0 ? "" : $"aig-apercu-{i}", -1, at[i], i + 2 == at.Count ? "" : $"aig-apercu-{i + 1}", -1, at[i + 1],
-                    TanA: Oriented(heading[i], at[i], at[i + 1]), TanB: Oriented(heading[i + 1], at[i], at[i + 1]), Graded: graded));
+                    TanA: Oriented(heading[i], at[i], at[i + 1]), TanB: Oriented(heading[i + 1], at[i], at[i + 1]), Graded: graded,
+                    HighSpeed: highSpeed));
         return route;
     }
 
@@ -338,10 +343,10 @@ public sealed partial class Game
         // Voie courbe : les morceaux gardent la direction de la voie aux deux aiguillages.
         var (t1, t2) = track.Curved ? (TangentAt(track, s1), TangentAt(track, s2)) : (DVec3.Zero, DVec3.Zero);
         var first = track with { B = j1.Id, PartB = -1, EndB = p1, TanB = t1 };
-        var main = new Track(Guid.NewGuid().ToString("N"), track.Body, j1.Id, -1, p1, j2.Id, -1, p2, TanA: t1, TanB: t2, Graded: track.Graded, Electrified: track.Electrified);
+        var main = new Track(Guid.NewGuid().ToString("N"), track.Body, j1.Id, -1, p1, j2.Id, -1, p2, TanA: t1, TanB: t2, Graded: track.Graded, Electrified: track.Electrified, HighSpeed: track.HighSpeed);
         var loop = main with { Id = Guid.NewGuid().ToString("N"), Offset = LoopSpacing };
         var last = new Track(Guid.NewGuid().ToString("N"), track.Body, j2.Id, -1, p2, track.B, track.PartB, track.EndB, TanA: t2, TanB: track.TanB,
-            Graded: track.Graded, Electrified: track.Electrified);
+            Graded: track.Graded, Electrified: track.Electrified, HighSpeed: track.HighSpeed);
         Tracks[Tracks.IndexOf(track)] = first;
         Tracks.AddRange([main, loop, last]);
         Junctions.AddRange([j1, j2]);

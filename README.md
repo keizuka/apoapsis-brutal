@@ -286,7 +286,10 @@ dans le catalogue suit le curseur et s'accroche au point d'attache vert le plus
 proche (haut et bas de chaque pièce en pile, face extérieure d'une pièce
 radiale) ; une pièce radiale (aileron, aile, train, booster sur découpleur
 radial) se pose sur la surface visée, en symétrie 1, 2, 3, 4, 6 ou 8 autour de
-l'axe du parent (`X`). Cliquer une pièce posée la reprend avec tout ce qui y est
+l'axe du parent (`X`), ou en **symétrie miroir** gauche / droite (`R`, active
+d'office au hangar) : la pièce et son reflet par le plan de l'axe et du dessus
+(ailes, roues de part et d'autre d'un châssis), déplacés et tournés en reflet,
+gardés dans le plan (`"mirror": true`). Cliquer une pièce posée la reprend avec tout ce qui y est
 accroché (et ses copies symétriques) ; `Suppr` la jette. Le bilan (masse, Δv
 vide/mer, TWR, étages) suit chaque changement ; l'étagement est automatique.
 Les plans s'enregistrent au format 2 du jeu Godot (`editor: "hangar"` pour un
@@ -323,6 +326,29 @@ accéléré. Un module de fondation (Ancre) permet de **fonder** la colonie ; av
 payé en matériaux (sa masse à vide) et en ergols. Un **spectromètre** en orbite
 cartographie les gisements du corps (carte dans la fenêtre Colonie). Plan
 d'exemple : « Base Séléné ».
+
+## Réseau maglev (bouton « Réseau »)
+
+Les trains roulent en lévitation dans une **goulotte en U** de béton blanc (parois basses à
+bobines, bandeau lumineux cyan quand la poutre est alimentée, joints tous les 12 m) ; viaducs
+et tunnels sur les lignes nivelées. Rames maglev sans roues : jupe qui plonge dans la goulotte,
+modules de lévitation, bandeau lumineux, soufflets. Gares à quai blanc, façade de quai vitrée,
+colonnes lumineuses, écrans, verrière courbe ou halle ; dépôt en bardage blanc. Aiguillages à
+tronçon mobile, signaux lumineux.
+
+Deux classes de ligne : **normale** (120 km/h au plus) et **grande vitesse** (`Track.HighSpeed` :
+pas de plafond hors courbes, dévers à 2 m/s², jalons espacés d'au moins 2 km, tracé moins
+sensible au relief, +50 % de matériaux). Matériel : motrice régionale L-1 (120 km/h) et motrice
+**MGV-500** (500 km/h, alimentée par induction depuis la poutre) avec ses voitures (recherche
+« Maglev à grande vitesse »). Les limites de vitesse se lisent aussi sur les voies suivantes de
+l'itinéraire : une rame lancée freine à temps pour la courbe ou la gare d'après.
+
+**Carte du réseau** (bouton « Réseau » de la barre du haut, ou F3) : fond en relief, gares,
+voies, trains, colonies. Outils : « Choisir / relier » (une gare puis une autre : aperçu du tracé
+automatique, puis « Construire ce tracé » ; case « Grande vitesse »), « Poser une gare » (type),
+« Poser un dépôt », « Déplacer » ; le quai s'oriente vers la gare la plus proche ou au cap choisi.
+Depuis la carte, on construit n'importe où à moins de 300 km d'une gare ou d'une colonie posée
+(de proche en proche), plus seulement à 10 km du vaisseau.
 
 ## Électricité
 
@@ -631,7 +657,20 @@ rivetés, bord d'attaque en métal nu et fente des gouvernes ; tuyères de réac
 volets et anneau de post-combustion ; entrées d'air latérales à lèvres, conduit sombre,
 rampe et séparateur sur entretoises. **Train d'atterrissage** : fût peint, tige chromée qui
 rentre avec la compression, compas, essieu, pneus arrondis et jantes à moyeu, roues
-jumelées pour les gros trains.
+jumelées pour les gros trains ; roues motrices de rover à pneus sculptés en chevrons,
+écrous et carter de moteur-roue à ailettes. Les roues sont dessinées pareil à l'atelier.
+Une roue posée sur le flanc d'un châssis (sa jambe à l'horizontale) sort au bout d'un
+essieu et sa suspension descend (`Vessel.WheelFrame`). Direction : chaque roue braque
+selon sa place (avant dans le sens de la commande, arrière à l'inverse, milieu presque
+pas) ; un véhicule à roues motrices limite son braquage en vitesse sous le seuil de
+renversement (demi-voie / hauteur du centre de masse).
+
+**Personnages** (`Characters`) : partout les deux modèles articulés qui marchent — le
+scaphandre pour les équipages (assis aux commandes dans les cockpits) et la tenue de ville
+pour le visiteur du centre spatial et les collègues du centre de mission (assis au pupitre ou
+debout) ; la pose est appliquée au squelette puis figée en maillage allégé. Axes des
+articulations Mixamo : jambes autour de X (cuisse en avant positive, genou plié négatif),
+bras abaissés autour de X et portés en avant autour de Z (+ à gauche, − à droite).
 
 **Fumée et vapeur** (`Smoke`) : particules dessinées en dernier dans une passe
 transparente (mélange alpha, profondeur testée sans écriture, triées de loin en près) :
@@ -854,7 +893,7 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_SON=0` | coupe le son |
 | `APOAPSIS_AUTOSAVE=0` | coupe la sauvegarde automatique (toutes les 5 min en vol, trois générations `auto*.json`) |
 | `APOAPSIS_COCKPIT=1` | démarre en vue intérieure (cockpit IVA) |
-| `APOAPSIS_VUE=carte` | démarre sur la carte (`menu` : force le menu ; `options` / `sauvegardes` : ces pages ; `atelier` / `hangar` : l'éditeur) |
+| `APOAPSIS_VUE=carte` | démarre sur la carte (`menu` : force le menu ; `options` / `sauvegardes` : ces pages ; `atelier` / `hangar` : l'éditeur ; `centre` : assis au poste FLIGHT, ou `APOAPSIS_PUPITRE`, de la salle du centre de mission) |
 | `APOAPSIS_VUE=poste` | ouvre l'éditeur de planche de poste (plan 2D, glisser-déposer, enregistrement dans `Data/cockpit/apollo.json`) |
 | `APOAPSIS_CAMERA=60,40,-10` | caméra poursuite au départ : distance (m), lacet et tangage (degrés) |
 | `APOAPSIS_HEBERGER=1` / `APOAPSIS_REJOINDRE=ip[:port]` | session multijoueur dès le lancement (`APOAPSIS_JOUEUR=nom`) |

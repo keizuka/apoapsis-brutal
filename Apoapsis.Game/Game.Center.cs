@@ -59,7 +59,44 @@ public sealed partial class Game
         if (site is null || CenterOf(site) is not { } center)
             return false;
         var door = center.Anchors.TryGetValue("Door.MCC", out var d) ? d : center.Anchors.GetValueOrDefault("Spawn.Lobby");
-        if (!(IsEva && Vessel.Avatar == Civilian))
+        if (!BecomeVisitor(site))
+            return false;
+        // Dehors : sur le parvis, 8 m devant la porte (son « avant » regarde vers l'intérieur), dos au bâtiment.
+        var forward = door.Forward.LengthSquared() > 1e-9 ? door.Forward.Normalized() : new DVec3(0, 0, -1);
+        PlaceOnFoot(center, door.Position - forward * 8.0, -forward);
+        Log($"Sortie du centre de contrôle : à pied devant l'entrée ({center.Name})");
+        return true;
+    }
+
+    /// <summary>
+    /// Centre de mission : dans la salle vitrée du centre de contrôle du centre spatial, assis au
+    /// poste <paramref name="role"/> (FLIGHT par défaut), ses consoles ouvertes ; H pour se lever
+    /// et marcher. Venu d'un vaisseau, celui-ci reste dans la partie. False sans centre spatial.
+    /// </summary>
+    public bool EnterMissionControl(string role = "FLIGHT")
+    {
+        var site = Site is { Center: not null } chosen ? chosen : LaunchSite.All.FirstOrDefault(s => s.Center is not null);
+        if (site is null || CenterOf(site) is not { } center)
+            return false;
+        var desks = MissionControlScene.Centre.Desks;
+        if ((desks.FirstOrDefault(d => d.Role == role) ?? desks.FirstOrDefault()) is not { } desk || !BecomeVisitor(site))
+            return false;
+        // Debout derrière son fauteuil (repère de la salle : le pupitre regarde +Z), puis assis.
+        PlaceOnFoot(center, MissionControlScene.ToCentre(desk.Center + new DVec3(0.0, 0.0, -1.1)),
+            MissionControlScene.ToCentre(desk.Center) - MissionControlScene.ToCentre(desk.Center + new DVec3(0.0, 0.0, -1.0)));
+        View = ViewMode.Flight;
+        CentreSeat = MissionControlScene.Desks.FirstOrDefault(d => d.Role == desk.Role);
+        Log($"Centre de mission : assis au poste {desk.Role} ({desk.Title}) — H pour se lever");
+        return true;
+    }
+
+    /// <summary>
+    /// Le joueur devient un visiteur à pied (tenue de ville) sur le site : déjà visiteur, rien ne
+    /// change ; venu d'un vaisseau (fusée sur le pas de tir, en vol…), celui-ci reste dans la partie.
+    /// </summary>
+    private bool BecomeVisitor(LaunchSite site)
+    {
+        if (!(IsEva && Vessel.Avatar == Civilian && Vessel.RefBody.Id == site.BodyId))
         {
             var entry = Craft.Catalog().FirstOrDefault(c => c.Id == "astronaute");
             if (entry.Craft is null || Vessel.FromCraft(entry.Craft, Catalog) is not { } visitor
@@ -75,16 +112,18 @@ public sealed partial class Game
             var ship = Vessel;
             ship.Throttle = 0.0;
             ship.UserControl = DVec3.Zero;
+            // Fusée lancée à l'instant, encore immobile sur son pas : posée d'office (laissée hors
+            // physique sans cela, elle suivrait une trajectoire balistique et s'écraserait).
+            if (!ship.Landed && !ship.Crashed && ship.Ground is { } ground && ground.Distance(ship.Position, ship.Ut) < 80.0
+                && (ship.Velocity - Vessel.SurfaceVelocity(ship.RefBody, ship.Position)).Length() < 0.5)
+                ship.RestoreGroundState(landed: true, crashed: false);
             Autopilot.Stop(ship);
             Others.Add(ship);
             Vessel = visitor;
             Maneuvers.Nodes.Clear();
             System.WarpIndex = 0;
         }
-        // Dehors : sur le parvis, 8 m devant la porte (son « avant » regarde vers l'intérieur), dos au bâtiment.
-        var forward = door.Forward.LengthSquared() > 1e-9 ? door.Forward.Normalized() : new DVec3(0, 0, -1);
-        PlaceOnFoot(center, door.Position - forward * 8.0, -forward);
-        Log($"Sortie du centre de contrôle : à pied devant l'entrée ({center.Name})");
+        Site = site;
         return true;
     }
 

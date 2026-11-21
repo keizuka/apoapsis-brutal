@@ -99,8 +99,9 @@ PartCatalog.Embed l'ajoute au catalogue quand on ne l'a pas (sa propre version r
 Export / import (~/apoapsis-pieces, poste compris, renommage si collision). Carrière : +25 %,
 au plus tôt après « saut ». Tutoriel « Ta première capsule » (étapes vérifiées aussi en pause).
 Vues editeur_pieces, editeur_moteurs, menu_jouer ajoutées à verif_captures.sh.
-Reste hors plan : le poste aménagé n'est pas embarqué dans les sauvegardes / le réseau (seulement
-dans l'export).
+Poste aménagé embarqué (2026-11-21) : `PartCatalog.Embedded` joint le poste (`"poste"`) à la
+définition d'une pièce perso dans les plans, sauvegardes et messages réseau ; chez qui n'a pas la
+pièce, `CockpitDeck.Receive` le garde en mémoire (jamais écrit dans son dossier) et le relaie.
 
 Ergols typés (2026-11-14) : `"fuel"` des modules tank / engine (kerolox, hydrolox, methalox,
 hypergolique). Un moteur perso ne tire que des réservoirs à ses ergols ou non typés ; les pièces

@@ -129,8 +129,17 @@ public sealed class VabEditor
 
     // ------------------------------------------------------------------ entrées
 
+    /// <summary>Bâtiment de l'image précédente : en entrant au hangar, le miroir s'active (ailes), au VAB il se coupe.</summary>
+    private bool? _wasHangar;
+
     public void Update(Renderer renderer, double dt)
     {
+        if (_wasHangar != Hangar)
+        {
+            if (_wasHangar is not null || Hangar)
+                Craft.Mirror = Hangar;
+            _wasHangar = Hangar;
+        }
         var window = renderer.Window;
         var io = ImGui.GetIO();
         Glfw.PInvoke.GetCursorPos(window, out var mx, out var my);
@@ -191,6 +200,8 @@ public sealed class VabEditor
                 var n = CraftEditor.SymmetryChoices.Length;
                 Craft.Symmetry = CraftEditor.SymmetryChoices[((i < 0 ? 0 : i) + (shift ? n - 1 : 1)) % n];
             }
+            if (Edge(window, LetterKey('r')))
+                Craft.Mirror = !Craft.Mirror;
             if (Edge(window, Glfw.Constants.GLFW_KEY_DELETE) || Edge(window, Glfw.Constants.GLFW_KEY_ESCAPE)
                 || Edge(window, Glfw.Constants.GLFW_KEY_BACKSPACE))
                 Craft.DropHeld();
@@ -731,6 +742,11 @@ public sealed class VabEditor
         var snapOn = Craft.Snap;
         if (ImGui.Checkbox("Aimantation 15° (C)"u8, ref snapOn))
             Craft.Snap = snapOn;
+        var mirror = Craft.Mirror;
+        if (ImGui.Checkbox("Symétrie miroir gauche / droite (R)"u8, ref mirror))
+            Craft.Mirror = mirror;
+        if (Craft.Mirror)
+            ImGui.BeginDisabled();
         ImGui.Text("Symétrie (X) :"u8);
         foreach (var n in CraftEditor.SymmetryChoices)
         {
@@ -738,6 +754,8 @@ public sealed class VabEditor
             if (ImGui.RadioButton($"{n}##sym{n}", Craft.Symmetry == n))
                 Craft.Symmetry = n;
         }
+        if (Craft.Mirror)
+            ImGui.EndDisabled();
         if (Craft.Held is { } held)
         {
             ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"En main : {held.Template.Name}");
@@ -929,7 +947,7 @@ public sealed class VabEditor
                                        | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing;
         ImGui.SetNextWindowBgAlpha(0.55f);
         if (ImGui.Begin("##aide_vab"u8, flags))
-            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   1/2/3 : poser, déplacer, tourner   clic : poser / reprendre   Alt+clic : copier   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {Craft.Symmetry}   C : aimantation {(Craft.Snap ? "oui" : "non")}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
+            ImGui.Text($"{(Hangar ? "HANGAR" : "VAB")}   1/2/3 : poser, déplacer, tourner   clic : poser / reprendre   Alt+clic : copier   Suppr : jeter   Ctrl+Z / Ctrl+Y : annuler / rétablir   X : symétrie {(Craft.Mirror ? "miroir" : Craft.Symmetry.ToString())}   R : miroir   C : aimantation {(Craft.Snap ? "oui" : "non")}   W/S A/D Q/E : tourner la pièce (Maj : 5°, Espace : droite)   clic droit : tourner   molette : zoom   milieu : hauteur   V : recadrer");
         ImGui.End();
     }
 

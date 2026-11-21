@@ -1,9 +1,9 @@
 {
 	"id": "locomotive_l1",
-	"name": "Locomotive L-1",
+	"name": "Motrice régionale L-1",
 	"category": "Trains",
 	"pattern": "locomotive",
-	"description": "Locomotive électrique pressurisée (2 places) : pile à combustible de 30 kW et 100 kWh de batteries, 80 km/h sur la voie. Z / S pour avancer et reculer, B pour freiner ; navette automatique entre gares (F3).",
+	"description": "Motrice maglev régionale pressurisée (2 places) : 120 km/h, fret et omnibus entre colonies ; pile à combustible de 30 kW et 100 kWh de batteries. Z / S pour avancer et reculer, B pour freiner ; navette automatique entre gares (F3).",
 	"mass": 12000,
 	"shape": "box",
 	"size": [
@@ -28,9 +28,21 @@
 			"type": "cockpit",
 			"seats": 2,
 			"style": "train",
-			"eye": [-0.6, 2.35, 0.5],
-			"look": [0.0, 1.0, -0.12],
-			"up": [0.0, 0.0, 1.0]
+			"eye": [
+				-0.6,
+				2.35,
+				0.5
+			],
+			"look": [
+				0.0,
+				1.0,
+				-0.12
+			],
+			"up": [
+				0.0,
+				0.0,
+				1.0
+			]
 		},
 		{
 			"type": "battery",
@@ -43,7 +55,7 @@
 		},
 		{
 			"type": "train",
-			"max_speed": 22,
+			"max_speed": 33.3,
 			"acceleration": 0.5,
 			"reserve_power": 30000
 		}

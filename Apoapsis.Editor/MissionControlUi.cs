@@ -6,7 +6,7 @@ using Brutal.Numerics;
 namespace Apoapsis.Editor;
 
 /// <summary>
-/// Consoles des pupitres de la salle de contrôle (<see cref="MissionControlRoom"/>), selon
+/// Consoles des pupitres de la salle du centre de mission (<see cref="Apoapsis.Game.Game.CentreSeat"/>), selon
 /// le poste où le joueur s'est assis.
 ///   VÉHICULES : tout ce que le centre peut suivre, avec l'état de la liaison (AOS/LOS) ;
 ///   TÉLÉMÉTRIE : trajectoire, attitude, propulsion, énergie, équipage, thermique, liaison

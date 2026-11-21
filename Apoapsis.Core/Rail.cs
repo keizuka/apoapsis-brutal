@@ -8,11 +8,20 @@ namespace Apoapsis.Core;
 /// d'évitement parallèle à la voie principale). <paramref name="Platform"/> : quai de la gare où la voie
 /// aboutit (0 le long de la dalle, puis un quai de plus tous les 4,5 m). <paramref name="Graded"/> : voie nivelée
 /// (tracé automatique) : son profil en long lisse le relief, sur ponts au-dessus des creux et en tranchée ou
-/// en tunnel sous les bosses. <paramref name="Electrified"/> : caténaire, alimentée par le réseau électrique des gares.
+/// en tunnel sous les bosses. <paramref name="Electrified"/> : poutre alimentée par le réseau électrique des gares.
+/// <paramref name="HighSpeed"/> : ligne à grande vitesse (pas de plafond hors courbes, dévers plus fort) ; sinon
+/// ligne normale limitée à <see cref="NormalSpeed"/>.
 /// </summary>
 public sealed record Track(string Id, string Body, string A, int PartA, DVec3 EndA, string B, int PartB, DVec3 EndB, double Offset = 0.0,
-    bool OpenAtB = false, DVec3 TanA = default, DVec3 TanB = default, int Platform = 0, bool Graded = false, bool Electrified = false)
+    bool OpenAtB = false, DVec3 TanA = default, DVec3 TanB = default, int Platform = 0, bool Graded = false, bool Electrified = false,
+    bool HighSpeed = false)
 {
+    /// <summary>Vitesse plafond d'une ligne normale (m/s) : 120 km/h.</summary>
+    public const double NormalSpeed = 120.0 / 3.6;
+
+    /// <summary>Accélération latérale tenue en courbe (m/s²) : ligne normale, ligne à grande vitesse (dévers).</summary>
+    public double CurveAccel => HighSpeed ? 2.0 : 1.2;
+
     /// <summary>
     /// Voie courbe : direction de départ en A et d'arrivée en B (repère du corps, horizontales, dans le
     /// sens A → B) ; la voie suit une courbe d'Hermite entre les deux (sinon l'arc de grand cercle).

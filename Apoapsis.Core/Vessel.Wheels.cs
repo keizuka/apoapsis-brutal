@@ -63,6 +63,38 @@ public sealed partial class Vessel
     /// <summary>Part de la vitesse de pointe des roues permise (tempête de poussière : on n'y voit rien).</summary>
     public double DriveSpeedFactor { get; set; } = 1.0;
 
+    /// <summary>Demi-largeur de la roue (ou des roues jumelées) le long de l'essieu (m).</summary>
+    public static double TireHalfWidth(WheelModule w)
+    {
+        var width = Math.Clamp(w.WheelRadius * 0.6, 0.12, 0.45);
+        return w.WheelRadius > 0.42 ? width * 1.15 : width * 0.5;
+    }
+
+    /// <summary>
+    /// Géométrie d'une roue dans le repère du vaisseau : haut de la jambe, sens de la jambe
+    /// (suspension), sens de roulement. Jambe selon le +X de la pièce, sauf quand ce +X est
+    /// presque à l'horizontale (roue posée sur le flanc d'un châssis, dessus = +Z comme au
+    /// hangar) : la roue sort alors sur le côté au bout d'un essieu et sa jambe descend
+    /// selon −Z. Sans cela, le rayon de suspension partait de côté et ne touchait jamais le sol.
+    /// </summary>
+    public static (DVec3 Mount, DVec3 Leg, DVec3 Fore, bool Side) WheelFrame(Part part, WheelModule w) =>
+        WheelFrame(part.Position, part.Rotation, part.SizeX, w);
+
+    /// <summary><see cref="WheelFrame(Part, WheelModule)"/> pour une pièce en (<paramref name="position"/>, <paramref name="rotation"/>) (atelier).</summary>
+    public static (DVec3 Mount, DVec3 Leg, DVec3 Fore, bool Side) WheelFrame(DVec3 position, DQuat rotation, double sizeX, WheelModule w)
+    {
+        var x = rotation.Rotate(DVec3.UnitX);
+        var y = rotation.Rotate(DVec3.UnitY);
+        if (Math.Abs(x.Z) >= 0.5)
+            return (position, x, y, false);
+        var leg = -DVec3.UnitZ;
+        var fore = new DVec3(y.X, y.Y, 0.0);
+        if (fore.LengthSquared() < 0.25 || Math.Abs(fore.Normalized().Dot(new DVec3(x.X, x.Y, 0.0).Normalized())) > 0.7)
+            fore = DVec3.UnitY;   // roue tournée sur sa face : on roule vers le nez
+        var outward = new DVec3(x.X, x.Y, 0.0).Normalized();
+        return (position + outward * (sizeX * 0.5 + TireHalfWidth(w)), leg, fore.Normalized(), true);
+    }
+
     public IEnumerable<WheelModule> Wheels => Parts.Select(p => p.Module<WheelModule>()).OfType<WheelModule>();
 
     /// <summary>Roues au sol au dernier pas.</summary>
@@ -83,6 +115,32 @@ public sealed partial class Vessel
         var k = share * gravity / StaticSag;
         var c = 2.0 * Math.Sqrt(k * share) * 0.7;
 
+        // Direction : chaque roue directrice braque selon sa place le long du véhicule (avant
+        // dans le sens de la commande, arrière à l'inverse, milieu presque pas) ; braquer toutes
+        // les roues du même côté ferait glisser le véhicule en crabe sans le faire tourner.
+        var (front, rear) = (0.0, 0.0);
+        var (left, right, height) = (0.0, 0.0, 0.0);
+        var steerFront = false;
+        var steerRear = false;
+        foreach (var wheel in wheels)
+        {
+            var (m, l, f, _) = WheelFrame(wheel.Part, wheel);
+            var along = (m - CenterOfMassLocal).Dot(f);
+            var across = (m - CenterOfMassLocal).Dot(f.Cross(l));
+            (front, rear) = (Math.Max(front, along), Math.Min(rear, along));
+            (left, right) = (Math.Max(left, across), Math.Min(right, across));
+            height += ((m - CenterOfMassLocal).Dot(l) + wheel.Reach - StaticSag) / wheels.Count;   // centre de masse au-dessus du sol
+            if (wheel.Steer > 0.0 && wheel.SteerOn)
+                (steerFront, steerRear) = (steerFront || along > 0.0, steerRear || along < 0.0);
+        }
+        var reachFront = Math.Max(front, -rear);
+        var driven = wheels.Any(w => w.Motor > 0.0);
+        // Empattement utile (deux trains directeurs : moitié) et accélération latérale permise.
+        var wheelbase = Math.Max((front - rear) * (steerFront && steerRear ? 0.5 : 1.0), 0.5);
+        // Seuil de renversement ≈ demi-voie / hauteur du centre de masse : on reste à 60 % (g/2 au plus).
+        var tipping = 0.5 * (left - right) / Math.Max(height, 0.3);
+        var lateral = Math.Clamp(0.6 * tipping, 0.1, 0.5) * gravity;
+
         foreach (var wheel in wheels)
         {
             wheel.Grounded = false;
@@ -92,9 +150,9 @@ public sealed partial class Vessel
                 continue;
 
             var part = wheel.Part;
-            var q = Attitude * part.Rotation;
-            var origin = Position + Attitude.Rotate(part.Position - CenterOfMassLocal);
-            var dir = q.Rotate(DVec3.UnitX);
+            var (mount, leg, fore, _) = WheelFrame(part, wheel);
+            var origin = Position + Attitude.Rotate(mount - CenterOfMassLocal);
+            var dir = Attitude.Rotate(leg);
             var reach = wheel.Reach;
 
             // Rayon le long de la jambe, par pas guidés par la distance au sol.
@@ -127,10 +185,27 @@ public sealed partial class Vessel
 
             // Direction de roulement : l'axe de la pièce porteuse, dans le plan du sol,
             // tournée par le lacet pour une roue directrice.
-            var roll = q.Rotate(DVec3.UnitY);
+            var roll = Attitude.Rotate(fore);
             roll = (roll - n * roll.Dot(n)).Normalized();
             if (wheel.Steer > 0.0 && wheel.SteerOn && Math.Abs(Control.Z) > 1e-3)
-                roll = DQuat.FromAxisAngle(n, wheel.Steer * Control.Z * (wheel.SteerInvert ? -1.0 : 1.0)).Rotate(roll); // même sens que la gouverne de direction
+            {
+                var along = (mount - CenterOfMassLocal).Dot(fore);
+                var place = reachFront > 1e-6 ? Math.Clamp(along / reachFront, -1.0, 1.0) : 1.0;
+                // Un seul train directeur (roulette avant d'avion, ou arrière) : braquage complet.
+                if (!(steerFront && steerRear))
+                    place = along >= 0.0 ? 1.0 : -1.0;
+                var angle = wheel.Steer * Control.Z * place * (wheel.SteerInvert ? -1.0 : 1.0); // même sens que la gouverne de direction
+                // En vitesse, braquage limité pour ne pas dépasser ≈ g/2 en virage (renversement).
+                // Véhicules à roues motrices seulement : au roulage, un avion garde toute sa
+                // roulette avant (l'adhérence la limite déjà) pour tenir l'axe de piste.
+                var speed = Math.Abs(v.Dot(roll));
+                if (driven && speed > 1.0)
+                {
+                    var limit = Math.Atan(lateral * wheelbase / (speed * speed));
+                    angle = Math.Clamp(angle, -limit, limit);
+                }
+                roll = DQuat.FromAxisAngle(n, angle).Rotate(roll);
+            }
             var side = n.Cross(roll);
 
             var vRoll = v.Dot(roll);

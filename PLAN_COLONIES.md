@@ -357,3 +357,33 @@ Les anciennes voies (sans tangentes) restent en ligne droite.
   lumière (Game.TunnelLamps dans ColonyLights). Signaux lumineux (PartModel.LightSignal) sur les lignes
   électrifiées. Tableau des départs (Game.Board) : heure, destination, quai, retard, état ; 4 lignes en
   gare, table dans l'onglet Gares.
+
+## Phase 17 — Maglev, lignes à grande vitesse, construction depuis la carte (faite le 2026-11-21)
+
+Demande : un style plus futuriste (monorail / maglev), placer gares, dépôts et voies depuis une
+carte (relier des points lointains à la souris dans la scène est trop long), des trains à grande
+et à basse vitesse.
+
+- Style maglev (type Transrapid) : la voie devient une poutre de guidage en béton blanc sur piles
+  (bandes lumineuses le long des flancs, plus de ballast, traverses, rails ni caténaire) ; les
+  rames enveloppent la poutre (jupes à aimants, pas de roues ni de bogies, nez profilés, bandeaux
+  lumineux) ; gares à quais couverts de verrières courbes ; dépôt en hangar moderne ; aiguillages
+  à poutre flexible. Géométrie inchangée (mêmes points de voie, même hauteur de roulement) : les
+  parties et les voies existantes gardent leur tracé.
+- Deux classes de ligne (Track.HighSpeed) : ligne normale limitée à 120 km/h ; ligne à grande
+  vitesse sans plafond hors courbes (dévers : 2 m/s² latéraux), tracée avec des jalons espacés
+  (courbes de grand rayon). La limite de vitesse se lit aussi sur les voies suivantes de
+  l'itinéraire (un train lancé freine à temps pour la courbe ou la gare d'après).
+- Matériel : motrice régionale (restylée, 120 km/h, fret et omnibus) ; motrice et voiture à
+  grande vitesse (500 km/h).
+- Carte du réseau : fond en relief ; outils « Gare », « Dépôt » (type de gare, cap au glisser),
+  « Relier » (normale ou grande vitesse, aperçu du tracé puis construction) ; construction
+  sans limite de portée autour du vaisseau, à moins de 300 km d'une gare ou colonie posée.
+
+Fait : goulotte en U (choix : style Chuo Shinkansen, au ras du sol, pour garder la hauteur de
+roulement, les quais et les tunnels) ; PartModel.RailCar maglev (toutes les voitures), MaglevMotrice
+(nez par sections, Loft) pour la MGV et la L-1 ; gares, dépôt, aiguillages, signaux restylés ;
+Track.HighSpeed, AheadLimit sur l'itinéraire, AutoRoute(highSpeed) ; maglev_mgv, voiture_mgv,
+train_grande_vitesse, recherche « grande_vitesse » ; RailMapUi (outils, relief, Réseau dans la
+barre), Game.OutOfMapReach, BuildStation/MoveStation(fromMap). Tests HighSpeedRailTests (MGV à
+500 km/h sur 43 km en 11 min, ligne normale à 120 km/h, pose depuis la carte).

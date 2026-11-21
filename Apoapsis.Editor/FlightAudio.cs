@@ -142,8 +142,8 @@ public sealed class FlightAudio : IDisposable
         Apply(SoundLoop.Radio, radio, k);
         Apply(SoundLoop.Shuttle, shuttle, k);
         Apply(SoundLoop.EngineInside, inside, k);
-        // Salle de contrôle : celle du centre spatial (dedans ou assis), ou la salle d'origine.
-        var room = game.View == ViewMode.MissionControl ? 1.0 : flight ? game.ControlRoomPresence() : 0.0;
+        // Salle de contrôle du centre spatial (dedans ou assis).
+        var room = flight ? game.ControlRoomPresence() : 0.0;
         Apply(SoundLoop.ControlRoom, new SoundLevel(0.35 * room, 1.0), k);
         // Trains proches : roulement (hauteur suivant la vitesse) et freins qui crissent ; muets en accéléré.
         var (rolling, squeal, speed) = flight && !warp ? game.TrainSound() : default;
@@ -158,7 +158,7 @@ public sealed class FlightAudio : IDisposable
     /// </summary>
     private void PlayCallouts(Apoapsis.Game.Game game, bool flight, double room, bool cockpit)
     {
-        if (!flight && game.View != ViewMode.MissionControl)
+        if (!flight)
         {
             game.PendingCallouts.Clear();
             return;

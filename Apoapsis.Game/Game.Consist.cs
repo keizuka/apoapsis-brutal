@@ -8,8 +8,12 @@ namespace Apoapsis.Game;
 /// </summary>
 public sealed partial class Game
 {
-    /// <summary>Voitures du train (pièces de chemin de fer : locomotive et wagons).</summary>
-    public static List<Part> Cars(Vessel v) => [.. v.Parts.Where(p => p.Pattern is "locomotive" or "wagon")];
+    /// <summary>Motrice (régionale ou grande vitesse) ; voiture ou wagon.</summary>
+    public static bool IsMotor(Part p) => p.Pattern is "locomotive" or "maglev_motrice";
+    public static bool IsCar(Part p) => p.Pattern is "wagon" or "maglev_voiture";
+
+    /// <summary>Voitures du train (motrices, voitures et wagons).</summary>
+    public static List<Part> Cars(Vessel v) => [.. v.Parts.Where(p => IsMotor(p) || IsCar(p))];
 
     /// <summary>
     /// Cale le bas de chaque voiture du train sur celui de la locomotive (roues sur les rails) : un train
@@ -21,7 +25,7 @@ public sealed partial class Game
         if (cars.Count < 2)
             return;
         // Le bas de la locomotive s'il y en a une, sinon de la plus basse.
-        var bottom = cars.FirstOrDefault(p => p.Pattern == "locomotive") is { } loco ? loco.Position.Z - loco.SizeZ * 0.5
+        var bottom = cars.FirstOrDefault(IsMotor) is { } loco ? loco.Position.Z - loco.SizeZ * 0.5
             : cars.Min(p => p.Position.Z - p.SizeZ * 0.5);
         var moved = false;
         foreach (var car in cars.Where(p => Math.Abs(p.Position.Z - p.SizeZ * 0.5 - bottom) > 0.01))
@@ -35,7 +39,7 @@ public sealed partial class Game
 
     /// <summary>Dernier wagon (le plus loin de la locomotive, à l'arrière dans le repère du train).</summary>
     private static Part? LastCar(Vessel v) =>
-        Cars(v).Where(p => p.Pattern == "wagon" && p.Parent is not null).OrderBy(p => p.Position.Y).FirstOrDefault();
+        Cars(v).Where(p => IsCar(p) && p.Parent is not null).OrderBy(p => p.Position.Y).FirstOrDefault();
 
     /// <summary>Dételle le dernier wagon du train arrêté : il devient une rame garée sur la voie. "" ou la raison du refus.</summary>
     public string Uncouple(Vessel train)

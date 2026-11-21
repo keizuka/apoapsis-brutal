@@ -519,6 +519,44 @@ public class PartDesignTests(ITestOutputHelper output)
         Assert.Null(VesselSnapshot.ToJson(plain.Vessel)["custom_parts"]);
     }
 
+    /// <summary>Sauvegarde et multijoueur : le poste aménagé suit la pièce perso, gardé en mémoire chez celui qui ne l'a pas.</summary>
+    [Fact]
+    public void Snapshots_Carry_The_Fitted_Deck()
+    {
+        var root = Directory.CreateTempSubdirectory("poste_embarque").FullName;
+        PartDesign.FolderOverride = Path.Combine(root, "pieces");
+        try
+        {
+            var d = Capsule("Poste embarque");
+            d.HasDeck = true;
+            d.Save();
+            new CockpitDeck { Id = d.DeckId, Version = 1, Controls = [new CockpitControl("toggle", 0.1, 0.0, "sas", "SAS")] }.Save(d.DeckPath);
+            var part = ToPart(d);
+            var embedded = PartCatalog.Embedded([part])!;
+            Assert.NotNull(embedded[0]!["poste"]);
+
+            // Chez l'autre joueur : ni la pièce ni son fichier de poste.
+            Directory.Delete(PartDesign.Folder, true);
+            CockpitDeck.ForgetReceived();
+            Assert.Null(CockpitDeck.LoadEmbedded(d.DeckId));
+            var other = PartCatalog.LoadEmbedded();
+            Assert.Equal(1, other.Embed(System.Text.Json.Nodes.JsonNode.Parse(embedded.ToJsonString())));
+            var deck = CockpitDeck.LoadEmbedded(d.DeckId)!;
+            Assert.Equal(d.DeckId, deck.Id);
+            Assert.Single(deck.Controls);
+            Assert.False(File.Exists(d.DeckPath));   // jamais écrit dans son dossier
+
+            // Il le relaie à son tour (sauvegarde, autre joueur).
+            Assert.NotNull(PartCatalog.Embedded([other.Template(d.Id)!])![0]!["poste"]);
+        }
+        finally
+        {
+            CockpitDeck.ForgetReceived();
+            PartDesign.FolderOverride = null;
+            Directory.Delete(root, true);
+        }
+    }
+
     /// <summary>Exporter puis importer : la pièce et son poste ; un import qui tomberait sur une autre pièce change d'identifiant.</summary>
     [Fact]
     public void Export_And_Import_Keep_The_Deck()

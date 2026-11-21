@@ -86,8 +86,10 @@ public sealed partial class Game
     /// <summary>
     /// Construit une gare (pièce du catalogue avec un module « gare ») au point du sol visé ;
     /// renvoie "" ou la raison du refus. En carrière, payée en matériaux par le réseau du vaisseau actif.
+    /// <paramref name="fromMap"/> : posée depuis la carte du réseau (portée de 300 km autour des gares et colonies,
+    /// pas seulement 10 km autour du vaisseau).
     /// </summary>
-    public string BuildStation(Part part, string name, DVec3 ground, double heading)
+    public string BuildStation(Part part, string name, DVec3 ground, double heading, bool fromMap = false)
     {
         if (part.Module("rail_station") is null)
             return "Cette pièce n'est pas une gare.";
@@ -96,7 +98,7 @@ public sealed partial class Game
         if (!Unlocked(part))
             return $"{part.Name} n'est pas encore débloquée (contrat « {Missions.All.FirstOrDefault(c => c.Id == PartCost.UnlockedBy(part))?.Title} »).";
         var body = Vessel.RefBody;
-        if (OutOfReach(ground) is { Length: > 0 } far)
+        if ((fromMap ? OutOfMapReach(ground) : OutOfReach(ground)) is { Length: > 0 } far)
             return far;
         if (PaysColonies)
         {

@@ -41,25 +41,34 @@ public sealed partial class Game
 
     /// <summary>Voitures et wagons qu'un dépôt sait atteler (pièces de la recherche « rail » qui ne sont ni gares ni locomotives).</summary>
     public IReadOnlyList<Part> RollingStock() =>
-        [.. Techs.First(t => t.Id == "rail").Parts.Select(id => Catalog.Templates.GetValueOrDefault(id))
+        [.. Techs.Where(t => t.Id is "rail" or "grande_vitesse").SelectMany(t => t.Parts).Select(id => Catalog.Templates.GetValueOrDefault(id))
             .OfType<Part>().Where(p => p.Module("rail_station") is null && p.Module<TrainModule>() is null)];
+
+    /// <summary>Motrices qu'un dépôt sait construire : régionale et grande vitesse.</summary>
+    public IReadOnlyList<Part> Locomotives() =>
+        [.. Techs.Where(t => t.Id is "rail" or "grande_vitesse").SelectMany(t => t.Parts).Select(id => Catalog.Templates.GetValueOrDefault(id))
+            .OfType<Part>().Where(p => p.Module<TrainModule>() is not null)];
 
     /// <summary>
     /// Plan d'un train composé au dépôt : la locomotive puis les voitures dans l'ordre, attelées
-    /// tous les 7,5 m (comme les plans du jeu), caisses calées sur le bas de la locomotive.
+    /// bout à bout avec 50 cm d'intervalle (7,5 m d'un centre à l'autre pour les voitures de 7 m, comme les
+    /// plans du jeu), caisses calées sur le bas de la locomotive.
     /// </summary>
     public Craft ComposeTrain(IReadOnlyList<string> cars, string locomotive = "locomotive_l1")
     {
         var loco = Catalog.Templates[locomotive];
         var parts = new System.Text.StringBuilder();
         parts.Append($$"""{"part": "{{locomotive}}", "pos": [0, 0, 0], "rot": [0, 0, 0, 1], "parent": -1, "stage": -1, "sym": -1}""");
+        var (y, previous) = (0.0, loco.SizeY);
         for (var i = 0; i < cars.Count; i++)
         {
             var car = Catalog.Templates[cars[i]];
             var z = -(loco.SizeZ - car.SizeZ) * 0.5;
+            y -= (previous + car.SizeY) * 0.5 + 0.5;
+            previous = car.SizeY;
             var empty = car.Module<TankModule>() is not null ? ", \"fuel\": 0.0" : "";
             parts.Append(FormattableString.Invariant(
-                $$""", {"part": "{{cars[i]}}", "pos": [0, {{-7.5 * (i + 1)}}, {{z}}], "rot": [0, 0, 0, 1], "parent": {{i}}, "stage": -1, "sym": -1{{empty}}}"""));
+                $$""", {"part": "{{cars[i]}}", "pos": [0, {{y}}, {{z}}], "rot": [0, 0, 0, 1], "parent": {{i}}, "stage": -1, "sym": -1{{empty}}}"""));
         }
         var name = cars.Count == 0 ? "Locomotive" : $"Rame {cars.Count + 1} véhicules";
         return Craft.ParseOrThrow($$"""{"id": "rame", "name": "{{name}}", "version": 2, "parts": [{{parts}}]}""");

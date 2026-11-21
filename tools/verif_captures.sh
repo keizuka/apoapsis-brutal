@@ -63,6 +63,8 @@ vues=(
     # Centre de mission dans la salle vitrée du centre de contrôle : debout derrière FLIGHT, puis assis.
     "centre_salle|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-13.4,0 $isole"
     "centre_pupitre|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-13.4,0 APOAPSIS_PUPITRE=FLIGHT $isole"
+    # Bouton « Centre », touche U, menu : assis d'emblée au poste FLIGHT (Game.EnterMissionControl).
+    "centre_mission|12|APOAPSIS_VUE=centre $isole|Centre de mission : assis au poste FLIGHT"
     "colonie_dome|8|APOAPSIS_VUE=atelier APOAPSIS_VAISSEAU=dome_habitat APOAPSIS_CAMERA=40,210,30 $isole"
     "mars_tempete|10|APOAPSIS_SITE=jezero APOAPSIS_VAISSEAU=base_jezero APOAPSIS_UT=6400000 APOAPSIS_TEMPETE=1 APOAPSIS_CAMERA=60,150,10 $isole"
     "course|10|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=0,0.2,60,180 APOAPSIS_FOULEE=0.25 $isole"

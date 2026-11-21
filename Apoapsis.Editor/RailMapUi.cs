@@ -5,10 +5,12 @@ using Brutal.Numerics;
 namespace Apoapsis.Editor;
 
 /// <summary>
-/// Carte du réseau ferré (vue de dessus, nord en haut) : voies (rouges quand un signal est fermé),
-/// gares, aiguillages et jalons, trains en direct avec leur état, position du vaisseau actif.
-/// Cliquable : une gare puis une autre les relie (aperçu du tracé automatique), un train le
-/// sélectionne (commandes, dépôt) ; molette pour zoomer, glisser pour se déplacer.
+/// Carte du réseau ferré (vue de dessus, nord en haut, fond en relief) : voies (rouges quand un signal
+/// est fermé, larges pour la grande vitesse), gares, aiguillages et jalons, trains en direct avec leur
+/// état, colonies, position du vaisseau actif. Outils : choisir et relier (une gare puis une autre :
+/// aperçu du tracé automatique, ligne normale ou à grande vitesse), poser une gare ou un dépôt au point
+/// cliqué (jusqu'à 300 km des gares et colonies), déplacer une gare ; molette pour zoomer, glisser pour
+/// se déplacer.
 /// </summary>
 public static class RailMapUi
 {
@@ -20,11 +22,27 @@ public static class RailMapUi
     private static string? _station, _train;
     private static string _status = "";
 
+    /// <summary>Outil de la carte : choisir / relier, poser une gare, poser un dépôt, déplacer la gare choisie.</summary>
+    public enum Tool { Select, Station, Depot, Move }
+    public static Tool Mode = Tool.Select;
+
+    /// <summary>Gare posée par l'outil « Gare » ; ligne à grande vitesse pour la prochaine liaison ; cap du quai (°, 0 = est ; NaN : vers la gare la plus proche).</summary>
+    public static string StationKind = "gare_voyageurs";
+    public static bool HighSpeed;
+    private static double _heading = double.NaN;
+
+    // Fond en relief : grille de hauteurs de la vue, recalculée quand la vue change.
+    private const int ReliefCells = 72;
+    private static (DVec3 Center, double Spread, double PanX, double PanY, string Body) _reliefKey;
+    private static double[]? _relief;
+    private static (double Min, double Max) _reliefRange;
+
     public static void Build(Apoapsis.Game.Game game)
     {
         if (!Open)
             return;
-        ImGui.SetNextWindowSize(new float2(560f, 560f), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new float2(780f, 660f), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSizeConstraints(new float2(720f, 560f), new float2(4000f, 4000f)); // la barre d'outils tient
         if (!ImGui.Begin("Réseau ferré"u8, ref Open))
         {
             ImGui.End();
@@ -34,25 +52,25 @@ public static class RailMapUi
         var tracks = game.Tracks.Where(t => t.Body == body.Id).ToList();
         var stations = new[] { game.Vessel }.Concat(game.Others)
             .Where(v => v.RefBody == body && !v.IsDebris && v.Landed && Apoapsis.Game.Game.StationPart(v) is not null).ToList();
-        if (tracks.Count == 0 && stations.Count == 0)
-        {
-            ImGui.TextDisabled($"Aucune gare sur {body.Name} : construis-en une depuis la fenêtre Colonie (F3).");
-            ImGui.End();
-            return;
-        }
+        var frameNow = Apoapsis.Game.BodyFrame.At(body, game.System.Ut);
+        var colonies = game.Others.Where(v => v.RefBody == body && v.Landed && !v.IsDebris && Apoapsis.Game.Game.StationPart(v) is null
+            && !game.OnTrack(v) && v.Parts.Count > 1).ToList();
         DVec3 StationAt(Vessel st) => game.PartOnBody(st, Apoapsis.Game.Game.StationPart(st)!.Value);
         var plan = game.PlannedLink is { } p && game.VesselById(p.From)?.RefBody == body ? p : null;
+        Tools(game);
 
-        // Plan tangent au centre du réseau : x vers l'est, y vers le nord.
+        // Plan tangent au centre du réseau (ou au vaisseau sans réseau) : x vers l'est, y vers le nord.
         var points = tracks.SelectMany(t => new[] { t.EndA, t.EndB }).Concat(stations.Select(StationAt))
             .Concat(plan?.Waypoints ?? []).ToList();
+        if (points.Count == 0)
+            points.Add(frameNow.ToBody(game.Vessel.Position));
         var center = points.Aggregate(DVec3.Zero, (a, b) => a + b) / points.Count;
         var up = center.Normalized();
         var east = DVec3.UnitY.Cross(up);
         east = east.LengthSquared() < 1e-12 ? DVec3.UnitX : east.Normalized();
         var north = up.Cross(east);
         (double X, double Y) Plane(DVec3 q) => ((q - center).Dot(east), (q - center).Dot(north));
-        var spread = Math.Max(200.0, points.Max(q => Math.Max(Math.Abs(Plane(q).X), Math.Abs(Plane(q).Y))) * 1.15) / _zoom;
+        var spread = Math.Max(2_000.0, points.Max(q => Math.Max(Math.Abs(Plane(q).X), Math.Abs(Plane(q).Y))) * 1.15) / _zoom;
 
         var origin = ImGui.GetCursorScreenPos();
         var size = ImGui.GetContentRegionAvail();
@@ -74,7 +92,7 @@ public static class RailMapUi
             _pan = (_pan.X - io.MouseDelta.X / scale, _pan.Y + io.MouseDelta.Y / scale);
         }
         if (ImGui.IsItemHovered() && io.MouseWheel != 0f)
-            _zoom = Math.Clamp(_zoom * Math.Pow(1.2, io.MouseWheel), 0.5, 200.0);
+            _zoom = Math.Clamp(_zoom * Math.Pow(1.2, io.MouseWheel), 0.01, 200.0);
         var mouse = ImGui.GetMousePos();
         var click = clicked && _dragged < 4f;
         if (!ImGui.IsItemActive())
@@ -83,6 +101,18 @@ public static class RailMapUi
         var dl = ImGui.GetWindowDrawList();
         dl.PushClipRect(origin, origin + size, true);
         dl.AddRectFilled(origin, origin + size, new ImColor8(14, 18, 24, 255), 4f);
+
+        // Point du sol sous un point de la carte (repère du corps), à la hauteur du relief.
+        var field = game.GroundFor(body)?.Field;
+        DVec3 GroundAt(double x, double y)
+        {
+            var dir = (center + east * x + north * y).Normalized();
+            return dir * (field is null ? body.Radius : field.Radius + field.Height(dir));
+        }
+        (double X, double Y) MapPoint(float2 screen) =>
+            (_pan.X + (screen.X - mid.X) / scale, _pan.Y - (screen.Y - mid.Y) / scale);
+        if (field is not null)
+            DrawRelief(dl, field, center, east, north, spread, origin, size, mid, scale);
 
         // Échelle : un trait d'une longueur ronde.
         var bar = Math.Pow(10.0, Math.Floor(Math.Log10(spread * 0.6)));
@@ -96,7 +126,16 @@ public static class RailMapUi
         {
             var red = game.BlockedFrom(t, true) || game.BlockedFrom(t, false);
             var color = red ? new ImColor8(240, 90, 70, 255) : new ImColor8(150, 200, 150, 255);
+            if (t.HighSpeed)
+                Polyline(dl, t, Screen, new ImColor8(255, 255, 255, 90), 6f); // liseré : ligne à grande vitesse
             Polyline(dl, t, Screen, color, t.Offset != 0.0 || t.Platform > 0 ? 2f : 3f);
+        }
+        // Colonies (repères gris) : d'où partira la voie.
+        foreach (var c in colonies)
+        {
+            var q = Screen(frameNow.ToBody(c.Position));
+            dl.AddCircleFilled(q, 4f, new ImColor8(170, 170, 175, 255));
+            dl.AddText(q + new float2(7f, -7f), new ImColor8(170, 170, 175, 255), c.Name);
         }
         // Tracé automatique prévu : bleu clair.
         foreach (var t in plan?.Route ?? [])
@@ -115,12 +154,18 @@ public static class RailMapUi
         // Gares (carré bleu et nom ; anneau autour de la gare choisie).
         string? hover = null;
         Vessel? clickedStation = null;
+        var labels = new List<float2>();
         foreach (var st in stations)
         {
             var q = Screen(StationAt(st));
             var depot = Apoapsis.Game.Game.IsDepot(st);
             dl.AddRectFilled(q - new float2(6f, 6f), q + new float2(6f, 6f), depot ? new ImColor8(160, 110, 220, 255) : new ImColor8(70, 130, 230, 255), 2f);
-            dl.AddText(q + new float2(9f, -8f), new ImColor8(230, 235, 245, 255), st.Name);
+            // Noms des gares proches les uns sous les autres plutôt que superposés.
+            var label = q + new float2(9f, -8f);
+            while (labels.Any(l => Math.Abs(l.X - label.X) < 90f && Math.Abs(l.Y - label.Y) < 14f))
+                label.Y += 14f;
+            labels.Add(label);
+            dl.AddText(label, new ImColor8(230, 235, 245, 255), st.Name);
             if (st.Id == _station)
                 dl.AddCircle(q, 11f, new ImColor8(255, 230, 120, 255), 20, 2f);
             var d = mouse - q;
@@ -149,13 +194,35 @@ public static class RailMapUi
         }
 
         // Vaisseau actif.
-        var here = Screen(Apoapsis.Game.BodyFrame.At(body, game.System.Ut).ToBody(game.Vessel.Position));
+        var here = Screen(frameNow.ToBody(game.Vessel.Position));
         dl.AddCircle(here, 8f, new ImColor8(255, 255, 255, 255), 16, 2f);
+
+        // Outils de pose : fantôme de la gare sous le curseur (dalle orientée), clic pour construire.
+        var placing = Mode is Tool.Station or Tool.Depot || (Mode == Tool.Move && _station is not null);
+        if (placing && ImGui.IsItemHovered())
+        {
+            var (mx, my) = MapPoint(mouse);
+            var ground = GroundAt(mx, my);
+            var heading = Heading(game, ground, Mode == Tool.Move ? _station : null);
+            var (ex, ny) = (Math.Cos(heading * Math.PI / 180.0), Math.Sin(heading * Math.PI / 180.0));
+            var length = Math.Max(14f, 60f * scale);
+            var axis = new float2((float)ex, -(float)ny) * (length * 0.5f);
+            var across = new float2((float)ny, (float)ex) * Math.Max(4f, 6f * scale);
+            var tint = Mode == Tool.Depot ? new ImColor8(160, 110, 220, 200) : new ImColor8(70, 130, 230, 200);
+            dl.AddQuadFilled(mouse - axis - across, mouse + axis - across, mouse + axis + across, mouse - axis + across, tint);
+            var why = game.OutOfMapReach(ground);
+            hover = why.Length > 0 ? why : $"{(Mode == Tool.Depot ? "Dépôt" : Mode == Tool.Move ? "Déplacer ici" : "Gare")} : clic pour construire ici (quai au cap {heading:0}°)";
+            if (click)
+            {
+                _status = Place(game, ground, heading);
+                click = false;
+            }
+        }
         dl.PopClipRect();
 
         if (click)
             Click(game, clickedStation, clickedTrain);
-        ImGui.TextDisabled(hover ?? "Vert : voie libre ; rouge : signal fermé ; jaune : aiguillage ; orange : train ; blanc : toi. Molette : zoom.");
+        ImGui.TextDisabled(hover ?? "Vert : voie libre ; rouge : signal fermé ; blanc large : grande vitesse ; jaune : aiguillage ; orange : train ; gris : colonie ; cercle : toi.");
         Selection(game);
         ImGui.End();
     }
@@ -188,12 +255,142 @@ public static class RailMapUi
         }
         if (_station is { } first && first != station.Id && game.VesselById(first) is { } from)
         {
-            // Deuxième gare : aperçu du tracé automatique entre les deux.
-            _status = ColonyUi.PlanLink(game, from, station) ?? "";
+            // Deuxième gare : aperçu du tracé automatique entre les deux (ligne normale ou à grande vitesse).
+            _status = ColonyUi.PlanLink(game, from, station, HighSpeed) ?? "";
             _station = null;
             return;
         }
         (_station, _train) = (station.Id, null);
+    }
+
+    /// <summary>Barre d'outils : choisir / relier, gare (type), dépôt, déplacer ; ligne à grande vitesse ; cap du quai.</summary>
+    private static void Tools(Apoapsis.Game.Game game)
+    {
+        foreach (var (tool, label) in new[] { (Tool.Select, "Choisir / relier"), (Tool.Station, "Poser une gare"), (Tool.Depot, "Poser un dépôt"), (Tool.Move, "Déplacer") })
+        {
+            if (ImGui.RadioButton(label, Mode == tool))
+                Mode = tool;
+            ImGui.SameLine();
+        }
+        ImGui.Checkbox("Grande vitesse"u8, ref HighSpeed);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Liaisons suivantes en ligne à grande vitesse (500 km/h, courbes larges, +50 % de matériaux) ;\nsinon ligne normale (120 km/h)."u8);
+        if (Mode == Tool.Station)
+        {
+            ImGui.SetNextItemWidth(220f);
+            var kinds = game.Catalog.All.Where(p => p.Module("rail_station") is not null && p.Module("depot") is null).OrderBy(p => p.SizeX).ToList();
+            var current = kinds.FirstOrDefault(k => k.Id == StationKind)?.Name ?? StationKind;
+            if (ImGui.BeginCombo("Type##typegare"u8, current))
+            {
+                foreach (var k in kinds)
+                    if (ImGui.Selectable(k.Name, k.Id == StationKind))
+                        StationKind = k.Id;
+                ImGui.EndCombo();
+            }
+            ImGui.SameLine();
+        }
+        if (Mode is Tool.Station or Tool.Depot or Tool.Move)
+        {
+            var auto = double.IsNaN(_heading);
+            if (ImGui.Checkbox("Quai vers la gare la plus proche"u8, ref auto))
+                _heading = auto ? double.NaN : 0.0;
+            if (!auto)
+            {
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(160f);
+                var h = (float)_heading;
+                if (ImGui.SliderFloat("Cap du quai (°)"u8, ref h, 0f, 180f, "%.0f"u8))
+                    _heading = h;
+            }
+            if (Mode == Tool.Move && _station is null)
+                ImGui.TextDisabled("Choisis d'abord la gare à déplacer (outil « Choisir »), puis clique où la mettre."u8);
+        }
+    }
+
+    /// <summary>Cap du quai d'une gare posée en <paramref name="ground"/> : choisi, ou vers la gare la plus proche (0 = est).</summary>
+    private static double Heading(Apoapsis.Game.Game game, DVec3 ground, string? except)
+    {
+        if (!double.IsNaN(_heading))
+            return _heading;
+        var body = game.Vessel.RefBody;
+        var nearest = new[] { game.Vessel }.Concat(game.Others)
+            .Where(v => v.RefBody == body && v.Landed && v.Id != except && Apoapsis.Game.Game.StationPart(v) is not null)
+            .Select(v => game.PartOnBody(v, Apoapsis.Game.Game.StationPart(v)!.Value))
+            .OrderBy(q => (q - ground).LengthSquared()).Cast<DVec3?>().FirstOrDefault();
+        if (nearest is not { } toward)
+            return 0.0;
+        var up = ground.Normalized();
+        var east = DVec3.UnitY.Cross(up);
+        east = east.LengthSquared() < 1e-12 ? DVec3.UnitX : east.Normalized();
+        var north = up.Cross(east);
+        var d = toward - ground;
+        var heading = Math.Atan2(d.Dot(north), d.Dot(east)) * 180.0 / Math.PI;
+        return (heading % 180.0 + 180.0) % 180.0; // un quai n'a pas de sens
+    }
+
+    /// <summary>Clic de pose : construit la gare ou le dépôt (ou déplace la gare choisie) ; la nouvelle gare est choisie pour la relier.</summary>
+    private static string Place(Apoapsis.Game.Game game, DVec3 ground, double heading)
+    {
+        if (Mode == Tool.Move)
+        {
+            if (_station is not { } id || game.VesselById(id) is not { } moving)
+                return "Choisis d'abord une gare.";
+            var moved = game.MoveStation(moving, ground, heading, fromMap: true);
+            if (moved.Length == 0)
+                Mode = Tool.Select;
+            return moved.Length == 0 ? $"{moving.Name} déplacée." : moved;
+        }
+        var partId = Mode == Tool.Depot ? "depot_ferroviaire_df1" : StationKind;
+        if (game.Catalog.Templates.GetValueOrDefault(partId) is not { } part)
+            return "Gare inconnue.";
+        var count = game.Others.Count(o => Apoapsis.Game.Game.StationPart(o) is not null) + 1;
+        var name = Mode == Tool.Depot ? $"Dépôt {count}" : $"Gare {count}";
+        var why = game.BuildStation(part, name, ground, heading, fromMap: true);
+        if (why.Length > 0)
+            return why;
+        var built = game.Others.Last();
+        (_station, _train, Mode) = (built.Id, null, Tool.Select);
+        return $"{built.Name} construite : clique sur une autre gare pour les relier{(HighSpeed ? " (grande vitesse)" : "")}.";
+    }
+
+    /// <summary>
+    /// Fond en relief de la vue : grille de hauteurs (recalculée quand la vue change), teinte de la plus
+    /// basse (bleu-gris) à la plus haute (sable), ombrage de pente éclairé du nord-ouest.
+    /// </summary>
+    private static void DrawRelief(ImDrawListPtr dl, Apoapsis.Game.TerrainField field, DVec3 center, DVec3 east, DVec3 north, double spread,
+        float2 origin, float2 size, float2 mid, float scale)
+    {
+        var n = ReliefCells;
+        var key = (center, spread, _pan.X, _pan.Y, field.GetHashCode().ToString());
+        var (hx, hy) = (size.X * 0.5 / scale, size.Y * 0.5 / scale);
+        var (cw, ch) = (2.0 * hx / n, 2.0 * hy / n);
+        if (_relief is null || _reliefKey != key)
+        {
+            _reliefKey = key;
+            _relief = new double[(n + 1) * (n + 1)];
+            for (var j = 0; j <= n; j++)
+                for (var i = 0; i <= n; i++)
+                {
+                    var (x, y) = (_pan.X - hx + i * cw, _pan.Y + hy - j * ch);
+                    _relief[j * (n + 1) + i] = field.Height((center + east * x + north * y).Normalized());
+                }
+            _reliefRange = (_relief.Min(), Math.Max(_relief.Max(), _relief.Min() + 1.0));
+        }
+        var (lo, hi) = _reliefRange;
+        var (sw, sh) = (size.X / n, size.Y / n);
+        for (var j = 0; j < n; j++)
+            for (var i = 0; i < n; i++)
+            {
+                var h = _relief[j * (n + 1) + i];
+                var f = (h - lo) / (hi - lo);
+                // Pente vers le sud-est (lumière du nord-ouest) : clair face à la lumière, sombre derrière.
+                var slope = (_relief[j * (n + 1) + i] - _relief[(j + 1) * (n + 1) + i + 1]) / Math.Max(Math.Sqrt(cw * cw + ch * ch), 1.0);
+                var light = Math.Clamp(0.75 + slope * 4.0, 0.35, 1.2);
+                var (r, g, b) = (40.0 + 110.0 * f, 48.0 + 95.0 * f, 60.0 + 60.0 * f);
+                var color = new ImColor8((byte)Math.Clamp(r * light, 0, 255), (byte)Math.Clamp(g * light, 0, 255), (byte)Math.Clamp(b * light, 0, 255), 255);
+                var a = origin + new float2(i * sw, j * sh);
+                dl.AddRectFilled(a, a + new float2(sw + 1f, sh + 1f), color);
+            }
     }
 
     /// <summary>Sous la carte : la gare ou le train choisi et ses actions, le tracé prévu.</summary>

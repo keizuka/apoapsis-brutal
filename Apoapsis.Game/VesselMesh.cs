@@ -143,7 +143,7 @@ public static class VesselMesh
                 {
                     var drawn = (split is { } s && part == host ? s.Base : null) ?? visual;
                     // Wagon de marchandises : son chargement, selon le remplissage (huit niveaux).
-                    if (part.Pattern == "wagon" && part.CrewCapacity == 0 && part.Module<StorageModule>() is { Capacity: > 0.0 } hold && hold.Total > 1.0)
+                    if (Game.IsCar(part) && part.CrewCapacity == 0 && part.Module<StorageModule>() is { Capacity: > 0.0 } hold && hold.Total > 1.0)
                         AddModel(scene, PartModel.Cargo(part, Math.Clamp((int)Math.Ceiling(hold.Total / hold.Capacity * 8.0), 1, 8)), drawAt, q);
                     // Pièce d'un vaisseau posé, froide, sans peau d'orbiteur : chargée une fois sur le GPU.
                     if (vessel.Landed && !thrusting.Contains(part) && Glow(part) <= 0.0 && StaticOk(drawn))
@@ -185,9 +185,10 @@ public static class VesselMesh
                 }
             }
 
-            // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z).
+            // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z) ; roue de
+            // flanc : essieu qui sort sur le côté, jambe vers le bas (Vessel.WheelFrame).
             if (!part.Hidden && imported is null && wheel is { Extension: > 0.02 })
-                AddGear(scene, center, q, wheel);
+                AddWheel(scene, wheel, part.Position, part.Rotation, part.SizeX, origin - vessel.Attitude.Rotate(com), vessel.Attitude);
 
             // Parachute ouvert : dôme dans le sens du vent relatif, suspentes jusqu'à la pièce.
             if (part.Module<ParachuteModule>() is { IsOpen: true } chute)
@@ -988,15 +989,38 @@ public static class VesselMesh
 
     /// <summary>Tronc de cône d'axe local +Y, rayons bas/haut, fermé aux deux bouts.</summary>
     /// <summary>
+    /// Roue d'une pièce posée en (<paramref name="position"/>, <paramref name="rotation"/>) dans le
+    /// repère du vaisseau, ce repère étant placé en <paramref name="origin"/> (relatif à la caméra)
+    /// et tourné par <paramref name="attitude"/> : jambe et roue (<see cref="Vessel.WheelFrame(DVec3, DQuat, double, WheelModule)"/>),
+    /// plus le bras d'essieu d'une roue de flanc. Sert en vol et à l'atelier.
+    /// </summary>
+    public static void AddWheel(SceneView scene, WheelModule wheel, DVec3 position, DQuat rotation, double sizeX, DVec3 origin, DQuat attitude)
+    {
+        var (mount, leg, fore, side) = Vessel.WheelFrame(position, rotation, sizeX, wheel);
+        var center = origin + attitude.Rotate(position);
+        var top = origin + attitude.Rotate(mount);
+        var (legW, foreW) = (attitude.Rotate(leg), attitude.Rotate(fore));
+        if (side)
+        {
+            // Bras d'essieu du boîtier de la pièce au haut de la jambe, et sa bride.
+            var arm = top - center;
+            if (arm.Length() > 0.02)
+            {
+                var armRot = DQuat.FromTo(DVec3.UnitY, arm.Normalized());
+                AddFrustum(scene, (center + top) * 0.5, armRot, 0.07, 0.06, arm.Length(), MeshVertex.Rgba(0.3f, 0.3f, 0.32f, 0.85f), PartModel.Mat.Brushed);
+                AddFrustum(scene, top, armRot, 0.1, 0.1, 0.05, MeshVertex.Rgba(0.2f, 0.2f, 0.22f, 0.85f), PartModel.Mat.Brushed);
+            }
+        }
+        AddGear(scene, top, legW, foreW, foreW.Cross(legW).Normalized(), wheel);
+    }
+
+    /// <summary>
     /// Train d'atterrissage : fût supérieur peint, tige chromée qui rentre avec la
     /// compression, compas (deux bras articulés), fourche et essieu, pneus arrondis
     /// (trois bandes), jantes à moyeu et enjoliveur ; roues jumelées pour les gros trains.
     /// </summary>
-    private static void AddGear(SceneView scene, DVec3 center, DQuat q, WheelModule wheel)
+    private static void AddGear(SceneView scene, DVec3 center, DVec3 dir, DVec3 fore, DVec3 axle, WheelModule wheel)
     {
-        var dir = q.Rotate(DVec3.UnitX);
-        var axle = q.Rotate(DVec3.UnitZ);
-        var fore = q.Rotate(DVec3.UnitY);
         var length = Math.Max((wheel.Grounded ? wheel.Reach - wheel.Compression - wheel.WheelRadius : wheel.Strut) * wheel.Extension, 0.05);
         var full = Math.Max(wheel.Strut * wheel.Extension, length);
         var r = wheel.WheelRadius;
@@ -1033,9 +1057,49 @@ public static class VesselMesh
         {
             var c = hub + axle * offset;
             var tire = MeshVertex.Rgba(0.07f, 0.07f, 0.08f, 0.66f);
-            AddRoundedTire(scene, c, axle, q.Rotate(DVec3.UnitX), q.Rotate(DVec3.UnitY), r, width * 0.36, tire);
+            AddRoundedTire(scene, c, axle, dir, fore, r, width * 0.36, tire);
+            if (wheel.Motor > 0.0)
+                AddTread(scene, c, axle, dir, fore, r, width, tire);
             AddFrustum(scene, c, axleRot, r * 0.62, r * 0.62, width * 1.02, MeshVertex.Rgba(0.72f, 0.73f, 0.76f, 0.85f), PartModel.Mat.Brushed);
             AddFrustum(scene, c, axleRot, r * 0.28, r * 0.28, width * 1.08, MeshVertex.Rgba(0.45f, 0.46f, 0.5f, 0.85f), PartModel.Mat.Brushed);
+            // Jante : écrous du moyeu (et, roue motrice, le carter du moteur-roue à ailettes).
+            for (var k = 0; k < 6; k++)
+            {
+                var (s, co) = Math.SinCos(k * Math.PI / 3.0);
+                foreach (var face in new[] { -1.0, 1.0 })
+                    AddFrustum(scene, c + (dir * co + fore * s) * (r * 0.2) + axle * (face * width * 0.55), axleRot,
+                        r * 0.035, r * 0.03, width * 0.04, MeshVertex.Rgba(0.82f, 0.83f, 0.86f, 0.85f), PartModel.Mat.Brushed);
+            }
+            if (wheel.Motor > 0.0)
+                for (var k = 0; k < 10; k++)
+                {
+                    var (s, co) = Math.SinCos(k * Math.PI / 5.0);
+                    var radial = dir * co + fore * s;
+                    AddBox(scene, c + radial * (r * 0.45), DQuat.FromBasis(radial, axle, radial.Cross(axle)), r * 0.3, width * 1.06, r * 0.04,
+                        MeshVertex.Rgba(0.35f, 0.36f, 0.38f, 0.85f));
+                }
+        }
+    }
+
+    /// <summary>Sculptures d'un pneu tout-terrain : pavés en chevrons sur la bande de roulement.</summary>
+    private static void AddTread(SceneView scene, DVec3 center, DVec3 axle, DVec3 radialX, DVec3 radialY, double r, double width, uint color)
+    {
+        const int lugs = 22;
+        for (var i = 0; i < lugs; i++)
+        {
+            var a = 2.0 * Math.PI * i / lugs;
+            var radial = radialX * Math.Cos(a) + radialY * Math.Sin(a);
+            var along = radialY * Math.Cos(a) - radialX * Math.Sin(a);
+            // Deux pavés par rangée, en chevron, sur le sommet de la bande seulement : le pneu est
+            // rond en section, un pavé aussi large que lui dépasserait des épaules.
+            var tube = width * 0.36;
+            foreach (var half in new[] { -1.0, 1.0 })
+            {
+                var tilt = DQuat.FromAxisAngle(radial, half * 0.4);
+                var lug = (tilt * DQuat.FromBasis(along, radial, axle)).Normalized();
+                AddBox(scene, center + radial * (r - r * 0.012) + axle * (half * tube * 0.32) + along * (half * r * 0.03), lug,
+                    r * 0.07, r * 0.045, tube * 0.6, color);
+            }
         }
     }
 

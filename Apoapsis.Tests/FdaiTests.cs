@@ -123,4 +123,21 @@ public class ApolloDeckAxesTests
             Assert.True(ball.AxisY.Dot(cockpit.Up.Normalized()) > 0.5, $"{name} : haut {ball.AxisY}, tête {cockpit.Up}");
         }
     }
+
+    /// <summary>
+    /// Voyants du DSKY : toutes les lentilles du modèle sont peintes éteintes (PROG était peinte
+    /// allumée en amont) ; seul l'éclairage dessiné par le jeu dit qu'un voyant est allumé.
+    /// </summary>
+    [Fact]
+    public void Dsky_Lamp_Lenses_Are_Painted_Off()
+    {
+        if (Apoapsis.Game.Models.ModelLibrary.File("apollo/poste.glb") is not { } model)
+            return;
+        var off = model.Nodes["P2.DSKY.Lamp_KEY_REL"];
+        var lens = model.Mesh.Colors[off.FirstVertex];
+        foreach (var (name, n) in model.Nodes)
+            if (name.StartsWith("P2.DSKY.Lamp_", StringComparison.Ordinal))
+                for (var v = n.FirstVertex; v < n.FirstVertex + n.VertexCount; v++)
+                    Assert.True(model.Mesh.Colors[v] == lens, $"{name} : lentille peinte {model.Mesh.Colors[v]:X8}, éteinte {lens:X8}");
+    }
 }

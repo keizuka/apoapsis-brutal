@@ -12,6 +12,8 @@ public sealed class CraftPart
     public int Parent = -1;
     public int Stage = -1;
     public int Sym = -1;
+    /// <summary>Copie miroir (reflet par le plan X = 0) de l'autre pièce de son groupe <see cref="Sym"/>.</summary>
+    public bool Mirror;
     public double? Fuel;
     public double? Mono;
     /// <summary>Stock de départ d'un conteneur (kg) : matériaux, régolithe pour le brut, eau / oxygène / vivres à parts égales pour une réserve de vie.</summary>
@@ -79,6 +81,7 @@ public sealed class Craft
                 cp.Parent = (int)PartCatalog.Num(e, "parent", -1);
                 cp.Stage = (int)PartCatalog.Num(e, "stage", -1);
                 cp.Sym = (int)PartCatalog.Num(e, "sym", -1);
+                cp.Mirror = PartCatalog.Bool(e, "mirror", false);
                 cp.Active = PartCatalog.Bool(e, "active", false);
                 if (e.TryGetProperty("fuel", out var fuel) && fuel.ValueKind == JsonValueKind.Number)
                     cp.Fuel = fuel.GetDouble();
@@ -140,6 +143,8 @@ public sealed class Craft
             sb.Append(FormattableString.Invariant($"\"pos\": [{p.Pos.X:0.###}, {p.Pos.Y:0.###}, {p.Pos.Z:0.###}], "));
             sb.Append(FormattableString.Invariant($"\"rot\": [{p.Rot.X:0.#####}, {p.Rot.Y:0.#####}, {p.Rot.Z:0.#####}, {p.Rot.W:0.#####}], "));
             sb.Append($"\"parent\": {p.Parent}, \"stage\": {p.Stage}, \"sym\": {p.Sym}");
+            if (p.Mirror)
+                sb.Append(", \"mirror\": true");
             if (p.Fuel is { } f)
                 sb.Append(FormattableString.Invariant($", \"fuel\": {f:0.###}"));
             if (p.Mono is { } mo)

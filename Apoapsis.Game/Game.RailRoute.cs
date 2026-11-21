@@ -12,6 +12,9 @@ public sealed partial class Game
     /// <summary>Portée de la liaison automatique entre deux gares (m).</summary>
     public const double AutoRouteRange = 300_000.0;
 
+    /// <summary>Écart minimal entre deux jalons d'une ligne à grande vitesse (m) et surcoût de sa construction.</summary>
+    public const double HighSpeedSpacing = 2_000.0, HighSpeedCostFactor = 1.5;
+
     /// <summary>Pente que le tracé automatique cherche à ne pas dépasser, et pente qu'il ne prend qu'en dernier recours.</summary>
     public const double RouteGrade = 0.04, RouteMaxGrade = 0.10;
 
@@ -19,6 +22,24 @@ public sealed partial class Game
     public const double RouteExit = 300.0;
 
     /// <summary>Hors de portée de construction du vaisseau actif : "" ou la raison du refus.</summary>
+    /// <summary>
+    /// Construction depuis la carte du réseau : n'importe où sur l'astre du vaisseau actif, à moins de
+    /// <see cref="AutoRouteRange"/> d'une gare ou d'une colonie posée (d'où partira la voie) ; "" ou la raison du refus.
+    /// </summary>
+    public string OutOfMapReach(DVec3 ground)
+    {
+        var body = Vessel.RefBody;
+        var frame = BodyFrame.At(body, System.Ut);
+        var anchors = new[] { Vessel }.Concat(Others).Where(o => o.RefBody == body && o.Landed && !o.IsDebris
+            && (StationPart(o) is not null || o.Parts.Any(p => p.Module("colony") is not null || p.Module<StorageModule>() is not null)));
+        var nearest = anchors.Select(o => Math.Acos(Math.Clamp(frame.ToBody(o.Position).Normalized().Dot(ground.Normalized()), -1.0, 1.0)) * body.Radius)
+            .DefaultIfEmpty(double.PositiveInfinity).Min();
+        return nearest > AutoRouteRange
+            ? double.IsInfinity(nearest) ? $"Aucune gare ni colonie posée sur {body.Name} : commence par une base."
+              : $"Trop loin : {nearest / 1000.0:0} km de la gare ou colonie la plus proche (au plus {AutoRouteRange / 1000.0:0} km)."
+            : "";
+    }
+
     private string OutOfReach(DVec3 ground)
     {
         var body = Vessel.RefBody;
@@ -34,7 +55,7 @@ public sealed partial class Game
     /// ses voies (et la gorge d'entrée d'une gare à plusieurs quais) suivent, les trains à quai aussi.
     /// En carrière, les mètres de voie en plus se paient. "" ou la raison du refus.
     /// </summary>
-    public string MoveStation(Vessel v, DVec3 ground, double heading)
+    public string MoveStation(Vessel v, DVec3 ground, double heading, bool fromMap = false)
     {
         if (StationPart(v) is not { } part || !v.Landed || OnTrack(v) || IsCarried(v))
             return "Seule une gare ou un dépôt posé se déplace.";
@@ -42,7 +63,7 @@ public sealed partial class Game
             return "Seules les gares et les dépôts construits seuls se déplacent (pas une base entière).";
         if (v.RefBody != Vessel.RefBody)
             return "La gare est sur un autre astre.";
-        if (OutOfReach(ground) is { Length: > 0 } far)
+        if ((fromMap ? OutOfMapReach(ground) : OutOfReach(ground)) is { Length: > 0 } far)
             return far;
         var touching = Tracks.Where(t => t.A == v.Id || t.B == v.Id).ToList();
         // Gorges d'entrée : aiguillages où arrivent plusieurs voies à quai de cette gare.
@@ -171,7 +192,7 @@ public sealed partial class Game
     /// Relie deux gares par une voie tracée toute seule : sortie dans l'axe des quais, puis le chemin le
     /// moins pentu sur le relief (jalons aux virages). Les deux gares n'ont pas besoin d'être en vue. "" ou la raison du refus.
     /// </summary>
-    public string LinkStations(Vessel from, Vessel to)
+    public string LinkStations(Vessel from, Vessel to, bool highSpeed = false)
     {
         if (StationPart(from) is not { } pf || StationPart(to) is not { } pt)
             return "Il faut une gare à chaque bout.";
@@ -185,19 +206,20 @@ public sealed partial class Game
             return "Ces deux gares sont déjà reliées.";
         if (!Researched("rail"))
             return "Il faut d'abord la recherche « Chemin de fer » (fenêtre Recherche).";
-        if (AutoRoute(from, pf, to, pt, out var why) is not { } route)
+        if (AutoRoute(from, pf, to, pt, out var why, highSpeed) is not { } route)
             return why;
-        return LayTrackVia(from, route, to, null, graded: true);
+        return LayTrackVia(from, route, to, null, graded: true, highSpeed);
     }
 
     /// <summary>Tracé automatique prévu entre deux gares (rien n'est construit) : jalons, tronçons, longueur, pente la plus forte sur 200 m, coût.</summary>
-    public sealed record LinkPlan(string From, string To, List<DVec3> Waypoints, List<Track> Route, double Length, double MaxGrade, double Cost);
+    public sealed record LinkPlan(string From, string To, List<DVec3> Waypoints, List<Track> Route, double Length, double MaxGrade, double Cost,
+        bool HighSpeed = false);
 
     /// <summary>Aperçu de la liaison automatique (affiché dans la scène et sur la carte du réseau), sinon null.</summary>
     public LinkPlan? PlannedLink { get; set; }
 
     /// <summary>Calcule le tracé automatique de <paramref name="from"/> à <paramref name="to"/> sans le construire ; null et la raison si impossible.</summary>
-    public LinkPlan? PlanLink(Vessel from, Vessel to, out string why)
+    public LinkPlan? PlanLink(Vessel from, Vessel to, out string why, bool highSpeed = false)
     {
         why = "";
         if (StationPart(from) is not { } pf || StationPart(to) is not { } pt || from == to || from.RefBody != to.RefBody)
@@ -210,16 +232,17 @@ public sealed partial class Game
             why = "Ces deux gares sont déjà reliées.";
             return null;
         }
-        if (AutoRoute(from, pf, to, pt, out why) is not { } waypoints)
+        if (AutoRoute(from, pf, to, pt, out why, highSpeed) is not { } waypoints)
             return null;
-        var route = PlanRoute(from, waypoints, to, PartOnBody(to, pt), null, graded: true);
+        var route = PlanRoute(from, waypoints, to, PartOnBody(to, pt), null, graded: true, highSpeed);
         var length = route.Sum(t => t.Length);
         // Pente sur 200 m (les petites bosses du relief n'y comptent pas).
         var grade = 0.0;
         foreach (var t in route)
             for (var x = 0.0; x + 200.0 <= t.Length; x += 50.0)
                 grade = Math.Max(grade, Math.Abs(TrackPoint(t, x + 200.0).Length() - TrackPoint(t, x).Length()) / 200.0);
-        return new LinkPlan(from.Id, to.Id, waypoints, route, length, grade, PaysColonies ? length * RailNetwork.CostPerMeter : 0.0);
+        return new LinkPlan(from.Id, to.Id, waypoints, route, length, grade,
+            PaysColonies ? length * RailNetwork.CostPerMeter * (highSpeed ? HighSpeedCostFactor : 1.0) : 0.0, highSpeed);
     }
 
     /// <summary>Construit le tracé prévu (celui de l'aperçu) ; "" ou la raison du refus.</summary>
@@ -231,7 +254,7 @@ public sealed partial class Game
             return "Ces deux gares sont déjà reliées.";
         if (!Researched("rail"))
             return "Il faut d'abord la recherche « Chemin de fer » (fenêtre Recherche).";
-        var why = LayTrackVia(from, plan.Waypoints, to, null, graded: true);
+        var why = LayTrackVia(from, plan.Waypoints, to, null, graded: true, plan.HighSpeed);
         if (why.Length == 0 && PlannedLink == plan)
             PlannedLink = null;
         return why;
@@ -241,7 +264,7 @@ public sealed partial class Game
     /// Jalons du tracé automatique de la gare <paramref name="from"/> à la gare <paramref name="to"/> (points du sol,
     /// repère du corps), vide pour deux gares toutes proches (une seule courbe) ; null et la raison si impossible.
     /// </summary>
-    public List<DVec3>? AutoRoute(Vessel from, int partFrom, Vessel to, int partTo, out string why)
+    public List<DVec3>? AutoRoute(Vessel from, int partFrom, Vessel to, int partTo, out string why, bool highSpeed = false)
     {
         why = "";
         if (GroundFor(from.RefBody)?.Field is not { } field)
@@ -260,15 +283,17 @@ public sealed partial class Game
             return [];
         var exitA = RouteExitPoint(from, partFrom, b);
         var exitB = RouteExitPoint(to, partTo, a);
-        var path = TerrainPath(field, exitA, exitB);
+        var path = TerrainPath(field, exitA, exitB, highSpeed ? 3.0 : 1.0);
 
-        // Sortie de chaque gare, virages du chemin, entrée de l'autre ; au moins 80 m entre deux jalons,
-        // au plus 40 km (un tronçon fait au plus 50 km).
+        // Sortie de chaque gare, virages du chemin, entrée de l'autre ; au moins 80 m entre deux jalons
+        // (2 km sur une ligne à grande vitesse : courbes de grand rayon, le profil nivelé passe le relief
+        // en pont ou en tunnel), au plus 40 km (un tronçon fait au plus 50 km).
+        var spacing = highSpeed ? HighSpeedSpacing : 80.0;
         var dirs = new List<DVec3> { exitA };
         foreach (var p in path.Skip(1).SkipLast(1))
-            if (Math.Acos(Math.Clamp(dirs[^1].Dot(p), -1.0, 1.0)) * field.Radius >= 80.0)
+            if (Math.Acos(Math.Clamp(dirs[^1].Dot(p), -1.0, 1.0)) * field.Radius >= spacing)
                 dirs.Add(p);
-        while (dirs.Count > 1 && Math.Acos(Math.Clamp(dirs[^1].Dot(exitB), -1.0, 1.0)) * field.Radius < 80.0)
+        while (dirs.Count > 1 && Math.Acos(Math.Clamp(dirs[^1].Dot(exitB), -1.0, 1.0)) * field.Radius < spacing)
             dirs.RemoveAt(dirs.Count - 1);
         dirs.Add(exitB);
         var points = new List<DVec3> { dirs[0] };
@@ -299,7 +324,7 @@ public sealed partial class Game
     /// majorée selon sa pente (doublée à <see cref="RouteGrade"/>, prohibitive au-delà de <see cref="RouteMaxGrade"/>),
     /// puis simplifié (Douglas-Peucker) en virages. Renvoie les directions du chemin, bouts compris.
     /// </summary>
-    public static List<DVec3> TerrainPath(TerrainField field, DVec3 start, DVec3 goal)
+    public static List<DVec3> TerrainPath(TerrainField field, DVec3 start, DVec3 goal, double gradeTolerance = 1.0)
     {
         var radius = field.Radius;
         var o = start.Normalized();
@@ -360,7 +385,8 @@ public sealed partial class Game
                 if (done[next])
                     continue;
                 var step = Math.Sqrt(sx * sx + sy * sy) * cell;
-                var grade = Math.Abs(Height(next) - Height(cur)) / step;
+                // Ligne à grande vitesse : pente tolérée plus forte (ponts et tunnels du profil nivelé), chemin plus droit.
+                var grade = Math.Abs(Height(next) - Height(cur)) / step / gradeTolerance;
                 var c = step * (1.0 + grade / RouteGrade * (grade / RouteGrade)) + (grade > RouteMaxGrade ? step * 50.0 : 0.0);
                 if (cost[cur] + c >= cost[next])
                     continue;

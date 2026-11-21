@@ -327,4 +327,60 @@ public class EditorTests
         Assert.True(Math.Abs(v.Nose.Dot(up)) < 0.1, "l'avion a basculé");
         Assert.True((v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length() < 0.5, "l'avion glisse");
     }
+
+    /// <summary>
+    /// Symétrie miroir (hangar) : la pièce et son reflet par le plan X = 0, orientation reflétée
+    /// (sortie de surface et nez), déplacés en reflet, repris ensemble, gardés dans le plan.
+    /// </summary>
+    [Fact]
+    public void Mirror_Symmetry_Places_A_Reflected_Copy()
+    {
+        var editor = Aurore();
+        var before = editor.Parts.Count;
+        editor.Mirror = true;
+        editor.Symmetry = 4;   // ignorée tant que le miroir est actif
+        editor.Grab("fin_f3");
+        editor.RotateHeld(DVec3.UnitZ, 20.0 * Math.PI / 180.0);   // flèche : le reflet doit la refléter
+
+        var dir = new DVec3(-1, 0, -0.5).Normalized();
+        var placement = editor.FindPlacement(new DVec3(30, -15, 15), dir, Front, (0, 0))!;
+        Assert.Equal(2, placement.Poses.Count);
+        Assert.True(placement.IsMirrored(1));
+        var (_, pos, rot) = placement.Poses[0];
+        var (_, mpos, mrot) = placement.Poses[1];
+        Assert.True((mpos - CraftEditor.MirrorPos(pos)).Length() < 1e-9);
+        foreach (var axis in new[] { DVec3.UnitX, DVec3.UnitY })
+            Assert.True((mrot.Rotate(axis) - CraftEditor.MirrorPos(rot.Rotate(axis))).Length() < 1e-9, $"axe {axis} non reflété");
+        Assert.True(CraftEditor.MirrorRot(CraftEditor.MirrorRot(rot)).Rotate(DVec3.UnitZ).Dot(rot.Rotate(DVec3.UnitZ)) > 0.999999);
+
+        Assert.True(editor.Place(placement));
+        Assert.Equal(before + 2, editor.Parts.Count);
+        var pair = editor.Parts.Where(p => p.PartId == "fin_f3").TakeLast(2).ToList();
+        Assert.True(editor.IsMirrorGroup(pair[0]));
+        Assert.Single(pair, p => p.Mirror);
+
+        // Déplacer l'un : l'autre suit en reflet (même hauteur, côté opposé).
+        editor.MoveGroup(pair[0], new DVec3(0.3, 0.5, 0.2));
+        Assert.True((pair[1].Pos - CraftEditor.MirrorPos(pair[0].Pos)).Length() < 1e-9);
+        editor.RotateGroup(pair[0], DVec3.UnitX, 0.3);
+        Assert.True((pair[1].Pos - CraftEditor.MirrorPos(pair[0].Pos)).Length() < 1e-9);
+        foreach (var axis in new[] { DVec3.UnitX, DVec3.UnitY })
+            Assert.True((pair[1].Rot.Rotate(axis) - CraftEditor.MirrorPos(pair[0].Rot.Rotate(axis))).Length() < 1e-9);
+
+        // Le plan relu garde la paire miroir.
+        var back = new CraftEditor(Catalog);
+        back.Load(Craft.Parse(editor.ToCraft().ToJson())!);
+        Assert.Single(back.Parts, p => p.Mirror);
+
+        // Reprendre le reflet : la paire part, le miroir revient, et la pose suivante refait le reflet.
+        editor.Mirror = false;
+        editor.PickUp(pair.First(p => p.Mirror));
+        Assert.Equal(before, editor.Parts.Count);
+        Assert.True(editor.Mirror);
+        Assert.False(editor.Held!.Mirror);
+
+        // Sur le plan (rayon dans le plan X = 0) : une seule pose.
+        var onPlane = editor.FindPlacement(new DVec3(0, -15, 30), -DVec3.UnitZ, Front, (0, 0))!;
+        Assert.Single(onPlane.Poses);
+    }
 }

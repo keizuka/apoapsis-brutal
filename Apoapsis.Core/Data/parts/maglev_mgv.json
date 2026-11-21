@@ -1,0 +1,65 @@
+{
+	"id": "maglev_mgv",
+	"name": "Motrice grande vitesse MGV-500",
+	"category": "Trains",
+	"pattern": "maglev_motrice",
+	"description": "Motrice maglev à grande vitesse (2 places) : 500 km/h sur les lignes à grande vitesse (120 km/h sur les lignes normales), alimentée par induction depuis la poutre de guidage (6 MW). Z / S pour avancer et reculer, B pour freiner ; navette automatique entre gares (F3).",
+	"mass": 28000,
+	"shape": "box",
+	"size": [
+		2.8,
+		10.0,
+		3.9
+	],
+	"color": [
+		0.12,
+		0.32,
+		0.72
+	],
+	"crew_capacity": 2,
+	"crew_start": 0,
+	"crash_tolerance": 15,
+	"modules": [
+		{
+			"type": "command",
+			"torque": 5
+		},
+		{
+			"type": "cockpit",
+			"seats": 2,
+			"style": "train",
+			"eye": [
+				-0.6,
+				3.85,
+				0.5
+			],
+			"look": [
+				0.0,
+				1.0,
+				-0.12
+			],
+			"up": [
+				0.0,
+				0.0,
+				1.0
+			]
+		},
+		{
+			"type": "battery",
+			"capacity": 100000
+		},
+		{
+			"type": "solar",
+			"power": 6000000,
+			"constant": true
+		},
+		{
+			"type": "train",
+			"max_speed": 138.9,
+			"acceleration": 0.7,
+			"reserve_power": 6000000,
+			"force": 150000,
+			"brake_force": 150000
+		}
+	]
+}

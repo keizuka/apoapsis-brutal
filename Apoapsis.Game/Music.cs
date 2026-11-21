@@ -20,7 +20,7 @@ public static class Music
     public static string? Track(Game game) => game.View switch
     {
         ViewMode.Menu => Menu,
-        ViewMode.MissionControl => MissionControl,
+        ViewMode.Flight or ViewMode.Map when game.ControlRoomPresence() > 0.5 => MissionControl,
         ViewMode.Vab => Menu,
         _ => game.Vessel is { } v ? ForVessel(v) : Menu,
     };

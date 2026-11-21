@@ -87,8 +87,9 @@ public sealed class VabScene
         var e = Math.Max(p.Template.MaxRadius, Math.Min(p.HalfHeight, p.Template.MaxRadius));
         if (p.Template.Module<WheelModule>() is { } wheel)
         {
-            var leg = display.Rotate(p.Rot.Rotate(DVec3.UnitX));
-            e = Math.Max(e, -leg.Y * wheel.Reach);
+            var (mount, legLocal, _, _) = Vessel.WheelFrame(p.Pos, p.Rot, p.Template.SizeX, wheel);
+            var leg = display.Rotate(legLocal);
+            e = Math.Max(e, -display.Rotate(mount - p.Pos).Y - leg.Y * wheel.Reach);
         }
         return e;
     }
@@ -145,6 +146,9 @@ public sealed class VabScene
                 var rotation = display * p.Rot;
                 VesselMesh.AddModel(s, Models.ModelLibrary.ForPart(p.Template) ?? model, position, rotation, partFrame: p.Rot);
                 VesselMesh.AddProceduralControl(s, model, position, rotation, partFrame: p.Rot);
+                // Roues : jambe, pneu et jante dessinés comme en vol (train sorti, au repos).
+                if (p.Template.Module<WheelModule>() is { } wheel && Models.ModelLibrary.ForPart(p.Template) is null)
+                    VesselMesh.AddWheel(s, wheel, p.Pos, p.Rot, p.Template.SizeX, World(DVec3.Zero) - camPos, display);
             }
 
             // Coiffe : seule la moitié du fond est dessinée, la charge reste visible.
@@ -162,12 +166,12 @@ public sealed class VabScene
         {
             if (ghost is not null)
             {
-                foreach (var (_, pos, rot) in ghost.Poses)
-                    foreach (var (part, rel, relRot) in Relative(held))
+                for (var k = 0; k < ghost.Poses.Count; k++)
+                    foreach (var (part, at, turn) in editor.GhostParts(ghost, k))
                     {
                         var model = PartModel.For(part.Template);
-                        var position = World(pos + rot.Rotate(rel)) - camPos;
-                        var rotation = display * rot * relRot;
+                        var position = World(at) - camPos;
+                        var rotation = display * turn;
                         VesselMesh.AddModel(s, model, position, rotation);
                         VesselMesh.AddProceduralControl(s, model, position, rotation);
                     }

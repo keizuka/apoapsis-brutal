@@ -14,8 +14,15 @@ public class MusicTests
 
         game.View = ViewMode.Menu;
         Assert.Equal(Music.Menu, Music.Track(game));
-        game.View = ViewMode.MissionControl;
-        Assert.Equal(Music.MissionControl, Music.Track(game));
+        // Centre de mission : assis dans la salle du centre spatial (s'il est installé).
+        if (game.EnterMissionControl())
+        {
+            Assert.Equal(ViewMode.Flight, game.View);
+            Assert.Equal(Music.MissionControl, Music.Track(game));
+            Assert.True(game.Launch("csm_essai"));
+            game.Update(0.02);   // de retour dans un vaisseau : plus au pupitre
+            Assert.Null(game.CentreSeat);
+        }
 
         game.View = ViewMode.Flight;
         Assert.Equal("earth", game.Vessel.RefBody.Id);

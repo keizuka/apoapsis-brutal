@@ -5,10 +5,9 @@ using Apoapsis.Render;
 namespace Apoapsis.Game;
 
 /// <summary>
-/// Astronautes assis aux postes de pilotage : le modèle NASA de l'astronaute (debout,
-/// bras en croix) replié en position assise — cuisses vers l'avant, jambes vers le bas,
-/// bras le long du corps et mains vers les commandes. Sans le modèle, une silhouette
-/// procédurale (combinaison, casque, visière dorée).
+/// Astronautes assis aux postes de pilotage : le scaphandre articulé de l'astronaute à pied,
+/// posé assis aux commandes (<see cref="Characters"/>). À défaut, l'ancien modèle NASA replié
+/// à la main, puis une silhouette procédurale (combinaison, casque, visière dorée).
 /// Repère de la figure : +Y vers la tête, +Z vers l'avant, origine aux hanches.
 /// </summary>
 public static class CrewFigure
@@ -24,6 +23,9 @@ public static class CrewFigure
 
     private static PartModel Build()
     {
+        // Le scaphandre qui marche (même modèle et même squelette), assis aux commandes.
+        if (Characters.Suit is { } suit && Characters.Baked(suit, Characters.Stance.Controls, 0.012) is { } seated)
+            return seated;
         if (ModelLibrary.File("astronaut.glb") is not { } source)
             return Procedural();
         var m = new PartModel();

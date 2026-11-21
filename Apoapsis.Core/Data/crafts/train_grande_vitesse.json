@@ -1,0 +1,60 @@
+{
+	"id": "train_grande_vitesse",
+	"name": "Rame grande vitesse",
+	"version": 2,
+	"editor": "hangar",
+	"description": "Rame maglev à grande vitesse : motrice MGV-500 et deux voitures (24 places), 500 km/h sur une ligne à grande vitesse.",
+	"parts": [
+		{
+			"part": "maglev_mgv",
+			"pos": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": -1,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "voiture_mgv",
+			"pos": [
+				0.0,
+				-9.6,
+				-0.1
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 0,
+			"stage": -1,
+			"sym": -1
+		},
+		{
+			"part": "voiture_mgv",
+			"pos": [
+				0.0,
+				-18.8,
+				-0.1
+			],
+			"rot": [
+				0,
+				0,
+				0,
+				1
+			],
+			"parent": 1,
+			"stage": -1,
+			"sym": -1
+		}
+	]
+}

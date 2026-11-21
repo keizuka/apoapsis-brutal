@@ -1,0 +1,28 @@
+{
+	"id": "voiture_mgv",
+	"name": "Voiture grande vitesse",
+	"category": "Trains",
+	"pattern": "maglev_voiture",
+	"description": "Voiture maglev de 12 places pour les lignes à grande vitesse.",
+	"mass": 12000,
+	"shape": "box",
+	"size": [
+		2.8,
+		9.0,
+		3.7
+	],
+	"color": [
+		0.94,
+		0.95,
+		0.97
+	],
+	"crew_capacity": 12,
+	"crash_tolerance": 15,
+	"modules": [
+		{
+			"type": "battery",
+			"capacity": 10000
+		}
+	],
+	"crew_start": 0
+}

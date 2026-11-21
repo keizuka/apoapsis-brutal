@@ -30,7 +30,16 @@ public static class EditorUi
     public static void ToggleDebug() => _showDebug = !_showDebug;
 
     /// <summary>Le joueur dans la salle de contrôle de mission.</summary>
-    public static MissionControlRoom Room { get; } = new();
+    /// <summary>
+    /// Centre de mission : la salle vitrée du centre de contrôle du centre spatial, assis au poste
+    /// FLIGHT (Game.EnterMissionControl) ; la vue de vol montre alors les consoles du poste.
+    /// </summary>
+    public static void OpenMissionControl(Apoapsis.Game.Game game)
+    {
+        if (!game.EnterMissionControl())
+            game.Log("Centre de mission indisponible : aucun centre spatial installé (paquet de données)");
+    }
+
 
     public static void ToggleDsky() => DskyUi.Open = !DskyUi.Open;
 
@@ -56,16 +65,6 @@ public static class EditorUi
                 BuildMapPanel(game, mapCamera);
                 DrawMapLabels(game);
                 TransferUi.Build(game);
-                break;
-
-            case Apoapsis.Game.ViewMode.MissionControl:
-                if (Room.Seat is { } seat)
-                {
-                    if (MissionControlUi.Build(game, seat))
-                        Room.StandUp();
-                }
-                else
-                    Room.BuildHud(game);
                 break;
 
             case Apoapsis.Game.ViewMode.Vab:
@@ -97,7 +96,7 @@ public static class EditorUi
         if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
             KneeboardUi.Build(game, flightCamera.Cockpit && !game.IsEva && game.View == Apoapsis.Game.ViewMode.Flight);
         MfdUi.Build(game);
-        if (game.View == Apoapsis.Game.ViewMode.MissionControl)
+        if (game.CentreSeat is not null)
             MultiplayerUi.Build(game);   // chat entre le centre et les équipages
         if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
         {
@@ -151,7 +150,12 @@ public static class EditorUi
             ModeButton(game, "Carte"u8, Apoapsis.Game.ViewMode.Map);
             Tip("Carte du système : orbites, nœuds de manœuvre, fenêtres de tir (M)."u8);
             ImGui.SameLine();
-            ModeButton(game, "Centre"u8, Apoapsis.Game.ViewMode.MissionControl);
+            if (game.CentreSeat is not null)
+                ImGui.PushStyleColor(ImGuiCol.Button, new ImColor8(70, 120, 200, 255));
+            if (ImGui.Button("Centre"u8))
+                OpenMissionControl(game);
+            if (game.CentreSeat is not null)
+                ImGui.PopStyleColor();
             Tip("Centre de mission : salle de contrôle et suivi des vaisseaux."u8);
             ImGui.SameLine();
             ModeButton(game, "Atelier"u8, Apoapsis.Game.ViewMode.Vab);
@@ -167,6 +171,14 @@ public static class EditorUi
                     game.View = Apoapsis.Game.ViewMode.Flight;
             }
             Tip("Tous les vaisseaux de la partie : prendre les commandes, viser, récupérer."u8);
+            ImGui.SameLine();
+            if (ImGui.Button("Réseau"u8))
+            {
+                RailMapUi.Open = !RailMapUi.Open;
+                if (game.View is not (Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map))
+                    game.View = Apoapsis.Game.ViewMode.Flight;
+            }
+            Tip("Carte du réseau maglev : poser gares et dépôts, relier les gares (ligne normale ou à grande vitesse), suivre les trains."u8);
 
             ImGui.SameLine();
             if (game.Apollo is not null)

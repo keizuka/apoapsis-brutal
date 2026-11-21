@@ -64,7 +64,7 @@ public sealed partial class Game
 
     /// <summary>Vrai quand la partie en cours mérite d'être gardée : en vol, hors invité multijoueur.</summary>
     public bool CanAutoSave =>
-        View is ViewMode.Flight or ViewMode.Map or ViewMode.MissionControl
+        View is ViewMode.Flight or ViewMode.Map
         && !Paused
         && Session is not { IsHost: false }
         && Vessel.Parts.Count > 0;

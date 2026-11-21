@@ -359,7 +359,7 @@ public sealed partial class Game
         var toNode = s.Facing > 0 ? track.Length - s.S : s.S;
         var slope = SurfaceGravity(track) * Grade(track, s.S, s.Facing);
         // Limites de la ligne devant soi (gare, raccord en courbe) : plafond de la vitesse.
-        var (line, why) = AheadLimit(track, s.S, s.Facing, speed, braking);
+        var (line, why) = AheadLimit(track, s.S, s.Facing, speed, braking, s.Route);
         var top = Math.Min(loco.MaxSpeed, line);
         var before = speed;
         s.Slowing = "";
@@ -440,18 +440,19 @@ public sealed partial class Game
     /// </summary>
     public double LineSpeedLimit(Track track, double s)
     {
-        var limit = double.PositiveInfinity;
+        // Ligne normale : 120 km/h au plus ; grande vitesse : seulement les courbes et les gares.
+        var limit = track.HighSpeed ? double.PositiveInfinity : Track.NormalSpeed;
         if (track.Offset != 0.0)
         {
             var ramp = Math.Min(30.0, track.Length / 3.0);
             if (s < ramp || (!track.OpenAtB && s > track.Length - ramp))
-                limit = Math.Sqrt(CurveAccel * ramp * ramp / (6.0 * Math.Abs(track.Offset)));
+                limit = Math.Min(limit, Math.Sqrt(CurveAccel * ramp * ramp / (6.0 * Math.Abs(track.Offset))));
         }
         if ((s < StationZone && !IsJunction(track.A)) || (track.Length - s < StationZone && !IsJunction(track.B)))
             limit = Math.Min(limit, StationSpeed);
         // Voie courbe : vitesse tenue dans le virage (accélération latérale v²/R).
-        if (track.Curved && TrackCurve.Of(track).RadiusAt(s) is var r && r < 5_000.0)
-            limit = Math.Min(limit, Math.Max(Math.Sqrt(CurveAccel * r), 3.0));
+        if (track.Curved && TrackCurve.Of(track).RadiusAt(s) is var r && r < 20_000.0)
+            limit = Math.Min(limit, Math.Max(Math.Sqrt(track.CurveAccel * r), 3.0));
         return limit;
     }
 
@@ -459,21 +460,37 @@ public sealed partial class Game
     /// Vitesse à ne pas dépasser maintenant pour tenir les limites devant soi (gare, courbe) en freinant
     /// à <paramref name="braking"/> : la plus basse des √(limite² + 2·b·d) sur la distance d'arrêt.
     /// </summary>
-    public (double Limit, string Reason) AheadLimit(Track track, double s, int motion, double speed, double braking)
+    public (double Limit, string Reason) AheadLimit(Track track, double s, int motion, double speed, double braking,
+        IReadOnlyList<string>? route = null)
     {
         var target = LineSpeedLimit(track, s);
-        var at = s;
+        var (atTrack, at) = (track, s);
         var reach = speed * speed / (2.0 * braking) + 10.0;
-        for (var d = 5.0; d <= reach; d += 5.0)
+        // Pas de lecture : 5 m, plus long à grande vitesse (la distance de freinage dépasse alors 10 km).
+        var step = Math.Max(5.0, reach / 400.0);
+        // La voie courante, puis celles de l'itinéraire (un train lancé voit la courbe ou la gare d'après).
+        var (t, x0, dir, covered) = (track, s, motion, 0.0);
+        var next = 0;
+        while (covered <= reach)
         {
-            var x = s + motion * d;
-            if (x < 0.0 || x > track.Length)
+            var left = dir > 0 ? t.Length - x0 : x0;
+            for (var d = step; d <= Math.Min(left, reach - covered); d += step)
+            {
+                var x = x0 + dir * d;
+                var limit = LineSpeedLimit(t, x);
+                var total = covered + d;
+                if (double.IsFinite(limit) && Math.Sqrt(limit * limit + 2.0 * braking * total) < target)
+                    (target, atTrack, at) = (Math.Sqrt(limit * limit + 2.0 * braking * total), t, x);
+            }
+            covered += left;
+            if (route is null || next >= route.Count || TrackById(route[next]) is not { } following)
                 break;
-            var limit = LineSpeedLimit(track, x);
-            if (double.IsFinite(limit) && Math.Sqrt(limit * limit + 2.0 * braking * d) < target)
-                (target, at) = (Math.Sqrt(limit * limit + 2.0 * braking * d), x);
+            // Entrée dans la voie suivante par le nœud commun.
+            var node = dir > 0 ? t.B : t.A;
+            (t, next) = (following, next + 1);
+            (x0, dir) = t.A == node ? (0.0, 1) : (t.Length, -1);
         }
-        return (target, LineSpeedLimit(track, at) <= StationSpeed + 1e-6 ? "gare" : "courbe");
+        return (target, LineSpeedLimit(atTrack, at) <= StationSpeed + 1e-6 ? "gare" : "courbe");
     }
 
     private double NodeSpeedLimit(Track from, Track? next, string node)

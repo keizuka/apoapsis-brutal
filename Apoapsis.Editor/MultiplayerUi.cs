@@ -41,7 +41,7 @@ public static class MultiplayerUi
             return;
         _toControl = false;
         MenuUi.FlightStarted = true;
-        game.View = Apoapsis.Game.ViewMode.MissionControl;
+        EditorUi.OpenMissionControl(game);
     }
 
     private static string Text(ImInputString s) => System.Text.Encoding.UTF8.GetString(s.ValueSpan).Trim();

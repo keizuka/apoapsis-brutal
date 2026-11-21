@@ -304,8 +304,13 @@ public sealed class MissionControlScene
     };
 
     private readonly PartModel _room;
-    private readonly PartModel _person = BuildPerson();
-    private readonly PartModel _seated = BuildPerson(seated: true);
+    // Collègues : la tenue de ville du visiteur (même modèle articulé), debout ou assise au
+    // pupitre ; les bonshommes en boîtes ne restent qu'à défaut du modèle.
+    private readonly PartModel _person = Characters.Baked(Game.Civilian, Characters.Stance.Standing, PersonCell) ?? BuildPerson();
+    private readonly PartModel _seated = Characters.Baked(Game.Civilian, Characters.Stance.Desk, PersonCell) ?? BuildPerson(seated: true);
+
+    /// <summary>Case de regroupement des sommets des collègues (m) : une vingtaine de personnes dans la salle.</summary>
+    private const double PersonCell = 0.025;
 
     /// <summary>Siège du poste (le gauche des deux), au sol.</summary>
     public static DVec3 SeatOf(MissionDesk d) => d.Center + new DVec3(-0.7, 0.0, -0.95);
@@ -314,7 +319,7 @@ public sealed class MissionControlScene
     public static DVec3 HeadOf(RoomWalker w) =>
         Desks.FirstOrDefault(d => d.Role == w.Seat) is { } desk ? SeatOf(desk) + new DVec3(0, 1.45, 0) : w.Position + new DVec3(0, 1.95, 0);
 
-    /// <summary>Contrôleur debout (chemise blanche, cravate, pantalon sombre), origine aux pieds, face à +Z.</summary>
+    /// <summary>Contrôleur en boîtes (sans le modèle de la tenue de ville), origine aux pieds, face à +Z.</summary>
     private static PartModel BuildPerson(bool seated = false)
     {
         var m = new PartModel();
