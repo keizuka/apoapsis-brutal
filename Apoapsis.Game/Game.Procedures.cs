@@ -30,7 +30,7 @@ public sealed partial class Game
     /// « &amp; » (tous). Noms : liftoff, absent, present, alt et below (km), orbit (corps:périapse km), soi, encounter, landed,
     /// autopilot, executing, node, nonode, nodein (s avant l'allumage), docked, undocked, cockpit, target, prog, uplink,
     /// eva (à pied), aboard (à bord), flag (drapeau planté sur l'astre), samples (au moins n échantillons à bord ou en poche),
-    /// sas (mode du SAS), recovered (vaisseau récupéré).
+    /// sas (mode du SAS), recovered (vaisseau récupéré), ops (mode majeur des GPC de la navette, à l'un des claviers).
     /// </summary>
     public bool ProcedureCondition(string condition) =>
         condition.Split('|').Any(any => any.Split('&').All(all => One(all.Trim())));
@@ -102,6 +102,8 @@ public sealed partial class Game
                 return v.SasOn && string.Equals(v.SasMode.ToString(), arg, StringComparison.OrdinalIgnoreCase);
             case "recovered":
                 return _recovered is not null;
+            case "ops":
+                return Cockpit?.Meds is { } meds && (meds.Cdr.Ops == (int)Num(arg) || meds.Plt.Ops == (int)Num(arg));
             default:
                 return false;
         }

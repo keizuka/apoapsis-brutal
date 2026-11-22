@@ -992,6 +992,13 @@ attend le périlune de 15 km. Dans un vaisseau à plusieurs postes, clic droit
 → « S'installer à ce poste » : l'ordinateur suit (Comanche au CM, Luminary au LM) et le désamarrage garde la moitié où
 l'on est installé. Le S-IVB pèse 15,5 t à vide (AS-506) : il met en orbite puis assure la TLI.
 
+**Mission STS guidée** (`Data/checklists/navette_mission.json`, tutoriel « Navette : lancement et mise en orbite »,
+ou planchette de l'orbiteur → Procédures) : bus et GPC, OPS 101 au clavier C2 (`cond` `ops:101`), PITCH et ROLL/YAW
+AUTO, lancement au pilote automatique (montée de la navette : une fois l'apogée visée atteinte, les SSME poussent à
+l'horizontale jusqu'au MECO, quand le périgée sort du sol), boosters séparés à l'épuisement de leur poudre, ET SEP en
+MAN, OPS 104, OMS-2 à l'apogée (`node:circ_apo`), OPS 201, DAP LVLH, ouverture de la soute. Le test
+`ShuttleMissionTests` vole toute la procédure (MECO ≈ 219 × 41 km, orbite de 219 km).
+
 Le **poste de Friendship 7** (`capsules/friendship7.glb`, projet `mercury_cockpit`) utilise
 le même mécanisme avec la table `Data/switches/mercury_ma6.json`
 (`tools/apollo/interrupteurs.py ~/Projects/mercury_cockpit mercury_ma6 "*.json"`), qui

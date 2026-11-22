@@ -387,12 +387,22 @@ public sealed class Tutorials
             + "sortie, remontée, rendez-vous, retour et rentrée.",
             g => Fly(g, "saturn_v", LaunchSite.Find("canaveral")) && g.Checklist.Start("apollo11"),
             [
-                new("Suis la procédure Apollo 11 dans sa fenêtre (en bas) : chaque étape désigne la commande à manœuvrer, en surbrillance dans le poste ({C} pour la vue intérieure), ou attend un événement du vol et se valide d'elle-même.",
+                new("Suis la procédure Apollo 11 dans sa fenêtre (en bas) : chaque étape désigne la commande à actionner, en surbrillance dans le poste ({C} pour la vue intérieure), ou attend un événement du vol et se valide d'elle-même.",
                     g => g.Vessel.Landed && g.Vessel.RefBody.Id == "moon" && g.Vessel.Parts.Any(p => p.Id == "apollo_lm_descente")),
                 new("« The Eagle has landed. » Sortie sur la Lune ({H}), drapeau ({P}), échantillons ({K}), puis retour à bord ({H}) : la procédure continue jusqu'à la Terre. Chaque chapitre commence par une sauvegarde automatique.",
                     g => g.Missions.Samples.Any(s => s.StartsWith("moon:"))),
             ],
             "Équipage et échantillons lunaires récupérés : mission accomplie."),
+
+        new("sts", "Navette : lancement et mise en orbite",
+            "Toute la montée guidée par la procédure STS depuis le poste du commandant : mise sous tension, GPC, OPS 101, "
+            + "boosters, MECO, réservoir externe, insertion OMS-2, orbite et soute ouverte.",
+            g => Fly(g, "navette", LaunchSite.Find("canaveral")) && g.Checklist.Start("sts"),
+            [
+                new("Suis la procédure STS dans sa fenêtre (en bas) : chaque étape désigne la commande à actionner, en surbrillance dans le poste ({C} pour la vue intérieure), ou attend un événement du vol et se valide d'elle-même.",
+                    g => g.Vessel.Parts.All(p => p.Id != "navette_reservoir") && g.Vessel.OsculatingOrbit.Periapsis() - g.Vessel.RefBody.Radius > 150e3),
+            ],
+            "En orbite ! Ouvre la soute (poste arrière, R13L) pour évacuer la chaleur."),
 
         new("vol", "Premier vol",
             "Décoller de Cap Canaveral avec le Faucon, monter, revenir sur la piste et s'y poser.",

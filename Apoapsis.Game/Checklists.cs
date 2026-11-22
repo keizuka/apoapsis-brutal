@@ -45,7 +45,7 @@ public sealed class ChecklistRunner
 
     private static List<Checklist> LoadLibrary() =>
         [.. LoadFile("apollo_cm"), .. LoadFile("apollo_lm"), .. LoadFile("apollo_programs_cm"), .. LoadFile("apollo_programs_lm"),
-         .. LoadFile("navette_ov104"), .. LoadFile("apollo_mission")];
+         .. LoadFile("navette_ov104"), .. LoadFile("apollo_mission"), .. LoadFile("navette_mission")];
 
     /// <summary>Planchette de l'orbiteur (GPC PASS) : recettes au clavier DPS, programmes OPS, pages SPEC, touches.</summary>
     public sealed record GpcReference(string Rope, IReadOnlyList<(string Title, string Keys, string Text)> Recipes,

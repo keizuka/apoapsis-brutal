@@ -165,7 +165,8 @@ public sealed class Autopilot
         if (next.All(p => p.Module<DecouplerModule>()!.Jettison))
             return !v.RefBody.HasAtmosphere || v.AltitudeM > v.RefBody.AtmoHeight * 0.5;
         var engines = next.SelectMany(Part.Subtree).Select(p => p.Module<EngineModule>()).OfType<EngineModule>().ToList();
-        return engines.Count > 0 && engines.All(e => e.Cutoff);
+        // Épuisés : coupure programmée, ou propulseur à poudre qui n'a plus de poudre (boosters de la navette).
+        return engines.Count > 0 && engines.All(e => e.Cutoff || (e.Solid && e.Flameout));
     }
 
     private void Point(Vessel v, DVec3 direction)
@@ -248,6 +249,27 @@ public sealed class Autopilot
         {
             game.Stage();
             _stageCooldown = 1.0;
+        }
+
+        // Navette : une fois l'apogée visée atteinte, les SSME continuent à l'horizontale (l'assiette tient l'apogée)
+        // jusqu'à presque la vitesse orbitale ; MECO quand le périgée sort du sol (ou réservoir vide). Le réservoir externe
+        // reste accroché : on le largue, puis les OMS font l'insertion à l'apogée (OMS-2), comme sur le vrai.
+        if (v.Parts.Any(p => p.Id == "navette_reservoir") && (Phase == "deuxième étage" || apo >= TargetAltitude))
+        {
+            if (peri > 40e3 || (v.ActiveEngines.Any() && v.AvailableThrust() <= 0.0))
+            {
+                game.Log($"Pilote auto : MECO, apogée {apo / 1000:0} km, périgée {peri / 1000:0} km");
+                Stop(v);
+                v.SetSas(SasMode.Stability);
+                return;
+            }
+            Phase = "deuxième étage";
+            var radialSpeed = v.Velocity.Dot(up);
+            var level = (v.Velocity - up * radialSpeed).Normalized();
+            var tilt = Math.Clamp((TargetAltitude - apo) / 20e3 - radialSpeed / 400.0, -0.7, 0.35);
+            Point(v, level * Math.Cos(tilt) + up * Math.Sin(tilt));
+            v.Throttle = 1.0;
+            return;
         }
 
         var turnEnd = body.HasAtmosphere ? Math.Min(body.AtmoHeight * 0.65, 60e3) : 12e3;
