@@ -366,6 +366,7 @@ public sealed partial class Game
         Others.Add(flag);
         Missions.Flags.Add(a.RefBody.Id);
         Log($"Drapeau planté sur {a.RefBody.Name}");
+        SuitAnimation.Gesture(Vessel, "flag", 3.0);
         return true;
     }
 
@@ -386,6 +387,7 @@ public sealed partial class Game
         }
         v.Samples.Add(id);
         Log($"Échantillon prélevé ({v.RefBody.Name}, {lat:0}°, {lon:0}°)");
+        SuitAnimation.Gesture(Vessel, "sample", 2.5);
         return true;
     }
 

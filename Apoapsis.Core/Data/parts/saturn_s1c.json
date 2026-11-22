@@ -40,7 +40,8 @@
 			"thrust_vac": 38700,
 			"isp_vac": 304,
 			"isp_sl": 263,
-			"gimbal": 6
+			"gimbal": 6,
+			"plume": "kerolox"
 		}
 	],
 	"nozzles": [

@@ -35,7 +35,8 @@
 			"isp_vac": 282,
 			"isp_sl": 248,
 			"gimbal": 5,
-			"burn_time": 130
+			"burn_time": 130,
+			"plume": "kerolox"
 		}
 	]
 }

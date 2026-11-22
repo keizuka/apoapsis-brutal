@@ -423,6 +423,21 @@ public static partial class ColonyUi
                 _status = game.Drop(v);
             return;
         }
+        // Caisse suspendue, ou caisses posées à portée du crochet.
+        if (game.HookedCrates.TryGetValue(v.Id, out var hooked))
+        {
+            Safe.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"porte une caisse de {Resources.Label(hooked.Resource).ToLowerInvariant()} ({hooked.Amount:0} kg)");
+            if (ImGui.Button("Poser la caisse"u8))
+                _status = game.ReleaseCrate(v);
+            return;
+        }
+        foreach (var (crate, distance) in game.CrateCandidates(v).ToList())
+        {
+            Safe.TextWrapped($"Caisse de {Resources.Label(crate.Resource).ToLowerInvariant()}  {crate.Amount:0} kg  {distance:0} m");
+            Flow.Next($"Accrocher##{crate.Id}");
+            if (ImGui.SmallButton($"Accrocher##{crate.Id}"))
+                _status = game.HookCrate(v, crate);
+        }
         var candidates = game.LiftCandidates(v).ToList();
         if (candidates.Count == 0)
             Safe.TextDisabled("Aucun module posé à portée du crochet (recule le rover vers lui)."u8);

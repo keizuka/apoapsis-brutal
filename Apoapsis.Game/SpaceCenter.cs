@@ -52,6 +52,10 @@ public sealed class SpaceCenter : TerrainField.IStructure
         public PartModel? Mesh;
         public PartModel? GlassMesh;
 
+        /// <summary>Bras d'accès de l'équipage (nœud Pad.CrewArm), dessiné à part pour pivoter, et son axe (côté tour).</summary>
+        public PartModel? Arm;
+        public DVec3 ArmPivot;
+
         /// <summary>Triangles horizontaux opaques (planchers, plafonds, toits), par case de 4 m.</summary>
         public float[] Flat = [];
         public Dictionary<(int, int), List<int>> FlatCells = [];
@@ -97,10 +101,34 @@ public sealed class SpaceCenter : TerrainField.IStructure
         }
     }
 
-    /// <summary>Maillage d'un modèle (vitrages à part), sans les nœuds masqués.</summary>
-    private PartModel BuildMesh(Models.ImportedModel source)
+    /// <summary>Nœud du bras d'accès de l'équipage, qui pivote vers la tour au lancement.</summary>
+    private const string CrewArmNode = "Pad.CrewArm";
+
+    /// <summary>
+    /// Ouverture du bras d'accès de l'équipage : 0 contre le lanceur, 1 replié vers la tour (le jeu le mène à
+    /// l'allumage).
+    /// </summary>
+    public double CrewArmSwing { get; set; }
+
+    /// <summary>Maillage d'un modèle (vitrages à part), sans les nœuds masqués ; le bras d'accès part dans <paramref name="m"/>.</summary>
+    private PartModel BuildMesh(Models.ImportedModel source, Model? m = null)
     {
         var mesh = source.Mesh;
+        if (m is not null && source.Subtrees.TryGetValue(CrewArmNode, out var arm) && arm.Count > 0)
+        {
+            // Le bras sort du maillage fixe ; son axe est son bout le plus éloigné du pas de tir (côté tour).
+            var inArm = new bool[mesh.Positions.Count];
+            Array.Fill(inArm, true, arm.First, arm.Count);
+            m.Arm = SplitGlass(Models.ModelLibrary.Place(mesh, new DVec3(1.0, 1.0, 1.0), DQuat.Identity, DVec3.Zero, keep: inArm));
+            var pad = Anchors.TryGetValue("Pad", out var a) ? a.Position : DVec3.Zero;
+            var far = Enumerable.Range(arm.First, arm.Count).Select(i => mesh.Positions[i])
+                .MaxBy(p => new DVec3(p.X - pad.X, 0.0, p.Z - pad.Z).Length());
+            m.ArmPivot = far;
+            var rest = new bool[mesh.Positions.Count];
+            Array.Fill(rest, true);
+            Array.Fill(rest, false, arm.First, arm.Count);
+            mesh = Models.ModelLibrary.Place(mesh, new DVec3(1.0, 1.0, 1.0), DQuat.Identity, DVec3.Zero, keep: rest);
+        }
         if (_hidden.Length > 0)
         {
             var keep = new bool[mesh.Positions.Count];
@@ -453,7 +481,7 @@ public sealed class SpaceCenter : TerrainField.IStructure
         {
             if (m.Mesh is null && Models.ModelLibrary.File(m.File) is { } source)
             {
-                m.Mesh = BuildMesh(source);
+                m.Mesh = BuildMesh(source, m);
                 m.GlassMesh = m.Mesh.Glass;
                 IndexFlat(m);
             }
@@ -535,9 +563,15 @@ public sealed class SpaceCenter : TerrainField.IStructure
                 continue;
             if (m.Mesh is null && Models.ModelLibrary.File(m.File) is { } source)
             {
-                m.Mesh = BuildMesh(source);
+                m.Mesh = BuildMesh(source, m);
                 m.GlassMesh = m.Mesh.Glass;
                 IndexFlat(m);
+            }
+            // Bras d'accès de l'équipage : pivote de 75° vers la tour, autour de son axe vertical côté tour.
+            if (m.Arm is { } armMesh)
+            {
+                var swing = DQuat.FromAxisAngle(DVec3.UnitY, -CrewArmSwing * 75.0 * Math.PI / 180.0);
+                VesselMesh.AddModel(scene, armMesh, origin - camPos + q.Rotate(m.ArmPivot - swing.Rotate(m.ArmPivot)), q * swing);
             }
             if (m.Mesh is { } mesh)
             {

@@ -397,6 +397,7 @@ public sealed class PartCatalog
                     Spool = Num(m, "spool", 1.0),
                     BurnTime = Num(m, "burn_time", 0.0),
                     Fuel = Str(m, "fuel", ""),
+                    Plume = Str(m, "plume", ""),
                 };
                 e.IspSl = Num(m, "isp_sl", e.IspVac * 0.85);
                 e.IntakeNeed = Num(m, "intake_need", e.ThrustVac / 1000.0 * 0.005);

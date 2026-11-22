@@ -40,7 +40,8 @@
 			"thrust_vac": 1033,
 			"isp_vac": 421,
 			"isp_sl": 200,
-			"gimbal": 7
+			"gimbal": 7,
+			"plume": "hydrolox"
 		}
 	],
 	"nozzles": [

@@ -401,6 +401,19 @@ public sealed class EngineModule : PartModule
     /// <summary>Ergols brûlés (kerolox, hydrolox…) ; vide : n'importe quel réservoir (pièces du jeu).</summary>
     public string Fuel = "";
 
+    /// <summary>
+    /// Allure de la flamme : « kerolox » (orange, fumée sombre), « hydrolox » (presque invisible, bleutée, losanges de
+    /// choc), « hypergolique » (pâle, rosée), « solide » (blanche, éclatante), « reacteur », « nucleaire » ; vide : selon
+    /// <see cref="Fuel"/> et le type du moteur.
+    /// </summary>
+    public string Plume = "";
+
+    /// <summary>Allure effective de la flamme (<see cref="Plume"/>, sinon déduite des ergols).</summary>
+    public string PlumeKind => Plume.Length > 0 ? Plume
+        : Solid ? "solide"
+        : AirBreathing ? "reacteur"
+        : Fuel switch { "hydrolox" => "hydrolox", "hypergolique" or "monergol" => "hypergolique", "methalox" => "methalox", _ => "kerolox" };
+
     public bool Active;
     public bool Flameout;
 
@@ -874,6 +887,9 @@ public sealed class WheelModule : PartModule
     // État du dernier pas (affichage, visuel).
     public bool Grounded;
     public double Compression;
+
+    /// <summary>Angle de rotation de la roue (rad), cumulé avec le roulement au sol (dessin des bandes et des écrous).</summary>
+    public double Spin;
     public double Load;
 
     /// <summary>Longueur de la jambe et de la roue sorties (m).</summary>

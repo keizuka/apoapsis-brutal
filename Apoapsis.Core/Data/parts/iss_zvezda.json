@@ -53,7 +53,8 @@
 			"thrust_vac": 6,
 			"isp_vac": 302,
 			"isp_sl": 150,
-			"gimbal": 0
+			"gimbal": 0,
+			"plume": "hypergolique"
 		},
 		{
 			"type": "tank",

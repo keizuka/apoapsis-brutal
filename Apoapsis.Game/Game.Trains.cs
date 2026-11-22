@@ -141,6 +141,11 @@ public sealed partial class Game
     /// <summary>Temps d'arrêt en gare en automatique (s).</summary>
     public const double DwellTime = 30.0;
 
+    /// <summary>Train arrêté en gare pendant son temps d'arrêt (hors des deux premières et dernières secondes) : portes ouvertes.</summary>
+    public bool DoorsOpenAt(Vessel train) =>
+        Trains.TryGetValue(train.Id, out var s) && s.Arrived && Math.Abs(s.Speed) < 0.1
+        && System.Ut - s.ArrivedAt > 2.0 && System.Ut - s.ArrivedAt < s.Dwell - 2.0;
+
     /// <summary>Freinage de service (m/s²).</summary>
     private const double TrainBrake = 1.0;
 

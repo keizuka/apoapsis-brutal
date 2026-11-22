@@ -20,7 +20,8 @@
 			"thrust_vac": 60,
 			"isp_vac": 850,
 			"isp_sl": 190,
-			"gimbal": 1
+			"gimbal": 1,
+			"plume": "nucleaire"
 		}
 	]
 }

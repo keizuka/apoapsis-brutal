@@ -212,6 +212,8 @@ public sealed partial class Vessel
             var side = n.Cross(roll);
 
             var vRoll = v.Dot(roll);
+            // Roue qui roule sans glisser : l'angle suit la distance parcourue.
+            wheel.Spin = (wheel.Spin + vRoll * h / Math.Max(wheel.WheelRadius, 0.05)) % (2.0 * Math.PI);
             var vSide = v.Dot(side);
             var grip = wheel.Friction * fn;
             var fSide = -Math.Clamp(vSide / SlipRamp, -1.0, 1.0) * grip;

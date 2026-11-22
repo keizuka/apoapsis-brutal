@@ -34,7 +34,8 @@
 			"thrust_vac": 2195,
 			"isp_vac": 296,
 			"isp_sl": 258,
-			"gimbal": 5
+			"gimbal": 5,
+			"plume": "hypergolique"
 		}
 	]
 }

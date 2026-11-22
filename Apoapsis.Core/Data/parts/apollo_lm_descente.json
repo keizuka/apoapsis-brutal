@@ -46,7 +46,8 @@
 			"isp_vac": 311,
 			"isp_sl": 150,
 			"gimbal": 6,
-			"min_throttle": 0.1
+			"min_throttle": 0.1,
+			"plume": "hypergolique"
 		},
 		{
 			"type": "battery",

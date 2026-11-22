@@ -933,6 +933,25 @@ alimentent les instruments — sans eux le DSKY s'éteint, les billes FDAI se fi
 poste (`draw` : 1 200 W dans `apollo_cm.json`) ne consomme plus que 35 %. Les leviers
 suivent aussi le clavier et l'AGC. Les billes FDAI tournent en cap, tangage et roulis vus de l'équipage.
 
+**Animations et effets** :
+- Pas de tir : le bras d'accès de l'équipage (nœud `Pad.CrewArm` du modèle, dessiné à part) pivote de 75° vers la tour à
+  l'allumage ; les lanceurs de plus de 500 t restent tenus 2 s par les attaches (`Game.HoldDown`) ; colonne de vapeur
+  du déluge d'eau.
+- Flammes selon l'ergol (`plume` des moteurs : kerolox, hydrolox, hypergolique, solide, reacteur, nucleaire) : couleurs,
+  longueurs, losanges de choc sous 50 % de pression, évasement dans le vide ; traînée sombre du kérosène, légère de
+  l'hydrogène. Postcombustion à anneaux, soufflante des réacteurs qui tourne avec le régime, inverseurs de poussée
+  (aérofrein au sol : 45 % de la poussée vers l'avant).
+- Séparations (`Game.Separations.cs`) : rétrofusées du S-IC, moteurs de tassement du S-II, interétage qui tourne, tour
+  de sauvetage emportée par son moteur.
+- LM : jambes repliées dans le SLA, déployées en 5 s après l'extraction (`LmLegs`, modèle découpé à 2,65 m de l'axe ;
+  `APOAPSIS_JAMBES=0..1` pour les captures). Sonde d'amarrage du CM qui coulisse (articulation `slide`, leviers DOCKING
+  PROBE).
+- Personnages (`SuitAnimation`) : accroupi pour un échantillon, geste du drapeau, caisse portée à deux mains, pas
+  sautillant en faible gravité, regard qui balaie au repos ; colons au travail près des véhicules et des chantiers.
+- Roues qui tournent avec le roulement (`WheelModule.Spin`), empreintes dans le régolithe (Lune, Mars, Mercure ; 5 000 au
+  plus) ; portes des voitures de voyageurs ouvertes à quai ; grue du rover qui accroche, porte et repose les caisses.
+- Rentrée : calotte de choc incandescente devant le bouclier et lueur visible de loin.
+
 **Mission Apollo 11 guidée** (`Data/checklists/apollo_mission.json`, tutoriel « Apollo 11 : de la Terre à la Lune »,
 ou planchette → Procédures) : une seule procédure du pas de tir au posé, par chapitres (pré-lancement, lancement,
 orbite terrestre, transposition et amarrage, croisière, insertion en orbite lunaire, descente). Les étapes désignent

@@ -470,6 +470,40 @@ public sealed partial class PartModel
     /// trois tas de minerai qui montent dans la trémie, ou des plaques empilées puis une caisse sur
     /// le wagon plat. Rien pour les citernes et les voitures.
     /// </summary>
+    private static readonly Dictionary<string, PartModel> DoorCache = [];
+
+    /// <summary>
+    /// Portes ouvertes d'une voiture de voyageurs (à quai) : baie sombre du plancher au linteau à chaque porte, vantail
+    /// glissé le long de la caisse ; à dessiner par-dessus la voiture (même repère, voir <see cref="Coach"/>).
+    /// </summary>
+    public static PartModel OpenDoors(Part p)
+    {
+        var key = $"{p.Pattern}:{p.SizeX:0.00}:{p.SizeY:0.00}:{p.SizeZ:0.00}";
+        lock (DoorCache)
+        {
+            if (DoorCache.TryGetValue(key, out var cached))
+                return cached;
+            var m = new PartModel { Material = Mat.Panels };
+            var (sx, sy, sz) = (p.SizeX, p.SizeY, p.SizeZ);
+            var deck = -sz * 0.5 + 0.42 * 2.0 + 0.25;
+            var hw = sx * 0.48;
+            var head = sz * 0.5 - 0.2 - 0.45;
+            var end = sy * 0.47;
+            const double door = 0.9;
+            var accent = p.Pattern == "maglev_voiture" ? Color(0.12, 0.32, 0.72, Finish.Paint) : Color(0.92, 0.45, 0.12);
+            foreach (var x in new[] { -1.0, 1.0 })
+                foreach (var y in new[] { -1.0, 1.0 })
+                {
+                    var dc = y * (end - door * 0.5 - 0.05);
+                    m.Box(new DVec3(x * (hw + 0.02), dc, (deck + 0.05 + head) * 0.5), Axes, new DVec3(0.02, door, head - deck - 0.05), Black);
+                    // Vantail glissé vers le milieu de la caisse, contre la paroi.
+                    m.Box(new DVec3(x * (hw + 0.05), dc - y * (door * 0.95), (deck + 0.05 + head) * 0.5), Axes, new DVec3(0.04, door, head - deck - 0.05), accent);
+                }
+            DoorCache[key] = m;
+            return m;
+        }
+    }
+
     public static PartModel Cargo(Part p, int level)
     {
         if (Cargos.TryGetValue((p.Id, level), out var cached))

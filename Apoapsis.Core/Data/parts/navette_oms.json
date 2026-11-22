@@ -19,7 +19,8 @@
 			"thrust_vac": 27,
 			"isp_vac": 316,
 			"isp_sl": 200,
-			"gimbal": 6
+			"gimbal": 6,
+			"plume": "hypergolique"
 		}
 	],
 	"hidden": true,

@@ -19,7 +19,8 @@
 			"thrust_vac": 1500,
 			"isp_vac": 365,
 			"isp_sl": 280,
-			"gimbal": 3
+			"gimbal": 3,
+			"plume": "hydrolox"
 		}
 	]
 }

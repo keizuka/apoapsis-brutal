@@ -23,6 +23,9 @@ public static class VesselMesh
     /// <summary>Coque de la pièce habitée (vue intérieure) : masquée, sinon elle cache l'habitacle.</summary>
     public static Part? HideHullOf;
 
+    /// <summary>Le train est à quai, portes ouvertes (posé par le jeu).</summary>
+    public static Func<Vessel, bool>? DoorsOpen;
+
     /// <summary>Astronaute vu à la première personne : son propre scaphandre n'est pas dessiné.</summary>
     public static Vessel? HideSuitOf;
 
@@ -138,21 +141,40 @@ public static class VesselMesh
                         (origins[j], turns[j]) = parent >= 0 && parent < j
                             ? (origins[parent] + turns[parent].Rotate(piece.Pivot - jointed.Pieces[parent].Pivot), turns[parent] * rotations[j])
                             : (piece.Pivot, rotations[j]);
+                        origins[j] += JointOffset(part, j); // coulisse (sonde d'amarrage)
                         AddModel(scene, piece.Model, drawAt + q.Rotate(origins[j]), q * turns[j], Glow(part), part.Rotation);
                     }
                 }
                 else
                 {
                     var drawn = (split is { } s && part == host ? s.Base : null) ?? visual;
+                    // LM : jambes repliées dans le SLA, déployées après l'extraction (modèle découpé).
+                    if (part.Id == LmLegs.PartId && LmLegs.Fold(vessel, part) is var fold and > 0.001)
+                    {
+                        var legs = LmLegs.Of(drawn);
+                        AddModel(scene, legs.Body, drawAt, q, Glow(part), part.Rotation);
+                        foreach (var (legModel, hinge, axis) in legs.Legs)
+                        {
+                            var turn = LmLegs.Turn(axis, fold);
+                            AddModel(scene, legModel, drawAt + q.Rotate(hinge - turn.Rotate(hinge)), q * turn, Glow(part), part.Rotation);
+                        }
+                        drawn = null;
+                    }
                     // Wagon de marchandises : son chargement, selon le remplissage (huit niveaux).
                     if (Game.IsCar(part) && part.CrewCapacity == 0 && part.Module<StorageModule>() is { Capacity: > 0.0 } hold && hold.Total > 1.0)
                         AddModel(scene, PartModel.Cargo(part, Math.Clamp((int)Math.Ceiling(hold.Total / hold.Capacity * 8.0), 1, 8)), drawAt, q);
                     // Pièce d'un vaisseau posé, froide, sans peau d'orbiteur : chargée une fois sur le GPU.
-                    if (vessel.Landed && !thrusting.Contains(part) && Glow(part) <= 0.0 && StaticOk(drawn))
+                    if (drawn is null)
+                    {
+                    }
+                    else if (vessel.Landed && !thrusting.Contains(part) && Glow(part) <= 0.0 && StaticOk(drawn))
                         AddStatic(scene, drawn, drawAt, q);
                     else
                         AddModel(scene, drawn, drawAt, q, Glow(part), part.Rotation);
                 }
+                // Voiture de voyageurs à quai : portes ouvertes.
+                if (part.CrewCapacity > 0 && Game.IsCar(part) && DoorsOpen?.Invoke(vessel) == true)
+                    AddModel(scene, PartModel.OpenDoors(part), drawAt, q);
                 // Pièces mobiles des modules (tarière, four, ventilateurs, bras), selon leur activité.
                 if (visual == model && model.Movings.Count > 0)
                 {
@@ -203,9 +225,9 @@ public static class VesselMesh
                 // Panne sèche : plus de flamme dès que la poussée réelle tombe à zéro.
                 if (power <= 0.01 || engine.Flameout || engine.CurrentThrust <= 0.0)
                     continue;
-                // Dans le vide, le jet n'est plus contenu par l'air : il s'évase et s'allonge.
+                // Dans le vide, le jet n'est plus contenu par l'air : il s'évase énormément et s'allonge.
                 var vacuum = Math.Clamp(1.0 - vessel.PressureAtm, 0.0, 1.0);
-                var flame = MeshVertex.Rgba(1f, 0.62f + 0.2f * (float)power, 0.25f, 0f);
+                var look = Plume(engine, vessel, power);
                 var nozzles = part.Nozzles.Count > 0
                     ? part.Nozzles.Select(n => new PartModel.Nozzle(n.Exit, n.Radius)).ToList()
                     : model.Nozzles.Count > 0
@@ -213,23 +235,54 @@ public static class VesselMesh
                         : [new PartModel.Nozzle(new DVec3(0.0, -part.Height * 0.5, 0.0), part.Radius * 0.8)];
                 // Tuyère orientable : la flamme suit le cardan du modèle.
                 var gimbal = imported is not null ? GimbalOf(part) : null;
+                if (engine.AirBreathing && vessel.ThrustReversed)
+                {
+                    // Inverseurs : deux jets courts vers l'avant et sur les côtés, de part et d'autre de la nacelle.
+                    var r = part.Radius;
+                    foreach (var s in new[] { -1.0, 1.0 })
+                    {
+                        var dir = q.Rotate(new DVec3(s, 1.0, 0.0).Normalized());
+                        var at = center + q.Rotate(new DVec3(s * r, -part.Height * 0.15, 0.0));
+                        AddFrustum(scene, at + dir * (r * 0.9), DQuat.FromTo(DVec3.UnitY, -dir), r * 0.5, r * 0.15, r * 1.8,
+                            MeshVertex.Rgba(0.75f, 0.72f, 0.7f, 0f));
+                    }
+                    continue;
+                }
                 foreach (var nozzle in nozzles)
                 {
                     var scale = Math.Max(nozzle.Radius, 0.1);
                     var (exitLocal, qn) = gimbal is { } gb
                         ? (gb.Pivot + gb.Rotation.Rotate(nozzle.Exit - gb.Pivot), q * gb.Rotation)
                         : (nozzle.Exit, q);
-                    var length = scale * (3.0 + 6.0 * power) * (1.0 + 0.8 * vacuum);
-                    var spread = scale * (1.0 + 1.6 * vacuum);
+                    var length = scale * (3.0 + 6.0 * power) * look.Length * (1.0 + 1.2 * vacuum);
+                    var spread = scale * look.Width * (1.0 + 3.0 * vacuum * vacuum);
                     var exit = center + q.Rotate(exitLocal);
-                    AddFrustum(scene, exit - qn.Rotate(DVec3.UnitY) * (length * 0.5), qn, spread * 0.2, scale * 0.95, length, flame);
+                    var down = qn.Rotate(DVec3.UnitY);
+                    if (look.Sheath)
+                        AddFrustum(scene, exit - down * (length * 0.5), qn, spread * 0.2, scale * 0.95, length, look.Outer);
 
-                    // Cœur blanc, court, au ras de la tuyère.
-                    var core = length * 0.35;
-                    AddFrustum(scene, exit - qn.Rotate(DVec3.UnitY) * (core * 0.5), qn, 0.02, scale * 0.55, core,
-                        MeshVertex.Rgba(1f, 0.97f, 0.85f, 0f));
+                    // Cœur, court, au ras de la tuyère.
+                    var core = length * look.Core;
+                    AddFrustum(scene, exit - down * (core * 0.5), qn, 0.02, scale * 0.55, core, look.Inner);
+
+                    // Losanges de choc : disques brillants sur l'axe, serrés près du sol, effacés en altitude.
+                    var shocks = look.Diamonds ? (int)Math.Round(5.0 * Math.Clamp((vessel.PressureAtm - 0.15) / 0.5, 0.0, 1.0)) : 0;
+                    for (var k = 0; k < shocks; k++)
+                    {
+                        var d = scale * (1.3 + 1.7 * k);
+                        if (d > length * 0.9)
+                            break;
+                        // Un peu plus large que la flamme à cet endroit (elle est opaque) : anneau brillant visible.
+                        var cone = scale * 0.95 + (spread * 0.2 - scale * 0.95) * (d / length);
+                        var size = (look.Sheath ? cone * 1.08 : scale * (0.5 - 0.06 * k));
+                        AddFrustum(scene, exit - down * d, qn, size, size, scale * 0.3, look.Diamond);
+                    }
                 }
             }
+
+            // Réacteur : soufflante qui tourne avec le régime, à l'entrée d'air (+Y de la pièce).
+            if (part.Module<EngineModule>() is { AirBreathing: true } fan && !part.Hidden)
+                AddFan(scene, vessel, part, fan, center, q);
 
             // RCS : jets de monergol aux quatre sorties, du côté qui pousse.
             var firing = part.Module<RcsModule>() is { } rcs ? DebugRcs ?? rcs.Firing : 0.0;
@@ -283,9 +336,14 @@ public static class VesselMesh
         public (double Yaw, double Pitch)[] Aim = [];
         public long Ticks;
         public DQuat[] Rotations = [];
+        public DVec3[] Offsets = [];
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Part, JointState> Joints = new();
+
+    /// <summary>Glissement de la pièce mobile <paramref name="index"/> (articulation « slide »), calculé par <see cref="JointRotations"/>.</summary>
+    private static DVec3 JointOffset(Part part, int index) =>
+        Joints.TryGetValue(part, out var st) && index < st.Offsets.Length ? st.Offsets[index] : DVec3.Zero;
 
     /// <summary>APOAPSIS_DEPLOIEMENT=0..1 et APOAPSIS_CARDAN=degrés : articulations forcées (captures de mise au point).</summary>
     private static readonly double? DebugDeploy = DebugNumber("APOAPSIS_DEPLOIEMENT");
@@ -310,7 +368,7 @@ public static class VesselMesh
         var dt = first ? 0.0 : Math.Clamp((now - st.Ticks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.0, 0.1);
         st.Ticks = now;
         if (st.Deploy.Length != pieces.Length)
-            (st.Deploy, st.Rotations, st.Aim) = (new double[pieces.Length], new DQuat[pieces.Length], new (double, double)[pieces.Length]);
+            (st.Deploy, st.Rotations, st.Aim, st.Offsets) = (new double[pieces.Length], new DQuat[pieces.Length], new (double, double)[pieces.Length], new DVec3[pieces.Length]);
         for (var i = 0; i < pieces.Length; i++)
         {
             var piece = pieces[i];
@@ -326,6 +384,16 @@ public static class VesselMesh
                 st.Yaw += (yaw - st.Yaw) * k;
                 var inVessel = DQuat.FromAxisAngle(DVec3.UnitX, st.Pitch) * DQuat.FromAxisAngle(DVec3.UnitZ, st.Yaw);
                 st.Rotations[i] = part.Rotation.Conjugate() * inVessel * part.Rotation;
+            }
+            else if (joint.Kind == "slide")
+            {
+                // Coulisse menée par un état du vaisseau (sonde d'amarrage) : la pièce glisse de Axis (repère de la pièce).
+                var target = joint.Signal == "probe" ? Math.Clamp(vessel.ProbeRetracted, 0.0, 1.0) : 0.0;
+                var step = dt / Math.Max(joint.Seconds, 0.1);
+                st.Deploy[i] = first ? target : st.Deploy[i] + Math.Clamp(target - st.Deploy[i], -step, step);
+                var t = st.Deploy[i] * st.Deploy[i] * (3.0 - 2.0 * st.Deploy[i]);
+                st.Rotations[i] = DQuat.Identity;
+                st.Offsets[i] = joint.Axis * t;
             }
             else if (joint.Kind == "deploy" && joint.Axis.LengthSquared() > 1e-12)
             {
@@ -928,6 +996,79 @@ public static class VesselMesh
         AddModel(scene, flap, hinge, q * DQuat.FromAxisAngle(DVec3.UnitX, deflection), glow, partFrame);
     }
 
+    /// <summary>Flamme d'un jet (relatif à la caméra) : sort de <paramref name="exit"/> dans la direction <paramref name="direction"/>.</summary>
+    public static void AddFlame(SceneView scene, DVec3 exit, DVec3 direction, double radius, double length, uint color)
+    {
+        var d = direction.Normalized();
+        AddFrustum(scene, exit + d * (length * 0.5), DQuat.FromTo(DVec3.UnitY, -d), radius * 0.15, radius, length, color);
+    }
+
+    /// <summary>Allure d'une flamme : gaine extérieure (et si on la dessine), cœur, losanges de choc, proportions.</summary>
+    private readonly record struct PlumeLook(uint Outer, uint Inner, uint Diamond, bool Sheath, bool Diamonds, double Length, double Width, double Core);
+
+    /// <summary>
+    /// Flamme selon les ergols : kérosène orange et longue (F-1), hydrogène presque invisible avec ses losanges de choc
+    /// (J-2, SSME), hypergoliques pâles et courts (SPS, LM, OMS), poudre blanche éclatante, réacteur discret sauf en
+    /// postcombustion (anneaux), nucléaire bleuté.
+    /// </summary>
+    private static PlumeLook Plume(EngineModule engine, Vessel vessel, double power)
+    {
+        var p = (float)power;
+        static uint E(float r, float g, float b) => MeshVertex.Rgba(r, g, b, 0f);
+        return engine.PlumeKind switch
+        {
+            "hydrolox" => new(E(0.45f, 0.5f, 0.95f), E(0.8f, 0.85f, 1f), E(1f, 0.85f, 0.95f), vessel.PressureAtm < 0.3, true, 0.8, 0.7, 0.28),
+            "hypergolique" => new(E(1f, 0.68f, 0.55f), E(1f, 0.88f, 0.78f), E(1f, 0.9f, 0.8f), true, false, 0.6, 0.85, 0.3),
+            "solide" => new(E(1f, 0.9f, 0.62f), E(1f, 1f, 0.95f), E(1f, 1f, 0.9f), true, false, 1.5, 1.15, 0.5),
+            "methalox" => new(E(0.55f, 0.55f, 1f), E(0.85f, 0.85f, 1f), E(1f, 0.9f, 1f), true, true, 0.9, 0.85, 0.35),
+            "nucleaire" => new(E(0.6f, 0.75f, 1f), E(0.9f, 0.95f, 1f), E(1f, 1f, 1f), true, false, 1.2, 0.6, 0.4),
+            "reacteur" when vessel.AfterburnerOn && engine.AfterburnerThrust > 1.0 =>
+                new(E(1f, 0.55f + 0.1f * p, 0.25f), E(0.75f, 0.8f, 1f), E(1f, 0.75f, 0.45f), true, true, 0.75, 0.75, 0.45),
+            "reacteur" => new(E(0.55f, 0.45f, 0.4f), E(0.7f, 0.55f, 0.45f), E(1f, 1f, 1f), false, false, 0.35, 0.6, 0.35),
+            _ => new(E(1f, 0.5f + 0.2f * p, 0.18f), E(1f, 0.95f, 0.72f), E(1f, 0.97f, 0.8f), true, true, 1.0, 1.0, 0.35),
+        };
+    }
+
+    private static readonly Dictionary<int, PartModel> FanBlades = [];
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<EngineModule, double[]> FanPhase = new();
+
+    /// <summary>Soufflante d'un réacteur : 14 pales sur un moyeu à l'entrée d'air, qui tournent avec le régime.</summary>
+    private static void AddFan(SceneView scene, Vessel vessel, Part part, EngineModule engine, DVec3 center, DQuat q)
+    {
+        var radius = Math.Max(part.RadiusTop > 0.0 ? part.RadiusTop : part.Radius, 0.2) * 0.82;
+        var key = (int)Math.Round(radius * 100.0);
+        PartModel blades;
+        lock (FanBlades)
+        {
+            if (!FanBlades.TryGetValue(key, out blades!))
+            {
+                blades = new PartModel();
+                var metal = PartModel.Color(0.55, 0.57, 0.6, Finish.Metal);
+                for (var k = 0; k < 14; k++)
+                {
+                    var a = k * 2.0 * Math.PI / 14.0;
+                    var (sn, cs) = Math.SinCos(a);
+                    var radial = new DVec3(cs, 0.0, sn);
+                    var tangent = new DVec3(-sn, 0.0, cs);
+                    // Pale vrillée : un peu inclinée dans le sens de rotation.
+                    var y = (DVec3.UnitY * 0.8 + tangent * 0.6).Normalized();
+                    blades.Box(radial * (radius * 0.55), (radial, y, radial.Cross(y)), new DVec3(radius * 0.8, radius * 0.22, 0.015), metal);
+                }
+                blades.Lathe([(radius * 0.25, -0.05), (radius * 0.02, radius * 0.35)], PartModel.Color(0.2, 0.2, 0.22, Finish.Metal), segs: 16);
+                FanBlades[key] = blades;
+            }
+        }
+        var phase = FanPhase.GetValue(engine, _ => [0.0, System.Diagnostics.Stopwatch.GetTimestamp()]);
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var dt = Math.Clamp((now - phase[1]) / System.Diagnostics.Stopwatch.Frequency, 0.0, 0.1);
+        phase[1] = now;
+        // Plein régime : environ 40 tours par seconde, ralenti visible ; moulinet au vent sinon.
+        var rps = engine.Active ? 2.0 + 38.0 * Math.Max(engine.Rpm, 0.0) : Math.Min(vessel.AirSpeed / 20.0, 3.0);
+        phase[0] = (phase[0] + rps * dt * 2.0 * Math.PI) % (2.0 * Math.PI);
+        var face = new DVec3(0.0, part.Height * 0.5 - 0.12, 0.0);
+        AddModel(scene, blades, center + q.Rotate(face), q * DQuat.FromAxisAngle(DVec3.UnitY, phase[0]));
+    }
+
     /// <summary>
     /// Plasma de rentrée : traînées émissives dans le sens du vent autour de la face
     /// exposée, d'autant plus longues et chaudes que le flux thermique est fort.
@@ -950,6 +1091,22 @@ public static class VesselMesh
             var (s, c) = Math.SinCos(k * Math.PI / 5.0);
             var start = origin + (side * c + other * s) * radius;
             AddFrustum(scene, start + downstream * (length * 0.5), q, 0.12 * radius * intensity + 0.05, 0.01, length, hot);
+        }
+
+        // Onde de choc devant le bouclier : calotte incandescente détachée de la face au vent, plus blanche quand
+        // le flux est fort.
+        var upstream = -downstream;
+        var white = MeshVertex.Rgba(1f, (float)(0.62 + 0.33 * intensity), (float)(0.35 + 0.5 * intensity), 0f);
+        AddFrustum(scene, origin + upstream * (radius * (0.75 + 0.1 * intensity)), DQuat.FromTo(DVec3.UnitY, upstream),
+            radius * 1.02, radius * (0.55 - 0.2 * intensity), radius * 0.18, white);
+
+        // Vue de loin : une lueur qui garde quelques pixels, comme une étoile filante (jusqu'à des centaines de km).
+        var distance = origin.Length();
+        var glow = Math.Max(radius * 2.5, distance * scene.PixelAngle * 6.0 * intensity);
+        if (glow > radius * 2.5)
+        {
+            static System.Numerics.Vector3 F(DVec3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
+            AddLight(scene, origin, F(side), F(other), F(downstream), glow, MeshVertex.Rgba(1f, (float)(0.55 + 0.3 * intensity), 0.3f, 0f));
         }
     }
 
@@ -1076,11 +1233,15 @@ public static class VesselMesh
         {
             var c = hub + axle * offset;
             var tire = MeshVertex.Rgba(0.07f, 0.07f, 0.08f, 0.66f);
-            // Plan du pneu : perpendiculaire à l'essieu (la jambe pour un train, la verticale pour un rover).
+            // Plan du pneu : perpendiculaire à l'essieu (la jambe pour un train, la verticale pour un rover) ;
+            // bandes de roulement et écrous tournent avec la roue.
             var radialX = roverUp is { } vertical ? -vertical : dir;
-            AddRoundedTire(scene, c, axle, radialX, fore, r, width * 0.36, tire);
+            var (sinSpin, cosSpin) = Math.SinCos(wheel.Spin);
+            var spinFore = fore * cosSpin - radialX * sinSpin;
+            radialX = radialX * cosSpin + fore * sinSpin;
+            AddRoundedTire(scene, c, axle, radialX, spinFore, r, width * 0.36, tire);
             if (wheel.Motor > 0.0)
-                AddTread(scene, c, axle, radialX, fore, r, width, tire);
+                AddTread(scene, c, axle, radialX, spinFore, r, width, tire);
             AddFrustum(scene, c, axleRot, r * 0.62, r * 0.62, width * 1.02, MeshVertex.Rgba(0.72f, 0.73f, 0.76f, 0.85f), PartModel.Mat.Brushed);
             AddFrustum(scene, c, axleRot, r * 0.28, r * 0.28, width * 1.08, MeshVertex.Rgba(0.45f, 0.46f, 0.5f, 0.85f), PartModel.Mat.Brushed);
             // Jante : écrous du moyeu (et, roue motrice, le carter du moteur-roue à ailettes).
@@ -1088,7 +1249,7 @@ public static class VesselMesh
             {
                 var (s, co) = Math.SinCos(k * Math.PI / 3.0);
                 foreach (var face in new[] { -1.0, 1.0 })
-                    AddFrustum(scene, c + ((roverUp is { } vu ? -vu : dir) * co + fore * s) * (r * 0.2) + axle * (face * width * 0.55), axleRot,
+                    AddFrustum(scene, c + (radialX * co + spinFore * s) * (r * 0.2) + axle * (face * width * 0.55), axleRot,
                         r * 0.035, r * 0.03, width * 0.04, MeshVertex.Rgba(0.82f, 0.83f, 0.86f, 0.85f), PartModel.Mat.Brushed);
             }
             if (wheel.Motor > 0.0)
@@ -1333,6 +1494,23 @@ public static class VesselMesh
             Lx = (float)local.X, Ly = (float)local.Y, Lz = (float)local.Z,
             Layer = -1f,
         };
+    }
+
+    /// <summary>
+    /// Plaque posée au sol (relative à la caméra, m) : rectangle de <paramref name="halfLength"/> × <paramref name="halfWidth"/>
+    /// le long de <paramref name="along"/>, face vers <paramref name="up"/> (empreintes de roues).
+    /// </summary>
+    public static void AddPatch(SceneView scene, DVec3 center, DVec3 up, DVec3 along, double halfLength, double halfWidth, uint color)
+    {
+        if (scene.MeshVertexCount + 4 > SceneView.MaxMeshVertices || scene.MeshIndexCount + 6 > SceneView.MaxMeshIndices)
+            return;
+        var a = (along - up * along.Dot(up)).Normalized();
+        var b = up.Cross(a);
+        var first = scene.MeshVertexCount;
+        foreach (var (x, y) in new[] { (-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0) })
+            Add(scene, center + a * (x * halfLength) + b * (y * halfWidth), DQuat.Identity, DVec3.Zero, up, color);
+        Tri(scene, first, first + 1, first + 2);
+        Tri(scene, first, first + 2, first + 3);
     }
 
     private static void Tri(SceneView scene, int a, int b, int c)

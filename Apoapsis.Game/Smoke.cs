@@ -24,7 +24,7 @@ public sealed class Smoke
 
     private readonly List<Puff> _puffs = [];
     private CelestialBody? _body;
-    private double _groundBudget, _trailBudget, _plasmaBudget;
+    private double _groundBudget, _trailBudget, _plasmaBudget, _steamBudget;
 
     public int Count => _puffs.Count;
 
@@ -54,6 +54,10 @@ public sealed class Smoke
             var height = game.RadarAltitude;
             var exhaust = v.Position - v.Nose * Math.Max(v.BoundingRadius * 0.8, 2.0);
             var air = body.HasAtmosphere ? Math.Clamp(v.Density / 1.2, 0.0, 1.0) : 0.0;
+            // Teinte de la traînée selon les ergols : kérosène sombre (riche en suie), hydrogène blanc et léger
+            // (vapeur d'eau), poudre blanc cassé, très dense.
+            var kero = engines.Any(e => e.PlumeKind == "kerolox");
+            var hydro = !solid && !kero && engines.Any(e => e.PlumeKind == "hydrolox");
 
             // Nuage au sol (ou poussière sans air), tant que le jet touche le sol.
             var reach = 60.0 * power;
@@ -91,7 +95,8 @@ public sealed class Smoke
                         Vel = Vessel.SurfaceVelocity(body, back) + (v.Velocity - Vessel.SurfaceVelocity(body, back)) * 0.1,
                         Life = (solid ? 14.0 : 5.0) * (0.6 + 0.4 * air),
                         Size0 = 2.0 * power, Size1 = (solid ? 14.0 : 7.0) * power,
-                        Opacity = (float)((solid ? 0.6 : 0.3) * Math.Sqrt(air)), Shade = solid ? 0.85f : 0.95f,
+                        Opacity = (float)((solid ? 0.6 : hydro ? 0.18 : kero ? 0.42 : 0.3) * Math.Sqrt(air)),
+                        Shade = solid ? 0.85f : kero ? 0.42f : 0.97f,
                         Seed = rng.NextDouble() * 100.0,
                     });
                 }
@@ -99,6 +104,31 @@ public sealed class Smoke
         }
         else
             _groundBudget = _trailBudget = 0.0;
+
+        // Pas de tir terrestre : le déluge d'eau sous le lanceur part en vapeur, une colonne blanche qui monte des
+        // carneaux de part et d'autre (les premières secondes, jusqu'à ~150 m).
+        if (thrust > 1e6 && body.Id == "earth" && game.RadarAltitude < 150.0 && game.Site is not null)
+        {
+            _steamBudget += dt * 30.0;
+            var up = v.Position.Normalized();
+            var side = up.AnyPerpendicular().Normalized();
+            for (; _steamBudget >= 1.0; _steamBudget -= 1.0)
+            {
+                var s = rng.NextDouble() < 0.5 ? -1.0 : 1.0;
+                var foot = v.Position - up * game.RadarAltitude + side * (s * (35.0 + 15.0 * rng.NextDouble()));
+                _puffs.Add(new Puff
+                {
+                    Pos = foot + up * 2.0,
+                    Vel = Vessel.SurfaceVelocity(body, foot) + up * (12.0 + 10.0 * rng.NextDouble()) + side * (s * 6.0 * rng.NextDouble()),
+                    Life = 8.0 + 5.0 * rng.NextDouble(),
+                    Size0 = 8.0, Size1 = 40.0,
+                    Opacity = 0.32f, Shade = 1f,
+                    Seed = rng.NextDouble() * 100.0,
+                });
+            }
+        }
+        else
+            _steamBudget = 0.0;
 
         // Rentrée : sillage de plasma lumineux (bouffées émissives laissées derrière).
         var plasma = v.PlasmaIntensity;

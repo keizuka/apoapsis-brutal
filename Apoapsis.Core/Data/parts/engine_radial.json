@@ -23,7 +23,8 @@
 			"thrust_vac": 60,
 			"isp_vac": 300,
 			"isp_sl": 260,
-			"gimbal": 2
+			"gimbal": 2,
+			"plume": "kerolox"
 		}
 	]
 }

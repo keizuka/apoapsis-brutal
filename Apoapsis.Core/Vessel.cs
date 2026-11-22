@@ -621,7 +621,8 @@ public sealed partial class Vessel
                 continue;
 
             e.CurrentThrust = t * (got / Math.Max(mdot * h, 1e-12));
-            thrust += e.CurrentThrust;
+            // Inverseurs de poussée (avion au sol, aérofrein demandé) : le flux des réacteurs repart vers l'avant.
+            thrust += e.AirBreathing && ThrustReversed ? -0.45 * e.CurrentThrust : e.CurrentThrust;
             e.Burned += h;
 
             // Cardan : la poussée inclinée sous le centre de masse crée un couple. La tuyère
@@ -729,6 +730,12 @@ public sealed partial class Vessel
         }
         return need <= 0.0 ? 1.0 : Math.Clamp(area / need, 0.0, 1.0);
     }
+
+    /// <summary>Inverseurs de poussée ouverts : avion sur ses roues, aérofrein demandé (touche de l'aérofrein au sol).</summary>
+    public bool ThrustReversed => IsAircraft && (GroundedWheels > 0 || Landed) && SpeedBrakeCommand > 0.0;
+
+    /// <summary>Sonde d'amarrage du CM rentrée (1) ou sortie (0) : leviers DOCKING PROBE du poste.</summary>
+    public double ProbeRetracted { get; set; }
 
     /// <summary>Postcombustion des réacteurs qui en ont une (touche dédiée).</summary>
     public bool AfterburnerOn { get; set; }

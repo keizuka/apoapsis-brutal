@@ -228,6 +228,37 @@ public sealed partial class Game
         return best;
     }
 
+    /// <summary>Lanceur tenu par les attaches du pas de tir (jusqu'à leur libération) et sa position tenue (repère du corps).</summary>
+    private Vessel? _holdVessel;
+    private DVec3? _holdAt;
+
+    /// <summary>Durée pendant laquelle les attaches retiennent le lanceur après l'allumage (s) : la poussée monte.</summary>
+    public const double HoldDownSeconds = 2.0;
+
+    /// <summary>Masse au-delà de laquelle un lanceur est retenu par des attaches (kg).</summary>
+    public const double HoldDownMass = 500_000.0;
+
+    /// <summary>
+    /// Attaches du pas de tir : de l'allumage à <see cref="HoldDownSeconds"/> plus tard, le lanceur reste cloué au sol le
+    /// temps que ses moteurs montent en poussée, puis elles le libèrent.
+    /// </summary>
+    private void HoldDown()
+    {
+        if (_holdVessel is not { } held || held != Vessel || MissionStart < 0.0)
+            return;
+        var frame = BodyFrame.At(held.RefBody, System.Ut);
+        _holdAt ??= frame.ToBody(held.Position);
+        if (System.Ut - MissionStart >= HoldDownSeconds)
+        {
+            (_holdVessel, _holdAt) = (null, null);
+            Log("Attaches libérées : décollage");
+            return;
+        }
+        held.Position = frame.ToInertial(_holdAt.Value);
+        held.Velocity = Vessel.SurfaceVelocity(held.RefBody, held.Position);
+        held.AngularVelocity = DVec3.Zero;
+    }
+
     /// <summary>Complexe de lancement d'un site (créé avec le sol de son corps).</summary>
     public LaunchComplex? ComplexFor(LaunchSite site)
     {
@@ -608,6 +639,7 @@ public sealed partial class Game
 
     public Game()
     {
+        VesselMesh.DoorsOpen = DoorsOpenAt;
         // Éphémérides réelles quand les noyaux NAIF sont installés (tools/setup_spice.sh).
         try
         {
@@ -819,6 +851,9 @@ public sealed partial class Game
                 {
                     vessel.Attitude = DQuat.FromTo(DVec3.UnitY, up);
                     vessel.Position = up * (earth.Radius + level + TerrainField.DeckThickness + vessel.CenterOfMassLocal.Y);
+                    // Gros lanceurs (Saturn V, navette) : retenus par les attaches du pas de tir jusqu'à pleine poussée.
+                    if (vessel.Mass > HoldDownMass)
+                        (_holdVessel, _holdAt) = (vessel, null);
                 }
             }
             vessel.Velocity = Vessel.SurfaceVelocity(earth, vessel.Position);
@@ -991,7 +1026,10 @@ public sealed partial class Game
 
         // Animation des scaphandres : marche, souffle et flottement.
         foreach (var v in Others.Append(Vessel))
+        {
+            SuitAnimation.SetCarry(v, v == Vessel && HeldCrate is not null);
             SuitAnimation.Step(v, dt);
+        }
 
         // Journal de bord : plus haut et plus vite atteints depuis le lancement.
         var altitude = Vessel.Position.Length() - Vessel.RefBody.Radius;
@@ -1106,6 +1144,7 @@ public sealed partial class Game
             UpdateStamina(dt);
             UpdateTrip(dt);
             Vessel.StepPhysics(dt);
+            HoldDown();
         }
         else if (Vessel.Landed || Vessel.Crashed || Vessel.ContactCount > 0 || Vessel.GroundedWheels > 0)
             Vessel.PropagateLanded(delta); // au sol, le warp fait tourner la planète
@@ -1137,6 +1176,8 @@ public sealed partial class Game
         SampleStats();
         UpdateSuits(delta);
         Smoke.Update(this, dt, rate <= 1.0 && !Paused);
+        UpdateSeparations(rate <= 1.0 ? dt : 0.0);
+        UpdateWheelTracks();
         UpdateLifeSupport(delta);
         Network.Update(this, dt);
 
@@ -1144,6 +1185,12 @@ public sealed partial class Game
         {
             MissionStart = System.Ut;
             Say("allumage");
+        }
+        // Bras d'accès de l'équipage : il se replie vers la tour à l'allumage (6 s), revient pour le lancement suivant.
+        if (Site is { Center: not null } padSite && ComplexFor(padSite)?.Center is { } padCenter)
+        {
+            var target = MissionStart >= 0.0 || _holdVessel != Vessel ? 1.0 : 0.0;
+            padCenter.CrewArmSwing += Math.Clamp(target - padCenter.CrewArmSwing, -dt / 6.0, dt / 6.0);
         }
         UpdateCallouts();
 
@@ -1351,6 +1398,9 @@ public sealed partial class Game
                 else
                     VesselMesh.Append(debris, abs, camPos, scene);
             }
+            AppendTransientFlames(scene, camPos, ut);
+            AppendWheelTracks(scene, camPos, ut);
+            AppendHookedCrates(scene, camPos, ut);
             AppendLinks(scene, camPos, ut);
             AppendTracks(scene, camPos, ut);
             AppendStationGhost(scene, camPos, ut);

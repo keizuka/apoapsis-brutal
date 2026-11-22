@@ -17,7 +17,8 @@
 			"thrust_vac": 4900,
 			"isp_vac": 311,
 			"isp_sl": 282,
-			"gimbal": 5
+			"gimbal": 5,
+			"plume": "kerolox"
 		}
 	],
 	"category": "Moteurs"

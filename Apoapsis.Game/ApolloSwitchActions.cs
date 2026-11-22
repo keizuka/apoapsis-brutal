@@ -116,6 +116,14 @@ public static class ApolloSwitchActions
                 // Séparateur entre CM et SM s'il y en a un, sinon le SM lui-même.
                 Pyro(game, c, "Séparation CM / SM", () => Separate(game, Find(v, "apollo_separation") ?? Find(v, "apollo_sm")));
                 break;
+            // Sonde d'amarrage : EXTD/REL la sort, RETRACT la rentre (verrous de capture).
+            case "P2.DOCKING_PROBE_EXTD_REL":
+                if (state != 0)
+                    v.ProbeRetracted = state == 1 ? 0.0 : 1.0;
+                break;
+            case "P2.DOCKING_PROBE_RETRACT_PRIM" when state == 1:
+                v.ProbeRetracted = 1.0;
+                break;
             case "P1.CSM_LV_SEP" when state == 1:
                 Pyro(game, c, "Séparation CSM / lanceur", () =>
                 {

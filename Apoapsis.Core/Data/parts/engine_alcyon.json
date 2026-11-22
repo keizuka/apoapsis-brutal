@@ -18,7 +18,8 @@
 			"thrust_vac": 300,
 			"isp_vac": 345,
 			"isp_sl": 220,
-			"gimbal": 4
+			"gimbal": 4,
+			"plume": "hydrolox"
 		}
 	],
 	"category": "Moteurs"

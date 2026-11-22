@@ -127,6 +127,8 @@ public sealed partial class Game
                 v.Position = upI * (surface + 1.0);
                 v.Velocity = Vessel.SurfaceVelocity(body, v.Position) + (walking ? faceI * WalkerSpeed : DVec3.Zero);
                 v.Attitude = DQuat.FromBasis(upI.Cross(faceI), upI, faceI).Normalized();
+                // Arrêt près d'un véhicule ou d'un chantier : au travail.
+                SuitAnimation.SetWork(v, !walking && stops.Any(s => !s.Door && (s.At - at).LengthSquared() < 1e-4));
                 SuitAnimation.Step(v, dt);
                 if (!inside) // entré dans le bâtiment : on ne le voit plus jusqu'à sa sortie
                     VesselMesh.Append(v, bodyAbs + v.Position, camPos, scene);

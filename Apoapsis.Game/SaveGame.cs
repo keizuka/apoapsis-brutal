@@ -279,7 +279,8 @@ public sealed partial class Game
                 ["free_colonies"] = FreeColonies,
                 ["panel_dust"] = new JsonObject([.. PanelDust.Where(kv => kv.Value > 0.0).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)Math.Round(kv.Value, 4)))]),
                 ["crates"] = new JsonObject([.. Crates.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)new JsonArray(kv.Value.Resource, kv.Value.Amount)))]),
-                ["ground_crates"] = new JsonArray([.. GroundCrates.Select(g => (JsonNode)new JsonObject
+                // Caisse suspendue à une grue : sauvée comme posée (là où elle a été prise).
+                ["ground_crates"] = new JsonArray([.. GroundCrates.Concat(HookedCrates.Values).Select(g => (JsonNode)new JsonObject
                 {
                     ["id"] = g.Id, ["body"] = g.Body, ["at"] = VesselSnapshot.Vec(g.At), ["resource"] = g.Resource, ["amount"] = g.Amount,
                 })]),
