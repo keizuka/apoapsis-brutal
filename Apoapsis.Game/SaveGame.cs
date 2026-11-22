@@ -101,6 +101,8 @@ public sealed partial class Game
                 var from = Path.Combine(dir, i == 1 ? "auto.json" : $"auto-{i - 1}.json");
                 if (File.Exists(from))
                     File.Move(from, Path.Combine(dir, $"auto-{i}.json"), overwrite: true);
+                if (File.Exists(ThumbnailPath(from)))
+                    File.Move(ThumbnailPath(from), ThumbnailPath(Path.Combine(dir, $"auto-{i}.json")), overwrite: true);
             }
         }
         catch (IOException ex)
@@ -313,7 +315,14 @@ public sealed partial class Game
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, SaveState().ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         Log($"Partie sauvegardée ({Path.GetFileName(path)})");
+        Saved?.Invoke(path);
     }
+
+    /// <summary>Après chaque sauvegarde écrite (son chemin) : l'interface en prend la vignette.</summary>
+    public event Action<string>? Saved;
+
+    /// <summary>Vignette d'une sauvegarde (image de la partie au moment de sauvegarder) : même nom, en PNG.</summary>
+    public static string ThumbnailPath(string save) => Path.ChangeExtension(save, ".png");
 
     /// <summary>Recharge une partie ; false (et l'état courant intact) si le fichier est illisible.</summary>
     public bool Load(string path)

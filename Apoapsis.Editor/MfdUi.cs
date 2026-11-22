@@ -80,7 +80,9 @@ public static class MfdUi
                 : display.X - (Width + 24f) - (1 - screen) * 160f;
             var y = sideBySide ? 64f : 64f + screen * 90f;
             ImGui.SetNextWindowPos(new float2(Math.Max(x, 12f), y), ImGuiCond.FirstUseEver);
-            ImGui.SetNextWindowSize(new float2(Width + 16f, Height + 64f), ImGuiCond.FirstUseEver);
+            // Taille de l'interface (Options → Affichage) : l'écran suit, texte et tracés compris.
+            var scale = ImGui.GetStyle().FontScaleMain;
+            ImGui.SetNextWindowSize(new float2(Width * scale + 16f, Height * scale + 64f * scale), scale != _lastScale ? ImGuiCond.Always : ImGuiCond.FirstUseEver);
             ImGui.PushStyleColor(ImGuiCol.WindowBg, new ImColor8(10, 14, 13, 245));
             var title = screen == 0 ? "MFD 1"u8 : "MFD 2"u8;
             if (ImGui.Begin(title, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse))
@@ -90,17 +92,20 @@ public static class MfdUi
                 if (pos.X < -40f || pos.Y < 0f || pos.X > display.X - 80f || pos.Y > display.Y - 80f)
                     ImGui.SetWindowPos(new float2(Math.Max(x, 12f), y));
 
-                Tabs(screen);
-                Screen(game, screen);
+                Tabs(screen, scale);
+                Screen(game, screen, scale);
             }
             ImGui.End();
             ImGui.PopStyleColor();
         }
+        _lastScale = ImGui.GetStyle().FontScaleMain;
     }
+
+    private static float _lastScale = 1f;
 
     // ------------------------------------------------------------------ cadre
 
-    private static void Tabs(int screen)
+    private static void Tabs(int screen, float scale = 1f)
     {
         for (var i = 0; i < Pages.Length; i++)
         {
@@ -109,7 +114,7 @@ public static class MfdUi
             var active = Page[screen] == i;
             ImGui.PushStyleColor(ImGuiCol.Button, active ? new ImColor8(40, 110, 70, 255) : new ImColor8(8, 26, 20, 255));
             ImGui.PushStyleColor(ImGuiCol.Text, active ? new ImColor8(220, 255, 230, 255) : Green);
-            if (ImGui.Button($"{Pages[i]}##{screen}", new float2(60f, 0f)))
+            if (ImGui.Button($"{Pages[i]}##{screen}", new float2(60f * scale, 0f)))
                 Page[screen] = i;
             ImGui.PopStyleColor(2);
         }
@@ -130,14 +135,15 @@ public static class MfdUi
     /// <summary>Hauteur d'un écran avec ses onglets (pixels).</summary>
     public const float PanelScreenHeight = Height + 36f;
 
-    private static void Screen(Apoapsis.Game.Game game, int screen)
+    /// <summary>Écran à l'échelle <paramref name="scale"/> (1 sur la planche du cockpit, la taille d'interface en fenêtre).</summary>
+    private static void Screen(Apoapsis.Game.Game game, int screen, float scale = 1f)
     {
         var origin = ImGui.GetCursorScreenPos();
         var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(origin, origin + new float2(Width, Height), Background, 6f);
-        dl.AddRect(origin, origin + new float2(Width, Height), Frame, 6f, ImDrawFlags.None, 2f);
+        dl.AddRectFilled(origin, origin + new float2(Width, Height) * scale, Background, 6f);
+        dl.AddRect(origin, origin + new float2(Width, Height) * scale, Frame, 6f, ImDrawFlags.None, 2f);
 
-        var page = new PageContext(game, dl, origin, screen);
+        var page = new PageContext(game, dl, origin, screen, scale);
         switch (Page[screen])
         {
             case 0: Flight(page); break;
@@ -149,43 +155,46 @@ public static class MfdUi
             case 6: TransferPage(page); break;
         }
 
-        ImGui.SetCursorScreenPos(origin + new float2(0f, Height + 4f));
-        ImGui.Dummy(new float2(Width, 1f));
+        ImGui.SetCursorScreenPos(origin + new float2(0f, (Height + 4f) * scale));
+        ImGui.Dummy(new float2(Width * scale, 1f));
     }
 
-    /// <summary>Contexte de dessin d'une page : jeu, draw list, coin haut-gauche de l'écran.</summary>
-    private readonly record struct PageContext(Apoapsis.Game.Game Game, ImDrawListPtr Dl, float2 Origin, int Screen)
+    /// <summary>
+    /// Contexte de dessin d'une page : jeu, draw list, coin haut-gauche de l'écran, échelle. Les pages dessinent en
+    /// coordonnées de page (480 × 380) ; l'échelle les porte à la taille d'interface.
+    /// </summary>
+    private readonly record struct PageContext(Apoapsis.Game.Game Game, ImDrawListPtr Dl, float2 Origin, int Screen, float Scale = 1f)
     {
         public Vessel Vessel => Game.Vessel;
 
-        public void Text(float x, float y, string text, float size = 17f, ImColor8? color = null)
-        {
-            var p = Origin + new float2(x, y - size * 0.8f);
-            Dl.AddText(ImGui.GetFont(), size, p, color ?? Green, text);
-        }
+        /// <summary>Point de la page à l'écran.</summary>
+        public float2 At(float x, float y) => Origin + new float2(x, y) * Scale;
+
+        public void Text(float x, float y, string text, float size = 17f, ImColor8? color = null) =>
+            Dl.AddText(ImGui.GetFont(), size * Scale, At(x, y - size * 0.8f), color ?? Green, text);
 
         public void Line(float x0, float y0, float x1, float y1, ImColor8 color, float width = 1.5f) =>
-            Dl.AddLine(Origin + new float2(x0, y0), Origin + new float2(x1, y1), color, width);
+            Dl.AddLine(At(x0, y0), At(x1, y1), color, width * Scale);
 
         public void Rect(float x, float y, float w, float h, ImColor8 color, bool filled = true)
         {
             if (filled)
-                Dl.AddRectFilled(Origin + new float2(x, y), Origin + new float2(x + w, y + h), color);
+                Dl.AddRectFilled(At(x, y), At(x + w, y + h), color);
             else
-                Dl.AddRect(Origin + new float2(x, y), Origin + new float2(x + w, y + h), color, 0f, ImDrawFlags.None, 1.5f);
+                Dl.AddRect(At(x, y), At(x + w, y + h), color, 0f, ImDrawFlags.None, 1.5f * Scale);
         }
 
         /// <summary>Bouton d'écran (tactile), en coordonnées de page.</summary>
         public bool Button(string label, float x, float y, float w, float h, bool enabled = true)
         {
-            ImGui.SetCursorScreenPos(Origin + new float2(x, y));
+            ImGui.SetCursorScreenPos(At(x, y));
             ImGui.PushStyleColor(ImGuiCol.Button, enabled ? new ImColor8(8, 26, 20, 255) : new ImColor8(8, 13, 13, 255));
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new ImColor8(16, 52, 36, 255));
             ImGui.PushStyleColor(ImGuiCol.ButtonActive, new ImColor8(51, 128, 77, 255));
             ImGui.PushStyleColor(ImGuiCol.Text, enabled ? Green : Dim);
             ImGui.PushStyleColor(ImGuiCol.Border, Frame);
             ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1.5f);
-            var clicked = ImGui.Button($"{label}##{Screen}", new float2(w, h)) && enabled;
+            var clicked = ImGui.Button($"{label}##{Screen}", new float2(w, h) * Scale) && enabled;
             ImGui.PopStyleVar();
             ImGui.PopStyleColor(5);
             return clicked;
@@ -300,13 +309,14 @@ public static class MfdUi
         var cx = Width * 0.68f;
         var cy = Height * 0.52f;
         var span = Math.Max(closed ? o.Apoapsis() : o.Periapsis() * 3.0, body.Radius * 1.2);
-        var k = Math.Min(Width * 0.3, Height * 0.4) / span;
-        var center = p.Origin + new float2(cx, cy);
+        var k = Math.Min(Width * 0.3, Height * 0.4) / span; // unités de page par mètre
+        var kpx = k * p.Scale; // pixels par mètre (tracés directs)
+        var center = p.At(cx, cy);
 
         if (body.Atmosphere is { } air)
-            p.Dl.AddCircleFilled(center, (float)((body.Radius + air.Height) * k), new ImColor8(26, 64, 102, 128), 64);
-        p.Dl.AddCircleFilled(center, (float)(body.Radius * k), new ImColor8(26, 77, 51, 255), 64);
-        p.Dl.AddCircle(center, (float)(body.Radius * k), new ImColor8(45, 128, 70, 255), 64, 2f);
+            p.Dl.AddCircleFilled(center, (float)((body.Radius + air.Height) * kpx), new ImColor8(26, 64, 102, 128), 64);
+        p.Dl.AddCircleFilled(center, (float)(body.Radius * kpx), new ImColor8(26, 77, 51, 255), 64);
+        p.Dl.AddCircle(center, (float)(body.Radius * kpx), new ImColor8(45, 128, 70, 255), 64, 2f);
 
         var points = new List<float2>();
         var nuMax = closed ? Math.PI : o.MaxTrueAnomaly() - 0.05;
@@ -316,14 +326,14 @@ public static class MfdUi
             var r = o.RadiusAt(nu);
             if (r > span * 2.5)
                 continue;
-            points.Add(center + new float2((float)(Math.Cos(nu) * r * k), (float)(-Math.Sin(nu) * r * k)));
+            points.Add(center + new float2((float)(Math.Cos(nu) * r * kpx), (float)(-Math.Sin(nu) * r * kpx)));
         }
         if (points.Count > 1)
             p.Dl.AddPolyline(points.ToArray(), Cyan, closed ? ImDrawFlags.Closed : ImDrawFlags.None, 2f);
 
         var nu0 = o.TrueAnomalyAt(ut);
         var r0 = o.RadiusAt(nu0);
-        p.Dl.AddCircleFilled(center + new float2((float)(Math.Cos(nu0) * r0 * k), (float)(-Math.Sin(nu0) * r0 * k)), 5f, Amber, 16);
+        p.Dl.AddCircleFilled(center + new float2((float)(Math.Cos(nu0) * r0 * kpx), (float)(-Math.Sin(nu0) * r0 * kpx)), 5f * p.Scale, Amber, 16);
 
         // Accélération du temps jusqu'à une apside (pas dans l'atmosphère ni au sol).
         var warping = p.Game.WarpTarget is not null;
@@ -433,11 +443,11 @@ public static class MfdUi
         var cx = Width * 0.36f;
         var cy = Height * 0.46f;
         var radius = Math.Min(Width * 0.3f, Height * 0.3f);
-        var center = p.Origin + new float2(cx, cy);
+        var center = p.At(cx, cy);
         var ring = new ImColor8(45, 128, 70, 255);
         var faint = new ImColor8(30, 90, 55, 255);
-        p.Dl.AddCircle(center, radius, ring, 64, 2f);
-        p.Dl.AddCircle(center, radius * 0.5f, faint, 48, 1.5f);
+        p.Dl.AddCircle(center, radius * p.Scale, ring, 64, 2f * p.Scale);
+        p.Dl.AddCircle(center, radius * 0.5f * p.Scale, faint, 48, 1.5f * p.Scale);
         p.Line(cx - radius, cy, cx + radius, cy, faint);
         p.Line(cx, cy - radius, cx, cy + radius, faint);
 

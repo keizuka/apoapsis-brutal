@@ -43,7 +43,7 @@ public static class ToastsUi
             if (ImGui.Begin($"##toast{i}", flags))
             {
                 ImGui.PushTextWrapPos(display.X * 0.6f);
-                ImGui.TextColored(Tint(text), text);
+                Safe.TextColored(Tint(text), text);
                 ImGui.PopTextWrapPos();
                 y += ImGui.GetWindowHeight() + 6f;
             }

@@ -34,7 +34,7 @@ public static class StatsUi
         var colonies = game.Colonies.ToList();
         if (colonies.Count == 0)
         {
-            ImGui.TextDisabled("Aucune colonie fondée (fenêtre Colonie, F3 : « Fonder »)."u8);
+            Safe.TextDisabled("Aucune colonie fondée (fenêtre Colonie, F3 : « Fonder »)."u8);
             return;
         }
         var colony = colonies.FirstOrDefault(c => c.Id == _colony) ?? colonies[0];
@@ -64,7 +64,7 @@ public static class StatsUi
             var color = rate > 0.01 ? new float4(0.5f, 1f, 0.6f, 1f) : rate < -0.01 ? new float4(1f, 0.6f, 0.45f, 1f) : new float4(0.7f, 0.7f, 0.7f, 1f);
             ImGui.Text($"{Resources.Label(r),-18} {Mass(have),9}");
             ImGui.SameLine();
-            ImGui.TextColored(color, $"{(rate >= 0 ? "+" : "")}{rate:0.##} kg/h");
+            Safe.TextColored(color, $"{(rate >= 0 ? "+" : "")}{rate:0.##} kg/h");
         }
 
         // Courbe du stock choisi.

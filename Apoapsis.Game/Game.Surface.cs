@@ -35,8 +35,8 @@ public sealed partial class Game
             return $"Il faut d'abord la recherche « {tech.Name} » (fenêtre Recherche).";
         if (!Unlocked(part))
             return $"{part.Name} n'est pas encore débloquée.";
-        if ((fromMap ? OutOfMapReach(ground) : OutOfReach(ground)) is { Length: > 0 } far)
-            return far;
+        if (PlacementProblem(part, ground, fromMap) is { Length: > 0 } problem)
+            return problem;
         if (PaysColonies)
         {
             var group = ConstructionSupply();
@@ -64,14 +64,114 @@ public sealed partial class Game
         return "";
     }
 
+    /// <summary>
+    /// Vitrine (captures) : pose gratuitement un exemplaire de chaque pièce qui a un bâtiment au sol, en grille de
+    /// 26 m au nord du vaisseau (5 par rangée, la première à 40 m) ; renvoie une ligne par pièce (nom et position).
+    /// Façades tournées vers le vaisseau (au sud). <paramref name="only"/> : cette pièce seule, à 18 m au nord (gros plan).
+    /// </summary>
+    public List<string> Showcase(string? only = null)
+    {
+        if (only == "colonie")
+            return ShowcaseColony();
+        var lines = new List<string>();
+        var free = FreeColonies;
+        FreeColonies = true;
+        var frame = BodyFrame.At(Vessel.RefBody, System.Ut);
+        var here = frame.ToBody(Vessel.Position);
+        var (east, north) = Compass(here);
+        var parts = GroundParts().Where(p => PartModel.ForGround(p) is not null && (only is null || p.Id == only)).ToList();
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var (col, row) = only is null ? (i % 5, i / 5) : (2, 0);
+            var at = here + east * ((col - 2) * 26.0) + north * (only is null ? 40.0 + row * 26.0 : 18.0);
+            var why = PlaceStructure(parts[i], "", at, 180.0);
+            lines.Add(why.Length == 0 ? $"{parts[i].Id} : est {(col - 2) * 26.0:0} m, nord {40.0 + row * 26.0:0} m" : $"{parts[i].Id} : {why}");
+        }
+        FreeColonies = free;
+        return lines;
+    }
+
+    /// <summary>
+    /// Vitrine « colonie » : à 40 m au nord du vaisseau, l'Ancre fondée avec quatre colons, un conteneur et une usine
+    /// reliés par tuyaux, un réacteur relié par une ligne ; façades vers le sud.
+    /// </summary>
+    private List<string> ShowcaseColony()
+    {
+        var free = FreeColonies;
+        FreeColonies = true;
+        var frame = BodyFrame.At(Vessel.RefBody, System.Ut);
+        var here = frame.ToBody(Vessel.Position);
+        var (east, north) = Compass(here);
+        Vessel? Put(string id, double e, double n) =>
+            PlaceStructure(Catalog.Templates[id], "", here + east * e + north * n, 180.0) is { Length: 0 } ? Others.Last() : null;
+        var lines = new List<string>();
+        if (Put("colonie_ancre", 0.0, 40.0) is { } anchor)
+        {
+            Found("Vitrine", anchor);
+            foreach (var p in anchor.Parts.Where(p => p.CrewCapacity > 0))
+                p.Crew = p.CrewCapacity;
+            if (Put("conteneur_materiaux", 22.0, 40.0) is { } store)
+                Link(store, anchor, LinkKind.Pipe);
+            if (Put("usine_u1", 0.0, 66.0) is { } plant)
+            {
+                Link(plant, anchor, LinkKind.Pipe);
+                Link(plant, anchor, LinkKind.Power);
+            }
+            if (Put("reacteur_kp10", -22.0, 40.0) is { } reactor)
+                Link(reactor, anchor, LinkKind.Power);
+            lines.Add($"colonie : {Structures().Count()} structures, {anchor.Parts.Sum(p => p.Crew)} colons");
+        }
+        FreeColonies = free;
+        return lines;
+    }
+
+    /// <summary>Le plan est un train (il roule sur les voies : il sort d'un dépôt, pas du sol).</summary>
+    public bool IsTrainCraft(Craft craft) =>
+        craft.Parts.Any(cp => Catalog.Templates.GetValueOrDefault(cp.PartId)?.Module("train") is not null);
+
+    /// <summary>
+    /// Bac à sable : fait apparaître le véhicule <paramref name="craft"/> au point du sol visé, cap <paramref name="heading"/>
+    /// (réservoirs pleins, équipage du plan), sans prendre ses commandes. "" ou la raison du refus.
+    /// </summary>
+    public string SpawnVehicle(Craft craft, DVec3 ground, double heading)
+    {
+        if (Career)
+            return "En carrière, un véhicule se construit au chantier d'une colonie.";
+        if (IsTrainCraft(craft))
+            return "Un train sort d'un dépôt (onglet Trains).";
+        if (OutOfReach(ground) is { Length: > 0 } far)
+            return far;
+        var body = Vessel.RefBody;
+        var vessel = Vessel.FromCraft(craft, Catalog) ?? throw new InvalidOperationException("plan vide");
+        vessel.RefBody = body;
+        vessel.Ut = System.Ut;
+        vessel.Ground = GroundFor(body);
+        vessel.CurrentStage = vessel.MaxStage + 1;
+        vessel.Rebuild();
+        // Hangar (rover, avion) : +Y vers l'avant, +Z vers le haut ; atelier (fusée) : debout, +Y vers le haut.
+        var frame = BodyFrame.At(body, System.Ut);
+        var (east, north) = Compass(ground);
+        var a = heading * Math.PI / 180.0;
+        var forward = frame.ToInertial(east * Math.Cos(a) + north * Math.Sin(a));
+        var up = frame.ToInertial(ground.Normalized());
+        vessel.Attitude = craft.Editor == "hangar"
+            ? DQuat.FromBasis(forward.Cross(up), forward, up).Normalized()
+            : DQuat.FromBasis(forward, up, forward.Cross(up)).Normalized();
+        PlaceOnGround(vessel, ground);
+        Others.Add(vessel);
+        Log($"Apparu : {vessel.Name}");
+        return "";
+    }
+
     /// <summary>Structures posées sur l'astre du vaisseau actif : tout vaisseau posé qui n'est ni un train, ni un débris, ni un piéton.</summary>
     public IEnumerable<Vessel> Structures() =>
         Others.Where(o => o.RefBody == Vessel.RefBody && o.Landed && !o.IsDebris && !OnTrack(o) && Locomotive(o) is null
                           && o.Parts is not [{ Id: "astronaute" }]);
 
-    /// <summary>Nature d'une structure, pour la liste : gare, dépôt, colonie, module.</summary>
+    /// <summary>Nature d'une structure, pour la liste : gare, dépôt, véhicule, colonie, module.</summary>
     public static string Kind(Vessel v) =>
         IsDepot(v) ? "Dépôt" : StationPart(v) is not null ? "Gare"
+        : v.Parts.Any(p => p.Module<WheelModule>() is not null) ? "Véhicule"
         : v.Parts.Any(p => p.Module<ColonyCoreModule>() is { Founded: true }) ? "Colonie"
         : v.Parts.Count > 1 ? "Base" : "Module";
 
@@ -94,8 +194,8 @@ public sealed partial class Game
             return MoveStation(v, ground, StationHeading(v) + turn, fromMap);
         if (v == Vessel || !v.Landed || OnTrack(v) || IsCarried(v))
             return "Seule une structure posée (pas le vaisseau piloté) se déplace.";
-        if ((fromMap ? OutOfMapReach(ground) : OutOfReach(ground)) is { Length: > 0 } far)
-            return far;
+        if (PlacementProblem(v.Parts[0], ground, fromMap, moving: v) is { Length: > 0 } problem && Arc(BodyFrame.At(v.RefBody, System.Ut).ToBody(v.Position), ground) > 0.5)
+            return problem; // tourner sur place reste permis
         var frame = BodyFrame.At(v.RefBody, System.Ut);
         var oldUp = frame.ToInertial(frame.ToBody(v.Position).Normalized());
         var newUp = frame.ToInertial(ground.Normalized());
@@ -120,8 +220,8 @@ public sealed partial class Game
             return "Impossible de démolir le vaisseau piloté.";
         if (!Others.Contains(v) || OnTrack(v))
             return "Ce n'est pas une structure posée.";
-        if (v.Parts.Sum(p => p.Crew) > 0)
-            return $"{v.Name} a encore de l'équipage à bord.";
+        if (Career && v.Parts.Sum(p => p.Crew) > 0)
+            return $"{v.Name} a encore de l'équipage à bord."; // en bac à sable, on retire aussi un véhicule équipé
         foreach (var t in Tracks.Where(t => t.A == v.Id || t.B == v.Id).ToList())
             RemoveTrack(t);
         Links.RemoveAll(l => l.A == v.Id || l.B == v.Id);

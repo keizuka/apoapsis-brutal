@@ -17,7 +17,7 @@ public static class KneeboardUi
     private static readonly float4 Ink = new(0.12f, 0.1f, 0.08f, 1f);
     private static readonly float4 Red = new(0.6f, 0.08f, 0.05f, 1f);
 
-    private static void T(float4 c, string s) => ImGui.TextColored(c, Latin(s));
+    private static void T(float4 c, string s) => Safe.TextColored(c, Latin(s));
 
     /// <summary>Texte pour la police ImGui (Latin-1 seulement) : Δ → D, œ → oe, « % » doublé.</summary>
     public static string Latin(string s) =>
@@ -70,7 +70,7 @@ public static class KneeboardUi
                         Flow.Next($"Montrer##{keys}");
                         if (ImGui.SmallButton($"Montrer##{keys}"))
                             game.Checklist.StartKeys(title, keys);
-                        ImGui.TextWrapped(Latin(text));
+                        Safe.TextWrapped(Latin(text));
                     }
                     ImGui.EndTabItem();
                 }
@@ -84,12 +84,12 @@ public static class KneeboardUi
                             continue;
                         if (ChecklistRunner.ForProgram(code, vehicle) is not { } proc)
                             continue;
-                        ImGui.TextWrapped(Latin(proc.Description));
+                        Safe.TextWrapped(Latin(proc.Description));
                         for (var i = 0; i < proc.Steps.Count; i++)
                         {
                             var st = proc.Steps[i];
                             var how = st.Dsky is { } k ? "  [" + string.Join(" ", k.Select(Key)) + "]" : (st.Switch ?? st.Cover ?? st.Button) is { } sw ? $"  [{sw}]" : "";
-                            ImGui.TextWrapped(Latin($"{i + 1}. {st.Text}{how}"));
+                            Safe.TextWrapped(Latin($"{i + 1}. {st.Text}{how}"));
                         }
                         if (ImGui.Button($"Commencer la procédure {code}##go{code}"))
                             game.Checklist.Start(proc.Id);
@@ -140,7 +140,7 @@ public static class KneeboardUi
                         game.Checklist.Start(c.Id);
                     ImGui.SameLine();
                     T(Ink, $"{c.Phase} - {c.Title} ({c.Steps.Count} étapes)");
-                    ImGui.TextWrapped(Latin(c.Description));
+                    Safe.TextWrapped(Latin(c.Description));
                 }
                 ImGui.EndTabItem();
             }
@@ -149,14 +149,14 @@ public static class KneeboardUi
                 foreach (var (code, name) in g.Programs)
                     T(Ink, $"{code}  {name}");
                 ImGui.Separator();
-                ImGui.TextWrapped(Latin("Charger : OPS nnn PRO sur le clavier DPS (C2) du siège concerné."));
+                Safe.TextWrapped(Latin("Charger : OPS nnn PRO sur le clavier DPS (C2) du siège concerné."));
                 ImGui.EndTabItem();
             }
             if (ImGui.BeginTabItem("SPEC"u8))
             {
                 foreach (var (code, name) in g.Specs)
                     T(Ink, $"{code}  {name}");
-                ImGui.TextWrapped(Latin("Charger : SPEC nn PRO ; RESUME revient au mode majeur."));
+                Safe.TextWrapped(Latin("Charger : SPEC nn PRO ; RESUME revient au mode majeur."));
                 ImGui.EndTabItem();
             }
             if (ImGui.BeginTabItem("Touches"u8))
@@ -166,7 +166,7 @@ public static class KneeboardUi
                     ImGui.Separator();
                     T(Ink, title);
                     T(Red, "   " + keys);
-                    ImGui.TextWrapped(Latin(text));
+                    Safe.TextWrapped(Latin(text));
                 }
                 ImGui.Separator();
                 foreach (var (code, name) in g.Keys)
@@ -196,14 +196,14 @@ public static class KneeboardUi
         }
         var v = game.Vessel;
         T(Ink, "Orbite actuelle");
-        ImGui.TextWrapped(Latin(ManeuverGuide.Describe(v.OsculatingOrbit, v.RefBody)));
+        Safe.TextWrapped(Latin(ManeuverGuide.Describe(v.OsculatingOrbit, v.RefBody)));
         ImGui.Separator();
 
         // 1. Choisir et calculer.
         var kinds = ManeuverGuide.All.Where(k => k.Available(game)).ToList();
         T(Red, "1. Choisir la manœuvre");
         if (kinds.Count == 0)
-            ImGui.TextWrapped(Latin("Aucune manœuvre possible ici (posé, ou trajectoire sans orbite)."));
+            Safe.TextWrapped(Latin("Aucune manœuvre possible ici (posé, ou trajectoire sans orbite)."));
         else
         {
             _kind = Math.Clamp(_kind, 0, kinds.Count - 1);
@@ -216,8 +216,8 @@ public static class KneeboardUi
                 ImGui.EndCombo();
             }
             var k = kinds[_kind];
-            ImGui.TextWrapped(Latin("Quand : " + k.When));
-            ImGui.TextWrapped(Latin("Comment : " + k.Why));
+            Safe.TextWrapped(Latin("Quand : " + k.When));
+            Safe.TextWrapped(Latin("Comment : " + k.Why));
             var value = 0.0;
             if (k.Unit is { } unit)
             {
@@ -231,7 +231,7 @@ public static class KneeboardUi
             if (ImGui.Button("Calculer et poser le noeud"u8))
                 _planned = k.Plan(game, value);
             if (_planned.Length > 0)
-                ImGui.TextWrapped(Latin(_planned));
+                Safe.TextWrapped(Latin(_planned));
         }
         ImGui.Separator();
 
@@ -240,7 +240,7 @@ public static class KneeboardUi
         var nodes = ManeuverGuide.Upcoming(game);
         if (nodes.Count == 0)
         {
-            ImGui.TextWrapped(Latin("Aucun nœud à venir : en calculer un ci-dessus, ou en poser un sur la carte (M) "
+            Safe.TextWrapped(Latin("Aucun nœud à venir : en calculer un ci-dessus, ou en poser un sur la carte (M) "
                 + "ou la page MAN du MFD."));
             return;
         }
@@ -252,10 +252,10 @@ public static class KneeboardUi
             var (program, engine) = ManeuverGuide.EngineFor(game, node);
             T(Ink, $"{(nodes.Count > 1 ? $"Poussée {i + 1} : " : "")}{node.Total:0.0} m/s dans {ManeuverGuide.Clock(lead)}");
             T(Ink, $"   prograde {node.Dv.X:0.0}   normale {node.Dv.Y:0.0}   radiale {node.Dv.Z:0.0} m/s");
-            ImGui.TextWrapped(Latin($"   {program}, {engine}"
+            Safe.TextWrapped(Latin($"   {program}, {engine}"
                 + (ManeuverGuide.BurnSeconds(game, node) is { } sec ? $", durée {sec:0} s" : "")));
             orbit = ManeuverPlanner.OrbitAfter(orbit, node);
-            ImGui.TextWrapped(Latin("   Après : " + ManeuverGuide.Describe(orbit, v.RefBody)));
+            Safe.TextWrapped(Latin("   Après : " + ManeuverGuide.Describe(orbit, v.RefBody)));
             if (i == 0)
             {
                 var (tig, lv) = MissionControl.P30Registers(agc.ClockCentiseconds, lead, node.Dv);
@@ -274,11 +274,11 @@ public static class KneeboardUi
             T(Red, "3. Commandes du poste (panneau 1)");
             foreach (var c in controls)
             {
-                ImGui.TextColored(c.Ok ? Green : Red, c.Ok ? "  OK  "u8 : "  ->  "u8);
+                Safe.TextColored(c.Ok ? Green : Red, c.Ok ? "  OK  "u8 : "  ->  "u8);
                 ImGui.SameLine();
-                ImGui.TextWrapped(Latin($"{c.Name} sur {c.Position} : {c.Text}"));
+                Safe.TextWrapped(Latin($"{c.Name} sur {c.Position} : {c.Text}"));
             }
-            ImGui.TextWrapped(Latin("La procédure guidée met chaque commande en surbrillance au bon moment."));
+            Safe.TextWrapped(Latin("La procédure guidée met chaque commande en surbrillance au bon moment."));
             ImGui.Separator();
         }
 
@@ -286,7 +286,7 @@ public static class KneeboardUi
         T(Red, $"{(controls.Count > 0 ? 4 : 3)}. Exécuter");
         if (ImGui.Button("Guide pas à pas (P30 puis la poussée)"u8) && ManeuverGuide.Procedure(game) is { } proc)
             game.Checklist.Start(proc);
-        ImGui.TextWrapped(Latin("Chaque touche à taper s'allume sur le DSKY, chaque commande dans le poste ; l'étape se valide d'elle-même."));
+        Safe.TextWrapped(Latin("Chaque touche à taper s'allume sur le DSKY, chaque commande dans le poste ; l'étape se valide d'elle-même."));
         if (ImGui.Button("Laisser le sol charger P30, puis guider la poussée"u8))
         {
             var lead = nodes[0].Ut - game.System.Ut;
@@ -327,15 +327,15 @@ public static class KneeboardUi
         {
             T(Ink, r.Program);
             if (r.Display.Length > 0)
-                ImGui.TextWrapped(Latin(r.Display));
+                Safe.TextWrapped(Latin(r.Display));
             foreach (var line in r.Registers)
                 T(Ink, "   " + line);
             ImGui.Separator();
-            ImGui.TextColored(agc.Computer.Dsky.Flashing ? Red : Ink, "> "u8);
+            Safe.TextColored(agc.Computer.Dsky.Flashing ? Red : Ink, "> "u8);
             ImGui.SameLine();
-            ImGui.TextWrapped(Latin(r.Action));
+            Safe.TextWrapped(Latin(r.Action));
             foreach (var lamp in r.Lamps)
-                ImGui.TextWrapped(Latin("! " + lamp));
+                Safe.TextWrapped(Latin("! " + lamp));
             if (!Open && ImGui.SmallButton("Menu des manoeuvres (planchette)"u8))
                 Open = true;
         }
@@ -372,7 +372,7 @@ public static class KneeboardUi
             if (run.From.Length > 0)
                 T(Red, $"Demandée par {run.From}");
             ImGui.ProgressBar((float)run.Index / c.Steps.Count, new float2(-1f, 6f), ""u8);
-            ImGui.TextWrapped(Latin(s.Text));
+            Safe.TextWrapped(Latin(s.Text));
             var target = s.Switch ?? s.Cover ?? s.Button;
             if (target is not null)
                 T(Red, $"> {target}{(s.Cover is not null ? " (cache)" : "")}{(s.Button is null ? s.State switch { 1 => " : haut", 0 => " : milieu", _ => " : bas" } : " : appuyer")}");

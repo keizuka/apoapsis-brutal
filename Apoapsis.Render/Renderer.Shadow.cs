@@ -10,7 +10,8 @@ using Brutal.VulkanApi.Abstractions;
 namespace Apoapsis.Render;
 
 /// <summary>
-/// Ombres projetées par le Soleil sur les maillages (vaisseau, complexe de lancement) :
+/// Ombres projetées par le Soleil sur les maillages (vaisseau, complexe de lancement) et sur le terrain, par les
+/// maillages et par le relief proche (tronçons de terrain à moins de la demi-largeur de la carte) :
 /// carte de profondeur orthographique de 2048² rendue avant la passe principale autour du
 /// vaisseau. Son repère (centre, axes, demi-côté, profondeur) est rangé dans le dernier
 /// élément du tampon des corps (<see cref="SceneView.ShadowSlot"/>), lu par shadow.vert et mesh.frag.
@@ -27,6 +28,8 @@ public unsafe sealed partial class Renderer
     private VkFramebuffer _shadowFramebuffer;
     private VkPipeline _shadowPipeline;
     private VkShaderModule _shadowVsModule;
+    private VkPipeline _terrainShadowPipeline;
+    private VkShaderModule _terrainShadowVsModule;
     private VkSampler _shadowSampler;
 
     private void CreateShadowResources()
@@ -129,23 +132,40 @@ public unsafe sealed partial class Renderer
             var info = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)vs.Length, Code = (int*)pVs };
             _shadowVsModule = _device.CreateShaderModule(in info, null);
         }
+        var terrainVs = ShaderCompiler.CompileToSpirV(Path.Combine(AppContext.BaseDirectory, "shaders", "terrain_shadow.vert"), ShaderKind.VertexShader);
+        fixed (byte* pVs = terrainVs)
+        {
+            var info = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)terrainVs.Length, Code = (int*)pVs };
+            _terrainShadowVsModule = _device.CreateShaderModule(in info, null);
+        }
     }
 
     private void CreateShadowPipeline()
     {
+        // Maillages : position, et « local » où une peau statique range ses influences (voir mesh.vert).
+        var meshAttributes = stackalloc VkVertexInputAttributeDescription[2];
+        meshAttributes[0] = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
+        meshAttributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)28 };
+        _shadowPipeline = CreateShadowPipeline(_shadowVsModule, MeshVertex.Stride, meshAttributes, 2);
+        // Terrain : mêmes sommets que terrain.vert (position, normale et matière, géomorphing).
+        var terrainAttributes = stackalloc VkVertexInputAttributeDescription[3];
+        terrainAttributes[0] = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
+        terrainAttributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R8G8B8A8SNorm, Offset = (ByteSize32)12 };
+        terrainAttributes[2] = new VkVertexInputAttributeDescription { Location = 2, Binding = 0, Format = VkFormat.R32G32SFloat, Offset = (ByteSize32)16 };
+        _terrainShadowPipeline = CreateShadowPipeline(_terrainShadowVsModule, TerrainVertex.Stride, terrainAttributes, 3);
+    }
+
+    private VkPipeline CreateShadowPipeline(VkShaderModule module, int stride, VkVertexInputAttributeDescription* attributes, int attributeCount)
+    {
         var main = "main\0"u8;
         var pMain = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetReference(main));
-        var stage = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.VertexBit, Module = _shadowVsModule, Name = pMain };
-        var binding = new VkVertexInputBindingDescription { Binding = 0, Stride = (ByteSize32)MeshVertex.Stride, InputRate = VkVertexInputRate.Vertex };
-        // Position, et « local » où une peau statique range ses influences (voir mesh.vert).
-        var attributes = stackalloc VkVertexInputAttributeDescription[2];
-        attributes[0] = new VkVertexInputAttributeDescription { Location = 0, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)0 };
-        attributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R32G32B32SFloat, Offset = (ByteSize32)28 };
+        var stage = new VkPipelineShaderStageCreateInfo { Stage = VkShaderStageFlags.VertexBit, Module = module, Name = pMain };
+        var binding = new VkVertexInputBindingDescription { Binding = 0, Stride = (ByteSize32)stride, InputRate = VkVertexInputRate.Vertex };
         var vertexInput = new VkPipelineVertexInputStateCreateInfo
         {
             VertexBindingDescriptionCount = 1,
             VertexBindingDescriptions = &binding,
-            VertexAttributeDescriptionCount = 2,
+            VertexAttributeDescriptionCount = attributeCount,
             VertexAttributeDescriptions = attributes,
         };
         var inputAssembly = new VkPipelineInputAssemblyStateCreateInfo { Topology = VkPrimitiveTopology.TriangleList };
@@ -170,7 +190,7 @@ public unsafe sealed partial class Renderer
             DepthWriteEnable = true,
             DepthCompareOp = VkCompareOp.LessOrEqual,
         };
-        _shadowPipeline = _device.CreateGraphicsPipeline(
+        return _device.CreateGraphicsPipeline(
             default,
             new VkGraphicsPipelineCreateInfo
             {
@@ -195,6 +215,7 @@ public unsafe sealed partial class Renderer
     private void DestroyShadowResources()
     {
         _device.DestroyShaderModule(_shadowVsModule, null);
+        _device.DestroyShaderModule(_terrainShadowVsModule, null);
         _device.DestroySampler(_shadowSampler, null);
         _device.DestroyFramebuffer(_shadowFramebuffer, null);
         _device.DestroyRenderPass(_shadowPass, null);
@@ -218,7 +239,7 @@ public unsafe sealed partial class Renderer
         }, VkSubpassContents.Inline);
 
         var indexCount = scene?.MeshOpaqueCount ?? 0;
-        if (scene is not null && scene.ShadowExtent > 0f && (indexCount > 0 || scene.StaticDraws.Count > 0))
+        if (scene is not null && scene.ShadowExtent > 0f && (indexCount > 0 || scene.StaticDraws.Count > 0 || scene.TerrainDraws.Count > 0))
         {
             cb.BindPipeline(VkPipelineBindPoint.Graphics, _shadowPipeline);
             cb.SetViewport(0, [new VkViewport { Width = ShadowSize, Height = ShadowSize, MaxDepth = 1f }]);
@@ -233,7 +254,40 @@ public unsafe sealed partial class Renderer
             if (indexCount > 0)
                 cb.DrawIndexed(indexCount, 1, 0, 0, 0);
             DrawStatics(cb, scene, shadowPass: true);
+            RecordTerrainShadow(cb, scene);
         }
         cb.EndRenderPass();
+    }
+
+    /// <summary>
+    /// Relief proche dans la carte d'ombre : les tronçons dont le centre est à moins de 1,5 demi-largeur de carte
+    /// (plus 200 m, la diagonale d'un tronçon fin) de son centre ; les autres sont hors de la carte.
+    /// </summary>
+    private void RecordTerrainShadow(CommandBuffer cb, SceneView scene)
+    {
+        if (scene.TerrainDraws.Count == 0)
+            return;
+        cb.BindPipeline(VkPipelineBindPoint.Graphics, _terrainShadowPipeline);
+        VkBuffer vertexBuffer = _arenaVertexBuffer;
+        cb.BindVertexBuffers(0, [vertexBuffer], [(ByteSize64)0]);
+        cb.BindIndexBuffer(_arenaIndexBuffer, (ByteSize64)0, VkIndexType.UInt16);
+        var push = BuildPush(scene);
+        push.SpinCos = scene.TerrainSpinCos;
+        push.SpinSin = scene.TerrainSpinSin;
+        var frame = scene.ShadowFrame;
+        var reach = scene.ShadowExtent * 1.5f + 0.2f;
+        foreach (var draw in scene.TerrainDraws)
+        {
+            if (!_chunkSlots.TryGetValue(draw.ChunkId, out var slot))
+                continue;
+            var (dx, dy, dz) = (draw.Ox - frame.Px, draw.Oy - frame.Py, draw.Oz - frame.Pz);
+            if (dx * dx + dy * dy + dz * dz > reach * reach)
+                continue;
+            push.Ox = draw.Ox; push.Oy = draw.Oy; push.Oz = draw.Oz;
+            push.Cx = draw.Cx; push.Cy = draw.Cy; push.Cz = draw.Cz;
+            cb.PushConstants(_sceneLayout, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, 0,
+                MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
+            cb.DrawIndexed(slot.IndexCount, 1, slot.Index, slot.Vertex, 0);
+        }
     }
 }

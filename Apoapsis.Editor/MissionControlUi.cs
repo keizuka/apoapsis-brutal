@@ -46,7 +46,7 @@ public static class MissionControlUi
     }
 
     /// <summary>Texte coloré ; « % » doublé (ImGui le lit comme un format printf).</summary>
-    private static void Tc(ImColor8 c, string text) => ImGui.TextColored(F4(c), KneeboardUi.Latin(text));
+    private static void Tc(ImColor8 c, string text) => Safe.TextColored(F4(c), KneeboardUi.Latin(text));
 
     private static float4 F4(ImColor8 c) => Text4.TryGetValue(c, out var f) ? f : new float4(1f, 1f, 1f, 1f);
 
@@ -267,7 +267,7 @@ public static class MissionControlUi
                 Tc(Dim, $"   {v.RefBody.Name}  {(v.IsCrewed ? $"{v.Parts.Sum(p => p.Crew)} pers." : "sans équipage")}");
             }
             ImGui.Separator();
-            ImGui.TextWrapped("AOS : le sol entend le véhicule (CommNet). LOS : télémétrie figée, pas de liaison montante."u8);
+            Safe.TextWrapped("AOS : le sol entend le véhicule (CommNet). LOS : télémétrie figée, pas de liaison montante."u8);
         }
         ImGui.End();
     }
@@ -527,7 +527,7 @@ public static class MissionControlUi
                 Axis(plan, "PRO", DVec3.UnitX);
                 Axis(plan, "NRM", DVec3.UnitY);
                 Axis(plan, "RAD", DVec3.UnitZ);
-                ImGui.TextWrapped("TIG "u8);
+                Safe.TextWrapped("TIG "u8);
                 foreach (var dt in new[] { -600.0, -60.0, -10.0, 10.0, 60.0, 600.0 })
                 {
                     Flow.Next($"{dt:+0;-0}s##tig{dt}");
@@ -541,7 +541,7 @@ public static class MissionControlUi
 
     private static void Axis(ManeuverPlanner plan, string label, DVec3 axis)
     {
-        ImGui.TextWrapped($"{label} ");
+        Safe.TextWrapped($"{label} ");
         foreach (var step in new[] { -100.0, -10.0, -1.0, 1.0, 10.0, 100.0 })
         {
             Flow.Next($"{step:+0;-0}##{label}{step}");
@@ -578,7 +578,7 @@ public static class MissionControlUi
                 Tc(Red, talks ? "LOS : liaison montante impossible" : "Seuls CAPCOM et FLIGHT parlent à l'équipage");
             }
             if (_lastResult.Length > 0)
-                ImGui.TextWrapped(_lastResult.Replace("%", "%%"));
+                Safe.TextWrapped(_lastResult.Replace("%", "%%"));
             // Procédures : le sol en lance une à bord, et suit la progression de l'équipage.
             if (talks)
             {
@@ -635,7 +635,7 @@ public static class MissionControlUi
         {
             Tc(Amber, $"De {pad.From}");
             if (pad.Note.Length > 0)
-                ImGui.TextWrapped(pad.Note.Replace("%", "%%"));
+                Safe.TextWrapped(pad.Note.Replace("%", "%%"));
             var ut = game.System.Ut;
             foreach (var (tig, dv) in pad.Nodes)
             {

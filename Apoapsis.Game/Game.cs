@@ -1077,6 +1077,7 @@ public sealed partial class Game
             }
         }
 
+        CollideWithBuildings();
         UpdateColonies(delta);
         UpdateCarried();
         UpdateTrains(delta);
@@ -1303,6 +1304,7 @@ public sealed partial class Game
             AppendColonyWindows(scene, camPos, ut);
             AppendLadders(scene, camPos, ut);
             AppendProps(scene, camPos, ut);
+            AppendWalkers(scene, camPos, ut);
             AppendElevators(scene, camPos, ut);
             // Salle du centre de mission (pupitres opaques : avant les vitrages) et câbles vus de loin.
             AppendMissionRoom(scene, camPos, ut);

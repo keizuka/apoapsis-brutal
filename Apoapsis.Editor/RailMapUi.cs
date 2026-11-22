@@ -276,7 +276,7 @@ public static class RailMapUi
 
         if (click)
             Click(game, clickedStation, clickedTrain);
-        ImGui.TextDisabled(hover ?? "Vert : voie libre ; rouge : signal fermé ; blanc large : grande vitesse ; jaune : aiguillage ; orange : train ; gris : colonie ; cercle : toi.");
+        Safe.TextDisabled(hover ?? "Vert : voie libre ; rouge : signal fermé ; blanc large : grande vitesse ; jaune : aiguillage ; orange : train ; gris : colonie ; cercle : toi.");
         Selection(game);
     }
 
@@ -334,7 +334,7 @@ public static class RailMapUi
         Flow.Next("Grande vitesse"u8, box: true);
         ImGui.Checkbox("Grande vitesse"u8, ref HighSpeed);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Liaisons suivantes en ligne à grande vitesse (500 km/h, courbes larges, +50 % de matériaux) ;\nsinon ligne normale (120 km/h)."u8);
+            Safe.SetTooltip("Liaisons suivantes en ligne à grande vitesse (500 km/h, courbes larges, +50 % de matériaux) ;\nsinon ligne normale (120 km/h)."u8);
         if (Mode == Tool.Station)
         {
             ImGui.SetNextItemWidth(220f);
@@ -363,7 +363,7 @@ public static class RailMapUi
                     _heading = h;
             }
             if (Mode == Tool.Move && _station is null)
-                ImGui.TextDisabled("Choisis d'abord la gare à déplacer (outil « Choisir »), puis clique où la mettre."u8);
+                Safe.TextDisabled("Choisis d'abord la gare à déplacer (outil « Choisir »), puis clique où la mettre."u8);
         }
     }
 
@@ -490,6 +490,6 @@ public static class RailMapUi
                 SurfaceUi.Show(SurfaceUi.Tab.Trains);
         }
         if (_status.Length > 0)
-            ImGui.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);
+            Safe.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);
     }
 }

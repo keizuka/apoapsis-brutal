@@ -15,7 +15,8 @@ public sealed record Tutorial(string Id, string Title, string Summary, Func<Game
 
 /// <summary>
 /// Tutoriels guidés pour débuter : première orbite, rendez-vous et amarrage,
-/// transfert vers la Lune, alunissage, conduite d'un rover, rentrée atmosphérique. Chacun prépare son vol, puis vérifie ses étapes une à une (deux fois
+/// transfert vers la Lune, alunissage, conduite d'un rover, rentrée atmosphérique, fondation d'une colonie,
+/// extraction et production, réseau ferré. Chacun prépare son vol, puis vérifie ses étapes une à une (deux fois
 /// par seconde) ; un vaisseau écrasé fait échouer le tutoriel.
 /// </summary>
 public sealed class Tutorials
@@ -159,6 +160,125 @@ public sealed class Tutorials
         return true;
     }
 
+    /// <summary>
+    /// Colonie : nouvelle partie bac à sable (terrain vide, construction gratuite), calendrier avancé jusqu'au jour
+    /// sur la mer de la Tranquillité (Soleil à plus de 35° au-dessus de l'horizon), rover Mule sur le site.
+    /// </summary>
+    private static bool ColonySite(Game game) => ColonySite(game, "rover_mule");
+
+    private static bool ColonySite(Game game, string craftId)
+    {
+        game.StartSandbox();
+        var system = game.System;
+        var moon = system.GetBody("moon")!;
+        var site = LaunchSite.Find("tranquillite")!;
+        var up = site.BodyDirection();
+        for (var hour = 0; hour < 30 * 24; hour += 6)
+        {
+            var ut = system.Ut + hour * 3600.0;
+            var sun = system.PositionBetween(system.GetBody("sun")!, moon, ut).Normalized();
+            if (BodyFrame.At(moon, ut).ToInertial(up).Dot(sun) > 0.57)
+            {
+                system.Ut = ut;
+                break;
+            }
+        }
+        return Fly(game, craftId, site);
+    }
+
+    /// <summary>
+    /// Colonie de départ des tutoriels avancés : l'Ancre fondée (nom <paramref name="name"/>, places pleines) à
+    /// (<paramref name="east"/>, <paramref name="north"/>) m du vaisseau, et ses modules aux décalages donnés, reliés
+    /// à l'Ancre par les liaisons données. Façades vers le sud.
+    /// </summary>
+    private static Vessel? StarterColony(Game game, double east, double north, string name, params (string Id, double East, double North, LinkKind[] Links)[] modules)
+    {
+        var frame = BodyFrame.At(game.Vessel.RefBody, game.System.Ut);
+        var here = frame.ToBody(game.Vessel.Position);
+        var e = DVec3.UnitY.Cross(here.Normalized()).Normalized();
+        var n = here.Normalized().Cross(e);
+        Vessel? Put(string id, double x, double y) =>
+            game.PlaceStructure(game.Catalog.Templates[id], "", here + e * x + n * y, 180.0) is { Length: 0 } ? game.Others.Last() : null;
+        if (Put("colonie_ancre", east, north) is not { } anchor || game.Found(name, anchor).Length > 0)
+            return null;
+        foreach (var p in anchor.Parts.Where(p => p.CrewCapacity > 0))
+            p.Crew = p.CrewCapacity;
+        foreach (var (id, dx, dy, links) in modules)
+            if (Put(id, east + dx, north + dy) is { } module)
+                foreach (var kind in links)
+                    game.Link(module, anchor, kind);
+        return anchor;
+    }
+
+    private static string _home = "", _outpost = "";
+
+    /// <summary>Extraction : le Prospecteur près d'une colonie fondée (stock de minerai brut, usine, stock de matériaux, réacteur).</summary>
+    private static bool MiningSite(Game game)
+    {
+        if (!ColonySite(game, "rover_prospecteur"))
+            return false;
+        var colony = StarterColony(game, 0.0, 45.0, "Tranquillité",
+            ("conteneur_minerai", 26.0, 0.0, [LinkKind.Pipe]),
+            ("usine_u1", 0.0, 28.0, [LinkKind.Pipe, LinkKind.Power]),
+            ("conteneur_materiaux", -26.0, 0.0, [LinkKind.Pipe]),
+            ("reacteur_kp10", -26.0, 26.0, [LinkKind.Power]));
+        _home = colony?.Id ?? "";
+        return colony is not null;
+    }
+
+    /// <summary>Rail : le Mule entre une colonie fondée (au nord) et un avant-poste fondé à 2 km à l'est.</summary>
+    private static bool RailSite(Game game)
+    {
+        if (!ColonySite(game, "rover_mule"))
+            return false;
+        var colony = StarterColony(game, 0.0, 45.0, "Tranquillité", ("conteneur_materiaux", 26.0, 0.0, [LinkKind.Pipe]));
+        var outpost = StarterColony(game, 2_000.0, 0.0, "Avant-poste Est", ("conteneur_minerai", 26.0, 0.0, [LinkKind.Pipe]));
+        (_home, _outpost) = (colony?.Id ?? "", outpost?.Id ?? "");
+        return colony is not null && outpost is not null;
+    }
+
+    /// <summary>Matériaux en stock dans le réseau de tuyaux de la colonie de départ (kg).</summary>
+    private static double HomeMaterials(Game g) =>
+        g.VesselById(_home) is { } home ? ColonyEconomy.Available(g.NetworkOf(home, LinkKind.Pipe), Resources.Materials) : 0.0;
+
+    /// <summary>Gare (pas un dépôt) posée à moins de 400 m de la colonie <paramref name="colonyId"/>.</summary>
+    private static Vessel? StationNear(Game g, string colonyId) =>
+        g.VesselById(colonyId) is not { } colony ? null
+        : g.Structures().FirstOrDefault(v => Game.StationPart(v) is not null && !Game.IsDepot(v) && (v.Position - colony.Position).Length() < 400.0);
+
+    /// <summary>Les voies relient ces deux nœuds (gares, dépôts, aiguillages), d'un tronçon à l'autre.</summary>
+    private static bool Connected(Game g, string from, string to)
+    {
+        var seen = new HashSet<string> { from };
+        var queue = new Queue<string>([from]);
+        while (queue.TryDequeue(out var node))
+        {
+            if (node == to)
+                return true;
+            foreach (var t in g.Tracks.Where(t => t.A == node || t.B == node))
+                if (seen.Add(t.Other(node)))
+                    queue.Enqueue(t.Other(node));
+        }
+        return false;
+    }
+
+    private static bool LinkedStations(Game g) =>
+        StationNear(g, _home) is { } a && StationNear(g, _outpost) is { } b && Connected(g, a.Id, b.Id);
+
+    private static bool DepotOnLine(Game g) =>
+        StationNear(g, _home) is { } a && g.Structures().Any(v => Game.IsDepot(v) && Connected(g, v.Id, a.Id));
+
+    /// <summary>Colonie fondée sur l'astre du vaisseau (la première), ou null.</summary>
+    private static Vessel? FoundedColony(Game g) =>
+        g.Structures().FirstOrDefault(v => v.Parts.Any(p => p.Module<ColonyCoreModule>() is { Founded: true }));
+
+    /// <summary>Une structure posée seule de cette pièce existe.</summary>
+    private static bool Placed(Game g, string partId) => g.Structures().Any(v => v.Parts is [{ } p] && p.Id == partId);
+
+    /// <summary>Une structure de cette pièce est sur le réseau (tuyaux ou lignes) de la colonie fondée.</summary>
+    private static bool OnColonyNetwork(Game g, string partId, LinkKind kind) =>
+        FoundedColony(g) is { } colony && g.NetworkOf(colony, kind).Any(v => v != colony && v.Parts.Any(p => p.Id == partId));
+
     /// <summary>Avant du rover projeté sur l'horizontale (repère inertiel).</summary>
     private static DVec3 Heading(Vessel v)
     {
@@ -291,5 +411,54 @@ public sealed class Tutorials
                     g => g.Vessel.Parts.Any(p => p.Id == _capsule) && g.RadarAltitude > 5_000.0),
             ],
             "Ta capsule vole ! Dans l'éditeur, « Aménager le poste » dessine son tableau de bord, et « Exporter » la partage avec d'autres joueurs."),
+
+        new("colonie", "Fonder une colonie",
+            "Sur la Lune avec le rover Mule : poser le module de fondation, fonder la colonie, la raccorder à un stock, à un réacteur et à une usine (nouvelle partie bac à sable).",
+            ColonySite,
+            [
+                new("La fenêtre Surface (F3) est ouverte sur l'onglet Construire. Dans la liste, catégorie Colonie, choisis « Module de fondation Ancre », puis « Poser à la souris » : un fantôme suit le curseur. Clique sur le sol à 30 m environ devant le rover.",
+                    g => Placed(g, "colonie_ancre")),
+                new("La pose reste armée pour enchaîner les modules : clique « Terminer la pose ». Puis clique sur le bâtiment dans la scène : sa fiche s'ouvre (onglet Objets). Plus bas, dans « Gestion », donne un nom à la colonie et clique « Fonder ».",
+                    g => FoundedColony(g) is not null),
+                new("Une colonie a besoin de stocks. Onglet Construire : pose un « Conteneur de matériaux CX-10 » à 20 ou 30 m de la colonie (tuyaux et lignes font 60 m au plus). « Terminer la pose » arrête la pose en série.",
+                    g => Placed(g, "conteneur_materiaux")),
+                new("Relie-le à la colonie : en bas de l'onglet Construire, « Tuyau », puis clique le conteneur, puis la colonie. Les modules reliés par tuyaux mettent leurs stocks en commun.",
+                    g => OnColonyNetwork(g, "conteneur_materiaux", LinkKind.Pipe)),
+                new("De l'énergie, jour et nuit : pose un « Réacteur Kilopower KP-10 » (catégorie Énergie) à 30 m de la colonie, puis « Ligne électrique » : clique le réacteur, puis la colonie.",
+                    g => OnColonyNetwork(g, "reacteur_kp10", LinkKind.Power)),
+                new("Pour finir, une usine : pose une « Usine de matériaux U-1 » près du conteneur, et relie-la par un tuyau (ses ressources) et par une ligne électrique (son courant). Sa fiche, section Gestion, montre « courant : oui » et l'interrupteur de la machine.",
+                    g => OnColonyNetwork(g, "usine_u1", LinkKind.Pipe) && OnColonyNetwork(g, "usine_u1", LinkKind.Power)),
+            ],
+            "Ta colonie tourne ! Il lui faut du régolithe et des métaux : une foreuse sur un rover ou une base, ou un rover automatique (fiche du rover, « Miner ici »). Ensuite : un dôme d'habitat pour accueillir des colons, une gare et des trains (onglet Carte). Ctrl+Z annule une pose ; en carrière, tout se paie en matériaux et se construit sur un chantier."),
+
+        new("production", "Extraire et produire",
+            "Une colonie lunaire est fondée : envoyer le rover Prospecteur forer, rapporter le minerai, et faire tourner l'usine (nouvelle partie bac à sable).",
+            MiningSite,
+            [
+                new("Tu pilotes le Prospecteur (foreuse et benne). Ouvre la fenêtre Surface (F3), onglet Colonie : section « Rover automatique », clique « Miner ici ». (Plus tard, la carte des gisements, en bas du même onglet, permet de viser un meilleur site : « Miner à la cible ».)",
+                    g => g.OnRoverJob(g.Vessel)),
+                new("Le rover fore jusqu'à remplir sa benne, puis rentre décharger dans le conteneur de minerai de la colonie. Accélère le temps ({.}, {,} pour ralentir) : quelques heures de jeu.",
+                    g => g.RoverJobs.TryGetValue(g.Vessel.Id, out var job) && job.Loads >= 1),
+                new("L'usine U-1, reliée par tuyau au minerai et par ligne au courant, transforme régolithe et métaux en matériaux. Sa fiche (clic dessus) montre son état dans « Gestion → Machines ». Attends la première demi-tonne de matériaux.",
+                    g => HomeMaterials(g) >= 500.0),
+            ],
+            "La chaîne tourne : minerai, usine, matériaux. Les matériaux paient les constructions en carrière ; un deuxième rover ou une foreuse fixe accélèrent l'extraction, et l'onglet Statistiques suit les débits."),
+
+        new("rail", "Relier par le rail",
+            "Relier une colonie lunaire à un avant-poste à 2 km : deux gares, une ligne posée depuis la carte, un dépôt et un train (nouvelle partie bac à sable).",
+            RailSite,
+            [
+                new("Une colonie est au nord, l'avant-poste Est à 2 km. Fenêtre Surface (F3), onglet Construire, « Gares et dépôt » : pose une « Gare G-1 (quai) » à moins de 400 m de la colonie (à la souris).",
+                    g => StationNear(g, _home) is not null),
+                new("L'avant-poste est trop loin pour la souris : onglet Carte, outil « Poser une gare », clique près de l'avant-poste Est (à moins de 400 m) pour y poser la deuxième gare.",
+                    g => StationNear(g, _outpost) is not null),
+                new("Toujours sur la carte, outil « Choisir / relier » : clique la première gare puis la seconde, puis « Construire ce tracé ». La voie suit le relief (remblais, tunnels si besoin).",
+                    LinkedStations),
+                new("Les trains sortent d'un dépôt : pose un « Dépôt ferroviaire DF-1 » près de la première gare, puis relie-le à la voie (Construire → « Voie ferrée » : clique le dépôt, puis la gare).",
+                    DepotOnLine),
+                new("Clique le dépôt (sa fiche s'ouvre) : « Construire le train ». Onglet Trains, « Prendre les commandes » du nouveau train ; puis onglet Colonie, section Train : ajoute les deux gares (« + nom de la gare ») et coche « Navette automatique ».",
+                    g => StationNear(g, _home) is { } a && StationNear(g, _outpost) is { } b && g.Trains.Values.Any(t => t.Stops.Contains(a.Id) && t.Stops.Contains(b.Id))),
+            ],
+            "La ligne est en service : le train fait la navette et transporte voyageurs et fret entre les gares. Onglet Voies : grande vitesse, démontage d'une partie de voie ; onglet Carte : outil « Mesurer » pour préparer les prochaines lignes."),
     ];
 }

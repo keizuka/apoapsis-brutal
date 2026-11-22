@@ -45,6 +45,7 @@ vues=(
     "hangar|8|APOAPSIS_VUE=hangar APOAPSIS_CAMERA=40,40,15"
     "carte|10|APOAPSIS_VUE=carte APOAPSIS_DEPART=terre:33000000 APOAPSIS_CARTE_DISTANCE=150000"
     "tutoriel|10|APOAPSIS_TUTORIEL=orbite"
+    "tutoriel_colonie|14|APOAPSIS_TUTORIEL=colonie|Tutoriel : Fonder une colonie"
     "journal|6|APOAPSIS_VUE=journal $isole"
     "menu_jouer|6|APOAPSIS_VUE=jouer $isole"
     "editeur_pieces|8|APOAPSIS_VUE=editeur_pieces $isole"
@@ -67,6 +68,7 @@ vues=(
     "centre_pupitre|12|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=-1.3,14.8,-13.4,0 APOAPSIS_PUPITRE=FLIGHT $isole"
     # Bouton « Centre », touche U, menu : assis d'emblée au poste FLIGHT (Game.EnterMissionControl).
     "centre_mission|12|APOAPSIS_VUE=centre $isole|Centre de mission : assis au poste FLIGHT"
+    "colonie_vitrine|16|APOAPSIS_SITE=tranquillite APOAPSIS_VAISSEAU=rover_mule APOAPSIS_UT=604800 APOAPSIS_VITRINE=1 APOAPSIS_CAMERA=60,0,25 $isole|reservoir_oxygene : est"
     "colonie_dome|8|APOAPSIS_VUE=atelier APOAPSIS_VAISSEAU=dome_habitat APOAPSIS_CAMERA=40,210,30 $isole"
     "mars_tempete|10|APOAPSIS_SITE=jezero APOAPSIS_VAISSEAU=base_jezero APOAPSIS_UT=6400000 APOAPSIS_TEMPETE=1 APOAPSIS_CAMERA=60,150,10 $isole"
     "course|10|APOAPSIS_VUE=centre_spatial APOAPSIS_ANCRE=0,0.2,60,180 APOAPSIS_FOULEE=0.25 $isole"

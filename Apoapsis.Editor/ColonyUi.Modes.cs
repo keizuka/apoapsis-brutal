@@ -31,9 +31,9 @@ public static partial class ColonyUi
     {
         var (wages, upkeep, interest) = game.DailyCharges();
         ImGui.Text($"Crédits : {game.Missions.Funds:N0}   difficulté {Apoapsis.Game.Game.DifficultyNames[(int)game.Difficulty].ToLowerInvariant()}");
-        ImGui.TextDisabled($"Par jour : salaires {wages:N0}, entretien des gares et dépôts {upkeep:N0}, intérêts {interest:N0}");
+        Safe.TextDisabled($"Par jour : salaires {wages:N0}, entretien des gares et dépôts {upkeep:N0}, intérêts {interest:N0}");
         if (game.Missions.Funds < 0.0)
-            ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), "Crédits négatifs : le moral des colons baisse chaque jour."u8);
+            Safe.TextColored(new float4(1f, 0.45f, 0.35f, 1f), "Crédits négatifs : le moral des colons baisse chaque jour."u8);
         ImGui.Text($"Dette : {game.Debt:N0} (plafond {Apoapsis.Game.Game.MaxDebt:N0})");
         if (ImGui.SmallButton($"Emprunter {Apoapsis.Game.Game.LoanStep:N0}"))
             _status = game.Borrow();
@@ -43,8 +43,8 @@ public static partial class ColonyUi
         var (progress, detail) = game.GoalProgress();
         ImGui.Text($"But : colonie autonome de {Apoapsis.Game.Game.GoalColonists} colons");
         ImGui.ProgressBar((float)progress, new float2(-1f, 0f), $"{progress * 100.0:0} %");
-        ImGui.TextDisabled(detail);
+        Safe.TextDisabled(detail);
         if (!double.IsNaN(game.GoalReached))
-            ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), "But atteint : la colonie vit seule !"u8);
+            Safe.TextColored(new float4(0.5f, 1f, 0.6f, 1f), "But atteint : la colonie vit seule !"u8);
     }
 }

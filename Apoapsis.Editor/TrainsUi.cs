@@ -55,7 +55,7 @@ public static class TrainsUi
             ImGui.EndTabBar();
         }
         if (_status.Length > 0)
-            ImGui.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);
+            Safe.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);
     }
 
     private static IEnumerable<Vessel> OnBody(Apoapsis.Game.Game game) =>
@@ -93,36 +93,36 @@ public static class TrainsUi
         var trains = OnBody(game).Where(v => Apoapsis.Game.Game.Locomotive(v) is not null).OrderBy(v => v.Name).ToList();
         if (trains.Count == 0)
         {
-            ImGui.TextDisabled("Aucune locomotive sur cet astre : construis un train dans un dépôt (fenêtre Colonie, F3)."u8);
+            Safe.TextDisabled("Aucune locomotive sur cet astre : construis un train dans un dépôt (fenêtre Colonie, F3)."u8);
             return;
         }
         var moving = trains.Count(v => game.Trains.TryGetValue(v.Id, out var s) && Math.Abs(s.Speed) > 0.1);
-        ImGui.TextDisabled($"{trains.Count} train{(trains.Count > 1 ? "s" : "")}, {moving} en marche");
+        Safe.TextDisabled($"{trains.Count} train{(trains.Count > 1 ? "s" : "")}, {moving} en marche");
         foreach (var v in trains)
         {
             var loco = Apoapsis.Game.Game.Locomotive(v)!;
             game.Trains.TryGetValue(v.Id, out var s);
             ImGui.Separator();
-            ImGui.TextColored(new float4(0.95f, 0.8f, 0.5f, 1f), v == game.Vessel ? $"{v.Name} (aux commandes)" : v.Name);
+            Safe.TextColored(new float4(0.95f, 0.8f, 0.5f, 1f), v == game.Vessel ? $"{v.Name} (aux commandes)" : v.Name);
             ImGui.SameLine();
             if (loco.Broken)
-                ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), "en panne"u8);
+                Safe.TextColored(new float4(1f, 0.45f, 0.35f, 1f), "en panne"u8);
             else
-                ImGui.TextWrapped(s is null ? "hors de la voie" : $"{(s.Auto ? "navette" : "à la main")}, {s.State}, {Math.Abs(s.Speed) * 3.6:0} km/h");
+                Safe.TextWrapped(s is null ? "hors de la voie" : $"{(s.Auto ? "navette" : "à la main")}, {s.State}, {Math.Abs(s.Speed) * 3.6:0} km/h");
             if (s is not null && game.TrackById(s.Track) is { } t && game.StationAt(v) is null)
             {
                 ImGui.SameLine();
                 // Entre les gares (ou aiguillages) des deux bouts de la ligne, jalons sautés.
-                ImGui.TextDisabled($"entre {game.NodeName(game.LineEnd(t, t.B).Node)} et {game.NodeName(game.LineEnd(t, t.A).Node)}");
+                Safe.TextDisabled($"entre {game.NodeName(game.LineEnd(t, t.B).Node)} et {game.NodeName(game.LineEnd(t, t.A).Node)}");
             }
             if (game.UnderCatenary(v))
             {
                 ImGui.SameLine();
-                ImGui.TextColored(new float4(0.55f, 0.85f, 1f, 1f), "sous caténaire"u8);
+                Safe.TextColored(new float4(0.55f, 0.85f, 1f, 1f), "sous caténaire"u8);
             }
             ImGui.SameLine();
             var worn = loco.Wear > TrainModule.ServiceHours;
-            ImGui.TextColored(worn ? new float4(1f, 0.55f, 0.35f, 1f) : new float4(0.6f, 0.65f, 0.7f, 1f),
+            Safe.TextColored(worn ? new float4(1f, 0.55f, 0.35f, 1f) : new float4(0.6f, 0.65f, 0.7f, 1f),
                 $"usure {loco.Wear:0} / {TrainModule.ServiceHours:0} h");
             Rename(v);
             ImGui.Indent();
@@ -136,12 +136,12 @@ public static class TrainsUi
     /// <summary>Bilan du train : arrêts, tonnage, passagers, distance, heures de marche, valeur livrée.</summary>
     private static void Stats(Apoapsis.Game.Game.TrainState s)
     {
-        ImGui.TextDisabled($"{s.Trips} arrêt{(s.Trips > 1 ? "s" : "")}, {s.Moved / 1000.0:0.0} t échangées, {s.Riders} passager{(s.Riders > 1 ? "s" : "")}, "
+        Safe.TextDisabled($"{s.Trips} arrêt{(s.Trips > 1 ? "s" : "")}, {s.Moved / 1000.0:0.0} t échangées, {s.Riders} passager{(s.Riders > 1 ? "s" : "")}, "
                            + $"{Km(s.Odometer)} en {s.Hours:0.0} h de marche, livraisons {s.Value:N0} cr");
         if (s.Service is not null)
         {
             ImGui.SameLine();
-            ImGui.TextColored(new float4(1f, 0.75f, 0.4f, 1f), "(passe au dépôt)"u8);
+            Safe.TextColored(new float4(1f, 0.75f, 0.4f, 1f), "(passe au dépôt)"u8);
         }
     }
 
@@ -153,20 +153,20 @@ public static class TrainsUi
         var lines = game.Lines();
         if (lines.Count == 0)
         {
-            ImGui.TextDisabled("Aucune ligne : donne au moins deux arrêts à la navette d'un train (fenêtre Colonie, à ses commandes)."u8);
+            Safe.TextDisabled("Aucune ligne : donne au moins deux arrêts à la navette d'un train (fenêtre Colonie, à ses commandes)."u8);
             return;
         }
-        ImGui.TextDisabled("Une ligne : les trains qui font la même navette. Espacer : départs de la 1re gare à tour de rôle."u8);
+        Safe.TextDisabled("Une ligne : les trains qui font la même navette. Espacer : départs de la 1re gare à tour de rôle."u8);
         var free = game.Trains.Keys.Select(game.VesselById).OfType<Vessel>().Where(v => v.RefBody == game.Vessel.RefBody).OrderBy(v => v.Name).ToList();
         foreach (var (stops, trains) in lines)
         {
             var key = string.Join(">", stops);
             ImGui.Separator();
-            ImGui.TextColored(new float4(0.6f, 0.85f, 1f, 1f), string.Join(" → ", stops.Select(game.NodeName)) + " → " + game.NodeName(stops[0]));
+            Safe.TextColored(new float4(0.6f, 0.85f, 1f, 1f), string.Join(" → ", stops.Select(game.NodeName)) + " → " + game.NodeName(stops[0]));
             ImGui.SameLine();
-            ImGui.TextDisabled($"{trains.Count} train{(trains.Count > 1 ? "s" : "")}");
+            Safe.TextDisabled($"{trains.Count} train{(trains.Count > 1 ? "s" : "")}");
             ImGui.Indent();
-            ImGui.TextWrapped(string.Join(", ", trains.Select(t => t.Name)));
+            Safe.TextWrapped(string.Join(", ", trains.Select(t => t.Name)));
             var headway = Headways.GetValueOrDefault(key, 30f);
             ImGui.SetNextItemWidth(160f);
             if (ImGui.SliderFloat($"##intervalle{key}", ref headway, 5f, 240f, "un départ toutes les %.0f min"))
@@ -188,7 +188,7 @@ public static class TrainsUi
             }
             else
             {
-                ImGui.TextColored(new float4(0.55f, 0.85f, 1f, 1f), "Ligne électrifiée"u8);
+                Safe.TextColored(new float4(0.55f, 0.85f, 1f, 1f), "Ligne électrifiée"u8);
                 ImGui.SameLine();
             }
             ImGui.SetNextItemWidth(200f);
@@ -261,7 +261,7 @@ public static class TrainsUi
         var rows = game.Board(station, 8);
         if (rows.Count == 0)
         {
-            ImGui.TextDisabled("Aucun départ prévu (aucune navette ne dessert cette gare)."u8);
+            Safe.TextDisabled("Aucun départ prévu (aucune navette ne dessert cette gare)."u8);
             return;
         }
         if (!ImGui.BeginTable($"##depart{station.Id}", 6, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
@@ -273,20 +273,20 @@ public static class TrainsUi
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
-            ImGui.TextWrapped(double.IsInfinity(row.Departure) ? "-" : $"{SolarSystem.UtcDate(row.Departure):HH:mm}");
+            Safe.TextWrapped(double.IsInfinity(row.Departure) ? "-" : $"{SolarSystem.UtcDate(row.Departure):HH:mm}");
             ImGui.TableNextColumn();
-            ImGui.TextWrapped(row.Train.Name);
+            Safe.TextWrapped(row.Train.Name);
             ImGui.TableNextColumn();
-            ImGui.TextWrapped(row.Destination.Length > 0 ? row.Destination : "-");
+            Safe.TextWrapped(row.Destination.Length > 0 ? row.Destination : "-");
             ImGui.TableNextColumn();
-            ImGui.TextWrapped(row.Platform > 0 ? $"{row.Platform}" : "-");
+            Safe.TextWrapped(row.Platform > 0 ? $"{row.Platform}" : "-");
             ImGui.TableNextColumn();
             if (row.Delay >= 2.0)
-                ImGui.TextColored(new float4(1f, 0.55f, 0.35f, 1f), $"+{row.Delay:0} min");
+                Safe.TextColored(new float4(1f, 0.55f, 0.35f, 1f), $"+{row.Delay:0} min");
             else
-                ImGui.TextColored(new float4(0.5f, 0.95f, 0.6f, 1f), "à l'heure"u8);
+                Safe.TextColored(new float4(0.5f, 0.95f, 0.6f, 1f), "à l'heure"u8);
             ImGui.TableNextColumn();
-            ImGui.TextWrapped(row.Status);
+            Safe.TextWrapped(row.Status);
         }
         ImGui.EndTable();
     }
@@ -297,10 +297,10 @@ public static class TrainsUi
         var stations = OnBody(game).Where(v => v.Landed && Apoapsis.Game.Game.StationPart(v) is not null).OrderBy(v => v.Name).ToList();
         if (stations.Count == 0)
         {
-            ImGui.TextDisabled("Aucune gare sur cet astre : « Construire une gare... » dans la fenêtre Colonie (F3)."u8);
+            Safe.TextDisabled("Aucune gare sur cet astre : « Construire une gare... » dans la fenêtre Colonie (F3)."u8);
             return;
         }
-        ImGui.TextDisabled("Relier : la voie se trace toute seule sur le relief, même vers une gare hors de vue."u8);
+        Safe.TextDisabled("Relier : la voie se trace toute seule sur le relief, même vers une gare hors de vue."u8);
         foreach (var v in stations)
         {
             var tracks = game.Tracks.Count(t => t.A == v.Id || t.B == v.Id);

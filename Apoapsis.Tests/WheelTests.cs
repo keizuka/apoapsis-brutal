@@ -33,6 +33,15 @@ public class WheelTests(ITestOutputHelper output)
         return editor.ToCraft();
     }
 
+    /// <summary>Les projecteurs du Mule portent leur module « light » (sinon ni lumière la nuit, ni touche Ù).</summary>
+    [Fact]
+    public void Rover_Floodlights_Are_Lights()
+    {
+        var mule = Vessel.FromCraft(Craft.Catalog().First(c => c.Id == "rover_mule").Craft, PartCatalog.LoadEmbedded())!;
+        Assert.Equal(2, mule.Parts.Count(p => p.Module("light") is not null));
+        Assert.True(mule.LightsOn);
+    }
+
     [Theory]
     [InlineData("earth", true)]
     [InlineData("earth", false)]

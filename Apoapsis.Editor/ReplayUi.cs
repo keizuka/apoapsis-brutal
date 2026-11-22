@@ -20,9 +20,9 @@ public static class ReplayUi
         {
             var start = flight.Frames[0].Ut;
             var elapsed = replay.Time - start;
-            ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"LECTURE  {flight.Name}");
+            Safe.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"LECTURE  {flight.Name}");
             ImGui.SameLine();
-            ImGui.TextDisabled($"{TimeSpan.FromSeconds(elapsed):h\\:mm\\:ss} / {TimeSpan.FromSeconds(flight.Duration):h\\:mm\\:ss}");
+            Safe.TextDisabled($"{TimeSpan.FromSeconds(elapsed):h\\:mm\\:ss} / {TimeSpan.FromSeconds(flight.Duration):h\\:mm\\:ss}");
 
             if (ImGui.Button(replay.Playing ? "Pause"u8 : "Lecture"u8, new float2(80f, 0f)))
             {

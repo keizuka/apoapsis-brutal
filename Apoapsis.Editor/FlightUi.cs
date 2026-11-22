@@ -60,7 +60,7 @@ public static class FlightUi
         ImGui.SetNextWindowPos(new float2(display.X * 0.5f, display.Y * 0.32f), ImGuiCond.Always, new float2(0.5f, 0.5f));
         if (ImGui.Begin("##crash"u8, ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.AlwaysAutoResize))
         {
-            ImGui.TextColored(new float4(1f, 0.4f, 0.3f, 1f), $"{game.Vessel.Name} s'est écrasé ({game.Vessel.ImpactSpeed:0} m/s)");
+            Safe.TextColored(new float4(1f, 0.4f, 0.3f, 1f), $"{game.Vessel.Name} s'est écrasé ({game.Vessel.ImpactSpeed:0} m/s)");
             if (game.LaunchState is not null)
             {
                 if (ImGui.Button("Revenir au lancement"u8))
@@ -140,20 +140,20 @@ public static class FlightUi
             return;
         }
         static string K(Command c) => Controls.Name(Controls.KeyOf(c));
-        ImGui.TextColored(new float4(1f, 0.84f, 0.43f, 1f), center.Name == center.Id ? "Centre spatial" : center.Name);
+        Safe.TextColored(new float4(1f, 0.84f, 0.43f, 1f), center.Name == center.Id ? "Centre spatial" : center.Name);
         var level = local.Y > 2.5 ? $", niveau {Math.Round(local.Y / 4.5):0}" : "";
         ImGui.Text($"Vous êtes : {Apoapsis.Game.Game.ZoneOf(center, local)}{level}");
         var color = new float4(0.6f, 0.9f, 1f, 1f);
-        ImGui.TextColored(color, $"Marche  {K(Command.PitchUp)}/{K(Command.PitchDown)} avancer   {K(Command.YawLeft)}/{K(Command.YawRight)} tourner");
-        ImGui.TextColored(color, $"        {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter   {K(Command.ThrottleUp)} courir");
+        Safe.TextColored(color, $"Marche  {K(Command.PitchUp)}/{K(Command.PitchDown)} avancer   {K(Command.YawLeft)}/{K(Command.YawRight)} tourner");
+        Safe.TextColored(color, $"        {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter   {K(Command.ThrottleUp)} courir");
         if (game.CentreDeskInFront() is { } desk)
-            ImGui.TextColored(new float4(1f, 0.82f, 0.35f, 1f), $"H : s'asseoir au poste {desk.Role} ({desk.Title})");
+            Safe.TextColored(new float4(1f, 0.82f, 0.35f, 1f), $"H : s'asseoir au poste {desk.Role} ({desk.Title})");
         else if (game.NearbyLift() is var lift and >= 0)
-            ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"Ascenseur ({Apoapsis.Game.Game.LiftStops[lift].Name}) : H pour monter d'un étage");
+            Safe.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"Ascenseur ({Apoapsis.Game.Game.LiftStops[lift].Name}) : H pour monter d'un étage");
         else if (game.NearbyEntry() is { } entry)
-            ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
+            Safe.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
         else
-            ImGui.TextDisabled("Les noms marqués (H) s'ouvrent avec H, sur place"u8);
+            Safe.TextDisabled("Les noms marqués (H) s'ouvrent avec H, sur place"u8);
         ImGui.End();
 
         // Ascenseur : boutons des étages (fenêtre à part, cliquable).
@@ -169,7 +169,7 @@ public static class FlightUi
                     if (i > 0)
                         ImGui.SameLine();
                     if (i == here)
-                        ImGui.TextDisabled($"[{stops[i].Name}]");
+                        Safe.TextDisabled($"[{stops[i].Name}]");
                     else if (ImGui.Button($"{stops[i].Name}##asc{i}"))
                         game.TakeLift(i);
                 }
@@ -429,7 +429,7 @@ public static class FlightUi
             {
                 var charge = Electric.Stored(v) / Electric.Capacity(v);
                 var net = v.Parts.Select(p => p.Module<SolarModule>()).OfType<SolarModule>().Sum(s => s.Output) - Electric.Demand(v);
-                ImGui.TextColored(charge < 0.1 ? new float4(1f, 0.35f, 0.3f, 1f) : new float4(0.75f, 0.85f, 1f, 1f),
+                Safe.TextColored(charge < 0.1 ? new float4(1f, 0.35f, 0.3f, 1f) : new float4(0.75f, 0.85f, 1f, 1f),
                     $"Énergie   {charge * 100.0:0} %  ({net:+0;-0} W)");
             }
 
@@ -438,7 +438,7 @@ public static class FlightUi
             {
                 var days = LifeSupport.DaysLeft(v);
                 var lack = v.NoOxygenTime + v.NoWaterTime + v.NoFoodTime > 0.0;
-                ImGui.TextColored(lack || days < 1.0 ? new float4(1f, 0.35f, 0.3f, 1f) : days < 3.0 ? new float4(1f, 0.75f, 0.3f, 1f) : new float4(0.75f, 0.9f, 0.8f, 1f),
+                Safe.TextColored(lack || days < 1.0 ? new float4(1f, 0.35f, 0.3f, 1f) : days < 3.0 ? new float4(1f, 0.75f, 0.3f, 1f) : new float4(0.75f, 0.9f, 0.8f, 1f),
                     double.IsInfinity(days) ? "Vie       -"
                         : $"Vie       {LifeSupport.Crew(v)} pers., {days:0.0} j{(LifeSupport.Recycling(v) ? " (recyclage)" : "")}{(lack ? "  RÉSERVES ÉPUISÉES" : "")}");
             }
@@ -446,23 +446,23 @@ public static class FlightUi
             // Réseau : force du signal et premier relais ; sonde coupée du sol = commandes bloquées.
             var link = game.Network.ConnectionOf(v);
             if (game.IsPassenger)
-                ImGui.TextColored(new float4(0.5f, 0.85f, 1f, 1f), $"Passager    {v.Owner ?? "?"} pilote (Tab : changer de vaisseau)");
+                Safe.TextColored(new float4(0.5f, 0.85f, 1f, 1f), $"Passager    {v.Owner ?? "?"} pilote (Tab : changer de vaisseau)");
             else if (game.IsEva && v.Parts[0].Module<SuitModule>() is { } suit)
-                ImGui.TextColored(suit.Oxygen < 1800.0 ? new float4(1f, 0.4f, 0.3f, 1f) : new float4(0.6f, 0.9f, 1f, 1f),
+                Safe.TextColored(suit.Oxygen < 1800.0 ? new float4(1f, 0.4f, 0.3f, 1f) : new float4(0.6f, 0.9f, 1f, 1f),
                     $"Scaphandre  O2 {TimeSpan.FromSeconds(suit.Oxygen):h\\hmm}   échantillons {v.Samples.Count}   (P drapeau, K échantillon, H bord)");
             // À pied : touches de marche, nommées selon la disposition du clavier (ZQSD en AZERTY).
             if (game.OnFoot)
             {
                 static string K(Command c) => Controls.Name(Controls.KeyOf(c));
                 var color = new float4(0.6f, 0.9f, 1f, 1f);
-                ImGui.TextColored(color, $"Marche      {K(Command.PitchUp)}/{K(Command.PitchDown)} avancer   {K(Command.YawLeft)}/{K(Command.YawRight)} tourner");
-                ImGui.TextColored(color, $"            {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter   {K(Command.ThrottleUp)} courir");
+                Safe.TextColored(color, $"Marche      {K(Command.PitchUp)}/{K(Command.PitchDown)} avancer   {K(Command.YawLeft)}/{K(Command.YawRight)} tourner");
+                Safe.TextColored(color, $"            {K(Command.RollLeft)}/{K(Command.RollRight)} de côté   {K(Command.Stage)} sauter   {K(Command.ThrottleUp)} courir");
             }
             // Centre spatial : un hall à portée s'ouvre avec H.
             if (game.FlareCountdown() is { } flare)
             {
                 var dose = game.Doses.GetValueOrDefault(v.Id);
-                ImGui.TextColored(new float4(1f, 0.35f, 0.2f, 1f), flare > 0.0
+                Safe.TextColored(new float4(1f, 0.35f, 0.2f, 1f), flare > 0.0
                     ? $"ÉRUPTION SOLAIRE dans {flare:0} min : à bord, sous un dôme ou dans un couloir"
                     : game.IsEva && !game.InPressurized
                         ? $"ÉRUPTION SOLAIRE : à découvert ! dose {dose:0} mSv"
@@ -473,27 +473,27 @@ public static class FlightUi
                 ImGui.ProgressBar((float)game.Stamina, new float2(160f, 0f), game.Sliding ? "glisse !"u8 : "souffle"u8);
             }
             if (game.IsEva && game.CentreDeskInFront() is { } desk)
-                ImGui.TextColored(new float4(1f, 0.82f, 0.35f, 1f), $"H : s'asseoir au poste {desk.Role} ({desk.Title})");
+                Safe.TextColored(new float4(1f, 0.82f, 0.35f, 1f), $"H : s'asseoir au poste {desk.Role} ({desk.Title})");
             else if (game.IsEva && game.BoardableShip() is null && game.NearbyElevator() is { } ride)
-                ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : monter en cabine jusqu'à {ride.Station.Name}");
+                Safe.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : monter en cabine jusqu'à {ride.Station.Name}");
             else if (game.IsEva && game.BoardableShip() is { } ship)
-                ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), Apoapsis.Game.Game.Locomotive(ship) is not null || ship.Parts.Any(p => p.Module<WheelModule>() is not null)
+                Safe.TextColored(new float4(0.55f, 1f, 0.6f, 1f), Apoapsis.Game.Game.Locomotive(ship) is not null || ship.Parts.Any(p => p.Module<WheelModule>() is not null)
                     ? $"H : monter dans {ship.Name} et conduire"
                     : $"H : monter à bord de {ship.Name}");
             else if (game.IsEva && game.NearbyEntry() is { } entry)
-                ImGui.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
+                Safe.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"H : entrer dans le {Program.SceneLabel(entry.Scene)}");
             else if (v.RadioBlackout)
-                ImGui.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée"u8);
+                Safe.TextColored(new float4(1f, 0.55f, 0.25f, 1f), "Signal    coupé : plasma de rentrée"u8);
             else if (link.Connected)
             {
                 var s = (float)link.Strength;
-                ImGui.TextColored(new float4(1f - s * 0.6f, 0.45f + 0.55f * s, 0.4f, 1f),
+                Safe.TextColored(new float4(1f - s * 0.6f, 0.45f + 0.55f * s, 0.4f, 1f),
                     $"Signal    {link.Strength * 100.0:0} %  via {string.Join(" > ", link.Path)}");
             }
             else if (v.IsCrewed)
-                ImGui.TextColored(new float4(0.9f, 0.75f, 0.3f, 1f), "Signal    aucun (équipage à bord)"u8);
+                Safe.TextColored(new float4(0.9f, 0.75f, 0.3f, 1f), "Signal    aucun (équipage à bord)"u8);
             else
-                ImGui.TextColored(new float4(1f, 0.3f, 0.25f, 1f), "PAS DE SIGNAL : sonde hors de contrôle"u8);
+                Safe.TextColored(new float4(1f, 0.3f, 0.25f, 1f), "PAS DE SIGNAL : sonde hors de contrôle"u8);
 
             // Près du sol : altitude radar, vitesses par rapport au sol qui tourne.
             var radar = game.RadarAltitude;
@@ -515,26 +515,26 @@ public static class FlightUi
             if (v.HottestRatio > 0.5)
             {
                 var hot = (float)Math.Clamp((v.HottestRatio - 0.5) * 2.0, 0.0, 1.0);
-                ImGui.TextColored(new float4(1f, 1f - 0.6f * hot, 0.3f, 1f), $"Échauffement {v.HottestRatio * 100.0:0} % de la limite");
+                Safe.TextColored(new float4(1f, 1f - 0.6f * hot, 0.3f, 1f), $"Échauffement {v.HottestRatio * 100.0:0} % de la limite");
             }
 
             // Impact prévu (roue libre, air et relief compris).
             if (!v.Landed && !v.Crashed && game.Prediction.Current?.Impact is { } impact)
             {
                 var dtImpact = impact.Ut - game.System.Ut;
-                ImGui.TextColored(impact.Speed > 12.0 ? new float4(1f, 0.45f, 0.35f, 1f) : new float4(1f, 0.85f, 0.4f, 1f),
+                Safe.TextColored(impact.Speed > 12.0 ? new float4(1f, 0.45f, 0.35f, 1f) : new float4(1f, 0.85f, 0.4f, 1f),
                     $"Impact    {Duration(dtImpact)}   {impact.Speed:0} m/s");
                 ImGui.Text($"          {Math.Abs(impact.Latitude):0.00}°{(impact.Latitude >= 0 ? "N" : "S")} {Math.Abs(impact.Longitude):0.00}°{(impact.Longitude >= 0 ? "E" : "O")}");
             }
 
             // Cible choisie sur la carte des gisements (F3) : distance au sol et cap.
             if (game.TargetBearing() is { } aim && game.SurfaceTarget is { } target)
-                ImGui.TextColored(new float4(1f, 0.55f, 0.45f, 1f), $"Cible     {Dist(aim.Distance)}  cap {aim.Bearing:000}°  ({target.Label})");
+                Safe.TextColored(new float4(1f, 0.55f, 0.45f, 1f), $"Cible     {Dist(aim.Distance)}  cap {aim.Bearing:000}°  ({target.Label})");
 
             if (v.Crashed)
-                ImGui.TextColored(new float4(1f, 0.35f, 0.3f, 1f), $"ÉCRASÉ à {v.ImpactSpeed:0} m/s - Maj+B : atelier");
+                Safe.TextColored(new float4(1f, 0.35f, 0.3f, 1f), $"ÉCRASÉ à {v.ImpactSpeed:0} m/s - Maj+B : atelier");
             else if (v.Landed)
-                ImGui.TextColored(new float4(0.4f, 1f, 0.5f, 1f), "POSÉ"u8);
+                Safe.TextColored(new float4(0.4f, 1f, 0.5f, 1f), "POSÉ"u8);
 
             var apo = v.Apoapsis() - v.RefBody.Radius;
             var peri = v.Periapsis() - v.RefBody.Radius;
@@ -567,24 +567,24 @@ public static class FlightUi
             ImGui.ProgressBar((float)v.Throttle, new float2(280f, 16f), $"Poussée {v.Throttle * 100.0:0} %");
             ImGui.Text($"TWR {Twr(v):0.00}   Poussée {v.AvailableThrust() / 1000.0:0} kN");
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("TWR : poussée rapportée au poids local. Au-dessus de 1, le vaisseau décolle."u8);
+                Safe.SetTooltip("TWR : poussée rapportée au poids local. Au-dessus de 1, le vaisseau décolle."u8);
             ImGui.Text($"Ergols {v.RemainingFuel / 1000.0:0.0} t   Monergol {v.RemainingMonopropellant:0} kg");
             ImGui.Text($"Delta-v restant {RemainingDv(game, v) / 1000.0:0.00} km/s ({_stageCount} étage(s))");
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Somme des Delta-v de tous les étages restants (équation de Tsiolkovski)."u8);
+                Safe.SetTooltip("Somme des Delta-v de tous les étages restants (équation de Tsiolkovski)."u8);
 
             ImGui.Separator();
             ImGui.Text($"SAS {(v.SasOn ? "ON" : "off")} [{SasLabel(v.SasMode)}]   RCS {(v.RcsOn ? "ON" : "off")}");
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("SAS : stabilisation de l'attitude (T, modes 1-9). RCS : petites poussées latérales, utiles pour s'orienter sans moteur principal (X)."u8);
+                Safe.SetTooltip("SAS : stabilisation de l'attitude (T, modes 1-9). RCS : petites poussées latérales, utiles pour s'orienter sans moteur principal (X)."u8);
             if (v.Wheels.Any())
             {
                 ImGui.Text($"Train {(v.GearDown ? "sorti" : "rentré")} (G)   ");
                 ImGui.SameLine();
                 if (v.Brakes)
-                    ImGui.TextColored(new float4(1f, 0.55f, 0.2f, 1f), "FREINS"u8);
+                    Safe.TextColored(new float4(1f, 0.55f, 0.2f, 1f), "FREINS"u8);
                 else
-                    ImGui.TextDisabled("freins : B"u8);
+                    Safe.TextDisabled("freins : B"u8);
             }
             ImGui.Text($"Warp x{game.System.WarpRate():0}   {(game.View == Apoapsis.Game.ViewMode.Flight ? "VOL" : "CARTE")}");
         }

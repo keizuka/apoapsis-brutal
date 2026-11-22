@@ -156,6 +156,7 @@ public unsafe sealed partial class Renderer : IDisposable
         DestroyTimestamps();
 
         // ImGui d'abord : ses backends tiennent une référence à la file et au render pass.
+        DestroyUiImages();
         DestroyCanvasUi();
         _vulkanBackend?.Dispose();
         _glfwBackend?.Dispose();
@@ -858,6 +859,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.DestroyPipeline(_meshPipeline, null);
         _device.DestroyPipeline(_meshBlendPipeline, null);
         _device.DestroyPipeline(_shadowPipeline, null);
+        _device.DestroyPipeline(_terrainShadowPipeline, null);
         _device.DestroyPipeline(_cockpitPipeline, null);
         _device.DestroyPipeline(_cockpitGlassPipeline, null);
     }
@@ -1251,7 +1253,7 @@ public unsafe sealed partial class Renderer : IDisposable
             foreach (var (k, rows) in scene.StaticBones)
             {
                 var bones = rows.Length / 3;
-                if (k >= SceneView.MaxStatics || boneSlot + bones > SceneView.LightSlot)
+                if (k >= SceneView.MaxStatics || boneSlot + bones > SceneView.LightDirSlot)
                     continue;
                 var t = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.StaticSlot + k, 1));
                 t[4] = new System.Numerics.Vector4(boneSlot, 1f, 0f, 0f);
@@ -1263,8 +1265,12 @@ public unsafe sealed partial class Renderer : IDisposable
                 boneSlot += bones;
             }
             var lights = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.LightSlot, 2));
+            var beams = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.LightDirSlot, 2));
             for (var i = 0; i < SceneView.MaxLights; i++)
+            {
                 lights[i] = i < scene.LightCount ? scene.Lights[i] : default;
+                beams[i] = i < scene.LightCount ? scene.LightBeams[i] : default;
+            }
             bodies[SceneView.ShadowSlot] = scene.ShadowFrame;
             _device.FlushMappedMemoryRanges(
                 [new VkMappedMemoryRange { Memory = _bodiesMemory[slot], Size = VK.WHOLE_SIZE }]);

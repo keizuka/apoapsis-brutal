@@ -101,13 +101,22 @@ public sealed class TerrainField
     }
 
     /// <summary>Hauteur du sol (m), l'océan ramené au niveau de la mer, pas de tir aplanis.</summary>
-    public double Height(DVec3 direction)
+    public double Height(DVec3 direction) => Height(direction, _pads);
+
+    /// <summary>
+    /// Zones aplanies dont la portée passe à moins de <paramref name="radius"/> m (à la surface) de la direction : une
+    /// grille de tronçon n'interroge qu'elles (une ou deux, au lieu de toutes celles d'un centre spatial).
+    /// </summary>
+    internal Crater[] PadsNear(DVec3 direction, double radius) =>
+        [.. _pads.Where(p => Math.Acos(Math.Clamp(direction.Dot(p.Center), -1.0, 1.0)) * Radius < radius + p.Radius + p.HalfLength)];
+
+    /// <summary>Hauteur du sol en ne tenant compte que des zones <paramref name="pads"/> (celles à portée de la direction).</summary>
+    internal double Height(DVec3 direction, Crater[] pads)
     {
         var h = RawHeight(direction);
         if (HasSea)
             h = Math.Max(h, 0.0);
 
-        var pads = _pads;
         foreach (var pad in pads)
         {
             // Rejet rapide : zone (et bande) entière plus loin que sa portée.
@@ -129,10 +138,12 @@ public sealed class TerrainField
     /// <paramref name="margin"/> m de cette direction (+∞ sinon). Une surface grossière qui l'ignore passerait
     /// au-dessus du revêtement et des vaisseaux posés en attendant les tronçons fins.
     /// </summary>
-    public double ZoneCap(DVec3 direction, double margin)
+    public double ZoneCap(DVec3 direction, double margin) => ZoneCap(direction, margin, _pads);
+
+    internal double ZoneCap(DVec3 direction, double margin, Crater[] pads)
     {
         var cap = double.PositiveInfinity;
-        foreach (var pad in _pads)
+        foreach (var pad in pads)
         {
             var reach = (pad.Radius + pad.HalfLength + margin) / Radius;
             if (direction.Dot(pad.Center) < 1.0 - 0.5 * reach * reach)
@@ -144,10 +155,12 @@ public sealed class TerrainField
     }
 
     /// <summary>Part (0..1) d'aplanissement d'un pas de tir ou d'une piste dans cette direction (1 = plein).</summary>
-    public double FlattenWeight(DVec3 direction)
+    public double FlattenWeight(DVec3 direction) => FlattenWeight(direction, _pads);
+
+    internal double FlattenWeight(DVec3 direction, Crater[] pads)
     {
         var w = 0.0;
-        foreach (var pad in _pads)
+        foreach (var pad in pads)
         {
             var reach = (pad.Radius + pad.HalfLength) / Radius;
             if (direction.Dot(pad.Center) < 1.0 - 0.5 * reach * reach)
@@ -484,7 +497,7 @@ public sealed class TerrainField
     }
 
     /// <summary>Retouche : creusement (sphère vidée) ou pas de tir (Center = direction, Level = altitude).</summary>
-    private readonly record struct Crater(DVec3 Center, double Radius, bool Pad = false, double Level = 0.0,
+    internal readonly record struct Crater(DVec3 Center, double Radius, bool Pad = false, double Level = 0.0,
         DVec3 Axis = default, double HalfLength = 0.0, double Deck = 0.0, bool Permanent = false, bool Tube = false);
 
     private static double Signed(DVec3 p) => Noise(p) * 2.0 - 1.0;

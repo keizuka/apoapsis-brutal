@@ -47,7 +47,7 @@ public static class TransferUi
         var v = game.Vessel;
         if (TransferPlanner.OriginFor(v) is not { } origin)
         {
-            ImGui.TextWrapped("Il faut être en orbite autour d'une planète (Terre, Mars...) pour préparer un voyage vers une autre."u8);
+            Safe.TextWrapped("Il faut être en orbite autour d'une planète (Terre, Mars...) pour préparer un voyage vers une autre."u8);
             ImGui.End();
             return;
         }
@@ -55,7 +55,7 @@ public static class TransferUi
         var destinations = TransferPlanner.Destinations(origin).ToList();
         _destination ??= destinations.FirstOrDefault(b => b.Id == "mars")?.Id ?? destinations.FirstOrDefault()?.Id;
         var destination = destinations.FirstOrDefault(b => b.Id == _destination);
-        ImGui.TextWrapped($"Départ : orbite de {origin.Name}");
+        Safe.TextWrapped($"Départ : orbite de {origin.Name}");
         ImGui.SetNextItemWidth(200f);
         if (ImGui.BeginCombo("Cible"u8, destination?.Name ?? "-"))
         {
@@ -75,7 +75,7 @@ public static class TransferUi
         if (Planner.Grid is { } grid && Planner.Origin == origin && Planner.Destination == destination)
             Diagram(game, grid);
         else
-            ImGui.TextDisabled("Choisis une cible puis Calculer."u8);
+            Safe.TextDisabled("Choisis une cible puis Calculer."u8);
         ImGui.End();
     }
 
@@ -126,7 +126,7 @@ public static class TransferUi
             var j = Math.Clamp(n - 1 - (int)(m.Y / Cell), 0, n - 1);
             var c = grid[i, j];
             if (double.IsFinite(c.Total))
-                ImGui.SetTooltip($"Départ {SolarSystem.UtcDate(c.Departure):yyyy-MM-dd}\nTrajet {c.FlightTime / 86400:0} j\nInjection {c.DepartureDv:0} m/s\nCapture {c.CaptureDv:0} m/s");
+                Safe.SetTooltip($"Départ {SolarSystem.UtcDate(c.Departure):yyyy-MM-dd}\nTrajet {c.FlightTime / 86400:0} j\nInjection {c.DepartureDv:0} m/s\nCapture {c.CaptureDv:0} m/s");
             if (clicked)
                 _selected = (i, j);
         }
@@ -136,10 +136,10 @@ public static class TransferUi
             return;
         var cell = grid[s.I, s.J];
         ImGui.Separator();
-        ImGui.TextWrapped($"Départ le {SolarSystem.UtcDate(cell.Departure):yyyy-MM-dd} (dans {(cell.Departure - game.System.Ut) / 86400:0} j)");
-        ImGui.TextWrapped($"Arrivée le {SolarSystem.UtcDate(cell.Departure + cell.FlightTime):yyyy-MM-dd}, trajet {cell.FlightTime / 86400:0} j");
-        ImGui.TextWrapped($"Injection {cell.DepartureDv:0} m/s   Capture {cell.CaptureDv:0} m/s   Total {cell.Total:0} m/s");
-        ImGui.TextDisabled($"Vitesse d'arrivée {cell.ArrivalVInf:0} m/s (aérocapture possible si la cible a de l'air)");
+        Safe.TextWrapped($"Départ le {SolarSystem.UtcDate(cell.Departure):yyyy-MM-dd} (dans {(cell.Departure - game.System.Ut) / 86400:0} j)");
+        Safe.TextWrapped($"Arrivée le {SolarSystem.UtcDate(cell.Departure + cell.FlightTime):yyyy-MM-dd}, trajet {cell.FlightTime / 86400:0} j");
+        Safe.TextWrapped($"Injection {cell.DepartureDv:0} m/s   Capture {cell.CaptureDv:0} m/s   Total {cell.Total:0} m/s");
+        Safe.TextDisabled($"Vitesse d'arrivée {cell.ArrivalVInf:0} m/s (aérocapture possible si la cible a de l'air)");
         if (ImGui.Button("Créer le noeud d'injection"u8))
         {
             var node = TransferPlanner.EjectionNode(game.Vessel.OsculatingOrbit, cell.Departure, cell.VInfinity, game.System.Ut);
@@ -150,8 +150,8 @@ public static class TransferUi
         ImGui.SameLine();
         if (cell.Departure - game.System.Ut > 3600.0 && ImGui.Button("Avancer le temps"u8))
             game.WarpTo(cell.Departure - game.Vessel.OsculatingOrbit.Period(), "fenêtre de tir");
-        ImGui.TextDisabled("Le noeud peut coûter plus que l'injection idéale si l'orbite"u8);
-        ImGui.TextDisabled("de parking n'est pas dans le bon plan."u8);
+        Safe.TextDisabled("Le noeud peut coûter plus que l'injection idéale si l'orbite"u8);
+        Safe.TextDisabled("de parking n'est pas dans le bon plan."u8);
     }
 
     /// <summary>Bleu → cyan → jaune → rouge.</summary>

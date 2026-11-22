@@ -15,6 +15,9 @@ public sealed partial class Game
     /// <summary>Gare en cours de pose : pièce, point du sol visé (repère du corps), cap du quai (degrés).</summary>
     public (Part Part, DVec3 Ground, double Heading)? StationGhost { get; set; }
 
+    /// <summary>Raison du refus de la pose sous le fantôme ("" : place libre) ; le fantôme est alors rouge.</summary>
+    public string StationGhostProblem { get; set; } = "";
+
     /// <summary>Ajoute (ou remplace) une gare dessinée au catalogue de la partie et oublie son ancien modèle.</summary>
     public Part? RegisterStation(StationDesign design)
     {
@@ -135,8 +138,11 @@ public sealed partial class Game
         var bodyAbs = System.AbsolutePosition(body, ut);
         var q = StationAttitude(body, ghost.Ground, ghost.Heading);
         var up = frame.ToInertial(ghost.Ground.Normalized());
-        var center = bodyAbs + frame.ToInertial(ghost.Ground) + up * (ghost.Part.SizeY * 0.5 + 0.2);
-        VesselMesh.AddModel(scene, PartModel.For(ghost.Part), center - camPos, q, 0.0, ghost.Part.Rotation);
+        var half = ghost.Part.Shape == "box" ? ghost.Part.SizeY * 0.5 : ghost.Part.Height * 0.5; // bas de la pièce au sol
+        var center = bodyAbs + frame.ToInertial(ghost.Ground) + up * (half + 0.2);
+        // Fantôme : le bâtiment tel qu'il sera posé (ou la pièce, si elle n'en a pas).
+        var model = (Groundable(ghost.Part) ? PartModel.ForGround(ghost.Part, Vessel.RefBody.Id) : null) ?? PartModel.For(ghost.Part);
+        VesselMesh.AddModel(scene, StationGhostProblem.Length > 0 ? model.Warning() : model, center - camPos, q, 0.0, ghost.Part.Rotation);
     }
 
     /// <summary>Panneaux des gares à moins de 1,5 km : nom en lettres lumineuses, à côté du quai, face à la voie.</summary>
@@ -454,7 +460,8 @@ public sealed partial class Game
     /// </summary>
     private void ColonyLights(Apoapsis.Render.SceneView scene, DVec3 camPos, double ut, double km)
     {
-        var lamps = new List<(double Distance, DVec3 At, double Power)>();
+        // Lampe : distance (priorité), position, puissance, faisceau (axe × portée en m, cosinus du demi-angle ; nul : partout).
+        var lamps = new List<(double Distance, DVec3 At, double Power, DVec3 Beam, double Cos)>();
         foreach (var v in new[] { Vessel }.Concat(Others))
         {
             if (v.RefBody != Vessel.RefBody || !v.Landed || !HasColonyLights(v))
@@ -467,10 +474,10 @@ public sealed partial class Game
             var night = NightAt(up, abs);
             if (night <= 0.0)
                 continue;
-            lamps.Add((distance, abs + up * 20.0, 0.8 * night));
+            lamps.Add((distance, abs + up * 20.0, 0.8 * night, DVec3.Zero, 0.0));
         }
-        // Projecteurs (pièces « light ») allumés : une lampe 6 m devant chacun, dans l'axe du faisceau (+Y de la pièce),
-        // sur tout vaisseau proche, posé ou en route (rover qui roule de nuit).
+        // Projecteurs (pièces « light ») allumés : un faisceau depuis chacun, dans son axe (+Y de la pièce), de la portée
+        // et de l'ouverture de la pièce, sur tout vaisseau proche, posé ou en route (rover qui roule de nuit).
         foreach (var v in new[] { Vessel }.Concat(Others))
         {
             if (v.RefBody != Vessel.RefBody || !v.LightsOn)
@@ -481,11 +488,14 @@ public sealed partial class Game
             var night = NightAt(v.Position.Normalized(), abs);
             if (night <= 0.0)
                 continue;
-            foreach (var p in v.Parts.Where(p => p.Module("light") is not null))
+            foreach (var p in v.Parts)
             {
+                if (p.Module<LightModule>() is not { } light)
+                    continue;
                 var at = abs + v.Attitude.Rotate(p.Position - v.CenterOfMassLocal);
                 var beam = v.Attitude.Rotate(p.Rotation.Rotate(DVec3.UnitY));
-                lamps.Add(((at - camPos).Length() - 50.0, at + beam * 6.0, 0.7 * night)); // un peu prioritaires
+                lamps.Add(((at - camPos).Length() - 50.0, at + beam * 0.4, 1.6 * night, beam * light.Range,
+                    Math.Cos(light.Angle * 0.5 * Math.PI / 180.0))); // un peu prioritaires
             }
         }
         // Lampe frontale de l'astronaute à pied, la nuit : 2 m devant lui, à hauteur de poitrine (prioritaire).
@@ -498,7 +508,7 @@ public sealed partial class Game
             {
                 var face = Vessel.Attitude.Rotate(DVec3.UnitZ);
                 face = (face - up * face.Dot(up)).Normalized();
-                lamps.Add((-1.0, abs + face * 2.0 + up * 0.4, 0.9 * night));
+                lamps.Add((-1.0, abs + face * 2.0 + up * 0.4, 0.9 * night, DVec3.Zero, 0.0));
             }
         }
         // Lampes des tunnels proches de la caméra (allumées jour et nuit : il fait noir dedans).
@@ -508,16 +518,18 @@ public sealed partial class Game
         foreach (var t in Tracks.Where(t => t.Graded && t.Body == Vessel.RefBody.Id))
             foreach (var lamp in TunnelLamps(t))
                 if ((lamp - camBody).Length() is var d && d < 120.0)
-                    lamps.Add((d, bodyAbs + frame.ToInertial(lamp), 0.35));
-        foreach (var (_, at, power) in lamps.OrderBy(l => l.Distance).Take(Apoapsis.Render.SceneView.MaxLights))
+                    lamps.Add((d, bodyAbs + frame.ToInertial(lamp), 0.35, DVec3.Zero, 0.0));
+        foreach (var (_, at, power, beam, cos) in lamps.OrderBy(l => l.Distance).Take(Apoapsis.Render.SceneView.MaxLights))
         {
             var lamp = (at - camPos) * km;
-            scene.AddLight(new global::System.Numerics.Vector3((float)lamp.X, (float)lamp.Y, (float)lamp.Z), (float)power);
+            var axis = beam * 0.001; // m → km
+            scene.AddLight(new global::System.Numerics.Vector3((float)lamp.X, (float)lamp.Y, (float)lamp.Z), (float)power,
+                new global::System.Numerics.Vector4((float)axis.X, (float)axis.Y, (float)axis.Z, (float)cos));
         }
     }
 
     /// <summary>
-    /// Fenêtres des colonies la nuit (2 km autour de la caméra) : modules habités et dômes
+    /// Fenêtres des colonies la nuit (2 km autour de la caméra) : bâtiments au sol, modules habités et dômes
     /// éclairés en lumière chaude quand la colonie a du courant, en rouge de secours
     /// (qui palpite) quand il manque ; éteintes le jour, sans équipage ou en chantier.
     /// </summary>
@@ -542,6 +554,13 @@ public sealed partial class Game
             var com = v.CenterOfMassLocal;
             foreach (var p in v.Parts)
             {
+                // Bâtiment au sol : son éclairage (fenêtres, lampes) allumé, ou rouge de secours sans courant.
+                if (PartModel.BuildingOf(v, p) is { } building)
+                {
+                    if ((powered ? building.Lit : building.LitRed) is { } lights)
+                        VesselMesh.AddModel(scene, lights, abs + v.Attitude.Rotate(p.Position - com) - camPos, v.Attitude * p.Rotation);
+                    continue;
+                }
                 if (!(crewed && p.CrewCapacity > 0) && p.Module("dome") is null || p.Module("rail_station") is not null)
                     continue;
                 var box = p.Shape == "box";

@@ -63,6 +63,8 @@ public static partial class Program
         Console.WriteLine($"[affichage] fenêtre {renderer.Width} × {renderer.Height} (demandé {DisplaySettings.Width} × {DisplaySettings.Height})");
         Controls.Load();
         var game = new Apoapsis.Game.Game { Shadows = DisplaySettings.Shadows };
+        UiImages.Renderer = renderer;
+        game.Saved += path => _thumbnailFor = path; // vignette à l'image suivante
         game.Recorder.AutoKeep = true;
         var mapCamera = new MapCamera();
         var flightCamera = new FlightCamera();
@@ -211,9 +213,10 @@ public static partial class Program
             game.Replay.Playing = false;
         }
 
-        // APOAPSIS_TUTORIEL=orbite|amarrage|alunissage : démarre ce tutoriel (mise au point).
-        if (Tutorials.All.FirstOrDefault(t => t.Id == Environment.GetEnvironmentVariable("APOAPSIS_TUTORIEL")) is { } tutorial)
-            game.Tutorial.Begin(game, tutorial);
+        // APOAPSIS_TUTORIEL=orbite|amarrage|alunissage|colonie… : démarre ce tutoriel (mise au point).
+        if (Tutorials.All.FirstOrDefault(t => t.Id == Environment.GetEnvironmentVariable("APOAPSIS_TUTORIEL")) is { } tutorial
+            && game.Tutorial.Begin(game, tutorial))
+            TutorialUi.Opened(tutorial);
 
         // APOAPSIS_COCKPIT=1 : démarre en vue intérieure (mise au point).
         flightCamera.Cockpit = Environment.GetEnvironmentVariable("APOAPSIS_COCKPIT") == "1";
@@ -512,7 +515,16 @@ public static partial class Program
                 if (Profile)
                     _cameraJolts.Add(game.CameraInBody(camPos), dt);
             var t1 = Stopwatch.GetTimestamp();
-            if (CockpitEditorUi.Open)
+            // Taille de l'interface (Options → Affichage), pour toutes les vues.
+            ImGui.GetStyle().FontScaleMain = DisplaySettings.UiFactor(renderer.Height);
+            // Vignette d'une sauvegarde : l'image qui suit, sans l'interface pour une sauvegarde à la main
+            // (l'automatique la garde : pas de clignotement toutes les quelques minutes).
+            var thumbnail = _thumbnailFor;
+            _thumbnailFor = null;
+            if (thumbnail is not null && !Path.GetFileName(thumbnail).StartsWith("auto", StringComparison.Ordinal))
+            {
+            }
+            else if (CockpitEditorUi.Open)
                 CockpitEditorUi.Build();
             else if (game.View == ViewMode.Menu)
                 MenuUi.Build(game, renderer, audio);
@@ -528,8 +540,9 @@ public static partial class Program
                 }
             }
             else
-                ImGui.GetStyle().FontScaleMain = DisplaySettings.UiFactor(renderer.Height);
                 EditorUi.Build(renderer, game, mapCamera, flightCamera);
+            if (thumbnail is not null)
+                renderer.RequestCapture(Apoapsis.Game.Game.ThumbnailPath(thumbnail), 320);
 
             // Cockpit : la planche se dessine dans le contexte ImGui de la toile, avec
             // pour souris le curseur projeté sur la planche 3D. Le poste Apollo a une
@@ -582,6 +595,9 @@ public static partial class Program
                 if (++_profile.Frames >= 120)
                 {
                     var n = _profile.Frames;
+                    if (game.Terrain is { } t)
+                        Console.WriteLine($"[profil] terrain : {t.DrawnChunks} tronçons, attente {t.PendingJobs}, {t.JobsDone} tâches ({t.EmptyJobs} vides, {t.DiscardedJobs} jetées, {t.RepeatJobs} refaites, {t.EvictedChunks} évincés), "
+                                          + $"{t.MeshMilliseconds / Math.Max(t.JobsDone, 1):0.0} ms/tâche, niveau {t.DeepestDrawnLevel}/{t.MaxLevel}");
                     Console.WriteLine($"[profil] image {_profile.Update / n:0.0} ms : scène {_profile.Scene / n:0.00}, interface {_profile.Ui / n:0.00}, rendu {_profile.Render / n:0.00}, physique {_profile.Physics / n:0.00} (vaisseau {_profile.Vessel / n:0.00}, complexes {_profile.Complexes / n:0.00}, terrain {_profile.Terrain / n:0.00}) ; pire image {_profile.Worst:0.0} ms ({_profile.WorstWhat})");
                     // Fluidité réelle : temps GPU mesuré par horodatages, et à-coups de la caméra (accélération
                     // anormale d'une image à l'autre dans le repère du corps : plus de 5 mm de saut).
@@ -590,6 +606,13 @@ public static partial class Program
                     _cameraJolts.Clear();
                     _profile = default;
                 }
+            }
+
+            // APOAPSIS_SAUVER=nom : sauvegarde nommée au bout de 5 s (vignette, mise au point).
+            if (_saveAt is { } saveName && Stopwatch.GetElapsedTime(started).TotalSeconds > 5.0)
+            {
+                _saveAt = null;
+                game.Save(Apoapsis.Game.Game.SlotPath(saveName));
             }
 
             if (capturePath is not null)
@@ -659,6 +682,11 @@ public static partial class Program
 
     private static readonly int SeriesCount = int.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_CAPTURE_SERIE"), out var n) ? Math.Max(n, 1) : 1;
     private static int _seriesDone, _seriesRequested = -1;
+
+    /// <summary>Sauvegarde dont il faut prendre la vignette à la prochaine image (voir Game.Saved).</summary>
+    private static string? _thumbnailFor;
+
+    private static string? _saveAt = Environment.GetEnvironmentVariable("APOAPSIS_SAUVER") is { Length: > 0 } name ? name : null;
 
     private static string SeriesPath(string path, int index) =>
         SeriesCount <= 1 ? path : Path.ChangeExtension(path, null) + $"_{index:000}.png";
@@ -1240,7 +1268,7 @@ public static partial class Program
 
         // J : déploie le LRV replié d'un LM posé.
         // Ù : projecteurs du vaisseau (pièces « light »), allumés ou éteints.
-        if (Controls.Edge(window, Command.Lights) && game.Vessel.Parts.Any(p => p.Module("light") is not null))
+        if (Controls.Edge(window, Command.Lights) && game.Vessel.Parts.Any(p => p.Module<LightModule>() is not null))
         {
             game.Vessel.LightsOn = !game.Vessel.LightsOn;
             game.Log(game.Vessel.LightsOn ? "Projecteurs allumés" : "Projecteurs éteints");

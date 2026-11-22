@@ -59,6 +59,11 @@ public static partial class Program
     /// </summary>
     private static void ArmPoseFromEnvironment(Apoapsis.Game.Game game)
     {
+        // APOAPSIS_VITRINE=1 : un exemplaire de chaque bâtiment au sol, en grille au nord du vaisseau (captures).
+        // APOAPSIS_VITRINE=<pièce> : celle-là seule, à 22 m (gros plan).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_VITRINE") is { Length: > 0 } showcase)
+            foreach (var line in game.Showcase(showcase == "1" ? null : showcase))
+                Console.WriteLine($"[vitrine] {line}");
         if (Environment.GetEnvironmentVariable("APOAPSIS_POSE") is not { Length: > 0 } pose)
             return;
         var parts = pose.Split(':');
@@ -111,7 +116,7 @@ public static partial class Program
         }
 
         var picking = ColonyUi.Picking is not null || ColonyUi.PickingTrackFrom is not null || ColonyUi.PickingLoop || ColonyUi.PickingEdit;
-        if (!picking || ray is not { } linkRay)
+        if (ray is not { } linkRay || !picking && !click)
             return;
 
         // Module sous le curseur (le plus proche le long du rayon).
@@ -124,6 +129,13 @@ public static partial class Program
             var abs = o == game.Vessel ? game.VesselPosition() : game.System.AbsolutePosition(o.RefBody, ut) + o.Position;
             if (PartMenuUi.PickHit(o, abs, camPos, linkRay) is { } h && h.Distance < nearest)
                 (hit, nearest) = (o, h.Distance);
+        }
+        if (!picking)
+        {
+            // Hors pose : un clic sur une structure posée ouvre sa fiche (onglet Objets de la fenêtre Surface).
+            if (hit is not null && hit != game.Vessel && game.Structures().Contains(hit))
+                SurfaceUi.Select(hit);
+            return;
         }
         var track = game.PickTrack(camPos, linkRay);
         var ground2 = game.PickGround(camPos, linkRay);

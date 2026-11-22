@@ -27,14 +27,14 @@ public static class ResearchUi
     internal static void Draw(Apoapsis.Game.Game game)
     {
         if (!game.Career)
-            ImGui.TextDisabled("Bac à sable : tout est déjà disponible. La recherche compte en carrière."u8);
+            Safe.TextDisabled("Bac à sable : tout est déjà disponible. La recherche compte en carrière."u8);
         ImGui.Text($"Points de science : {game.Missions.Science:0}");
         ImGui.Separator();
         foreach (var tech in Apoapsis.Game.Game.Techs)
         {
             var done = game.Researched(tech.Id);
             if (done)
-                ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"{tech.Name} : acquise");
+                Safe.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"{tech.Name} : acquise");
             else
             {
                 ImGui.Text($"{tech.Name} ({tech.Cost:0} points)");
@@ -42,12 +42,12 @@ public static class ResearchUi
                 if (ImGui.SmallButton($"Rechercher##{tech.Id}"))
                     _status = game.Buy(tech);
             }
-            ImGui.TextDisabled($"   {tech.Description}");
+            Safe.TextDisabled($"   {tech.Description}");
         }
         if (_status.Length > 0)
         {
             ImGui.Separator();
-            ImGui.TextWrapped(_status);
+            Safe.TextWrapped(_status);
         }
     }
 }

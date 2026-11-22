@@ -135,7 +135,7 @@ public static class EditorUi
     private static void Tip(ReadOnlySpan<byte> text)
     {
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(text);
+            Safe.SetTooltip(text);
     }
 
     private static void BuildTopBar(Renderer renderer, Apoapsis.Game.Game game)
@@ -215,7 +215,7 @@ public static class EditorUi
             ImGui.SameLine();
             ImGui.Text($"   {_smoothedFps:0} FPS   {SolarSystem.UtcDate(game.System.Ut):HH:mm:ss}");
             ImGui.SameLine();
-            ImGui.TextColored(game.Career ? new float4(1f, 0.82f, 0.4f, 1f) : new float4(0.55f, 0.9f, 0.6f, 1f),
+            Safe.TextColored(game.Career ? new float4(1f, 0.82f, 0.4f, 1f) : new float4(0.55f, 0.9f, 0.6f, 1f),
                 game.Career ? $"  Carrière {game.Missions.Funds:N0} cr" : "  Bac à sable");
             if (game.Session is { } session)
             {
@@ -261,14 +261,14 @@ public static class EditorUi
             if (game.TargetApproach is { } approach && game.LiveTarget is { } target)
             {
                 ImGui.Separator();
-                ImGui.TextColored(new float4(1f, 0.35f, 0.86f, 1f), $"Cible : {target.Name}");
+                Safe.TextColored(new float4(1f, 0.35f, 0.86f, 1f), $"Cible : {target.Name}");
                 ImGui.Text($"Approche min : {Dist(approach.Distance)} dans {Duration(approach.Ut - ut)}");
                 ImGui.Text($"Vitesse relative alors : {approach.RelativeSpeed:0.0} m/s");
             }
             if (game.NextEncounter is { } encounter)
             {
                 ImGui.Separator();
-                ImGui.TextColored(new float4(1f, 0.9f, 0.25f, 1f), $"Rencontre : {encounter.Body.Name} dans {Duration(encounter.Ut - ut)}");
+                Safe.TextColored(new float4(1f, 0.9f, 0.25f, 1f), $"Rencontre : {encounter.Body.Name} dans {Duration(encounter.Ut - ut)}");
                 ImGui.Text(encounter.PeriapsisAltitude < 0.0
                     ? $"Trajectoire d'impact ({Dist(encounter.PeriapsisAltitude)})"
                     : $"Périapse prévu : {Dist(encounter.PeriapsisAltitude)}");
@@ -276,9 +276,9 @@ public static class EditorUi
             if (game.Maneuvers.Current is { } node)
             {
                 ImGui.Separator();
-                ImGui.TextColored(new float4(0.3f, 0.8f, 1f, 1f), $"Noeud dans {Duration(node.Ut - ut)} : {node.Total:0.0} m/s (MFD MAN pour régler)");
+                Safe.TextColored(new float4(0.3f, 0.8f, 1f, 1f), $"Noeud dans {Duration(node.Ut - ut)} : {node.Total:0.0} m/s (MFD MAN pour régler)");
                 if (game.NodeEncounter is { } after)
-                    ImGui.TextColored(new float4(1f, 0.95f, 0.6f, 1f), after.PeriapsisAltitude < 0.0
+                    Safe.TextColored(new float4(1f, 0.95f, 0.6f, 1f), after.PeriapsisAltitude < 0.0
                         ? $"Après le noeud : {after.Body.Name} dans {Duration(after.Ut - ut)}, impact"
                         : $"Après le noeud : {after.Body.Name} dans {Duration(after.Ut - ut)}, péri {Dist(after.PeriapsisAltitude)}");
                 PredictionLines(game, game.NodePrediction.Current, "Après le noeud");
@@ -289,9 +289,9 @@ public static class EditorUi
             ImGui.Checkbox("Réseau (N) : portées, orbite rouge sans liaison"u8, ref game.ShowCommNet);
             if (ImGui.Button("Fenêtres de tir (vers une autre planète)"u8))
                 TransferUi.Open = !TransferUi.Open;
-            ImGui.TextDisabled("Clic gauche sur l'orbite : poser un noeud de manoeuvre."u8);
+            Safe.TextDisabled("Clic gauche sur l'orbite : poser un noeud de manoeuvre."u8);
             ImGui.Text($"Distance caméra : {camera.Distance / 1000.0:0.###} km");
-            ImGui.TextDisabled("Glisser bouton droit : orbite. Molette : zoom."u8);
+            Safe.TextDisabled("Glisser bouton droit : orbite. Molette : zoom."u8);
             if (ImGui.Button("Recentrer (V)"u8))
             {
                 camera.Distance = Math.Max(camera.MinDistance, v.TotalHeight * 4.0);
@@ -370,12 +370,12 @@ public static class EditorUi
         var radius = path.Body.Radius;
         if (path.Impact is { } impact)
         {
-            ImGui.TextColored(new float4(1f, 0.4f, 0.3f, 1f), $"{title} : impact dans {Duration(impact.Ut - game.System.Ut)}");
+            Safe.TextColored(new float4(1f, 0.4f, 0.3f, 1f), $"{title} : impact dans {Duration(impact.Ut - game.System.Ut)}");
             ImGui.Text($"  {impact.Speed:0} m/s, {Math.Abs(impact.Latitude):0.00}°{(impact.Latitude >= 0 ? "N" : "S")} {Math.Abs(impact.Longitude):0.00}°{(impact.Longitude >= 0 ? "E" : "O")}");
         }
         else if (path.Exit is { } exit)
         {
-            ImGui.TextColored(new float4(0.65f, 1f, 0.65f, 1f), $"{title} : aérofreinage");
+            Safe.TextColored(new float4(0.65f, 1f, 0.65f, 1f), $"{title} : aérofreinage");
             ImGui.Text(exit.E < 1.0
                 ? $"  ensuite Apo {Dist(exit.Apoapsis() - radius)}, Péri {Dist(exit.Periapsis() - radius)}"
                 : $"  ensuite trajectoire d'évasion, Péri {Dist(exit.Periapsis() - radius)}");

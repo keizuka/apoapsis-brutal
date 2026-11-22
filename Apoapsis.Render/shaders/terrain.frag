@@ -23,10 +23,18 @@ layout(set = 0, binding = 0, std430) readonly buffer Bodies
 } u_scene;
 
 // Projecteurs des colonies (emplacements 1021 et 1022 du tampon des corps, cinq lampes chacun :
-// xyz en km relatifs à la caméra, w : puissance) ; lumière chaude atténuée sur ~80 m.
+// xyz en km relatifs à la caméra, w : puissance) ; lumière chaude atténuée sur ~80 m. Faisceaux en 1019 et 1020
+// (beamAt : axe dont la longueur est la portée en km, w : cosinus du demi-angle ; nul : la lampe éclaire partout).
 vec4 lampAt(int i)
 {
     BodyGpu b = u_scene.bodies[1021 + i / 5];
+    int k = i % 5;
+    return k == 0 ? b.pos_radius : k == 1 ? b.color : k == 2 ? b.tex : k == 3 ? b.atmo : b.extra;
+}
+
+vec4 beamAt(int i)
+{
+    BodyGpu b = u_scene.bodies[1019 + i / 5];
     int k = i % 5;
     return k == 0 ? b.pos_radius : k == 1 ? b.color : k == 2 ? b.tex : k == 3 ? b.atmo : b.extra;
 }
@@ -43,7 +51,19 @@ vec3 colonyLamps(vec3 p, vec3 n)
         float meters = length(to) * 1000.0;
         if (meters > 600.0)
             continue;
-        float fall = l.w / (1.0 + meters * meters / 6400.0);
+        // Faisceau (projecteur) : cône autour de son axe, adouci sur le tiers extérieur, portée = longueur de l'axe.
+        vec4 beam = beamAt(i);
+        float spot = 1.0;
+        float scale = 6400.0;
+        if (dot(beam.xyz, beam.xyz) > 0.0)
+        {
+            float range = length(beam.xyz) * 1000.0;
+            spot = smoothstep(beam.w, mix(beam.w, 1.0, 0.35), dot(-normalize(to), normalize(beam.xyz)));
+            if (spot <= 0.0 || meters > range * 1.5)
+                continue;
+            scale = range * range * 0.25;
+        }
+        float fall = l.w * spot / (1.0 + meters * meters / scale);
         sum += vec3(1.0, 0.9, 0.72) * fall * (0.35 + 0.65 * max(dot(n, normalize(to)), 0.0));
     }
     return sum;
@@ -51,6 +71,7 @@ vec3 colonyLamps(vec3 p, vec3 n)
 
 layout(set = 1, binding = 0) uniform sampler2DArray u_planets; // vue globale, une couche par corps
 layout(set = 1, binding = 1) uniform sampler2D u_surface;      // sol du corps survolé, pleine résolution
+layout(set = 1, binding = 4) uniform sampler2D u_shadow;       // carte d'ombre (profondeur vue du Soleil)
 
 layout(push_constant) uniform Scene
 {
@@ -100,6 +121,26 @@ void equirect(vec3 dir, out vec2 uv, out vec2 dx, out vec2 dy)
     float ay = dFdy(alt);
     if (abs(ax) < abs(dx.x)) dx.x = ax;
     if (abs(ay) < abs(dy.x)) dy.x = ay;
+}
+
+// Part éclairée par le Soleil (1) ou dans l'ombre d'un maillage ou du relief proche (0), filtrage 3 × 3 ; -1 hors
+// de la carte (ou carte éteinte). Biais plus fort que pour les maillages : le relief s'ombre lui-même en rasant.
+float sunVisibility(vec3 viewPos)
+{
+    BodyGpu s = u_scene.bodies[1023];
+    if (s.atmo.w <= 0.0)
+        return -1.0;
+    vec3 p = viewPos - s.pos_radius.xyz;
+    vec2 uv = vec2(dot(p, s.color.xyz), dot(p, s.tex.xyz)) / s.pos_radius.w * 0.5 + 0.5;
+    float depth = 0.5 - dot(p, s.atmo.xyz) / (2.0 * s.color.w);
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) || depth > 1.0)
+        return -1.0;
+    float lit = 0.0;
+    vec2 texel = 1.0 / vec2(textureSize(u_shadow, 0));
+    for (int i = -1; i <= 1; i++)
+        for (int j = -1; j <= 1; j++)
+            lit += depth - 0.004 <= texture(u_shadow, uv + vec2(i, j) * texel).r ? 1.0 : 0.0;
+    return lit / 9.0;
 }
 
 void main()
@@ -173,11 +214,14 @@ void main()
     float nightLayer = floor(u.body.w / 2.0) - 1.0;
     // Tempête de poussière où l'on se trouve : Soleil direct voilé, lumière diffuse ocre.
     float dust = u_scene.bodies[0].extra.w;
-    vec3 lit = albedo * (0.04 + 0.96 * ndl * (1.0 - 0.65 * dust) + vec3(0.2, 0.13, 0.07) * dust) * mix(0.25, 1.0, day);
+    // Ombres de la carte (vaisseaux, bâtiments, relief proche) sur la lumière directe ; ailleurs, l'ombre en
+    // sphère du vaisseau ci-dessous.
+    float visible = dist < 2.0 ? sunVisibility(v_viewPos) : -1.0;
+    vec3 lit = albedo * (0.04 + 0.96 * ndl * (visible >= 0.0 ? visible : 1.0) * (1.0 - 0.65 * dust) + vec3(0.2, 0.13, 0.07) * dust) * mix(0.25, 1.0, day);
 
     // Ombre du vaisseau : sa sphère englobante (u.vessel, rayon négatif = ombre seule)
-    // entre ce point du sol et le Soleil.
-    if (u.vessel.w < 0.0)
+    // entre ce point du sol et le Soleil (hors de la carte d'ombre).
+    if (u.vessel.w < 0.0 && visible < 0.0)
     {
         vec3 toVessel = u.vessel.xyz - v_viewPos;
         float along = dot(toVessel, toSun);

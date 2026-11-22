@@ -35,7 +35,7 @@ public static class VesselsUi
     {
         ImGui.Checkbox("Montrer les débris"u8, ref _debris);
         ImGui.SameLine();
-        ImGui.TextDisabled("Tab / Maj+Tab : vaisseau suivant / précédent."u8);
+        Safe.TextDisabled("Tab / Maj+Tab : vaisseau suivant / précédent."u8);
         var all = new[] { game.Vessel }.Concat(game.Others).Concat(_debris ? game.Debris : [])
             .Where(v => !(v.IsDebris && !_debris)).ToList();
         var active = game.Vessel;
@@ -57,15 +57,15 @@ public static class VesselsUi
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn();
                 if (v == active)
-                    ImGui.TextColored(new float4(0.95f, 0.8f, 0.45f, 1f), $"{v.Name} (aux commandes)");
+                    Safe.TextColored(new float4(0.95f, 0.8f, 0.45f, 1f), $"{v.Name} (aux commandes)");
                 else
-                    ImGui.TextWrapped(v.Name);
+                    Safe.TextWrapped(v.Name);
                 ImGui.TableNextColumn();
-                ImGui.TextWrapped(state);
+                Safe.TextWrapped(state);
                 ImGui.TableNextColumn();
-                ImGui.TextWrapped(v.Landed || state == "sur la voie" ? "au sol" : Distance(altitude));
+                Safe.TextWrapped(v.Landed || state == "sur la voie" ? "au sol" : Distance(altitude));
                 ImGui.TableNextColumn();
-                ImGui.TextWrapped(v == active || v.RefBody != active.RefBody ? "" : Distance((v.Position - active.Position).Length()));
+                Safe.TextWrapped(v == active || v.RefBody != active.RefBody ? "" : Distance((v.Position - active.Position).Length()));
                 ImGui.TableNextColumn();
                 if (v != active && game.Controllable.Contains(v) && ImGui.SmallButton($"Commandes##cmd{v.Id}"))
                     game.SwitchTo(v);
@@ -94,7 +94,7 @@ public static class VesselsUi
             ImGui.EndTable();
         }
         if (_status.Length > 0)
-            ImGui.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);
+            Safe.TextColored(new float4(1f, 0.8f, 0.45f, 1f), _status);
     }
 
     private static string Distance(double m) =>

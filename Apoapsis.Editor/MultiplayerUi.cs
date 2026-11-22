@@ -69,21 +69,21 @@ public static class MultiplayerUi
     {
         Init();
         ImGui.SetCursorPosX(left);
-        ImGui.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "MULTIJOUEUR (COOP)"u8);
+        Safe.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "MULTIJOUEUR (COOP)"u8);
 
         if (game.Session is { } session)
         {
             ImGui.SetCursorPosX(left);
-            ImGui.TextWrapped(session.Status);
+            Safe.TextWrapped(session.Status);
             if (session.IsHost)
             {
                 ImGui.SetCursorPosX(left);
-                ImGui.TextDisabled($"À donner aux autres : {string.Join(", ", LocalAddresses().Select(a => $"{a}:{session.Port}"))}");
+                Safe.TextDisabled($"À donner aux autres : {string.Join(", ", LocalAddresses().Select(a => $"{a}:{session.Port}"))}");
                 ImGui.SetCursorPosX(left);
-                ImGui.TextDisabled("Par Internet : ouvrir ce port TCP sur la box."u8);
+                Safe.TextDisabled("Par Internet : ouvrir ce port TCP sur la box."u8);
             }
             ImGui.SetCursorPosX(left);
-            ImGui.TextWrapped($"Joueurs : {string.Join(", ", session.Players.Select(p => p.Name))}");
+            Safe.TextWrapped($"Joueurs : {string.Join(", ", session.Players.Select(p => p.Name))}");
             ImGui.SetCursorPosX(left);
             if (ImGui.Button("Quitter la session"u8, new float2(330f, 40f)))
             {
@@ -161,12 +161,12 @@ public static class MultiplayerUi
         if (_error.Length > 0)
         {
             ImGui.SetCursorPosX(left);
-            ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), _error);
+            Safe.TextColored(new float4(1f, 0.45f, 0.35f, 1f), _error);
         }
         ImGui.SetCursorPosX(left);
-        ImGui.TextDisabled("Même univers, chacun pilote ses vaisseaux ; l'accéléré"u8);
+        Safe.TextDisabled("Même univers, chacun pilote ses vaisseaux ; l'accéléré"u8);
         ImGui.SetCursorPosX(left);
-        ImGui.TextDisabled("suit le joueur le plus lent. F4 : joueurs et chat."u8);
+        Safe.TextDisabled("suit le joueur le plus lent. F4 : joueurs et chat."u8);
     }
 
     /// <summary>Fenêtre en jeu (F4) : joueurs, leurs vaisseaux, chat.</summary>
@@ -189,17 +189,17 @@ public static class MultiplayerUi
     {
         if (game.Session is not { } session)
         {
-            ImGui.TextDisabled("Pas de partie en réseau : menu → Multijoueur (héberger ou rejoindre)."u8);
+            Safe.TextDisabled("Pas de partie en réseau : menu → Multijoueur (héberger ou rejoindre)."u8);
             return;
         }
         Init();
-        ImGui.TextDisabled(session.Status);
+        Safe.TextDisabled(session.Status);
         foreach (var p in session.Players)
-            ImGui.TextWrapped($"{p.Name,-14} {p.Vessel}{(p.Body.Length > 0 ? $"  ({p.Body})" : "")}");
+            Safe.TextWrapped($"{p.Name,-14} {p.Vessel}{(p.Body.Length > 0 ? $"  ({p.Body})" : "")}");
         if (game.IsPassenger)
         {
             ImGui.Separator();
-            ImGui.TextWrapped($"Passager : {game.Vessel.Owner ?? "?"} pilote");
+            Safe.TextWrapped($"Passager : {game.Vessel.Owner ?? "?"} pilote");
             if (ImGui.Button("Demander le désamarrage"u8))
                 session.Request(game, "undock");
             Flow.Next("Demander les commandes"u8);
@@ -213,9 +213,9 @@ public static class MultiplayerUi
             foreach (var line in session.Chat)
             {
                 if (line.From.Length == 0)
-                    ImGui.TextDisabled($"{line.Time:HH:mm}  {line.Text}");
+                    Safe.TextDisabled($"{line.Time:HH:mm}  {line.Text}");
                 else
-                    ImGui.TextWrapped($"{line.Time:HH:mm}  {line.From} : {line.Text}");
+                    Safe.TextWrapped($"{line.Time:HH:mm}  {line.From} : {line.Text}");
             }
             if (ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 4f)
                 ImGui.SetScrollHereY(1f);

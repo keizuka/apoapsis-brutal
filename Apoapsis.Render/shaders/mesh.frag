@@ -31,10 +31,18 @@ layout(set = 1, binding = 3) uniform sampler2DArray u_models;
 layout(set = 1, binding = 4) uniform sampler2D u_shadow;
 
 // Projecteurs des colonies (emplacements 1021 et 1022 du tampon des corps, cinq lampes chacun :
-// xyz en km relatifs à la caméra, w : puissance) ; lumière chaude atténuée sur ~80 m.
+// xyz en km relatifs à la caméra, w : puissance) ; lumière chaude atténuée sur ~80 m. Faisceaux en 1019 et 1020
+// (beamAt : axe dont la longueur est la portée en km, w : cosinus du demi-angle ; nul : la lampe éclaire partout).
 vec4 lampAt(int i)
 {
     BodyGpu b = u_scene.bodies[1021 + i / 5];
+    int k = i % 5;
+    return k == 0 ? b.pos_radius : k == 1 ? b.color : k == 2 ? b.tex : k == 3 ? b.atmo : b.extra;
+}
+
+vec4 beamAt(int i)
+{
+    BodyGpu b = u_scene.bodies[1019 + i / 5];
     int k = i % 5;
     return k == 0 ? b.pos_radius : k == 1 ? b.color : k == 2 ? b.tex : k == 3 ? b.atmo : b.extra;
 }
@@ -51,7 +59,19 @@ vec3 colonyLamps(vec3 p, vec3 n)
         float meters = length(to) * 1000.0;
         if (meters > 600.0)
             continue;
-        float fall = l.w / (1.0 + meters * meters / 6400.0);
+        // Faisceau (projecteur) : cône autour de son axe, adouci sur le tiers extérieur, portée = longueur de l'axe.
+        vec4 beam = beamAt(i);
+        float spot = 1.0;
+        float scale = 6400.0;
+        if (dot(beam.xyz, beam.xyz) > 0.0)
+        {
+            float range = length(beam.xyz) * 1000.0;
+            spot = smoothstep(beam.w, mix(beam.w, 1.0, 0.35), dot(-normalize(to), normalize(beam.xyz)));
+            if (spot <= 0.0 || meters > range * 1.5)
+                continue;
+            scale = range * range * 0.25;
+        }
+        float fall = l.w * spot / (1.0 + meters * meters / scale);
         sum += vec3(1.0, 0.9, 0.72) * fall * (0.35 + 0.65 * max(dot(n, normalize(to)), 0.0));
     }
     return sum;

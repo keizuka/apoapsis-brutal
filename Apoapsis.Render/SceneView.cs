@@ -348,11 +348,17 @@ public sealed class SceneView
     public const int LightSlot = MaxBodies - 3, MaxLights = 10;
 
     /// <summary>
+    /// Faisceaux des lampes (deux emplacements avant <see cref="LightSlot"/>, cinq par emplacement) : xyz = axe du
+    /// faisceau dont la longueur est la portée (km), w = cosinus du demi-angle ; nul pour une lampe qui éclaire partout.
+    /// </summary>
+    public const int LightDirSlot = LightSlot - 2;
+
+    /// <summary>
     /// Maillages statiques (bâtiments du centre spatial) : chargés une fois sur le GPU, dessinés
     /// chaque frame avec leur seule transformation (origine en km relative à la caméra, axes),
     /// rangée dans les emplacements <see cref="StaticSlot"/>… du tampon des corps.
     /// </summary>
-    public const int StaticSlot = 32, MaxStatics = LightSlot - StaticSlot;
+    public const int StaticSlot = 32, MaxStatics = LightDirSlot - StaticSlot;
     public readonly List<(StaticMesh Mesh, System.Numerics.Vector3 Origin, System.Numerics.Vector3 X, System.Numerics.Vector3 Y, System.Numerics.Vector3 Z, bool Shadow, bool Visible)> StaticDraws = [];
 
     /// <summary>Os des peaux déformées sur le GPU, par dessin statique (index dans <see cref="StaticDraws"/>) : lignes 3 × 4 à la suite.</summary>
@@ -361,13 +367,20 @@ public sealed class SceneView
     /// <summary>Emplacements encore libres pour les os ce frame (au-delà des dessins statiques).</summary>
     public int BoneSlotsUsed;
     public readonly System.Numerics.Vector4[] Lights = new System.Numerics.Vector4[MaxLights];
+    public readonly System.Numerics.Vector4[] LightBeams = new System.Numerics.Vector4[MaxLights];
     public int LightCount;
 
-    /// <summary>Ajoute une lampe (ignorée au-delà de <see cref="MaxLights"/>).</summary>
-    public void AddLight(System.Numerics.Vector3 km, float power)
+    /// <summary>
+    /// Ajoute une lampe (ignorée au-delà de <see cref="MaxLights"/>) ; <paramref name="beam"/> : faisceau (voir
+    /// <see cref="LightDirSlot"/>), nul pour une lampe qui éclaire partout.
+    /// </summary>
+    public void AddLight(System.Numerics.Vector3 km, float power, System.Numerics.Vector4 beam = default)
     {
         if (LightCount < MaxLights && power > 0f)
+        {
+            LightBeams[LightCount] = beam;
             Lights[LightCount++] = new System.Numerics.Vector4(km, power);
+        }
     }
 
     /// <summary>

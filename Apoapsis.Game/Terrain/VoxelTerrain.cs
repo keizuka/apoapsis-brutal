@@ -543,8 +543,11 @@ public sealed class VoxelTerrain
         private readonly double[] _h = new double[HeightGrid * HeightGrid];
         private readonly TerrainField _field;
 
-        /// <summary>Le tronçon touche une zone aplanie (pas de tir, piste, gare, colonie) : on y lit la hauteur exacte.</summary>
-        private readonly bool _flattened;
+        /// <summary>Point de grille entièrement dans une zone aplanie (poids 1).</summary>
+        private readonly bool[] _full = new bool[HeightGrid * HeightGrid];
+
+        /// <summary>Zones aplanies (pas de tir, piste, gare, colonie) à portée du tronçon : on y lit la hauteur exacte.</summary>
+        private readonly TerrainField.Crater[] _pads;
 
         public FaceGrid(TerrainField field, Chunk chunk, (double X, double Y, double Z) min, double cell)
         {
@@ -571,6 +574,7 @@ public sealed class VoxelTerrain
             _v0 = v0;
             _du = (u1 - u0) / (HeightGrid - 1);
             _dv = (v1 - v0) / (HeightGrid - 1);
+            _pads = field.PadsNear(c.Normalized(), span * 0.9 + cell * 1.5);
 
             for (var j = 0; j < HeightGrid; j++)
             {
@@ -579,9 +583,9 @@ public sealed class VoxelTerrain
                     var dir = Compose(_sign, u0 + i * _du, v0 + j * _dv).Normalized();
                     // Autour d'une zone aplanie (sur une cellule et demie), plafonné à son niveau : la surface grossière ne
                     // recouvre pas la base en attendant les tronçons fins, sans creuser de fosse (ancienne parade).
-                    var cap = cell > FinestCell ? field.ZoneCap(dir, cell * 1.5) : double.PositiveInfinity;
-                    _h[j * HeightGrid + i] = Math.Min(field.Height(dir), cap);
-                    _flattened |= field.FlattenWeight(dir) > 0.0 || double.IsFinite(cap);
+                    var cap = cell > FinestCell && _pads.Length > 0 ? field.ZoneCap(dir, cell * 1.5, _pads) : double.PositiveInfinity;
+                    _h[j * HeightGrid + i] = Math.Min(field.Height(dir, _pads), cap);
+                    _full[j * HeightGrid + i] = _pads.Length > 0 && field.FlattenWeight(dir, _pads) >= 1.0;
                 }
             }
         }
@@ -602,10 +606,6 @@ public sealed class VoxelTerrain
 
         public double Height(DVec3 p)
         {
-            // Zone aplanie : hauteur exacte. L'ancienne parade (tronçon grossier abaissé d'une fois et demie
-            // sa cellule) creusait des fosses de 20 à 150 m autour des bases vues de loin.
-            if (_flattened && _field.FlattenWeight(p.Normalized()) >= 1.0)
-                return _field.Height(p.Normalized());
             var (gu, gv) = Project(p);
             var fx = Math.Clamp((gu - _u0) / _du, 0.0, HeightGrid - 1.000001);
             var fy = Math.Clamp((gv - _v0) / _dv, 0.0, HeightGrid - 1.000001);
@@ -614,6 +614,16 @@ public sealed class VoxelTerrain
             var tx = fx - x;
             var ty = fy - y;
             var k = y * HeightGrid + x;
+            // Dans une zone aplanie, hauteur exacte (la grille arrondirait le bord du revêtement, ou manquerait une
+            // petite zone entre ses points), sauf au cœur : les quatre coins y sont au même niveau, l'interpolation
+            // est exacte. Seules les zones à portée du tronçon sont interrogées. (L'ancienne parade, tronçon grossier
+            // abaissé d'une fois et demie sa cellule, creusait des fosses de 20 à 150 m autour des bases vues de loin.)
+            if (_pads.Length > 0 && !(_full[k] && _full[k + 1] && _full[k + HeightGrid] && _full[k + HeightGrid + 1]))
+            {
+                var dir = p.Normalized();
+                if (_field.FlattenWeight(dir, _pads) >= 1.0)
+                    return _field.Height(dir, _pads);
+            }
             var a = _h[k] + (_h[k + 1] - _h[k]) * tx;
             var b = _h[k + HeightGrid] + (_h[k + HeightGrid + 1] - _h[k + HeightGrid]) * tx;
             return a + (b - a) * ty;

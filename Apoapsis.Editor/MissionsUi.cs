@@ -27,7 +27,7 @@ public static class MissionsUi
     internal static void Draw(Apoapsis.Game.Game game)
     {
         var missions = game.Missions;
-        ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Crédits : {missions.Funds:N0}   ({missions.Done.Count} / {Missions.All.Length} contrats)");
+        Safe.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Crédits : {missions.Funds:N0}   ({missions.Done.Count} / {Missions.All.Length} contrats)");
         {
             if (game.CanRecover)
             {
@@ -45,21 +45,21 @@ public static class MissionsUi
                 }
             }
             else
-                ImGui.TextDisabled("Récupération (crédits, échantillons) : vaisseau posé sur Terre."u8);
+                Safe.TextDisabled("Récupération (crédits, échantillons) : vaisseau posé sur Terre."u8);
         }
         ImGui.Separator();
-        ImGui.TextWrapped("Proposés"u8);
+        Safe.TextWrapped("Proposés"u8);
         foreach (var c in missions.Offered)
         {
             ImGui.Bullet();
-            ImGui.TextWrapped($"{c.Title}  -  {c.Reward:N0} cr.");
+            Safe.TextWrapped($"{c.Title}  -  {c.Reward:N0} cr.");
             ImGui.Indent();
-            ImGui.TextDisabled(c.Description);
+            Safe.TextDisabled(c.Description);
             ImGui.Unindent();
         }
         ImGui.Separator();
-        ImGui.TextWrapped("Remplis"u8);
+        Safe.TextWrapped("Remplis"u8);
         foreach (var c in Missions.All.Where(c => missions.Done.Contains(c.Id)))
-            ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"  {c.Title}");
+            Safe.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"  {c.Title}");
     }
 }

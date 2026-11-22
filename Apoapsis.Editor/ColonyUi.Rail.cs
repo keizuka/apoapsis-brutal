@@ -65,12 +65,12 @@ public static partial class ColonyUi
                     _movingJunction = node;
             }
             if (_movingJunction is { } m)
-                ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Clique sur le sol où mettre {game.NodeName(m)}.");
+                Safe.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Clique sur le sol où mettre {game.NodeName(m)}.");
         }
         else
             ImGui.Text("Clique sur un tronçon de voie."u8);
         if (_status.Length > 0)
-            ImGui.TextColored(new float4(1f, 0.6f, 0.4f, 1f), _status);
+            Safe.TextColored(new float4(1f, 0.6f, 0.4f, 1f), _status);
         if (ImGui.Button("Terminer##retouche"u8))
             (PickingEdit, _editTrack, _movingJunction, _status) = (false, null, null, "");
         ImGui.End();
@@ -143,7 +143,7 @@ public static partial class ColonyUi
         if (ImGui.SmallButton("Carte du réseau"u8))
             SurfaceUi.Show(SurfaceUi.Tab.Map);
         ImGui.SameLine();
-        ImGui.TextWrapped("Gare"u8);
+        Safe.TextWrapped("Gare"u8);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(170f);
         if (_renaming != v.Id)
@@ -165,7 +165,7 @@ public static partial class ColonyUi
             // Ligne tracée par jalons : la gare du bout et toute sa longueur, pas le premier jalon.
             var (end, length, jalons) = game.LineEnd(t, v.Id);
             var via = jalons > 0 ? $", {jalons} jalon{(jalons > 1 ? "s" : "")}" : "";
-            ImGui.TextDisabled($"Voie vers {game.NodeName(end)} ({Km(length)}{via}){(game.BlockedFrom(t, t.A == v.Id) ? "  [signal fermé]" : "")}");
+            Safe.TextDisabled($"Voie vers {game.NodeName(end)} ({Km(length)}{via}){(game.BlockedFrom(t, t.A == v.Id) ? "  [signal fermé]" : "")}");
             Flow.Next(jalons > 0 ? $"Démonter le 1er tronçon##voie{t.Id}" : $"Démonter##voie{t.Id}");
             if (ImGui.SmallButton(jalons > 0 ? $"Démonter le 1er tronçon##voie{t.Id}" : $"Démonter##voie{t.Id}"))
                 game.RemoveTrack(t);
@@ -179,7 +179,7 @@ public static partial class ColonyUi
             else if (t.Electrified)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(new float4(0.55f, 0.85f, 1f, 1f), "caténaire"u8);
+                Safe.TextColored(new float4(0.55f, 0.85f, 1f, 1f), "caténaire"u8);
             }
         }
         if (v.Parts.Count == 1 && ImGui.SmallButton(Apoapsis.Game.Game.IsDepot(v) ? "Déplacer le dépôt"u8 : "Déplacer la gare"u8))
@@ -195,12 +195,12 @@ public static partial class ColonyUi
         if (ImGui.SmallButton("Évitement à la souris"u8))
             (PickingLoop, PickingTrackFrom, Picking, _status) = (true, null, null, "");
         ImGui.SameLine();
-        ImGui.TextDisabled("(clic sur une gare ou une voie)"u8);
+        Safe.TextDisabled("(clic sur une gare ou une voie)"u8);
 
         // Embranchement : un aiguillage sur une voie proche, et une voie de lui à cette gare.
         foreach (var (track, at, distance) in game.BranchCandidates(v).ToList())
         {
-            ImGui.TextWrapped($"Voie {game.NodeName(track.A)} - {game.NodeName(track.B)} à {Km(distance)}");
+            Safe.TextWrapped($"Voie {game.NodeName(track.A)} - {game.NodeName(track.B)} à {Km(distance)}");
             ImGui.SameLine();
             var cost = game.PaysColonies ? $" ({distance * RailNetwork.CostPerMeter / 1000.0:0.0} t)" : "";
             if (ImGui.SmallButton($"Embranchement{cost}##emb{track.Id}"))
@@ -217,10 +217,10 @@ public static partial class ColonyUi
         string? status = null;
         var candidates = game.StationsToLink(v).OrderBy(c => c.Distance).ToList();
         if (candidates.Count == 0 && !game.Tracks.Any(t => t.A == v.Id || t.B == v.Id))
-            ImGui.TextDisabled("Aucune autre gare posée sur cet astre : construis-en une ailleurs, puis relie-les d'ici."u8);
+            Safe.TextDisabled("Aucune autre gare posée sur cet astre : construis-en une ailleurs, puis relie-les d'ici."u8);
         foreach (var (other, distance) in candidates)
         {
-            ImGui.TextWrapped($"{other.Name,-22} {Km(distance)}");
+            Safe.TextWrapped($"{other.Name,-22} {Km(distance)}");
             Flow.Next($"Tracé auto...##relier{v.Id}{other.Id}");
             if (ImGui.SmallButton($"Tracé auto...##relier{v.Id}{other.Id}"))
                 status = PlanLink(game, v, other);
@@ -251,7 +251,7 @@ public static partial class ColonyUi
     internal static string? PlanControls(Apoapsis.Game.Game game, Apoapsis.Game.Game.LinkPlan plan)
     {
         var steep = plan.MaxGrade > Apoapsis.Game.Game.RouteMaxGrade;
-        ImGui.TextColored(steep ? new float4(1f, 0.6f, 0.4f, 1f) : new float4(0.6f, 0.9f, 0.65f, 1f),
+        Safe.TextColored(steep ? new float4(1f, 0.6f, 0.4f, 1f) : new float4(0.6f, 0.9f, 0.65f, 1f),
             $"{(plan.HighSpeed ? "Ligne à grande vitesse" : "Tracé")} prévu : {Km(plan.Length)}, {plan.Waypoints.Count} jalon{(plan.Waypoints.Count > 1 ? "s" : "")}, pente maxi {plan.MaxGrade * 100.0:0.0} %"
             + (plan.Cost > 0.0 ? $", {plan.Cost / 1000.0:0.0} t de matériaux" : ""));
         string? status = null;
@@ -264,7 +264,7 @@ public static partial class ColonyUi
         if (ImGui.SmallButton("Abandonner"u8))
             game.PlannedLink = null;
         ImGui.SameLine();
-        ImGui.TextDisabled("(aperçu dans la scène et sur la carte du réseau)"u8);
+        Safe.TextDisabled("(aperçu dans la scène et sur la carte du réseau)"u8);
         return status;
     }
 
@@ -276,11 +276,11 @@ public static partial class ColonyUi
     private static void DrawDepot(Apoapsis.Game.Game game, Vessel depot)
     {
         ImGui.Separator();
-        ImGui.TextColored(new float4(0.95f, 0.75f, 0.4f, 1f), $"Dépôt {depot.Name}");
+        Safe.TextColored(new float4(0.95f, 0.75f, 0.4f, 1f), $"Dépôt {depot.Name}");
         var crafts = game.TrainCrafts();
         if (crafts.Count == 0)
         {
-            ImGui.TextDisabled("Aucun plan de train (un plan avec une locomotive, fait à l'atelier)."u8);
+            Safe.TextDisabled("Aucun plan de train (un plan avec une locomotive, fait à l'atelier)."u8);
             return;
         }
         if (!crafts.Any(c => c.Id == _trainCraft))
@@ -299,7 +299,7 @@ public static partial class ColonyUi
         if (ImGui.Button($"Construire le train{cost}"))
             _status = game.BuildTrain(depot, _trainCraft);
         // Composer une rame : la locomotive puis les voitures choisies.
-        ImGui.TextWrapped("Composer :"u8);
+        Safe.TextWrapped("Composer :"u8);
         foreach (var car in game.RollingStock())
         {
             Flow.Next($"+ {car.Name}##ajout{car.Id}");
@@ -337,11 +337,11 @@ public static partial class ColonyUi
             var worn = loco.Wear > TrainModule.ServiceHours;
             var text = $"{t.Name} : {loco.Wear:0} h / {TrainModule.ServiceHours:0} h{(worn ? "  usée : passer au dépôt" : "")}";
             if (worn)
-                ImGui.TextColored(new float4(1f, 0.55f, 0.35f, 1f), text);
+                Safe.TextColored(new float4(1f, 0.55f, 0.35f, 1f), text);
             else
-                ImGui.TextDisabled(text);
+                Safe.TextDisabled(text);
         }
-        ImGui.TextDisabled("Un train arrêté au quai du dépôt y est révisé et rechargé."u8);
+        Safe.TextDisabled("Un train arrêté au quai du dépôt y est révisé et rechargé."u8);
     }
 
     /// <summary>Train : mise sur la voie, conduite à la main ou navette automatique entre gares.</summary>
@@ -352,7 +352,7 @@ public static partial class ColonyUi
         ImGui.Separator();
         if (!game.Trains.TryGetValue(v.Id, out var train))
         {
-            ImGui.TextWrapped("Train : hors de la voie"u8);
+            Safe.TextWrapped("Train : hors de la voie"u8);
             if (game.NearestTrackEnd(v) is { } end)
             {
                 Flow.Next($"Mettre sur la voie ({Km(end.Distance)})");
@@ -360,11 +360,11 @@ public static partial class ColonyUi
                     _status = game.PutOnTrack(v);
             }
             else
-                ImGui.TextDisabled("Approche-toi à moins de 80 m d'une gare reliée par une voie."u8);
+                Safe.TextDisabled("Approche-toi à moins de 80 m d'une gare reliée par une voie."u8);
             return;
         }
 
-        ImGui.TextWrapped($"Train : {train.State}");
+        Safe.TextWrapped($"Train : {train.State}");
         Flow.Next("Carte du réseau##train"u8);
         if (ImGui.SmallButton("Carte du réseau##train"u8))
             SurfaceUi.Show(SurfaceUi.Tab.Map);
@@ -400,7 +400,7 @@ public static partial class ColonyUi
         if (!train.Auto && game.NextSwitch(v) is { } sw && game.TrackById(train.Track) is { } on)
         {
             var toward = sw.Route is { } r ? game.NodeName(r.Other(sw.Junction)) : "bout de ligne";
-            ImGui.TextWrapped($"{game.NodeName(sw.Junction)} : vers {toward}");
+            Safe.TextWrapped($"{game.NodeName(sw.Junction)} : vers {toward}");
             Flow.Next("Basculer"u8);
             if (ImGui.SmallButton("Basculer"u8))
                 game.ToggleSwitch(sw.Junction, on);
@@ -443,27 +443,27 @@ public static partial class ColonyUi
                 {
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
-                    ImGui.TextWrapped(row.Passed ? $"{row.Stop} (passé)" : row.Stop);
+                    Safe.TextWrapped(row.Passed ? $"{row.Stop} (passé)" : row.Stop);
                     ImGui.TableNextColumn();
-                    ImGui.TextWrapped(Clock(row.Planned));
+                    Safe.TextWrapped(Clock(row.Planned));
                     ImGui.TableNextColumn();
-                    ImGui.TextWrapped(Clock(row.Expected));
+                    Safe.TextWrapped(Clock(row.Expected));
                     ImGui.TableNextColumn();
                     var late = row.DelayMinutes;
-                    ImGui.TextColored(late > 2.0 ? new float4(1f, 0.55f, 0.35f, 1f) : new float4(0.5f, 0.95f, 0.6f, 1f),
+                    Safe.TextColored(late > 2.0 ? new float4(1f, 0.55f, 0.35f, 1f) : new float4(0.5f, 0.95f, 0.6f, 1f),
                         late > 0.5 ? $"+{late:0} min" : late < -0.5 ? $"{late:0} min" : "à l'heure");
                 }
                 ImGui.EndTable();
             }
             else
-                ImGui.TextDisabled("Horaire calculé au prochain départ de la première gare."u8);
+                Safe.TextDisabled("Horaire calculé au prochain départ de la première gare."u8);
 
-            ImGui.TextDisabled("Arrêts (en boucle). Auto : décharge ce que la gare consomme, charge ce qu'elle produit."u8);
+            Safe.TextDisabled("Arrêts (en boucle). Auto : décharge ce que la gare consomme, charge ce qu'elle produit."u8);
             for (var k = 0; k < train.Stops.Count; k++)
             {
                 var stopId = train.Stops[k];
                 var name = game.VesselById(stopId)?.Name ?? "?";
-                ImGui.TextWrapped($"{(k == train.NextStop % Math.Max(train.Stops.Count, 1) ? ">" : " ")} {k + 1}. {name}");
+                Safe.TextWrapped($"{(k == train.NextStop % Math.Max(train.Stops.Count, 1) ? ">" : " ")} {k + 1}. {name}");
                 Flow.Next($"Retirer##arret{k}");
                 if (ImGui.SmallButton($"Retirer##arret{k}"))
                 {
@@ -518,9 +518,9 @@ public static partial class ColonyUi
                         if (ImGui.Checkbox($"##char{k}{r}", ref up))
                             _ = up ? rule.Load.Add(r) : rule.Load.Remove(r);
                         ImGui.SameLine();
-                        ImGui.TextWrapped($"{Resources.Label(r)}");
+                        Safe.TextWrapped($"{Resources.Label(r)}");
                     }
-                    ImGui.TextDisabled("(1re case : décharger ici ; 2e case : charger ici)"u8);
+                    Safe.TextDisabled("(1re case : décharger ici ; 2e case : charger ici)"u8);
                     ImGui.Unindent();
                 }
             }

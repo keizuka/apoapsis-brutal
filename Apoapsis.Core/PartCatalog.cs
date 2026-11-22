@@ -602,6 +602,8 @@ public sealed class PartCatalog
             case "shelter":
             case "dome":
                 return new FlagModule(type);
+            case "light": // projecteur : éclaire la nuit (Game.ColonyLights), touche Ù
+                return new LightModule(Num(m, "range", 150.0), Num(m, "angle", 28.0));
             default:
                 // cockpit, aero_surface, parachute, docking, colonie…
                 // reconnus plus tard (étape 4+) : on les ignore proprement.

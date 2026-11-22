@@ -112,3 +112,24 @@ le maillage fin (cellules de 2 m).
 À surveiller : finition « peinture » (`Finish.Paint`) qui mouchette les grandes faces (préférer
 `Matte`) ; les références de `tools/verif_captures.sh` sont à refaire après chaque série de
 changements visuels.
+
+## Colonies au sol et rendu (2026-11-22)
+
+- **Bâtiments** (`PartModel.Ground.cs`) : module posé seul → `BuildingOf(v, part)` (cache par pièce et teinte
+  d'astre). Sous-modèles `Lit` / `LitRed` (fenêtres, lampes) dessinés la nuit par `AppendColonyWindows` ;
+  `Solids` (boîtes pleines, repère de la pièce) pour `Game.CollideWithBuildings` (vaisseau piloté repoussé) ;
+  `Doors` pour les colons (`Game.Walkers.cs`, astronautes transitoires hors flotte) ; `Footprint()` pour le refus
+  de chevauchement (`Game.Placement.cs`, avec l'aimantation `Snap`).
+- **Textes ImGui** : `TextWrapped`, `TextColored`, `TextDisabled`, `BulletText`, `SetTooltip` de BRUTAL passent
+  le texte comme un format printf ; toujours `Safe.*` (les « % » doublés). `ImGui.Text` est sûr.
+- **Ombres** : `terrain_shadow.vert` dessine les tronçons proches (1,5 demi-largeur de carte) dans la carte
+  d'ombre ; `terrain.frag` la lit (biais 0,004) à moins de 2 km, et ne garde l'ombre en sphère du vaisseau que
+  hors de la carte.
+- **Faisceaux** : emplacements 1019-1020 du tampon des corps (`SceneView.LightDirSlot`) : axe × portée (km),
+  cosinus du demi-angle ; les maillages statiques et les os s'arrêtent avant.
+- **Terrain** : chaque grille de tronçon ne consulte que les zones aplanies à sa portée (`TerrainField.PadsNear`) ;
+  hauteur exacte seulement là où les quatre coins de la cellule ne sont pas tous dans la zone.
+- **Images d'interface** : `Renderer.UiImage(clé, chargeur)` (texture + `VulkanBackend.AddTexture`) ;
+  vignettes de sauvegarde (`Game.Saved` → capture réduite 16:9 de 320 px, `RequestCapture(path, width)`),
+  aperçus `PartThumbnail` (rendu logiciel).
+

@@ -116,4 +116,82 @@ public class SurfaceEditorTests(ITestOutputHelper output)
         Assert.Contains(game.Others, o => o.Name == "Usine");
         Assert.Single(game.Links);
     }
+
+    /// <summary>Un module de fondation posé seul se gère sans le piloter : on fonde la colonie depuis sa fiche.</summary>
+    [Fact]
+    public void Placed_Anchor_Founds_A_Colony()
+    {
+        var game = Moon();
+        Assert.Equal("", game.PlaceStructure(game.Catalog.Templates["colonie_ancre"], "", Ground(game, -80.0, 60.0), 0.0));
+        var anchor = game.Others.Last();
+        for (var t = 0.0; t < 2.0; t += 0.02)
+            game.Update(0.02);
+        Assert.True(anchor.Landed);
+        Assert.Equal("", game.Found("Tranquillité Sud", anchor));
+        Assert.Equal("Tranquillité Sud", anchor.Name);
+        Assert.Equal("Colonie", Apoapsis.Game.Game.Kind(anchor));
+        Assert.DoesNotContain(game.Vessel.Parts, p => p.Module<ColonyCoreModule>() is { Founded: true } && game.Vessel.Name == "Tranquillité Sud");
+    }
+
+    /// <summary>Bac à sable : un rover du catalogue apparaît posé sur ses roues, se pilote et se retire ; pas de train ni en carrière.</summary>
+    [Fact]
+    public void Sandbox_Spawns_Vehicles()
+    {
+        var game = Moon();
+        var mule = Craft.Catalog().First(c => c.Id == "rover_mule").Craft;
+        Assert.Equal("", game.SpawnVehicle(mule, Ground(game, 0.0, -90.0), 90.0));
+        var rover = game.Others.Last();
+        for (var t = 0.0; t < 3.0; t += 0.02)
+            game.Update(0.02);
+        output.WriteLine($"rover : {Apoapsis.Game.Game.Kind(rover)}, posé {rover.Landed}, à {(At(game, rover) - Ground(game, 0.0, -90.0)).Length():0.0} m du point");
+        Assert.True(rover.Landed);
+        Assert.False(rover.Crashed);
+        Assert.InRange((At(game, rover) - Ground(game, 0.0, -90.0)).Length(), 0.0, 6.0);
+        Assert.Equal("Véhicule", Apoapsis.Game.Game.Kind(rover));
+        // Roues en bas : +Z du plan du hangar vers le haut.
+        var up = BodyFrame.At(rover.RefBody, game.System.Ut).ToInertial(At(game, rover).Normalized());
+        Assert.True(rover.Attitude.Rotate(DVec3.UnitZ).Dot(up) > 0.95);
+        Assert.Contains(rover, game.Controllable);
+        Assert.Equal("", game.Demolish(rover));
+
+        var train = Craft.Catalog().First(c => c.Id == "train_mixte").Craft;
+        Assert.NotEqual("", game.SpawnVehicle(train, Ground(game, 0.0, -90.0), 0.0));
+        game.Career = true;
+        Assert.NotEqual("", game.SpawnVehicle(mule, Ground(game, 0.0, -90.0), 0.0));
+    }
+
+    /// <summary>Pose guidée : refus d'un chevauchement, cap relu, aimantation au cap du voisin (à 90° près) et au mètre.</summary>
+    [Fact]
+    public void Placement_Refuses_Overlaps_And_Snaps_To_Neighbours()
+    {
+        var game = Moon();
+        Assert.Equal("", game.PlaceStructure(game.Catalog.Templates["usine_u1"], "", Ground(game, 0.0, 120.0), 30.0));
+        var plant = game.Others.Last();
+        for (var t = 0.0; t < 1.0; t += 0.02)
+            game.Update(0.02);
+        Assert.InRange(Math.Abs(game.HeadingOf(plant) - 30.0), 0.0, 0.5);
+        var store = game.Catalog.Templates["conteneur_materiaux"];
+        Assert.Contains("Trop près", game.PlaceStructure(store, "", Ground(game, 4.0, 120.0), 0.0));
+        Assert.Equal("", game.PlacementProblem(store, Ground(game, 25.0, 120.0)));
+
+        // À 18 m environ, cap voulu 100° : aimanté à 120° (30 + 90), point calé au mètre dans les axes de l'usine.
+        var (at, heading, anchor) = game.Snap(Ground(game, 11.3, 133.7), 100.0);
+        Assert.Same(plant, anchor);
+        Assert.InRange(Math.Abs(heading - 120.0), 0.0, 0.01);
+        var center = At(game, plant);
+        var a = 30.0 * Math.PI / 180.0;
+        var up = center.Normalized();
+        var east = DVec3.UnitY.Cross(up).Normalized();
+        var north = up.Cross(east);
+        var ax = east * Math.Cos(a) + north * Math.Sin(a);
+        var az = north * Math.Cos(a) - east * Math.Sin(a);
+        foreach (var axis in new[] { ax, az })
+        {
+            var u = (at - center).Dot(axis);
+            Assert.InRange(Math.Abs(u - Math.Round(u)), 0.0, 0.05);
+        }
+        // Loin de tout : rien ne change.
+        var far = Ground(game, 400.0, 400.0);
+        Assert.Null(game.Snap(far, 77.0).Anchor);
+    }
 }

@@ -164,4 +164,134 @@ public class TutorialTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.False(v.Crashed);
         Assert.True(moved > 5.0);
     }
+
+    /// <summary>
+    /// Colonie : de jour à la Tranquillité avec le Mule, chaque pose, la fondation et chaque raccordement font
+    /// avancer d'une étape, jusqu'à l'usine reliée par tuyau et par ligne.
+    /// </summary>
+    [Fact]
+    public void Colony_Tutorial_Founds_And_Connects_A_Colony()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Tutorial.Begin(game, Find("colonie")));
+        Assert.False(game.Career);
+        Assert.False(game.PaysColonies);
+        Assert.Equal("moon", game.Vessel.RefBody.Id);
+        Assert.Empty(game.Structures());
+        var sun = game.System.PositionBetween(game.System.GetBody("sun")!, game.Vessel.RefBody, game.System.Ut).Normalized();
+        Assert.True(game.Vessel.Position.Normalized().Dot(sun) > 0.5, "le site doit être de jour");
+        for (var t = 0.0; t < 2.0; t += 0.02)
+            game.Update(0.02);
+        Assert.True(game.Vessel.Landed);
+
+        var frame = BodyFrame.At(game.Vessel.RefBody, game.System.Ut);
+        var here = frame.ToBody(game.Vessel.Position);
+        var east = DVec3.UnitY.Cross(here.Normalized()).Normalized();
+        var north = here.Normalized().Cross(east);
+        DVec3 At(double e, double n) => here + east * e + north * n;
+        Vessel Place(string id, double e, double n)
+        {
+            Assert.Equal("", game.PlaceStructure(game.Catalog.Templates[id], "", At(e, n), 0.0));
+            for (var t = 0.0; t < 1.0; t += 0.02)
+                game.Update(0.02);
+            return game.Others.Last();
+        }
+        void Expect(int step)
+        {
+            game.Tutorial.Update(game, 0.6);
+            output.WriteLine($"étape {game.Tutorial.Step} : {game.Tutorial.CurrentStep?.Text[..40]}");
+            Assert.Equal(step, game.Tutorial.Step);
+        }
+
+        Expect(0);
+        var anchor = Place("colonie_ancre", 0.0, 35.0);
+        Expect(1);
+        Assert.Equal("", game.Found("", anchor));
+        Expect(2);
+        var store = Place("conteneur_materiaux", 25.0, 35.0);
+        Expect(3);
+        Assert.Equal("", game.Link(store, anchor, LinkKind.Pipe));
+        Expect(4);
+        var reactor = Place("reacteur_kp10", -25.0, 35.0);
+        Assert.Equal("", game.Link(reactor, anchor, LinkKind.Power));
+        Expect(5);
+        var plant = Place("usine_u1", 25.0, 60.0);
+        Assert.Equal("", game.Link(plant, store, LinkKind.Pipe));
+        Expect(5); // tuyau seul : il manque le courant
+        Assert.Equal("", game.Link(plant, anchor, LinkKind.Power));
+        game.Tutorial.Update(game, 0.6);
+        Assert.True(game.Tutorial.Finished);
+        Assert.False(game.Tutorial.Failed);
+    }
+
+    /// <summary>Extraction : le Prospecteur part miner, décharge à la colonie, et l'usine sort ses premiers matériaux.</summary>
+    [Fact]
+    public void Production_Tutorial_Mines_And_Produces()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Tutorial.Begin(game, Find("production")));
+        Assert.Equal(4, game.Structures().Count(v => v.Parts[0].Id != "colonie_ancre") );
+        for (var t = 0.0; t < 2.0; t += 0.02)
+            game.Update(0.02);
+        Assert.True(Apoapsis.Game.Game.CanMine(game.Vessel));
+        var home = game.Structures().First(v => v.Parts[0].Id == "colonie_ancre");
+        var materials = ColonyEconomy.Available(game.NetworkOf(home, LinkKind.Pipe), Resources.Materials);
+        var raw = Resources.Raw.Sum(r => ColonyEconomy.Available(game.NetworkOf(home, LinkKind.Pipe), r));
+        output.WriteLine($"au départ : {materials:0} kg de matériaux, {raw:0} kg de brut");
+        Assert.True(materials < 500.0, "l'étape de production ne doit pas être remplie d'avance");
+        var here = BodyFrame.At(game.Vessel.RefBody, game.System.Ut).ToBody(game.Vessel.Position);
+        Assert.Equal("", game.StartRoverJob(game.Vessel, here));
+        game.Tutorial.Update(game, 0.6);
+        Assert.Equal(1, game.Tutorial.Step);
+        // Une journée de jeu par pas d'une minute : forage, retour, déchargement, usine.
+        for (var minute = 0; minute < 3 * 24 * 60 && !game.Tutorial.Finished; minute++)
+        {
+            game.Update(60.0);
+            game.Tutorial.Update(game, 0.6);
+        }
+        output.WriteLine($"étape {game.Tutorial.Step}, {game.RoverJobs.GetValueOrDefault(game.Vessel.Id)?.State}");
+        Assert.True(game.Tutorial.Finished);
+    }
+
+    /// <summary>Rail : deux gares reliées, un dépôt sur la ligne, un train qui dessert les deux gares.</summary>
+    [Fact]
+    public void Rail_Tutorial_Links_Two_Colonies()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Tutorial.Begin(game, Find("rail")));
+        for (var t = 0.0; t < 2.0; t += 0.02)
+            game.Update(0.02);
+        var colonies = game.Structures().Where(v => v.Parts[0].Id == "colonie_ancre").ToList();
+        Assert.Equal(2, colonies.Count);
+        var frame = BodyFrame.At(game.Vessel.RefBody, game.System.Ut);
+        DVec3 Beside(Vessel v, double east)
+        {
+            var at = frame.ToBody(v.Position);
+            var e = DVec3.UnitY.Cross(at.Normalized()).Normalized();
+            return at + e * east;
+        }
+        var gare = game.Catalog.Templates["gare_g1"];
+        Assert.Equal("", game.BuildStation(gare, "Nord", Beside(colonies[0], -60.0), 0.0));
+        var a = game.Others.Last();
+        game.Tutorial.Update(game, 0.6);
+        Assert.Equal(1, game.Tutorial.Step);
+        Assert.Equal("", game.BuildStation(gare, "Est", Beside(colonies[1], -60.0), 0.0, fromMap: true));
+        var b = game.Others.Last();
+        game.Tutorial.Update(game, 0.6);
+        Assert.Equal(2, game.Tutorial.Step);
+        Assert.NotNull(game.PlanLink(a, b, out var why) is { } plan ? plan : throw new Xunit.Sdk.XunitException(why));
+        Assert.Equal("", game.BuildLink(game.PlanLink(a, b, out _)!));
+        game.Tutorial.Update(game, 0.6);
+        Assert.Equal(3, game.Tutorial.Step);
+        Assert.Equal("", game.BuildStation(game.Catalog.Templates["depot_ferroviaire_df1"], "Dépôt", Beside(colonies[0], -140.0), 0.0));
+        var depot = game.Others.Last();
+        Assert.Equal("", game.BuildLink(game.PlanLink(depot, a, out _)!));
+        game.Tutorial.Update(game, 0.6);
+        Assert.Equal(4, game.Tutorial.Step);
+        Assert.Equal("", game.BuildTrain(depot, "train_mixte"));
+        var train = game.Trains.Values.Last();
+        train.Stops.AddRange([a.Id, b.Id]);
+        game.Tutorial.Update(game, 0.6);
+        Assert.True(game.Tutorial.Finished);
+    }
 }

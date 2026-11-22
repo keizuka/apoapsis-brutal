@@ -222,10 +222,10 @@ public sealed class PartEditor
                 if (Design.Interior.Length > 0)
                     ImGui.EndDisabled();
                 if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip("Tableau de bord de la cabine : interrupteurs, écrans, DSKY, FDAI.\nPoste vide, ou copie d'un poste du jeu (l'original ne change pas)."u8);
+                    Safe.SetTooltip("Tableau de bord de la cabine : interrupteurs, écrans, DSKY, FDAI.\nPoste vide, ou copie d'un poste du jeu (l'original ne change pas)."u8);
             }
             if (_status.Length > 0)
-                ImGui.TextWrapped(_status);
+                Safe.TextWrapped(_status);
             ImGui.Separator();
             if (_engineMode)
                 BuildEngine();
@@ -251,11 +251,11 @@ public sealed class PartEditor
 
     private void BuildLibrary()
     {
-        ImGui.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Mes pièces"u8);
+        Safe.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Mes pièces"u8);
         if (ImGui.BeginChild("##mespieces"u8, new float2(0f, 90f), ImGuiChildFlags.Borders))
         {
             if (_saved.Count == 0)
-                ImGui.TextDisabled("Aucune pièce enregistrée."u8);
+                Safe.TextDisabled("Aucune pièce enregistrée."u8);
             foreach (var d in _saved)
             {
                 if (ImGui.Selectable($"{d.Name}   ({PartDesign.RoleName(d.Role)})##{d.Id}", d.Id == Design.Id))
@@ -325,10 +325,10 @@ public sealed class PartEditor
         if (!ImGui.BeginPopup("##import"u8))
             return;
         var folder = PartDesign.ExportFolder;
-        ImGui.TextDisabled($"Pièces de {folder} :");
+        Safe.TextDisabled($"Pièces de {folder} :");
         var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json").OrderBy(f => f).ToList() : [];
         if (files.Count == 0)
-            ImGui.TextDisabled("(aucune)"u8);
+            Safe.TextDisabled("(aucune)"u8);
         foreach (var file in files)
             if (ImGui.Selectable(Path.GetFileNameWithoutExtension(file)))
                 Import(file);
@@ -475,7 +475,7 @@ public sealed class PartEditor
     private void BuildProfile()
     {
         var d = Design;
-        ImGui.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Profil (glisser les points)"u8);
+        Safe.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Profil (glisser les points)"u8);
         var avail = ImGui.GetContentRegionAvail().X;
         var size = new float2(avail, Math.Min(avail * 0.8f, 220f));
         var origin = ImGui.GetCursorScreenPos();
@@ -565,7 +565,7 @@ public sealed class PartEditor
                 p.Y = 0.5;
             d.Profile[_selectedPoint] = p;   // l'aperçu 3D suit au relâché
         }
-        ImGui.TextDisabled("clic sur le trait : ajouter un point ; clic droit : le retirer"u8);
+        Safe.TextDisabled("clic sur le trait : ajouter un point ; clic droit : le retirer"u8);
         if (changed)
         {
             var selected = _selectedPoint >= 0 && _selectedPoint < d.Profile.Count ? d.Profile[_selectedPoint] : default;
@@ -594,11 +594,11 @@ public sealed class PartEditor
             if (!File.Exists(PartDesign.PathOf(d.Id)))
                 d.Id = PartDesign.NewId(d.Name, Taken);
         }
-        ImGui.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Plaque de poussée"u8);
+        Safe.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Plaque de poussée"u8);
         changed |= Slider("Diamètre (m)", ref d.Diameter, PartDesign.MinDiameter, PartDesign.MaxDiameter, "%.2f");
         changed |= Slider("Épaisseur (m)", ref d.PlateThickness, 0.1, 1.0, "%.2f");
 
-        ImGui.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Moteurs"u8);
+        Safe.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Moteurs"u8);
         changed |= Combo("Disposition", PartDesign.Layouts, ref d.Layout);
         if (d.Layout != "centre")
         {
@@ -618,7 +618,7 @@ public sealed class PartEditor
         changed |= Combo("Ergols", PartDesign.EngineFuels, ref d.EngineFuel);
         changed |= Combo("Cycle", [.. PartDesign.Cycles.Select(c => (c.Id, c.Name))], ref d.Cycle);
 
-        ImGui.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Cardan"u8);
+        Safe.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Cardan"u8);
         changed |= ImGui.Checkbox("Moteurs orientables (gimbal)"u8, ref d.Gimbal);
         if (d.Gimbal)
         {
@@ -655,7 +655,7 @@ public sealed class PartEditor
         var d = Design;
         if (d.Role == "structure")
             return;
-        ImGui.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Contenu"u8);
+        Safe.TextColored(new float4(0.43f, 0.67f, 1f, 1f), "Contenu"u8);
         var changed = false;
         if (d.Crewed)
         {
@@ -677,7 +677,7 @@ public sealed class PartEditor
             if (d.Parachute)
             {
                 ImGui.SameLine();
-                ImGui.TextDisabled($"{d.ChuteArea:0} m², s'arme au clic droit en vol");
+                Safe.TextDisabled($"{d.ChuteArea:0} m², s'arme au clic droit en vol");
             }
             changed |= ImGui.Checkbox("Blocs RCS"u8, ref d.Rcs);
             if (d.Rcs)
@@ -725,38 +725,38 @@ public sealed class PartEditor
         if (d.Role == PartDesign.EngineRole)
         {
             var (sl, vac) = d.Isp;
-            ImGui.TextWrapped($"Poussée {d.TotalThrust:0} kN (vide), {d.TotalThrustSl:0} kN (sol)");
-            ImGui.TextWrapped($"Isp {sl:0} s au sol, {vac:0} s dans le vide");
-            ImGui.TextWrapped($"Masse {d.DryMass / 1000.0:0.###} t   poussée / poids {d.TotalThrustSl * 1000.0 / (d.DryMass * 9.80665):0} (sol)");
-            ImGui.TextWrapped($"Tuyères Ø {d.ExitDiameter:0.##} m, hauteur totale {d.Height:0.##} m");
-            ImGui.TextWrapped($"S'alimente aux réservoirs {StageStats.FuelName(d.EngineFuel)} (et à ceux du jeu)");
-            ImGui.TextWrapped(d.Gimbal ? $"Cardan ±{d.GimbalDeg:0.#}° ({(d.GimbalAll || d.Layout == "anneau" ? "toutes les chambres" : "chambre centrale")}), effectif ±{d.EffectiveGimbal:0.##}°" : "Sans cardan");
+            Safe.TextWrapped($"Poussée {d.TotalThrust:0} kN (vide), {d.TotalThrustSl:0} kN (sol)");
+            Safe.TextWrapped($"Isp {sl:0} s au sol, {vac:0} s dans le vide");
+            Safe.TextWrapped($"Masse {d.DryMass / 1000.0:0.###} t   poussée / poids {d.TotalThrustSl * 1000.0 / (d.DryMass * 9.80665):0} (sol)");
+            Safe.TextWrapped($"Tuyères Ø {d.ExitDiameter:0.##} m, hauteur totale {d.Height:0.##} m");
+            Safe.TextWrapped($"S'alimente aux réservoirs {StageStats.FuelName(d.EngineFuel)} (et à ceux du jeu)");
+            Safe.TextWrapped(d.Gimbal ? $"Cardan ±{d.GimbalDeg:0.#}° ({(d.GimbalAll || d.Layout == "anneau" ? "toutes les chambres" : "chambre centrale")}), effectif ±{d.EffectiveGimbal:0.##}°" : "Sans cardan");
             if (d.EngineProblem is { Length: > 0 } problem)
-                ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), problem);
+                Safe.TextColored(new float4(1f, 0.45f, 0.35f, 1f), problem);
             CareerLine();
-            ImGui.TextDisabled($"{d.Id}{(Dirty ? "   (non enregistré)" : "")}");
+            Safe.TextDisabled($"{d.Id}{(Dirty ? "   (non enregistré)" : "")}");
             return;
         }
-        ImGui.TextWrapped($"Masse à vide {d.DryMass / 1000.0:0.###} t   coque {area:0.#} m²   volume {volume:0.#} m³");
+        Safe.TextWrapped($"Masse à vide {d.DryMass / 1000.0:0.###} t   coque {area:0.#} m²   volume {volume:0.#} m³");
         if (d.Role == "reservoir")
         {
             var fuel = PartDesign.Propellants.First(p => p.Id == d.Fuel);
-            ImGui.TextWrapped($"Ergols {d.Propellant / 1000.0:0.##} t ({fuel.Name}), pleine {(d.DryMass + d.Propellant) / 1000.0:0.##} t");
-            ImGui.TextDisabled(d.Fuel == "monergol"
+            Safe.TextWrapped($"Ergols {d.Propellant / 1000.0:0.##} t ({fuel.Name}), pleine {(d.DryMass + d.Propellant) / 1000.0:0.##} t");
+            Safe.TextDisabled(d.Fuel == "monergol"
                 ? "Réserve du RCS"
                 : $"Alimente les moteurs perso {fuel.Name} et ceux du jeu");
         }
         if (d.Crewed)
         {
-            ImGui.TextWrapped($"{d.Seats} place(s), vivres pour {d.LifeDays} jours");
+            Safe.TextWrapped($"{d.Seats} place(s), vivres pour {d.LifeDays} jours");
             if (d.Ablator > 0.0)
-                ImGui.TextWrapped($"Bouclier : {d.Ablator:0} kg d'ablatif");
+                Safe.TextWrapped($"Bouclier : {d.Ablator:0} kg d'ablatif");
         }
         // Points d'attache : bas, haut (diamètres), et flancs (pièces radiales).
         var top = d.Profile[^1].R * d.Diameter;
-        ImGui.TextWrapped($"Attaches : bas Ø {d.Profile[0].R * d.Diameter:0.##} m, haut Ø {Math.Max(top, 0.1):0.##} m, flancs");
+        Safe.TextWrapped($"Attaches : bas Ø {d.Profile[0].R * d.Diameter:0.##} m, haut Ø {Math.Max(top, 0.1):0.##} m, flancs");
         CareerLine();
-        ImGui.TextDisabled($"{d.Id}{(Dirty ? "   (non enregistrée)" : "")}");
+        Safe.TextDisabled($"{d.Id}{(Dirty ? "   (non enregistrée)" : "")}");
     }
 
     private List<(string Deck, string Name)>? _interiors;
@@ -809,7 +809,7 @@ public sealed class PartEditor
             return;
         var unlock = PartCost.UnlockedBy(part);
         var title = unlock is null ? "dès le départ" : $"après « {Apoapsis.Game.Missions.All.FirstOrDefault(c => c.Id == unlock)?.Title ?? unlock} »";
-        ImGui.TextWrapped($"Carrière : {PartCost.Of(part):N0} crédits, {title}");
+        Safe.TextWrapped($"Carrière : {PartCost.Of(part):N0} crédits, {title}");
     }
 
     /// <summary>Enregistre la pièce et la met au catalogue du jeu (VAB, hangar).</summary>

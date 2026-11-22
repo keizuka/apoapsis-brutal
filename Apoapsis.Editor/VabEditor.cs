@@ -579,7 +579,7 @@ public sealed class VabEditor
 
         var visible = _game.Catalog.All.Where(Keep).ToList();
         if (visible.Count == 0)
-            ImGui.TextDisabled("Aucune pièce ne correspond."u8);
+            Safe.TextDisabled("Aucune pièce ne correspond."u8);
         else if (_categoryFilter is not null)
         {
             // Catégorie choisie : liste à plat, sans en-tête repliable.
@@ -605,11 +605,11 @@ public sealed class VabEditor
     {
         var held = Craft.Held?.PartId == part.Id;
         if (!_game.Unlocked(part))
-            ImGui.TextDisabled($"  {part.Name} (verrouillée)");
+            Safe.TextDisabled($"  {part.Name} (verrouillée)");
         else if (ImGui.Selectable(_game.Career ? $"{part.Name}   {PartCost.Of(part):N0} cr.##{part.Id}" : $"{part.Name}##{part.Id}", held))
             Craft.Grab(part.Id);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Tooltip(part));
+            Safe.SetTooltip(Tooltip(part));
     }
 
     private static string Tooltip(Part p)
@@ -737,7 +737,7 @@ public sealed class VabEditor
                 SetTool(tool);
         }
         if (_tool != Tool.Place)
-            ImGui.TextWrapped(_selected is null ? "Clique sur une pièce posée."
+            Safe.TextWrapped(_selected is null ? "Clique sur une pièce posée."
                 : $"{_selected.Template.Name} : glisse une poignée{(Craft.Snap ? " (Maj : sans aimantation)" : "")}.");
         var snapOn = Craft.Snap;
         if (ImGui.Checkbox("Aimantation 15° (C)"u8, ref snapOn))
@@ -747,7 +747,7 @@ public sealed class VabEditor
             Craft.Mirror = mirror;
         if (Craft.Mirror)
             ImGui.BeginDisabled();
-        ImGui.TextWrapped("Symétrie (X) :"u8);
+        Safe.TextWrapped("Symétrie (X) :"u8);
         foreach (var n in CraftEditor.SymmetryChoices)
         {
             Flow.Next($"{n}##sym{n}", box: true);
@@ -758,8 +758,8 @@ public sealed class VabEditor
             ImGui.EndDisabled();
         if (Craft.Held is { } held)
         {
-            ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"En main : {held.Template.Name}");
-            ImGui.TextDisabled(_ghost is null
+            Safe.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"En main : {held.Template.Name}");
+            Safe.TextDisabled(_ghost is null
                 ? (held.Template.Radial ? "Vise la surface d'une pièce." : "Approche d'un point vert.")
                 : "Clic gauche : poser."u8);
             if (ImGui.Button("Jeter (Suppr)"u8))
@@ -768,18 +768,18 @@ public sealed class VabEditor
 
         ImGui.Separator();
         UpdateStats();
-        ImGui.TextWrapped($"{_stats.Count} pièces   {_stats.Mass / 1000.0:0.0} t   hauteur {_stats.Height:0.0} m");
-        ImGui.TextWrapped($"Delta-v {_stats.DvVac / 1000.0:0.00} km/s (vide), {_stats.DvAsl / 1000.0:0.00} km/s (mer)");
+        Safe.TextWrapped($"{_stats.Count} pièces   {_stats.Mass / 1000.0:0.0} t   hauteur {_stats.Height:0.0} m");
+        Safe.TextWrapped($"Delta-v {_stats.DvVac / 1000.0:0.00} km/s (vide), {_stats.DvAsl / 1000.0:0.00} km/s (mer)");
         if (_game.Career)
         {
             var cost = _game.CostOf(Craft.ToCraft());
-            ImGui.TextColored(cost <= _game.Missions.Funds ? new float4(1f, 0.85f, 0.4f, 1f) : new float4(1f, 0.45f, 0.35f, 1f),
+            Safe.TextColored(cost <= _game.Missions.Funds ? new float4(1f, 0.85f, 0.4f, 1f) : new float4(1f, 0.45f, 0.35f, 1f),
                 $"Prix {cost:N0} cr.   (crédits : {_game.Missions.Funds:N0})");
         }
         var twrColor = _stats.Twr >= 1.15 || Hangar ? new float4(0.6f, 1f, 0.6f, 1f) : new float4(1f, 0.45f, 0.35f, 1f);
-        ImGui.TextColored(twrColor, $"TWR au décollage {_stats.Twr:0.00}");
+        Safe.TextColored(twrColor, $"TWR au décollage {_stats.Twr:0.00}");
         foreach (var problem in _fuelProblems)
-            ImGui.TextColored(new float4(1f, 0.45f, 0.35f, 1f), problem);
+            Safe.TextColored(new float4(1f, 0.45f, 0.35f, 1f), problem);
 
         if (ImGui.CollapsingHeader("Étages"u8, ImGuiTreeNodeFlags.DefaultOpen))
         {
@@ -792,7 +792,7 @@ public sealed class VabEditor
             if (Craft.ManualStaging)
             {
                 ImGui.SameLine();
-                ImGui.TextDisabled("(à la main)"u8);
+                Safe.TextDisabled("(à la main)"u8);
             }
             BuildStages();
         }
@@ -817,8 +817,8 @@ public sealed class VabEditor
         if (BuildColony is { } at && Craft.Root is not null)
         {
             var (materials, propellant) = _game.BuildCost(Craft.ToCraft());
-            ImGui.TextDisabled($"Coût : {materials / 1000.0:0.0} t de matériaux ({ColonyEconomy.Available(at, Resources.Materials) / 1000.0:0.0} t en stock),");
-            ImGui.TextDisabled($"ergols {propellant / 1000.0:0.0} t ({ColonyEconomy.Available(at, Resources.Propellant) / 1000.0:0.0} t en stock)");
+            Safe.TextDisabled($"Coût : {materials / 1000.0:0.0} t de matériaux ({ColonyEconomy.Available(at, Resources.Materials) / 1000.0:0.0} t en stock),");
+            Safe.TextDisabled($"ergols {propellant / 1000.0:0.0} t ({ColonyEconomy.Available(at, Resources.Propellant) / 1000.0:0.0} t en stock)");
         }
         // Pas de tir encombré (ancienne fusée, base posée dessus) : prévenir, proposer l'aire de secours.
         if (BuildColony is null && !Hangar && Craft.Root is not null && _game.Site is not null)
@@ -830,8 +830,8 @@ public sealed class VabEditor
             _obstacles = [];
         if (_obstacles.Count > 0)
         {
-            ImGui.TextColored(new float4(1f, 0.6f, 0.3f, 1f), $"Pas de tir occupé : {string.Join(", ", _obstacles.Select(o => o.Name))}.");
-            ImGui.TextWrapped($"« Lancer » le{(_obstacles.Count > 1 ? "s" : "")} retire de la partie ; l'aire de secours, à {Apoapsis.Game.Game.AlternatePadDistance:0} m, le{(_obstacles.Count > 1 ? "s" : "")} laisse en place.");
+            Safe.TextColored(new float4(1f, 0.6f, 0.3f, 1f), $"Pas de tir occupé : {string.Join(", ", _obstacles.Select(o => o.Name))}.");
+            Safe.TextWrapped($"« Lancer » le{(_obstacles.Count > 1 ? "s" : "")} retire de la partie ; l'aire de secours, à {Apoapsis.Game.Game.AlternatePadDistance:0} m, le{(_obstacles.Count > 1 ? "s" : "")} laisse en place.");
             if (ImGui.Button("Lancer depuis l'aire de secours"u8, new float2(-1f, 30f)))
                 (AlternatePad, launch) = (true, true);
         }
@@ -848,7 +848,7 @@ public sealed class VabEditor
         if (_status.Length > 0)
         {
             ImGui.Separator();
-            ImGui.TextWrapped(_status);
+            Safe.TextWrapped(_status);
         }
         ImGui.End();
     }
@@ -899,7 +899,7 @@ public sealed class VabEditor
                 {
                     _stageDrag = (stage, group.Key);
                     ImGui.SetDragDropPayload("ETAGE"u8, default, 0, ImGuiCond.None);
-                    ImGui.TextWrapped($"{group.Key}{(group.Count() > 1 ? $" x{group.Count()}" : "")}");
+                    Safe.TextWrapped($"{group.Key}{(group.Count() > 1 ? $" x{group.Count()}" : "")}");
                     ImGui.EndDragDropSource();
                 }
                 DropTarget(stage);
@@ -913,7 +913,7 @@ public sealed class VabEditor
     {
         if (_stageDrag is null)
             return;
-        ImGui.TextDisabled(label);
+        Safe.TextDisabled(label);
         DropTarget(stage);
     }
 

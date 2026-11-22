@@ -53,17 +53,43 @@ public static class StationUi
     public static bool External;
 
     /// <summary>Arme la pose à la souris de n'importe quelle pièce posable au sol (fenêtre Surface).</summary>
-    public static void ArmPart(string id) => (_selected, Placing, _editing, Moving, External, _status) = (id, true, null, null, true, "");
+    public static void ArmPart(string id) => (_selected, Placing, _editing, Moving, External, Vehicle, _status) = (id, true, null, null, true, null, "");
+
+    /// <summary>Dernière structure posée à la souris (proposition de raccordement dans la fenêtre Surface).</summary>
+    public static string? LastPlaced;
+
+    /// <summary>Aimantation : cap et position calés sur la structure voisine (case de la fiche de pose).</summary>
+    public static bool Snap = true;
+
+    /// <summary>
+    /// Point et cap absolu effectifs d'une pose ou d'un déplacement au point visé (aimantés s'il y a lieu). Pour une
+    /// structure déplacée, <see cref="_heading"/> est la rotation ajoutée à son cap actuel.
+    /// </summary>
+    private static (DVec3 Ground, double Heading) Aimed(Apoapsis.Game.Game game, DVec3 ground)
+    {
+        var moving = game.VesselById(Moving ?? "");
+        var wanted = moving is null ? _heading : game.HeadingOf(moving) + _heading;
+        if (!Snap || Vehicle is not null || _editing is not null || moving is not null && Apoapsis.Game.Game.StationPart(moving) is not null)
+            return (ground, wanted);
+        var (at, heading, _) = game.Snap(ground, wanted, moving);
+        return (at, heading);
+    }
+
+    /// <summary>Véhicule à faire apparaître au prochain clic sur le sol (bac à sable, fenêtre Surface).</summary>
+    public static Craft? Vehicle;
+
+    /// <summary>Arme l'apparition à la souris d'un véhicule du catalogue (bac à sable).</summary>
+    public static void ArmVehicle(Craft craft) => (Vehicle, Placing, _editing, Moving, External, _status) = (craft, true, null, null, true, "");
 
     /// <summary>Déplacement à la souris d'une structure posée (fenêtre Surface) : une gare garde son cap, le reste tourne de l'orientation choisie.</summary>
     public static void StartMoveExternal(Apoapsis.Game.Game game, Vessel v)
     {
-        (Placing, Moving, External, _editing, _status) = (true, v.Id, true, null, "");
+        (Placing, Moving, External, _editing, Vehicle, _status) = (true, v.Id, true, null, null, "");
         _heading = Apoapsis.Game.Game.StationPart(v) is not null && v.Parts.Count == 1 ? Math.Round(game.StationHeading(v)) : 0.0;
     }
 
     /// <summary>Arrête la pose ou le déplacement en cours.</summary>
-    public static void Cancel(Apoapsis.Game.Game game) => (Placing, Moving, External, game.StationGhost) = (false, null, false, null);
+    public static void Cancel(Apoapsis.Game.Game game) => (Placing, Moving, External, Vehicle, game.StationGhost) = (false, null, false, null, null);
 
     /// <summary>Cap du quai ou de la pièce (°, 0 = est) ; pour une structure déplacée, rotation ajoutée.</summary>
     public static double Heading
@@ -111,11 +137,21 @@ public static class StationUi
             return;
         if (External)
             SurfaceUi.Checkpoint(game); // annulable depuis la fenêtre Surface
+        if (Vehicle is { } craft)
+        {
+            // Un véhicule à la fois : la pose se désarme une fois qu'il est apparu.
+            _status = game.SpawnVehicle(craft, ground, _heading);
+            if (_status.Length == 0)
+                (Placing, External, Vehicle, game.StationGhost, _status) = (false, false, null, null, $"{craft.Name} est apparu.");
+            return;
+        }
+        var (aimed, aimedHeading) = Aimed(game, ground);
         if (MovingStation(game) is { } moving)
         {
-            // Gare seule : au cap choisi, ses voies suivent ; autre structure : tournée de l'orientation choisie.
+            // Gare seule : au cap choisi, ses voies suivent ; autre structure : cap visé (aimanté), rotation ajoutée à l'actuelle.
             _status = Apoapsis.Game.Game.StationPart(moving) is not null && moving.Parts.Count == 1
-                ? game.MoveStation(moving, ground, _heading) : game.MoveStructure(moving, ground, _heading);
+                ? game.MoveStation(moving, ground, _heading)
+                : game.MoveStructure(moving, aimed, aimedHeading - game.HeadingOf(moving));
             if (_status.Length == 0)
                 (Placing, Moving, External, game.StationGhost, _status) = (false, null, false, null, $"{moving.Name} déplacé.");
             return;
@@ -141,7 +177,11 @@ public static class StationUi
         }
         var station = part.Module("rail_station") is not null;
         // Le nom de la fenêtre des gares ne vaut que pour une gare ; un module garde le nom de sa pièce.
-        _status = game.PlaceStructure(part, station ? System.Text.Encoding.UTF8.GetString(Name.ValueSpan) : "", ground, _heading);
+        _status = station
+            ? game.PlaceStructure(part, System.Text.Encoding.UTF8.GetString(Name.ValueSpan), ground, _heading)
+            : game.PlaceStructure(part, "", aimed, aimedHeading);
+        if (_status.Length == 0 && !station)
+            LastPlaced = game.Others.LastOrDefault()?.Id;
         if (_status.Length == 0)
         {
             // Depuis la fenêtre Surface, on garde la pose armée : plusieurs modules à la suite.
@@ -157,8 +197,18 @@ public static class StationUi
     }
 
     /// <summary>Fantôme sous le curseur (appelé à chaque image pendant la pose).</summary>
-    public static void Hover(Apoapsis.Game.Game game, DVec3? ground) =>
-        game.StationGhost = Placing && ground is { } g && Chosen(game) is { } part ? (part, g, _heading) : null;
+    public static void Hover(Apoapsis.Game.Game game, DVec3? ground)
+    {
+        game.StationGhost = null;
+        game.StationGhostProblem = "";
+        if (!Placing || Vehicle is not null || ground is not { } g || Chosen(game) is not { } part)
+            return;
+        var (at, heading) = Aimed(game, g);
+        game.StationGhost = (part, at, heading);
+        // Pièce posée seule (pas une gare : elle a ses propres règles) : place libre et à portée ?
+        if (part.Module("rail_station") is null)
+            game.StationGhostProblem = game.PlacementProblem(part, at, moving: game.VesselById(Moving ?? ""));
+    }
 
     public static void Build(Apoapsis.Game.Game game)
     {
@@ -177,7 +227,7 @@ public static class StationUi
 
         var moving = MovingStation(game);
         if (moving is not null)
-            ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Déplacer {moving.Name} : ses voies suivront.");
+            Safe.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"Déplacer {moving.Name} : ses voies suivront.");
         else if (_editing is { } d)
             BuildEditor(game, d);
         else
@@ -197,9 +247,9 @@ public static class StationUi
 
         var part = Chosen(game);
         if (moving is not null)
-            ImGui.TextDisabled(game.PaysColonies ? "Gratuit, sauf les mètres de voie en plus (matériaux)." : "Gratuit (bac à sable).");
+            Safe.TextDisabled(game.PaysColonies ? "Gratuit, sauf les mètres de voie en plus (matériaux)." : "Gratuit (bac à sable).");
         else if (part is not null)
-            ImGui.TextDisabled(game.PaysColonies
+            Safe.TextDisabled(game.PaysColonies
                 ? $"Coût : {part.DryMass / 1000.0:0.0} t de matériaux (réseau de {game.Vessel.Name})"
                 : $"Masse : {part.DryMass / 1000.0:0.0} t (bac à sable : gratuit)");
         if (!Placing)
@@ -209,13 +259,13 @@ public static class StationUi
         }
         else
         {
-            ImGui.TextColored(new float4(1f, 0.85f, 0.4f, 1f),
+            Safe.TextColored(new float4(1f, 0.85f, 0.4f, 1f),
                 $"Clique sur le sol (à {Apoapsis.Game.Game.StationBuildRange / 1000.0:0} km au plus de {game.Vessel.Name}).");
             if (ImGui.Button("Annuler la pose"u8))
                 (Placing, Moving, game.StationGhost) = (false, null, null);
         }
         if (_status.Length > 0)
-            ImGui.TextWrapped(_status);
+            Safe.TextWrapped(_status);
         ImGui.End();
     }
 
@@ -230,7 +280,7 @@ public static class StationUi
         ImGui.Text("Mes gares"u8);
         var designs = StationDesign.LoadAll();
         if (designs.Count == 0)
-            ImGui.TextDisabled("Aucune : dessine la tienne."u8);
+            Safe.TextDisabled("Aucune : dessine la tienne."u8);
         foreach (var d in designs)
         {
             if (game.Catalog.Templates.GetValueOrDefault(d.Id) is null)
@@ -288,7 +338,7 @@ public static class StationUi
         if (ImGui.ColorEdit3("Couleur"u8, ref color))
             (d.R, d.G, d.B) = (color.X, color.Y, color.Z);
         d.Clamp();
-        ImGui.TextDisabled($"Masse {d.DryMass / 1000.0:0.0} t");
+        Safe.TextDisabled($"Masse {d.DryMass / 1000.0:0.0} t");
 
         if (ImGui.Button("Enregistrer le modèle"u8) && d.Name.Length > 0)
         {

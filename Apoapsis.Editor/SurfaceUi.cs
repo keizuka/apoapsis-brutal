@@ -1,4 +1,5 @@
 using Apoapsis.Core;
+using Apoapsis.Game;
 using Brutal.ImGuiApi;
 using Brutal.Numerics;
 
@@ -31,6 +32,16 @@ public static class SurfaceUi
 
     /// <summary>Ouvre la fenêtre sur un onglet.</summary>
     public static void Show(Tab tab) => (Open, _request) = (true, tab);
+
+    /// <summary>Ouvre l'onglet Construire sur la fiche d'une pièce (tutoriel de colonie).</summary>
+    public static void ShowPart(string partId) => (Open, _request, _selectedPart, _selectedCraft) = (true, Tab.Build, partId, null);
+
+    /// <summary>Ouvre la fenêtre sur la fiche d'une structure (clic sur elle dans la scène).</summary>
+    public static void Select(Vessel v)
+    {
+        (Open, _request, _selectedObject, _confirmDemolish) = (true, Tab.Objects, v.Id, null);
+        Multi.Clear();
+    }
 
     /// <summary>Onglet affiché (la carte est dessinée seulement dans son onglet).</summary>
     public static bool Showing(Tab tab) => Open && _current == tab;
@@ -75,6 +86,10 @@ public static class SurfaceUi
     private static float _moveEast, _moveNorth;
 
     private static string _selectedPart = "usine_u1";
+    // Véhicule du catalogue choisi (bac à sable) : sa fiche remplace celle de la pièce.
+    private static string? _selectedCraft;
+    private static List<(string Id, Craft Craft, string Source)>? _crafts;
+    private static (string Id, Vessel Vessel)? _craftPreview;
     private static string? _selectedObject, _selectedLine, _selectedTrack;
     private static string? _confirmDemolish;
     private static float _cutFrom, _cutTo;
@@ -158,11 +173,13 @@ public static class SurfaceUi
     {
         if (!game.Career)
         {
-            var free = !game.PaysColonies;
-            if (ImGui.Checkbox("Bac à sable : construction gratuite"u8, ref free))
-                game.FreeColonies = free;
-            ImGui.SameLine();
-            ImGui.TextDisabled(free ? "(tout est gratuit et débloqué)"u8 : "(payé en matériaux de la colonie la plus proche)"u8);
+            if (ImGui.CollapsingHeader("Bac à sable : triches"u8))
+                ColonyUi.Cheats(game, "");
+            else
+            {
+                ImGui.SameLine();
+                Safe.TextDisabled(game.PaysColonies ? "(construction payée en matériaux)"u8 : "(construction gratuite)"u8);
+            }
         }
         var height = ImGui.GetContentRegionAvail().Y - 150f;
         if (ImGui.BeginChild("##catalogue"u8, new float2(Flow.Width(0.38f, 180f, 420f), height), ImGuiChildFlags.Borders))
@@ -174,23 +191,42 @@ public static class SurfaceUi
             var parts = game.GroundParts().Where(p => filter.Length == 0 || p.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
             foreach (var group in parts.GroupBy(p => p.Module("rail_station") is not null ? "Gares et dépôt" : p.Category))
             {
-                ImGui.TextColored(Title, group.Key);
+                Safe.TextColored(Title, group.Key);
                 foreach (var p in group)
                 {
                     var locked = game.Career && !game.Unlocked(p);
-                    if (ImGui.Selectable($"{p.Name}{(locked ? "  (verrouillée)" : "")}##piece{p.Id}", _selectedPart == p.Id))
-                        _selectedPart = p.Id;
+                    if (ImGui.Selectable($"{p.Name}{(locked ? "  (verrouillée)" : "")}##piece{p.Id}", _selectedCraft is null && _selectedPart == p.Id))
+                        (_selectedPart, _selectedCraft) = (p.Id, null);
+                }
+            }
+            // Bac à sable : véhicules et vaisseaux du catalogue (plans fournis et ceux du joueur), sauf les trains.
+            if (!game.Career)
+            {
+                _crafts ??= Craft.Catalog().Where(c => !game.IsTrainCraft(c.Craft)).OrderBy(c => c.Craft.Name).ToList();
+                foreach (var group in _crafts.Where(c => filter.Length == 0 || c.Craft.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                             .GroupBy(c => c.Craft.Editor == "hangar" ? "Véhicules (bac à sable)" : "Fusées et vaisseaux (bac à sable)"))
+                {
+                    Safe.TextColored(Title, group.Key);
+                    foreach (var (id, craft, source) in group)
+                        if (ImGui.Selectable($"{craft.Name}{(source == "fourni" ? "" : "  (à moi)")}##plan{id}", _selectedCraft == id))
+                            _selectedCraft = id;
                 }
             }
         }
         ImGui.EndChild();
         ImGui.SameLine();
         if (ImGui.BeginChild("##fiche"u8, new float2(0f, height), ImGuiChildFlags.Borders))
-            Flow.Wrapped(() => PartSheet(game));
+            Flow.Wrapped(() =>
+            {
+                if (_selectedCraft is { } id && _crafts?.FirstOrDefault(c => c.Id == id).Craft is { } craft)
+                    VehicleSheet(game, id, craft);
+                else
+                    PartSheet(game);
+            });
         ImGui.EndChild();
 
         // Raccordements à la souris.
-        ImGui.TextColored(Title, "Raccorder (à la souris, dans la scène)"u8);
+        Safe.TextColored(Title, "Raccorder (à la souris, dans la scène)"u8);
         if (ImGui.Button("Tuyau"u8))
             ColonyUi.StartLink(LinkKind.Pipe);
         Flow.Next("Ligne électrique"u8);
@@ -210,7 +246,7 @@ public static class SurfaceUi
             (RailMapUi.Mode, _request) = (RailMapUi.Tool.Select, Tab.Map);
         if (ColonyUi.PickingAny)
         {
-            ImGui.TextColored(Warning, ColonyUi.Picking is not null ? "Clique le premier module, puis le second."
+            Safe.TextColored(Warning, ColonyUi.Picking is not null ? "Clique le premier module, puis le second."
                 : ColonyUi.PickingTrackFrom is not null ? "Clique la gare de départ, des points du sol (jalons), puis la gare d'arrivée ou une voie."
                 : ColonyUi.PickingLoop ? "Clique sur une voie : l'évitement y sera centré." : "Clique un tronçon pour le retoucher.");
             Flow.Next("Arrêter"u8);
@@ -218,7 +254,7 @@ public static class SurfaceUi
                 ColonyUi.StopPicking();
         }
         if (ColonyUi.Status.Length > 0)
-            ImGui.TextWrapped(ColonyUi.Status);
+            Safe.TextWrapped(ColonyUi.Status);
     }
 
     /// <summary>Fiche de la pièce choisie : description, masse, coût, recherche ; cap ; poser à la souris ou sur la carte.</summary>
@@ -226,20 +262,24 @@ public static class SurfaceUi
     {
         if (game.Catalog.Templates.GetValueOrDefault(_selectedPart) is not { } part)
         {
-            ImGui.TextDisabled("Choisis une pièce dans la liste."u8);
+            Safe.TextDisabled("Choisis une pièce dans la liste."u8);
             return;
         }
-        ImGui.TextColored(Title, part.Name);
-        ImGui.TextWrapped(part.Description.Length > 0 ? part.Description : "(sans description)");
+        Safe.TextColored(Title, part.Name);
+        // Aperçu : le bâtiment au sol (ou la pièce), rendu une fois puis gardé en texture.
+        var body = game.Vessel.RefBody.Id;
+        UiImages.Show($"piece:{part.Id}@{body}", () => PartThumbnail.Render(
+            (Apoapsis.Game.Game.Groundable(part) ? PartModel.ForGround(part, body) : null) ?? PartModel.For(part)), new float2(160f, 160f) * ImGui.GetStyle().FontScaleMain);
+        Safe.TextWrapped(part.Description.Length > 0 ? part.Description : "(sans description)");
         ImGui.Separator();
         ImGui.Text($"Masse : {part.DryMass / 1000.0:0.0} t   Encombrement : {part.SizeX:0.#} × {part.SizeY:0.#} × {part.SizeZ:0.#} m");
         if (part.CrewCapacity > 0)
             ImGui.Text($"Places : {part.CrewCapacity}");
         foreach (var m in part.Modules)
-            ImGui.BulletText(ModuleLine(m));
+            Safe.BulletText(ModuleLine(m));
         ImGui.Text(game.PaysColonies ? $"Coût : {part.DryMass / 1000.0:0.0} t de matériaux" : "Coût : gratuit (bac à sable)");
         if (Apoapsis.Game.Game.TechOf(part.Id) is { } tech)
-            ImGui.TextColored(game.Researched(tech.Id) ? new float4(0.5f, 1f, 0.6f, 1f) : Warning,
+            Safe.TextColored(game.Researched(tech.Id) ? new float4(0.5f, 1f, 0.6f, 1f) : Warning,
                 $"Recherche « {tech.Name} » {(game.Researched(tech.Id) ? "faite" : "à faire")}");
         ImGui.Separator();
 
@@ -260,14 +300,19 @@ public static class SurfaceUi
             if (ImGui.Button("Poser à la souris"u8))
                 StationUi.ArmPart(part.Id);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Un fantôme suit le curseur dans la scène ; clic pour poser (à 10 km du vaisseau au plus)."u8);
+                Safe.SetTooltip("Un fantôme suit le curseur dans la scène ; clic pour poser (à 10 km du vaisseau au plus)."u8);
         }
         else
         {
-            ImGui.TextColored(Warning, "Clique sur le sol pour poser (plusieurs à la suite).");
+            Safe.TextColored(Warning, "Clique sur le sol pour poser (plusieurs à la suite).");
             if (ImGui.Button("Terminer la pose"u8))
                 StationUi.Cancel(game);
+            if (game.StationGhostProblem.Length > 0)
+                Safe.TextColored(new float4(1f, 0.4f, 0.35f, 1f), game.StationGhostProblem);
         }
+        ImGui.Checkbox("Aligner sur les voisins"u8, ref StationUi.Snap);
+        if (ImGui.IsItemHovered())
+            Safe.SetTooltip("À moins de 45 m d'une structure : même orientation (à 90° près), position calée au mètre dans ses axes."u8);
         Flow.Next("Poser sur la carte"u8);
         if (ImGui.Button("Poser sur la carte"u8))
         {
@@ -275,7 +320,7 @@ public static class SurfaceUi
             StationUi.Cancel(game);
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Jusqu'à 300 km d'une gare ou d'une colonie."u8);
+            Safe.SetTooltip("Jusqu'à 300 km d'une gare ou d'une colonie."u8);
         if (part.Module("rail_station") is not null)
         {
             Flow.Next("Dessiner une gare..."u8);
@@ -283,7 +328,93 @@ public static class SurfaceUi
                 StationUi.Show(game);
         }
         if (StationUi.Status.Length > 0)
-            ImGui.TextWrapped(StationUi.Status);
+            Safe.TextWrapped(StationUi.Status);
+        LinkSuggestions(game);
+    }
+
+    /// <summary>
+    /// Raccordements proposés pour la dernière structure posée : un bouton par voisin à portée (60 m) et par liaison
+    /// pas encore posée (tuyau, ligne, couloir), les plus proches d'abord.
+    /// </summary>
+    private static void LinkSuggestions(Apoapsis.Game.Game game)
+    {
+        if (StationUi.LastPlaced is not { } id || game.VesselById(id) is not { Landed: true } placed)
+            return;
+        var near = game.LinkCandidates(placed).OrderBy(c => c.Distance).Take(3).ToList();
+        if (near.Count == 0)
+            return;
+        ImGui.SeparatorText($"Raccorder {placed.Name}");
+        foreach (var (other, distance) in near)
+        {
+            ImGui.Text($"{other.Name} ({distance:0} m) :");
+            foreach (var kind in Enum.GetValues<LinkKind>())
+            {
+                if (game.LinkBetween(placed, other, kind) is not null)
+                    continue;
+                var label = $"{ColonyNetwork.Title(kind)}##{kind}{other.Id}";
+                Flow.Next(label);
+                if (ImGui.SmallButton(label))
+                {
+                    Checkpoint(game);
+                    _status = game.Link(placed, other, kind);
+                    if (_status.Length == 0)
+                        _status = $"{ColonyNetwork.Title(kind)} posé{ColonyNetwork.Agree(kind)} : {placed.Name} - {other.Name}.";
+                }
+            }
+        }
+        if (_status.Length > 0)
+            Safe.TextWrapped(_status);
+    }
+
+    /// <summary>Fiche d'un véhicule du catalogue (bac à sable) : description, masse ; apparition à la souris ou à côté du vaisseau.</summary>
+    private static void VehicleSheet(Apoapsis.Game.Game game, string id, Craft craft)
+    {
+        if (_craftPreview?.Id != id)
+            _craftPreview = Vessel.FromCraft(craft, game.Catalog) is { } built ? (id, built) : null;
+        Safe.TextColored(Title, craft.Name);
+        if (_craftPreview?.Vessel is { } shown)
+            UiImages.Show($"plan:{id}", () => PartThumbnail.Render(shown, craft.Editor == "hangar"), new float2(160f, 160f) * ImGui.GetStyle().FontScaleMain);
+        Safe.TextWrapped(craft.Description.Length > 0 ? craft.Description : "(sans description)");
+        ImGui.Separator();
+        if (_craftPreview?.Vessel is { } v)
+        {
+            ImGui.Text($"{v.Parts.Count} pièces, {v.Mass / 1000.0:0.0} t, {v.Parts.Sum(p => p.CrewCapacity)} place(s)");
+            Safe.TextDisabled(string.Join(", ", v.Parts.GroupBy(p => p.Name).Select(g => g.Count() > 1 ? $"{g.Key} ×{g.Count()}" : g.Key)));
+        }
+        ImGui.Text(craft.Editor == "hangar" ? "Posé sur ses roues (plan du hangar)." : "Posé debout (plan de l'atelier).");
+        ImGui.Separator();
+
+        var heading = (float)StationUi.Heading;
+        ImGui.SetNextItemWidth(Flow.Width(0.5f, 120f, 260f));
+        if (ImGui.SliderFloat("Cap"u8, ref heading, 0f, 360f, "%.0f°"u8))
+            StationUi.Heading = heading;
+        if (StationUi.Placing && StationUi.Vehicle == craft)
+        {
+            Safe.TextColored(Warning, "Clique sur le sol où le faire apparaître.");
+            if (ImGui.Button("Annuler##vehicule"u8))
+                StationUi.Cancel(game);
+        }
+        else if (ImGui.Button("Faire apparaître à la souris"u8))
+            StationUi.ArmVehicle(craft);
+        Flow.Next($"À côté de {game.Vessel.Name}");
+        if (ImGui.Button($"À côté de {game.Vessel.Name}"))
+        {
+            // Sur le côté (est) du vaisseau piloté, hors de son emprise et de celle du véhicule.
+            var frame = Apoapsis.Game.BodyFrame.At(game.Vessel.RefBody, game.System.Ut);
+            var here = frame.ToBody(game.Vessel.Position);
+            var east = DVec3.UnitY.Cross(here.Normalized());
+            east = east.LengthSquared() < 1e-12 ? DVec3.UnitX : east.Normalized();
+            var gap = game.Vessel.BoundingRadius + (_craftPreview?.Vessel.BoundingRadius ?? 10.0) + 10.0;
+            Checkpoint(game);
+            _status = game.SpawnVehicle(craft, here + east * gap, StationUi.Heading);
+            if (_status.Length == 0)
+                _status = $"{craft.Name} est apparu à {gap:0} m de {game.Vessel.Name}.";
+        }
+        Safe.TextDisabled("Il apparaît sans prendre ses commandes : onglet Objets, « Piloter »."u8);
+        if (_status.Length > 0)
+            Safe.TextWrapped(_status);
+        if (StationUi.Status.Length > 0)
+            Safe.TextWrapped(StationUi.Status);
     }
 
     /// <summary>Une ligne lisible par module de la pièce.</summary>
@@ -301,6 +432,9 @@ public static class SurfaceUi
             "depot" => "Dépôt : construit et révise les trains",
             "shipyard" => "Chantier : construit des vaisseaux sur place",
             "shelter" => "Abri",
+            "command" => "Poste de commande (peut se piloter)",
+            "life_support" => "Support de vie : air, eau, vivres pour l'équipage",
+            "light" => "Projecteur (éclaire la nuit)",
             _ => m.Type,
         },
     };
@@ -316,11 +450,13 @@ public static class SurfaceUi
         var structures = game.Structures().OrderBy(Distance).ToList();
         if (structures.Count == 0)
         {
-            ImGui.TextDisabled($"Rien de posé sur {game.Vessel.RefBody.Name} : onglet Construire.");
+            Safe.TextDisabled($"Rien de posé sur {game.Vessel.RefBody.Name} : onglet Construire.");
             return;
         }
         var height = ImGui.GetContentRegionAvail().Y;
         Multi.RemoveWhere(id => structures.All(v => v.Id != id));
+        if (structures.All(v => v.Id != _selectedObject))
+            _selectedObject = structures[0].Id; // la plus proche, faute de choix
         if (ImGui.BeginChild("##objets"u8, new float2(Flow.Width(0.4f, 180f, 440f), height), ImGuiChildFlags.Borders))
             foreach (var v in structures)
             {
@@ -353,15 +489,15 @@ public static class SurfaceUi
         }
         if (v is null)
         {
-            ImGui.TextDisabled("Choisis un objet dans la liste."u8);
+            Safe.TextDisabled("Choisis un objet dans la liste."u8);
             return;
         }
-        ImGui.TextColored(Title, $"{v.Name}  ({Apoapsis.Game.Game.Kind(v)})");
+        Safe.TextColored(Title, $"{v.Name}  ({Apoapsis.Game.Game.Kind(v)})");
         var root = v.Parts[Apoapsis.Game.Game.StationPart(v) ?? 0];
-        ImGui.TextWrapped(root.Description.Length > 0 ? root.Description : root.Name);
+        Safe.TextWrapped(root.Description.Length > 0 ? root.Description : root.Name);
         ImGui.Text($"{v.Parts.Count} pièce{(v.Parts.Count > 1 ? "s" : "")}, {v.Mass / 1000.0:0.0} t");
         if (v.Parts.Count > 1)
-            ImGui.TextDisabled(string.Join(", ", v.Parts.GroupBy(p => p.Name).Select(g => g.Count() > 1 ? $"{g.Key} ×{g.Count()}" : g.Key)));
+            Safe.TextDisabled(string.Join(", ", v.Parts.GroupBy(p => p.Name).Select(g => g.Count() > 1 ? $"{g.Key} ×{g.Count()}" : g.Key)));
         var links = game.Links.Count(l => l.A == v.Id || l.B == v.Id);
         var tracks = game.Tracks.Count(t => t.A == v.Id || t.B == v.Id);
         ImGui.Text($"Raccordements : {links} tuyau(x) / ligne(s) / couloir(s), {tracks} voie(s)");
@@ -376,7 +512,7 @@ public static class SurfaceUi
         }
         else
         {
-            ImGui.TextColored(Warning, "Clique sur le sol où le mettre.");
+            Safe.TextColored(Warning, "Clique sur le sol où le mettre.");
             if (ImGui.Button("Annuler"u8))
                 StationUi.Cancel(game);
         }
@@ -390,6 +526,12 @@ public static class SurfaceUi
                 Checkpoint(game);
                 _status = game.RotateStructure(v, angle);
             }
+        }
+        if (game.Controllable.Contains(v))
+        {
+            Flow.Next("Piloter"u8);
+            if (ImGui.Button("Piloter"u8))
+                game.SwitchTo(v);
         }
         if (Apoapsis.Game.Game.StationPart(v) is not null)
         {
@@ -406,7 +548,7 @@ public static class SurfaceUi
         }
         else
         {
-            ImGui.TextColored(Warning, $"Démolir {v.Name} et ses {links + tracks} raccordement(s) ?");
+            Safe.TextColored(Warning, $"Démolir {v.Name} et ses {links + tracks} raccordement(s) ?");
             if (ImGui.Button("Oui, démolir"u8))
             {
                 Checkpoint(game);
@@ -420,17 +562,21 @@ public static class SurfaceUi
                 _confirmDemolish = null;
         }
         if (_status.Length > 0)
-            ImGui.TextWrapped(_status);
+            Safe.TextWrapped(_status);
         if (StationUi.Status.Length > 0 && StationUi.Moving is null)
-            ImGui.TextDisabled(StationUi.Status);
+            Safe.TextDisabled(StationUi.Status);
+
+        // Gestion de la structure elle-même : fondation, stocks, machines, raccordements, gare, rover...
+        ImGui.SeparatorText("Gestion"u8);
+        ColonyUi.DrawVessel(game, v);
     }
 
     /// <summary>Action groupée sur les objets cochés : tourner chacun, déplacer tous du même décalage, démolir.</summary>
     private static void GroupSheet(Apoapsis.Game.Game game)
     {
         var chosen = Multi.Select(game.VesselById).OfType<Vessel>().ToList();
-        ImGui.TextColored(Title, $"Sélection : {chosen.Count} objets");
-        ImGui.TextDisabled(string.Join(", ", chosen.Select(v => v.Name)));
+        Safe.TextColored(Title, $"Sélection : {chosen.Count} objets");
+        Safe.TextDisabled(string.Join(", ", chosen.Select(v => v.Name)));
         ImGui.Separator();
         ImGui.Text("Déplacer tous de (m) :"u8);
         ImGui.SetNextItemWidth(Flow.Width(0.45f, 100f, 200f));
@@ -473,7 +619,7 @@ public static class SurfaceUi
         }
         else
         {
-            ImGui.TextColored(Warning, $"Démolir ces {chosen.Count} objets et leurs raccordements ?");
+            Safe.TextColored(Warning, $"Démolir ces {chosen.Count} objets et leurs raccordements ?");
             if (ImGui.Button("Oui, tout démolir"u8))
             {
                 Checkpoint(game);
@@ -489,7 +635,7 @@ public static class SurfaceUi
         if (ImGui.SmallButton("Tout décocher"u8))
             Multi.Clear();
         if (_status.Length > 0)
-            ImGui.TextWrapped(_status);
+            Safe.TextWrapped(_status);
     }
 
     // ------------------------------------------------------------------ Voies
@@ -500,7 +646,7 @@ public static class SurfaceUi
         var lines = game.TrackLines();
         if (lines.Count == 0)
         {
-            ImGui.TextDisabled("Aucune voie : pose des gares (Construire) puis relie-les (Carte)."u8);
+            Safe.TextDisabled("Aucune voie : pose des gares (Construire) puis relie-les (Carte)."u8);
             return;
         }
         // Bouts d'une ligne : le nœud du premier tronçon que le deuxième ne touche pas, et de même au dernier.
@@ -522,7 +668,7 @@ public static class SurfaceUi
                 if (Platform(line) && !platformsShown)
                 {
                     ImGui.Separator();
-                    ImGui.TextDisabled("Voies à quai et raccords"u8);
+                    Safe.TextDisabled("Voies à quai et raccords"u8);
                     platformsShown = true;
                 }
                 var id = line[0].Id;
@@ -536,7 +682,7 @@ public static class SurfaceUi
         {
             var chosen = lines.FirstOrDefault(l => l.Any(t => t.Id == _selectedLine));
             if (chosen is null)
-                ImGui.TextDisabled("Choisis une ligne dans la liste."u8);
+                Safe.TextDisabled("Choisis une ligne dans la liste."u8);
             else
                 Flow.Wrapped(() => LineSheet(game, chosen, Ends(chosen)));
         }
@@ -545,7 +691,7 @@ public static class SurfaceUi
 
     private static void LineSheet(Apoapsis.Game.Game game, List<Track> line, string name)
     {
-        ImGui.TextColored(Title, name);
+        Safe.TextColored(Title, name);
         var high = line.All(t => t.HighSpeed);
         ImGui.Text($"{Km(line.Sum(t => t.Length))}, {line.Count} tronçon{(line.Count > 1 ? "s" : "")}, {(high ? "grande vitesse" : "ligne normale (120 km/h)")}"
                    + (line.All(t => t.Electrified) ? ", alimentée" : ""));
@@ -566,7 +712,7 @@ public static class SurfaceUi
         if (ImGui.Button("Retoucher à la souris"u8))
             ColonyUi.StartEdit();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Clique un tronçon dans la scène, puis déplace ses jalons."u8);
+            Safe.SetTooltip("Clique un tronçon dans la scène, puis déplace ses jalons."u8);
         ImGui.Separator();
         ImGui.Text("Tronçons :"u8);
         foreach (var t in line)
@@ -575,7 +721,7 @@ public static class SurfaceUi
         if (game.TrackById(_selectedTrack ?? "") is { } track && line.Contains(track))
         {
             ImGui.Separator();
-            ImGui.TextColored(Title, $"Tronçon {game.NodeName(track.A)} - {game.NodeName(track.B)}");
+            Safe.TextColored(Title, $"Tronçon {game.NodeName(track.A)} - {game.NodeName(track.B)}");
             if (ImGui.Button("Supprimer ce tronçon"u8))
             {
                 Checkpoint(game);
@@ -595,6 +741,6 @@ public static class SurfaceUi
             }
         }
         if (_status.Length > 0)
-            ImGui.TextWrapped(_status);
+            Safe.TextWrapped(_status);
     }
 }

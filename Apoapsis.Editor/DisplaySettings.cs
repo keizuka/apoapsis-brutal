@@ -101,7 +101,10 @@ public static class DisplaySettings
 
     /// <summary>Facteur appliqué au texte de l'interface (les écrans de bord ont leur propre contexte, inchangés).</summary>
     public static float UiFactor(float windowHeight) =>
-        UiScale > 0 ? UiScale / 100f : Math.Clamp(windowHeight / 1080f, 0.8f, 2f);
+        ForcedScale > 0 ? ForcedScale / 100f : UiScale > 0 ? UiScale / 100f : Math.Clamp(windowHeight / 1080f, 0.8f, 2f);
+
+    /// <summary>APOAPSIS_INTERFACE=150 : taille d'interface imposée (captures), sans toucher au réglage enregistré.</summary>
+    private static readonly int ForcedScale = int.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_INTERFACE"), out var forced) ? forced : 0;
 
     public static int Width { get; set; } = 1600;
     public static int Height { get; set; } = 900;

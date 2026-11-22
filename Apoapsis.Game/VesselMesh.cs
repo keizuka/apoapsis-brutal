@@ -73,8 +73,10 @@ public static class VesselMesh
             if (part.Shielded)
                 continue; // caché sous une coiffe
             var q = vessel.Attitude * part.Rotation;
-            var model = PartModel.For(part);
-            var imported = Models.ModelLibrary.ForPart(part);
+            // Module posé seul au sol : son bâtiment (dalle, hall, réservoirs) plutôt que la pièce empilable de l'atelier.
+            var building = PartModel.BuildingOf(vessel, part);
+            var model = building ?? PartModel.For(part);
+            var imported = building is null ? Models.ModelLibrary.ForPart(part) : null;
             var suit = part.Id == "astronaute" ? Models.SkinnedModel.For(vessel.Avatar ?? part) ?? Models.SkinnedModel.For(part) : null;
             var wheel = part.Module<WheelModule>();
             var control = part.Module<AeroSurfaceModule>();
@@ -795,7 +797,7 @@ public static class VesselMesh
     {
         var bones = skin.Length;
         if (CpuSkin || bones > 256 || scene.StaticDraws.Count >= SceneView.MaxStatics
-            || SceneView.StaticSlot + scene.StaticDraws.Count + 1 + scene.BoneSlotsUsed + bones > SceneView.LightSlot - 8)
+            || SceneView.StaticSlot + scene.StaticDraws.Count + 1 + scene.BoneSlotsUsed + bones > SceneView.LightDirSlot - 8)
             return false;
         var rows = new System.Numerics.Vector4[bones * 3];
         for (var b = 0; b < bones; b++)

@@ -55,7 +55,10 @@ public unsafe sealed partial class Renderer
     private string? _capturePath;
 
     /// <summary>Écrit la prochaine image rendue dans <paramref name="path"/> (PNG).</summary>
-    public void RequestCapture(string path) => _capturePath = path;
+    public void RequestCapture(string path, int width = 0) => (_capturePath, _captureWidth) = (path, width);
+
+    /// <summary>Largeur de la capture demandée (pixels, 0 : pleine taille) : vignette en 16:9, recadrée au centre puis réduite par moyenne de blocs.</summary>
+    private int _captureWidth;
 
     /// <summary>Dernière capture terminée (null tant qu'aucune n'est écrite).</summary>
     public string? LastCapture { get; private set; }
@@ -381,8 +384,44 @@ public unsafe sealed partial class Renderer
 
         var path = _capturePath!;
         _capturePath = null;
-        Stb.WritePng(path, _extent.Width, _extent.Height, 4, pixels, _extent.Width * 4);
+        if (_captureWidth > 0 && _captureWidth < _extent.Width)
+        {
+            var (w, h, small) = Shrink(pixels, _extent.Width, _extent.Height, _captureWidth);
+            Stb.WritePng(path, w, h, 4, small, w * 4);
+        }
+        else
+            Stb.WritePng(path, _extent.Width, _extent.Height, 4, pixels, _extent.Width * 4);
         LastCapture = path;
         Console.WriteLine($"[apoapsis] capture : {path}");
+    }
+
+    /// <summary>
+    /// Vignette RGBA de <paramref name="width"/> pixels de large en 16:9 : le centre de l'image source recadré à ce
+    /// format, chaque pixel la moyenne de son bloc source.
+    /// </summary>
+    private static (int Width, int Height, byte[] Pixels) Shrink(byte[] rgba, int sw, int sh, int width)
+    {
+        var height = Math.Max(1, width * 9 / 16);
+        var (cw, ch) = sw * 9 >= sh * 16 ? (sh * 16 / 9, sh) : (sw, sw * 9 / 16);
+        var (ox, oy) = ((sw - cw) / 2, (sh - ch) / 2);
+        var result = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        {
+            var (y0, y1) = (oy + y * ch / height, oy + Math.Max((y + 1) * ch / height, y * ch / height + 1));
+            for (var x = 0; x < width; x++)
+            {
+                var (x0, x1) = (ox + x * cw / width, ox + Math.Max((x + 1) * cw / width, x * cw / width + 1));
+                int r = 0, g = 0, b = 0, n = 0;
+                for (var yy = y0; yy < y1; yy++)
+                    for (var xx = x0; xx < x1; xx++)
+                    {
+                        var k = (yy * sw + xx) * 4;
+                        (r, g, b, n) = (r + rgba[k], g + rgba[k + 1], b + rgba[k + 2], n + 1);
+                    }
+                var o = (y * width + x) * 4;
+                (result[o], result[o + 1], result[o + 2], result[o + 3]) = ((byte)(r / n), (byte)(g / n), (byte)(b / n), 255);
+            }
+        }
+        return (width, height, result);
     }
 }

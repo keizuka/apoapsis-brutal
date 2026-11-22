@@ -40,8 +40,8 @@ public static class DskyUi
         var agc = game.Apollo;
         if (agc is null)
         {
-            ImGui.TextWrapped("AGC non chargé."u8);
-            ImGui.TextWrapped("Lance tools/setup_agc.sh : il compile yaAGC et assemble Luminary099 (LM) et Comanche055 (CM)."u8);
+            Safe.TextWrapped("AGC non chargé."u8);
+            Safe.TextWrapped("Lance tools/setup_agc.sh : il compile yaAGC et assemble Luminary099 (LM) et Comanche055 (CM)."u8);
             ImGui.End();
             return;
         }
@@ -63,7 +63,7 @@ public static class DskyUi
         ImGui.SameLine();
         ImGui.Text($"{agc.DpsThrottle * 100.0:0} %");
         ImGui.SameLine();
-        ImGui.TextDisabled($"canal 055 : {agc.LastThrustWord}");
+        Safe.TextDisabled($"canal 055 : {agc.LastThrustWord}");
 
         ImGui.Separator();
         Lamps(d);
@@ -101,7 +101,7 @@ public static class DskyUi
         // — clavier —
         Keypad(agc, game.Checklist.NextKey);
         ImGui.Separator();
-        ImGui.TextDisabled("Cliquer sur les touches : les codes partent vers l'AGC émulé."u8);
+        Safe.TextDisabled("Cliquer sur les touches : les codes partent vers l'AGC émulé."u8);
 
         ImGui.End();
     }

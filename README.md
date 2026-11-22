@@ -338,6 +338,40 @@ d'exemple : « Base Séléné ».
 - **Taille de l'interface** (Options → Affichage) : automatique (100 % en 1080p, suit la hauteur de la
   fenêtre) ou 80 à 200 %.
 - **Projecteurs** : les pièces « light » éclairent la nuit, 6 m devant elles ; touche Ù (allumer / éteindre).
+- **Gérer une structure posée** : clic dessus dans la scène (ou onglet Objets) → sa fiche, avec sa gestion
+  (fonder la colonie, stocks, machines, raccordements, gare, rover) et « Piloter » si elle a un poste de
+  commande. L'onglet Colonie reste celui du vaisseau piloté ; la construction est toute dans Construire
+  (triches du bac à sable comprises).
+- **Colonies vivantes (2026-11-22)** :
+  - éclairage des bâtiments la nuit seulement, rouge de secours qui clignote sans courant ;
+  - pose guidée : fantôme rouge et refus si la dalle chevauche une structure ou sort de portée, case « Aligner
+    sur les voisins » (cap à 90° près et position au mètre, à 45 m), boutons pour raccorder la structure posée
+    à ses voisines (60 m) ;
+  - on ne traverse plus les bâtiments, à pied ni en rover ;
+  - jusqu'à six colons en scaphandre font le tour des portes d'une colonie habitée ;
+  - sol des dalles et butte aux couleurs de l'astre (gris lunaire, ocre martien, béton terrestre) ;
+  - projecteurs en vrais faisceaux (portée et ouverture de la pièce), à allumer structure par structure
+    (case dans la fiche) ;
+  - tutoriels « Extraire et produire » et « Relier par le rail » ; `APOAPSIS_VITRINE=colonie` pose une petite
+    colonie habitée.
+- **Rendu** : le terrain reçoit les ombres (vaisseaux, bâtiments, relief proche) et le relief proche projette
+  les siennes ; chargement du terrain deux fois plus rapide autour des bases (zones aplanies consultées par
+  tronçon).
+- **Interface** : écrans multifonctions (F2) à la taille d'interface ; vignette de chaque sauvegarde (image de
+  la partie, sans l'interface pour une sauvegarde à la main) dans le menu ; aperçu des pièces et véhicules dans
+  la fenêtre Surface. Corrigé : les textes contenant un « % » affichaient des bouts d'autres textes (la suite de
+  l'onglet Colonie disparaissait), et l'interface du vol se construisait aussi dans l'éditeur de pièces.
+- **Tutoriel « Fonder une colonie »** (Jouer → Tutoriels ; `APOAPSIS_TUTORIEL=colonie`) : nouvelle partie bac à
+  sable, de jour à la Tranquillité avec le rover Mule ; poser l'Ancre, fonder, conteneur + tuyau, réacteur
+  Kilopower + ligne, usine reliée par tuyau et ligne. La fenêtre Surface s'ouvre sur l'Ancre, les consignes
+  à droite.
+- **Bâtiments au sol** : un module de colonie posé seul n'est plus le cylindre empilable de l'atelier mais
+  un bâtiment sur sa dalle de régolithe fritté (habitat semi-enterré sous sa butte, halls d'usine, colonnes de
+  raffinerie, serre en tunnels vitrés, silo, réservoirs couchés, réacteurs et radiateurs). Dans un plan à
+  plusieurs pièces (base livrée par fusée, colonie orbitale), il garde son modèle d'atelier.
+  `APOAPSIS_VITRINE=1` pose un exemplaire de chacun au nord du vaisseau (`=<pièce>` : celle-là seule, à 18 m).
+- **Véhicules en bac à sable** : onglet Construire, fin de la liste — tout plan du catalogue (sauf les trains)
+  apparaît à la souris ou à côté du vaisseau, réservoirs pleins, sans prendre ses commandes.
 - **Éditeur de surface** : annuler / rétablir (Ctrl+Z / Ctrl+Y, 15 actions), sélection multiple dans
   Objets (déplacer de x m vers l'est / le nord, tourner, démolir), outil « Mesurer » sur la carte
   (distance au sol, dénivelé, cap).
@@ -940,7 +974,10 @@ périphérique audio, le son se désactive simplement.
 | `APOAPSIS_DEPLOIEMENT=0..1` / `APOAPSIS_CARDAN=degrés` / `APOAPSIS_VISEE=degrés` | articulations des modèles forcées (antenne du module de service Apollo dépliée, tuyère braquée, lacet de l'antenne) pour les captures |
 | `APOAPSIS_TERRAIN=dossier` | autre dossier de données (`<dossier>/<corps>/…`) |
 | `APOAPSIS_DONNEES=dossier` / `APOAPSIS_DONNEES_URL=url` | autre dossier pour le paquet de données partagé / autre adresse pour le télécharger |
-| `APOAPSIS_TUTORIEL=orbite` | démarre un tutoriel (`orbite`, `amarrage`, `lune`, `alunissage`, `rover`, `rentree`) |
+| `APOAPSIS_TUTORIEL=orbite` | démarre un tutoriel (`orbite`, `amarrage`, `lune`, `alunissage`, `rover`, `rentree`, `capsule`, `colonie`, `production`, `rail`) |
+| `APOAPSIS_VITRINE=1` | un exemplaire de chaque bâtiment au sol (`=<pièce>` : celle-là, `=colonie` : petite colonie habitée) |
+| `APOAPSIS_INTERFACE=150` | taille d'interface imposée (captures) |
+| `APOAPSIS_SAUVER=nom` | sauvegarde nommée au bout de 5 s (vignette) |
 | `APOAPSIS_TRANSFERT=mars` | carte : ouvre les fenêtres de tir vers ce corps, diagramme calculé |
 | `APOAPSIS_VOL=fichier.json` | rejoue un vol enregistré (à mi-parcours, en pause) |
 | `APOAPSIS_JOURNAL=fichier` | écrit le journal dans ce fichier (toujours le cas sous Windows) |

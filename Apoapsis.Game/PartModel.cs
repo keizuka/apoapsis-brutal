@@ -449,7 +449,10 @@ public sealed partial class PartModel
     public static void Forget(string id)
     {
         lock (CacheLock)
+        {
             Cache.Remove(id);
+            GroundCache.Remove(id);
+        }
     }
 
     /// <summary>

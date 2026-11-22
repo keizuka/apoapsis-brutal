@@ -12,7 +12,7 @@ public sealed partial class PartModel
     public static PartModel BuiltUpTo(Vessel v, DVec3 up, double progress)
     {
         var com = v.CenterOfMassLocal;
-        var parts = v.Parts.Where(p => !p.Shielded).Select(p => (Part: p, Model: For(p))).ToList();
+        var parts = v.Parts.Where(p => !p.Shielded).Select(p => (Part: p, Model: Shown(v, p))).ToList();
         double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
         foreach (var (p, m) in parts)
             foreach (var x in m.Positions)
@@ -61,7 +61,7 @@ public sealed partial class PartModel
         double x0 = double.PositiveInfinity, x1 = double.NegativeInfinity, y0 = double.PositiveInfinity, y1 = double.NegativeInfinity,
             z0 = double.PositiveInfinity, z1 = double.NegativeInfinity;
         foreach (var p in v.Parts)
-            foreach (var x in For(p).Positions)
+            foreach (var x in Shown(v, p).Positions)
             {
                 var at = p.Position + p.Rotation.Rotate(x) - com;
                 (x0, x1) = (Math.Min(x0, at.Dot(side)), Math.Max(x1, at.Dot(side)));

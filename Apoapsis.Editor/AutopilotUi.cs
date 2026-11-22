@@ -41,12 +41,12 @@ public static class AutopilotUi
         // État et commandes communes.
         if (pilot.Mode != AutopilotMode.Off)
         {
-            ImGui.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"{Name(pilot.Mode)} : {pilot.Phase}");
+            Safe.TextColored(new float4(0.5f, 1f, 0.6f, 1f), $"{Name(pilot.Mode)} : {pilot.Phase}");
             if (ImGui.Button("Désengager"u8))
                 pilot.Stop(v);
         }
         else
-            ImGui.TextDisabled("Pilote automatique désengagé"u8);
+            Safe.TextDisabled("Pilote automatique désengagé"u8);
         var autoStage = pilot.AutoStage;
         if (ImGui.Checkbox("Étagement automatique"u8, ref autoStage))
             pilot.AutoStage = autoStage;
@@ -89,17 +89,17 @@ public static class AutopilotUi
                 if (game.Target is { } target && target.RefBody == v.RefBody)
                 {
                     ImGui.Separator();
-                    ImGui.TextWrapped($"Cible : {target.Name}");
+                    Safe.TextWrapped($"Cible : {target.Name}");
                     if (ImGui.Button("Transfert de Hohmann vers la cible"u8))
                         Done(planner.HohmannTo(v, target, game.System.Ut), "transfert");
                     if (ImGui.Button("Égaliser les vitesses au plus proche"u8))
                         Done(planner.MatchVelocities(v, target, game.System.Ut), "égalisation");
                 }
                 ImGui.Separator();
-                ImGui.TextWrapped($"{planner.Nodes.Count} nœud(s)");
+                Safe.TextWrapped($"{planner.Nodes.Count} nœud(s)");
                 if (planner.Current is { } node)
                 {
-                    ImGui.TextWrapped($"Prochain : Δv {node.Total:0.0} m/s dans {Clock(node.Ut - game.System.Ut)}");
+                    Safe.TextWrapped($"Prochain : Δv {node.Total:0.0} m/s dans {Clock(node.Ut - game.System.Ut)}");
                     if (ImGui.Button(planner.Executing ? "Exécution en cours..."u8 : "Exécuter le nœud"u8) && !planner.Executing)
                         planner.Execute(v);
                     Flow.Next("Supprimer"u8);
@@ -113,14 +113,14 @@ public static class AutopilotUi
                 if (game.Target is { } target && target.RefBody == v.RefBody)
                 {
                     var (offset, rel) = (game.AbsoluteOf(target) - game.AbsoluteOf(v), target.Velocity - v.Velocity);
-                    ImGui.TextWrapped($"{target.Name} : {Distance(offset.Length())}, vitesse relative {rel.Length():0.0} m/s");
+                    Safe.TextWrapped($"{target.Name} : {Distance(offset.Length())}, vitesse relative {rel.Length():0.0} m/s");
                     var (when, dist) = game.Maneuvers.ClosestApproach(v, target, game.System.Ut);
-                    ImGui.TextWrapped($"Au plus près : {Distance(dist)} dans {Clock(when - game.System.Ut)}");
+                    Safe.TextWrapped($"Au plus près : {Distance(dist)} dans {Clock(when - game.System.Ut)}");
                     if (ImGui.Button("Rendez-vous final et amarrage automatique"u8))
                         pilot.StartRendezvous(game);
                 }
                 else
-                    ImGui.TextDisabled("Choisir une cible sur le même corps (carte)."u8);
+                    Safe.TextDisabled("Choisir une cible sur le même corps (carte)."u8);
                 ImGui.EndTabItem();
             }
             if (ImGui.BeginTabItem("Smart A.S.S."u8))
@@ -172,7 +172,7 @@ public static class AutopilotUi
                 var runway = game.NearestRunway(v);
                 if (runway is { } rw && ImGui.Button($"Atterrir sur la piste ({rw.Name})"))
                     pilot.StartRunwayLanding(game, v);
-                ImGui.TextDisabled("Ralliement à 8 km dans l'axe, plan de 3°, arrondi, freins."u8);
+                Safe.TextDisabled("Ralliement à 8 km dans l'axe, plan de 3°, arrondi, freins."u8);
                 ImGui.EndTabItem();
             }
             if (ImGui.BeginTabItem("Translatron"u8))
@@ -205,7 +205,7 @@ public static class AutopilotUi
             ImGui.EndTabBar();
         }
         if (_status.Length > 0)
-            ImGui.TextColored(new float4(0.6f, 0.9f, 1f, 1f), _status);
+            Safe.TextColored(new float4(0.6f, 0.9f, 1f, 1f), _status);
     }
 
     private static void Done(ManeuverNode? node, string what) =>
@@ -223,35 +223,35 @@ public static class AutopilotUi
         var body = v.RefBody;
         var orbit = v.OsculatingOrbit;
         var ut = game.System.Ut;
-        ImGui.TextColored(new float4(0.7f, 0.85f, 1f, 1f), "Orbite"u8);
-        ImGui.TextWrapped($"Apoapse {Distance(orbit.Apoapsis() - body.Radius)}   périapse {Distance(orbit.Periapsis() - body.Radius)}");
-        ImGui.TextWrapped($"Inclinaison {orbit.Inclination() * 180.0 / Math.PI:0.00}°   excentricité {orbit.E:0.0000}");
+        Safe.TextColored(new float4(0.7f, 0.85f, 1f, 1f), "Orbite"u8);
+        Safe.TextWrapped($"Apoapse {Distance(orbit.Apoapsis() - body.Radius)}   périapse {Distance(orbit.Periapsis() - body.Radius)}");
+        Safe.TextWrapped($"Inclinaison {orbit.Inclination() * 180.0 / Math.PI:0.00}°   excentricité {orbit.E:0.0000}");
         if (orbit.E < 1.0)
-            ImGui.TextWrapped($"Période {Clock(orbit.Period())}   apoapse dans {Clock(orbit.NextTimeAtTrue(Math.PI, ut) - ut)}   périapse dans {Clock(orbit.NextTimeAtTrue(0.0, ut) - ut)}");
-        ImGui.TextColored(new float4(0.7f, 0.85f, 1f, 1f), "Surface"u8);
+            Safe.TextWrapped($"Période {Clock(orbit.Period())}   apoapse dans {Clock(orbit.NextTimeAtTrue(Math.PI, ut) - ut)}   périapse dans {Clock(orbit.NextTimeAtTrue(0.0, ut) - ut)}");
+        Safe.TextColored(new float4(0.7f, 0.85f, 1f, 1f), "Surface"u8);
         var (up, _, _) = Autopilot.Local(v);
         var surface = v.Velocity - Vessel.SurfaceVelocity(body, v.Position);
         var d = Apoapsis.Game.BodyFrame.At(body, ut).ToBody(v.Position.Normalized());
         var lat = Math.Asin(Math.Clamp(d.Y, -1.0, 1.0)) * 180.0 / Math.PI;
         var lon = Math.Atan2(-d.Z, d.X) * 180.0 / Math.PI;
         var (heading, pitch, bank) = Autopilot.Angles(v);
-        ImGui.TextWrapped($"Altitude {Distance(v.Position.Length() - body.Radius)}   radar {Distance(game.RadarAltitude)}");
-        ImGui.TextWrapped($"Vitesse sol {surface.Length():0.0} m/s (horiz. {(surface - up * surface.Dot(up)).Length():0.0}, vert. {surface.Dot(up):+0.0;-0.0})");
-        ImGui.TextWrapped($"Lat {lat:0.000}°  Lon {lon:0.000}°   cap {heading:000}°  assiette {pitch:+0;-0}°  incl. {bank:+0;-0}°");
-        ImGui.TextColored(new float4(0.7f, 0.85f, 1f, 1f), "Vaisseau"u8);
+        Safe.TextWrapped($"Altitude {Distance(v.Position.Length() - body.Radius)}   radar {Distance(game.RadarAltitude)}");
+        Safe.TextWrapped($"Vitesse sol {surface.Length():0.0} m/s (horiz. {(surface - up * surface.Dot(up)).Length():0.0}, vert. {surface.Dot(up):+0.0;-0.0})");
+        Safe.TextWrapped($"Lat {lat:0.000}°  Lon {lon:0.000}°   cap {heading:000}°  assiette {pitch:+0;-0}°  incl. {bank:+0;-0}°");
+        Safe.TextColored(new float4(0.7f, 0.85f, 1f, 1f), "Vaisseau"u8);
         var g = body.Mu / v.Position.LengthSquared();
         var twrMax = v.AvailableThrust() / (v.Mass * g);
-        ImGui.TextWrapped($"Masse {v.Mass / 1000.0:0.00} t   TWR {twrMax * v.Throttle:0.00} (max {twrMax:0.00})");
-        ImGui.TextWrapped($"Poussée {v.AvailableThrust() / 1000.0:0} kN   ergols {v.RemainingFuel / 1000.0:0.0} t   étage {v.CurrentStage}");
+        Safe.TextWrapped($"Masse {v.Mass / 1000.0:0.00} t   TWR {twrMax * v.Throttle:0.00} (max {twrMax:0.00})");
+        Safe.TextWrapped($"Poussée {v.AvailableThrust() / 1000.0:0} kN   ergols {v.RemainingFuel / 1000.0:0.0} t   étage {v.CurrentStage}");
         if (game.Target is { } target)
         {
-            ImGui.TextColored(new float4(0.7f, 0.85f, 1f, 1f), "Cible"u8);
+            Safe.TextColored(new float4(0.7f, 0.85f, 1f, 1f), "Cible"u8);
             var offset = game.AbsoluteOf(target) - game.AbsoluteOf(v);
-            ImGui.TextWrapped($"{target.Name} : {Distance(offset.Length())}, vitesse relative {(target.Velocity - v.Velocity).Length():0.0} m/s");
+            Safe.TextWrapped($"{target.Name} : {Distance(offset.Length())}, vitesse relative {(target.Velocity - v.Velocity).Length():0.0} m/s");
             if (target.RefBody == body)
             {
                 var (when, dist) = game.Maneuvers.ClosestApproach(v, target, ut);
-                ImGui.TextWrapped($"Au plus près {Distance(dist)} dans {Clock(when - ut)}");
+                Safe.TextWrapped($"Au plus près {Distance(dist)} dans {Clock(when - ut)}");
             }
         }
     }

@@ -57,9 +57,9 @@ public static class PartMenuUi
 
         foreach (var m in p.Modules)
             if (m.Status() is { Length: > 0 } status)
-                ImGui.TextDisabled($"{Label(m)} : {status}");
+                Safe.TextDisabled($"{Label(m)} : {status}");
         if (p.Crew > 0 || p.CrewCapacity > 0)
-            ImGui.TextDisabled($"Équipage : {p.Crew} / {p.CrewCapacity}");
+            Safe.TextDisabled($"Équipage : {p.Crew} / {p.CrewCapacity}");
 
         var tweaks = Tweaks.For(p).ToList();
         if (tweaks.Count > 0)
@@ -105,7 +105,7 @@ public static class PartMenuUi
             }
         }
         if (_status.Length > 0)
-            ImGui.TextColored(new float4(0.6f, 0.9f, 1f, 1f), _status);
+            Safe.TextColored(new float4(0.6f, 0.9f, 1f, 1f), _status);
         ImGui.End();
         if (!open)
             _part = null;
@@ -147,6 +147,9 @@ public static class PartMenuUi
                 continue;
             var center = vesselAbs + v.Attitude.Rotate(part.Position - v.CenterOfMassLocal) - camPos;
             var r = Math.Max(part.Shape == "box" ? Math.Max(Math.Max(part.SizeX, part.SizeY), part.SizeZ) * 0.5 : Math.Max(part.Radius, part.Height * 0.5) * 0.85, 0.3);
+            // Module posé seul : tout son bâtiment se clique (il déborde largement de la pièce).
+            if (PartModel.BuildingOf(v, part) is { } building)
+                r = Math.Max(r, building.Extent() * 0.6);
             var t = center.Dot(ray);
             if (t <= 0.0)
                 continue;

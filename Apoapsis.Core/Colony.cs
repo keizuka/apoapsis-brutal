@@ -189,6 +189,16 @@ public sealed class ColonyCoreModule : PartModule
     public override PartModule Clone() => (ColonyCoreModule)MemberwiseClone();
 }
 
+/// <summary>Projecteur : faisceau de <see cref="Range"/> m de portée et de <see cref="Angle"/>° d'ouverture (angle total).</summary>
+public sealed class LightModule(double range, double angle) : PartModule
+{
+    public override string Type => "light";
+    public double Range { get; } = range;
+    public double Angle { get; } = angle;
+
+    public override PartModule Clone() => (LightModule)MemberwiseClone();
+}
+
 /// <summary>Module sans état : chantier (construction sur place), aire de lancement, spectromètre.</summary>
 public sealed class FlagModule(string type) : PartModule
 {

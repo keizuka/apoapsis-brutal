@@ -272,19 +272,20 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>Fonde une colonie avec le vaisseau actif (il doit porter un module de fondation).</summary>
-    public string Found(string name)
+    /// <summary>Fonde une colonie avec <paramref name="target"/> (le vaisseau actif par défaut ; il doit porter un module de fondation).</summary>
+    public string Found(string name, Vessel? target = null)
     {
-        if (Vessel.Parts.Select(p => p.Module<ColonyCoreModule>()).FirstOrDefault(c => c is not null) is not { } core)
+        var v = target ?? Vessel;
+        if (v.Parts.Select(p => p.Module<ColonyCoreModule>()).FirstOrDefault(c => c is not null) is not { } core)
             return "Il faut un module de fondation (Ancre).";
         if (core.Founded)
             return $"Déjà la colonie {core.ColonyName}.";
-        if (!Vessel.Landed && Vessel.Position.Length() - Vessel.RefBody.Radius < (Vessel.RefBody.HasAtmosphere ? Vessel.RefBody.AtmoHeight : 10_000.0))
+        if (!v.Landed && v.Position.Length() - v.RefBody.Radius < (v.RefBody.HasAtmosphere ? v.RefBody.AtmoHeight : 10_000.0))
             return "Pose-toi, ou monte en orbite stable, pour fonder une colonie.";
         core.Founded = true;
-        core.ColonyName = string.IsNullOrWhiteSpace(name) ? $"Colonie {Vessel.RefBody.Name}" : name.Trim();
+        core.ColonyName = string.IsNullOrWhiteSpace(name) ? $"Colonie {v.RefBody.Name}" : name.Trim();
         core.FoundedUt = System.Ut;
-        Vessel.Name = core.ColonyName;
+        v.Name = core.ColonyName;
         Log($"Colonie fondée : {core.ColonyName}");
         return "";
     }
