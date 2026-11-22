@@ -15,6 +15,9 @@ public sealed partial class Game
         double Until, double Push, DVec3 PushDirection = default);
 
     private readonly List<TransientFlame> _flames = [];
+
+    /// <summary>Flammes passagères allumées sur <paramref name="v"/> (rétrofusées, moteurs de tassement, tour).</summary>
+    public int TransientFlames(Vessel v) => _flames.Count(f => f.Host == v);
     private readonly HashSet<Vessel> _seenDebris = [];
 
     /// <summary>Repère les débris apparus depuis la dernière image et leur donne leur effet de séparation.</summary>

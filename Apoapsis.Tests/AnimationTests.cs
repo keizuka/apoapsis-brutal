@@ -96,7 +96,12 @@ public class AnimationTests(ITestOutputHelper output)
         game.Stage(); // S-IC
         Run(game, 0.2);
         var s1c = game.Debris.Single(d => d.Parts.Any(p => p.Id == "saturn_s1c"));
+        Assert.Equal(8, game.TransientFlames(s1c));          // rétrofusées
+        Assert.Equal(4, game.TransientFlames(game.Vessel));  // moteurs de tassement du S-II
         Assert.True((s1c.Velocity - game.Vessel.Velocity).Dot(game.Vessel.Nose) < -1.0, "les rétrofusées freinent le S-IC");
+        Run(game, 3.5);
+        Assert.Equal(0, game.TransientFlames(s1c));
+        Assert.Equal(0, game.TransientFlames(game.Vessel));
         game.Stage(); // interétage
         Run(game, 0.2);
         var ring = game.Debris.Single(d => d.Parts.Any(p => p.Id == "saturn_interetage"));

@@ -110,6 +110,25 @@ public sealed partial class PartModel
     /// <summary>Devant de chaque porte (au sol, 1,6 m dehors, repère de la pièce) : là où vont et viennent les colons.</summary>
     public readonly List<DVec3> Doors = [];
 
+    /// <summary>Sas de chaque porte (même ordre que <see cref="Doors"/>) : pied du mur et direction du dehors.</summary>
+    public readonly List<(DVec3 At, DVec3 Outward)> DoorFrames = [];
+
+    private static PartModel? _openDoor;
+
+    /// <summary>
+    /// Porte de sas ouverte, repère de la façade (côté, haut, dehors ; origine au pied du mur) : baie sombre et vantail
+    /// jaune glissé sur le côté, à dessiner par-dessus le bâtiment.
+    /// </summary>
+    public static PartModel OpenDoor => _openDoor ??= BuildOpenDoor();
+
+    private static PartModel BuildOpenDoor()
+    {
+        var m = new PartModel { Material = Mat.Plain };
+        m.Box(new DVec3(0.0, 1.05, 0.235), Axes, new DVec3(1.0, 1.9, 0.02), Color(0.04, 0.04, 0.05, Finish.Matte));
+        m.Box(new DVec3(1.02, 1.05, 0.25), Axes, new DVec3(1.0, 1.9, 0.04), Yellow);
+        return m;
+    }
+
     private double _footprint = -1.0;
 
     /// <summary>Rayon d'emprise au sol (m) : demi-diagonale de la dalle (sommets du premier mètre au-dessus du bas).</summary>
@@ -192,6 +211,7 @@ public sealed partial class PartModel
     {
         var axes = Facing(outward);
         Doors.Add(at + outward * 1.6);
+        DoorFrames.Add((at, outward));
         Material = Mat.Plain;
         Box(at + DVec3.UnitY * 1.15 + outward * 0.1, axes, new DVec3(1.5, 2.3, 0.2), Trim);
         Box(at + DVec3.UnitY * 1.05 + outward * 0.21, axes, new DVec3(1.0, 1.9, 0.04), Yellow);

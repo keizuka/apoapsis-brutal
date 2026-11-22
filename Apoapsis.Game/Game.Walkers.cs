@@ -27,7 +27,8 @@ public sealed partial class Game
 
     /// <summary>
     /// Points de passage (repère du corps, au sol) des colons d'une colonie : devant les portes des bâtiments de son
-    /// réseau (<c>Door</c>), puis à côté des véhicules et des chantiers proches.
+    /// réseau, puis à côté des véhicules et des chantiers proches. <c>Door</c> : le colon y entre (bâtiment, cabine
+    /// d'un véhicule) ; sinon il travaille dehors.
     /// </summary>
     public List<(DVec3 At, bool Door)> WalkerStops(Vessel colony)
     {
@@ -51,8 +52,11 @@ public sealed partial class Game
             if (!vehicle && !UnderConstruction(o))
                 continue;
             var toward = (colony.Position - o.Position).Normalized();
-            var near = o.Position + toward * (Math.Max(o.BoundingRadius, 2.0) + 2.0);
-            stops.Add((frame.ToBody(near), false));
+            // Véhicule à cabine : le colon y monte (il disparaît le temps de l'arrêt, comme derrière une porte) ;
+            // chantier ou engin sans cabine : il travaille à côté.
+            var cabin = vehicle && o.Parts.Any(p => p.CrewCapacity > 0);
+            var near = o.Position + toward * (Math.Max(o.BoundingRadius, 2.0) + (cabin ? 0.5 : 2.0));
+            stops.Add((frame.ToBody(near), cabin));
         }
         return stops;
     }
@@ -113,10 +117,13 @@ public sealed partial class Game
                 _walkers[colony.Id] = figures = [];
             while (figures.Count < count && NewWalker(body) is { } walker)
                 figures.Add(walker);
+            var near = new List<DVec3>(); // colons au sol (repère du corps), pour ouvrir les portes
             for (var i = 0; i < Math.Min(count, figures.Count); i++)
             {
                 var v = figures[i];
                 var (at, facing, walking, inside) = WalkerAt(stops, i, ut);
+                if (!inside)
+                    near.Add(at); // dedans, la porte s'est refermée derrière lui
                 var up = at.Normalized();
                 var surface = field is null ? body.Radius : field.Radius + field.Height(up);
                 var face = facing - up * facing.Dot(up);
@@ -133,6 +140,48 @@ public sealed partial class Game
                 if (!inside) // entré dans le bâtiment : on ne le voit plus jusqu'à sa sortie
                     VesselMesh.Append(v, bodyAbs + v.Position, camPos, scene);
             }
+            AppendOpenDoors(scene, colony, near, frame, bodyAbs, camPos);
+        }
+    }
+
+    /// <summary>
+    /// Portes de sas ouvertes d'une colonie : celles qu'un colon visible (<paramref name="walkers"/>, repère du corps)
+    /// approche à moins de 2,5 m ; renvoie le bâtiment, la porte (indice) et sa position.
+    /// </summary>
+    public List<(Vessel Building, int Door)> DoorsNear(Vessel colony, IReadOnlyList<DVec3> walkers)
+    {
+        var open = new List<(Vessel, int)>();
+        var frame = BodyFrame.At(colony.RefBody, System.Ut);
+        foreach (var o in NetworkOf(colony, LinkKind.Pipe).Concat(NetworkOf(colony, LinkKind.Corridor)).Prepend(colony).Distinct())
+        {
+            if (!o.Landed || PartModel.BuildingOf(o, o.Parts[0]) is not { } building)
+                continue;
+            var part = o.Parts[0];
+            var center = o.Position + o.Attitude.Rotate(part.Position - o.CenterOfMassLocal);
+            var q = o.Attitude * part.Rotation;
+            for (var k = 0; k < building.Doors.Count; k++)
+            {
+                var stop = frame.ToBody(center + q.Rotate(building.Doors[k]));
+                if (walkers.Any(w => (w - stop).LengthSquared() < 2.5 * 2.5))
+                    open.Add((o, k));
+            }
+        }
+        return open;
+    }
+
+    /// <summary>Dessine les portes de sas ouvertes (baie sombre, vantail glissé) par-dessus les bâtiments.</summary>
+    private void AppendOpenDoors(Apoapsis.Render.SceneView scene, Vessel colony, List<DVec3> walkers, BodyFrame frame, DVec3 bodyAbs, DVec3 camPos)
+    {
+        foreach (var (o, k) in DoorsNear(colony, walkers))
+        {
+            if (PartModel.BuildingOf(o, o.Parts[0]) is not { } building || k >= building.DoorFrames.Count)
+                continue;
+            var part = o.Parts[0];
+            var center = o.Position + o.Attitude.Rotate(part.Position - o.CenterOfMassLocal);
+            var q = o.Attitude * part.Rotation;
+            var (doorAt, outward) = building.DoorFrames[k];
+            var facade = DQuat.FromBasis(DVec3.UnitY.Cross(outward), DVec3.UnitY, outward);
+            VesselMesh.AddModel(scene, PartModel.OpenDoor, bodyAbs + center + q.Rotate(doorAt) - camPos, q * facade);
         }
     }
 

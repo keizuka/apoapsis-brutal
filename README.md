@@ -945,9 +945,13 @@ suivent aussi le clavier et l'AGC. Les billes FDAI tournent en cap, tangage et r
   de sauvetage emportée par son moteur.
 - LM : jambes repliées dans le SLA, déployées en 5 s après l'extraction (`LmLegs`, modèle découpé à 2,65 m de l'axe ;
   `APOAPSIS_JAMBES=0..1` pour les captures). Sonde d'amarrage du CM qui coulisse (articulation `slide`, leviers DOCKING
-  PROBE).
+  PROBE). Hublots du LM transparents (`LmWindows` : les deux facettes avant inclinées, à hauteur des yeux, passent en
+  verrière) avec l'équipage debout derrière, un fond sombre et un plafonnier à faisceau court ;
+  `APOAPSIS_LM_HUBLOTS=rouge|ouvert` pour la mise au point.
 - Personnages (`SuitAnimation`) : accroupi pour un échantillon, geste du drapeau, caisse portée à deux mains, pas
-  sautillant en faible gravité, regard qui balaie au repos ; colons au travail près des véhicules et des chantiers.
+  sautillant en faible gravité, regard qui balaie au repos ; colons au travail près des chantiers, qui montent dans les
+  véhicules à cabine (ils disparaissent le temps de l'arrêt) ; les sas des bâtiments s'ouvrent quand un colon arrive
+  ou ressort (`Game.DoorsNear`, `PartModel.OpenDoor`).
 - Roues qui tournent avec le roulement (`WheelModule.Spin`), empreintes dans le régolithe (Lune, Mars, Mercure ; 5 000 au
   plus) ; portes des voitures de voyageurs ouvertes à quai ; grue du rover qui accroche, porte et repose les caisses.
 - Rentrée : calotte de choc incandescente devant le bouclier et lueur visible de loin.

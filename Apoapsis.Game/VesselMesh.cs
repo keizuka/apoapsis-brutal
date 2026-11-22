@@ -148,6 +148,9 @@ public static class VesselMesh
                 else
                 {
                     var drawn = (split is { } s && part == host ? s.Base : null) ?? visual;
+                    // LM : hublots en verre.
+                    if (part.Id == LmWindows.PartId)
+                        drawn = LmWindows.Of(drawn);
                     // LM : jambes repliées dans le SLA, déployées après l'extraction (modèle découpé).
                     if (part.Id == LmLegs.PartId && LmLegs.Fold(vessel, part) is var fold and > 0.001)
                     {
@@ -206,6 +209,36 @@ public static class VesselMesh
                     var (hips, rot) = CrewFigure.Place(eyes[i], frame);
                     var at = origin + vessel.Attitude.Rotate(part.Position + part.Rotation.Rotate(hips) - com);
                     AddModel(scene, figure, at, vessel.Attitude * part.Rotation * rot);
+                }
+            }
+
+            // LM : derrière chaque hublot, un astronaute debout (casque à 45 cm de la vitre) et un fond sombre ; un plafonnier
+            // à faisceau court éclaire l'intérieur, à l'ombre de la coque. Vu de l'extérieur seulement.
+            if (part.Id == LmWindows.PartId && vessel != HidePilotOf && !part.Hidden
+                && Models.ModelLibrary.ForPart(part) is { } lmImported)
+            {
+                var qp = vessel.Attitude * part.Rotation;
+                var partAt = origin + vessel.Attitude.Rotate(part.Position - com);
+                var standing = part.Crew > 0 && Characters.Suit is { } lmSuit ? Characters.Baked(lmSuit, Characters.Stance.Standing, 0.02) : null;
+                var panes = LmWindows.Panes(lmImported);
+                for (var i = 0; i < panes.Count; i++)
+                {
+                    var (paneCenter, normal) = panes[i];
+                    var face = new DVec3(normal.X, 0.0, normal.Z).Normalized();
+                    var paneFrame = DQuat.FromBasis(DVec3.UnitY.Cross(face), DVec3.UnitY, face);
+                    AddModel(scene, LmWindows.Backing, partAt + qp.Rotate(paneCenter - face * 0.9), qp * paneFrame);
+                    if (standing is not null && i < part.Crew)
+                    {
+                        var feet = paneCenter - face * 0.45 - DVec3.UnitY * 2.05;
+                        AddModel(scene, standing, partAt + qp.Rotate(feet), qp * paneFrame);
+                    }
+                    if (partAt.Length() < 300.0)
+                    {
+                        var lamp = (partAt + qp.Rotate(paneCenter + paneFrame.Rotate(LmWindows.LampOffset))) * 1e-3;
+                        var down = qp.Rotate(-DVec3.UnitY) * 1.5e-3;
+                        scene.AddLight(new System.Numerics.Vector3((float)lamp.X, (float)lamp.Y, (float)lamp.Z), 1.2f,
+                            new System.Numerics.Vector4((float)down.X, (float)down.Y, (float)down.Z, -0.3f));
+                    }
                 }
             }
 

@@ -121,7 +121,13 @@ public class GroundBuildingTests(ITestOutputHelper output)
         var stops = game.WalkerStops(anchor);
         Assert.True(stops.Count >= 3, "portes de l'Ancre et de l'usine");
         Assert.True(stops[0].Door);
-        output.WriteLine($"arrêts hors portes (véhicules, chantiers) : {stops.Count(s => !s.Door)}");
+        output.WriteLine($"arrêts : {stops.Count} dont {stops.Count(s => !s.Door)} au travail");
+        // Le rover à cabine garé près de l'Ancre : les colons y montent (arrêt où l'on entre, à côté du rover).
+        var frame = BodyFrame.At(anchor.RefBody, game.System.Ut);
+        var rover = frame.ToBody(game.Vessel.Position);
+        var atRover = stops.Where(s => (s.At - rover).Length() < game.Vessel.BoundingRadius + 4.0).ToList();
+        Assert.NotEmpty(atRover);
+        Assert.All(atRover, s => Assert.True(s.Door));
         // À la première porte : il entre (visible une seconde et demie), reste dedans, ressort, puis marche vers la suivante.
         Assert.False(Apoapsis.Game.Game.WalkerAt(stops, 0, 1.0).Walking);
         Assert.False(Apoapsis.Game.Game.WalkerAt(stops, 0, 1.0).Inside);
@@ -160,5 +166,24 @@ public class GroundBuildingTests(ITestOutputHelper output)
                 lit++;
         output.WriteLine($"aperçu : {lit} pixels sur {96 * 96}");
         Assert.InRange(lit, 96 * 96 / 10, 96 * 96 * 9 / 10);
+    }
+
+    /// <summary>Les sas s'ouvrent quand un colon arrive devant, restent fermés sinon.</summary>
+    [Fact]
+    public void Doors_Open_When_A_Colonist_Comes()
+    {
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("tranquillite") };
+        game.StartSandbox();
+        Assert.True(game.Launch("rover_mule"));
+        for (var t = 0.0; t < 1.0; t += 0.02)
+            game.Update(0.02);
+        game.Showcase("colonie");
+        for (var t = 0.0; t < 2.0; t += 0.02)
+            game.Update(0.02);
+        var anchor = game.Others.First(o => o.Parts[0].Id == "colonie_ancre");
+        var door = game.WalkerStops(anchor).First(s => s.Door).At;
+        Assert.Empty(game.DoorsNear(anchor, []));
+        Assert.Single(game.DoorsNear(anchor, [door + door.Normalized().AnyPerpendicular().Normalized() * 1.0]));
+        Assert.Empty(game.DoorsNear(anchor, [door + door.Normalized().AnyPerpendicular().Normalized() * 8.0]));
     }
 }
