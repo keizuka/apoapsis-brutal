@@ -66,12 +66,13 @@ public static class ManeuverGuide
             "Grosse poussée prograde (≈ 3 100 m/s) qui porte l'apoapse jusqu'à la Lune, au moment où "
             + "elle sera au rendez-vous. Le réglage est l'altitude visée au périsélène.",
             "km", 110, g => Around(g, "earth") && Closed(g), Tli),
-        new("mcc", "Correction de trajectoire (périlune)",
-            "Après l'injection translunaire, en route vers la Lune (Apollo : corrections à mi-parcours), ou à l'arrivée pour affiner.",
-            "Petite poussée dans 10 min qui déplace le point de passage à la Lune : le plus tôt est le moins cher. "
-            + "Le réglage est l'altitude visée au périlune.",
-            "km", 110, g => (Around(g, "moon") && g.Vessel.OsculatingOrbit.E >= 1.0) || (Around(g, "earth") && MoonAhead(g)),
-            (g, km) => Single(g, p => g.Vessel.RefBody.Id == "moon" ? PerilunCorrection(g, km * 1000.0) : EarthSideCorrection(g, km * 1000.0), lead: false)),
+        new("mcc", "Correction de trajectoire (périlune, périgée)",
+            "Après l'injection translunaire, en route vers la Lune (Apollo : corrections à mi-parcours), à l'arrivée pour affiner, "
+            + "ou au retour de la Lune pour viser le couloir de rentrée.",
+            "Petite poussée dans 10 min qui déplace le point de passage à la Lune (ou le périgée du retour) : le plus tôt est le "
+            + "moins cher. Le réglage est l'altitude visée au périlune (au retour : au périgée, ≈ 40 km).",
+            "km", 110, g => (Around(g, "moon") && g.Vessel.OsculatingOrbit.E >= 1.0) || (Around(g, "earth") && (MoonAhead(g) || Returning(g))),
+            (g, km) => Single(g, p => g.Vessel.RefBody.Id == "earth" && MoonAhead(g) ? EarthSideCorrection(g, km * 1000.0) : PerilunCorrection(g, km * 1000.0), lead: false)),
         new("loi", "Insertion en orbite lunaire (LOI)",
             "En arrivant chez la Lune, avant le périsélène (Apollo : derrière la Lune, hors contact radio).",
             "Freinage rétrograde au périsélène : le vaisseau est capturé sur une orbite circulaire.",
@@ -140,6 +141,10 @@ public static class ManeuverGuide
         Pe((lo + hi) * 0.5);
         return node;
     }
+
+    /// <summary>Retour de la Lune : orbite terrestre très allongée (apogée au-delà de 100 000 km) sans rencontre de la Lune.</summary>
+    private static bool Returning(Game g) =>
+        g.Vessel.OsculatingOrbit is { E: < 1.0 } o && o.Apoapsis() > 1e8 && !MoonAhead(g);
 
     private static bool MoonAhead(Game g) =>
         Navigation.NextEncounter(g.System, g.Vessel, g.System.Ut) is { } e && e.Body.Id == "moon";

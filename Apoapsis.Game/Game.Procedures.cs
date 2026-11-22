@@ -28,7 +28,9 @@ public sealed partial class Game
     /// <summary>
     /// État du vol attendu par une étape : un ou plusieurs tests « nom:argument » joints par « | » (l'un suffit) ou
     /// « &amp; » (tous). Noms : liftoff, absent, present, alt et below (km), orbit (corps:périapse km), soi, encounter, landed,
-    /// autopilot, executing, node, nonode, nodein (s avant l'allumage), docked, undocked, cockpit, target, prog, uplink.
+    /// autopilot, executing, node, nonode, nodein (s avant l'allumage), docked, undocked, cockpit, target, prog, uplink,
+    /// eva (à pied), aboard (à bord), flag (drapeau planté sur l'astre), samples (au moins n échantillons à bord ou en poche),
+    /// sas (mode du SAS), recovered (vaisseau récupéré).
     /// </summary>
     public bool ProcedureCondition(string condition) =>
         condition.Split('|').Any(any => any.Split('&').All(all => One(all.Trim())));
@@ -88,9 +90,88 @@ public sealed partial class Game
                 return Apollo?.Computer.Dsky.Prog == arg;
             case "uplink":
                 return Apollo is { UplinkedUt: not null };
+            case "eva":
+                return IsEva;
+            case "aboard":
+                return !IsEva;
+            case "flag":
+                return Missions.Flags.Contains(arg);
+            case "samples":
+                return v.Samples.Count >= Num(arg);
+            case "sas":
+                return v.SasOn && string.Equals(v.SasMode.ToString(), arg, StringComparison.OrdinalIgnoreCase);
+            case "recovered":
+                return _recovered is not null;
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Date (UT) à laquelle l'orbite actuelle amènera l'état attendu par l'étape, quand le temps seul y mène : altitude
+    /// franchie (alt, below), sphère d'influence quittée ou atteinte (soi, encounter), allumage proche (nodein). Null
+    /// sinon (commande à manœuvrer, poussée à faire, état déjà là) : « Accélérer jusqu'à l'étape » de la procédure.
+    /// </summary>
+    public double? ProcedureEta(string condition)
+    {
+        if (ProcedureCondition(condition))
+            return null;
+        foreach (var test in condition.Split('|', '&').Select(t => t.Trim()))
+            if (Eta(test) is { } ut)
+                return ut;
+        return null;
+    }
+
+    private double? Eta(string test)
+    {
+        var colon = test.IndexOf(':');
+        var (name, arg) = colon < 0 ? (test, "") : (test[..colon], test[(colon + 1)..]);
+        var v = Vessel;
+        if (v.Landed || One(test))
+            return null;
+        var o = v.OsculatingOrbit;
+        var now = System.Ut;
+        // Premier instant où la distance au centre franchit r (vers le bas ou vers le haut), sur une orbite au plus ou dix jours.
+        double? Crossing(double r, bool down)
+        {
+            var span = o.E < 1.0 ? Math.Min(o.Period(), 10 * 86400.0) : 10 * 86400.0;
+            var step = Math.Clamp(span / 2000.0, 1.0, 600.0);
+            bool Past(double ut) => down ? o.PositionAt(ut).Length() < r : o.PositionAt(ut).Length() > r;
+            for (var t = now + step; t <= now + span; t += step)
+                if (Past(t))
+                {
+                    var (lo, hi) = (t - step, t);
+                    for (var k = 0; k < 40; k++)
+                        (lo, hi) = Past((lo + hi) * 0.5) ? (lo, (lo + hi) * 0.5) : ((lo + hi) * 0.5, hi);
+                    return hi;
+                }
+            return null;
+        }
+        double Num(string text) => double.Parse(text, CultureInfo.InvariantCulture);
+        switch (name)
+        {
+            case "below":
+                return Crossing(v.RefBody.Radius + Num(arg) * 1000.0, down: true);
+            case "alt":
+                return Crossing(v.RefBody.Radius + Num(arg) * 1000.0, down: false);
+            case "soi" or "encounter" when Navigation.NextEncounter(System, v, now) is { } e && e.Body.Id == arg:
+                return e.Ut + 1.0;
+            case "soi" when v.RefBody.Parent?.Id == arg && double.IsFinite(v.RefBody.Soi):
+                return Crossing(v.RefBody.Soi, down: false) + 1.0;
+            case "nodein" when Maneuvers.Current is { } node:
+                return node.Ut - Num(arg);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>Accélère le temps jusqu'à l'état attendu par l'étape en cours (voir <see cref="ProcedureEta"/>).</summary>
+    public bool WarpToStep()
+    {
+        if (Checklist.Step is not { Condition: { } condition } || ProcedureEta(condition) is not { } ut)
+            return false;
+        WarpTo(ut, "étape suivante de la procédure");
+        return WarpTarget is not null;
     }
 
     /// <summary>
@@ -125,9 +206,22 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>Exécute l'étape de préparation en cours, s'il y en a une, et passe à la suivante.</summary>
+    /// <summary>Chapitre de la procédure en cours à la dernière frame (sauvegarde automatique à chaque nouveau chapitre).</summary>
+    private string? _procedureChapter;
+
+    /// <summary>
+    /// Exécute l'étape de préparation en cours, s'il y en a une, et passe à la suivante. Chaque chapitre qui s'ouvre
+    /// (lancement, descente, remontée, rentrée…) commence par une sauvegarde automatique : on peut reprendre là.
+    /// </summary>
     private void UpdateProcedurePlan()
     {
+        var chapter = Checklist.Chapter;
+        if (chapter != _procedureChapter)
+        {
+            if (chapter is not null && _procedureChapter is not null)
+                SaveBeforeRisk($"« {chapter} »");
+            _procedureChapter = chapter;
+        }
         if (Checklist.Step is not { Plan: { } plan })
             return;
         Log(RunProcedurePlan(plan));

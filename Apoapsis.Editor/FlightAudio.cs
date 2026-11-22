@@ -149,6 +149,11 @@ public sealed class FlightAudio : IDisposable
         var (rolling, squeal, speed) = flight && !warp ? game.TrainSound() : default;
         Apply(SoundLoop.Rails, new SoundLevel(0.5 * rolling, 0.6 + speed / 25.0), k);
         Apply(SoundLoop.TrainBrake, new SoundLevel(0.22 * squeal, 1.0), k);
+        // Balise de l'ILS survolée en approche.
+        var marker = flight && !warp ? game.Approach()?.Marker : null;
+        Apply(SoundLoop.MarkerOuter, new SoundLevel(marker == "OM" ? 0.18 : 0.0, 1.0), 1.0);
+        Apply(SoundLoop.MarkerMiddle, new SoundLevel(marker == "MM" ? 0.18 : 0.0, 1.0), 1.0);
+        Apply(SoundLoop.MarkerInner, new SoundLevel(marker == "IM" ? 0.15 : 0.0, 1.0), 1.0);
         PlayCallouts(game, flight, room, cockpit);
     }
 

@@ -3,7 +3,7 @@ using Apoapsis.Core;
 namespace Apoapsis.Game;
 
 /// <summary>Boucles sonores générées au lancement (aucun fichier audio).</summary>
-public enum SoundLoop { Engine, Wind, Cabin, Plasma, Radio, Shuttle, EngineInside, ControlRoom, Rails, TrainBrake }
+public enum SoundLoop { Engine, Wind, Cabin, Plasma, Radio, Shuttle, EngineInside, ControlRoom, Rails, TrainBrake, MarkerOuter, MarkerMiddle, MarkerInner }
 
 /// <summary>
 /// Synthèse procédurale des boucles : bruits filtrés et harmoniques, en PCM 16 bits
@@ -206,6 +206,30 @@ public static class SoundSynth
                 band += k * high;
                 low += k * band;
                 raw[i] = band * (0.7 + 0.3 * Math.Sin(2.0 * Math.PI * 0.37 * t)) + 0.3 * Math.Sin(2.0 * Math.PI * f * t) * 0.2;
+            }
+        }
+
+        if (loop is SoundLoop.MarkerOuter or SoundLoop.MarkerMiddle or SoundLoop.MarkerInner)
+        {
+            // Balises de l'ILS : extérieure 400 Hz en traits (2 par seconde), médiane 1 300 Hz point-trait,
+            // intérieure 3 000 Hz en points (6 par seconde). Motifs qui tombent juste sur la boucle de 4 s.
+            var (freq, period) = loop switch
+            {
+                SoundLoop.MarkerOuter => (400.0, 0.5),
+                SoundLoop.MarkerMiddle => (1300.0, 0.8),
+                _ => (3000.0, 1.0 / 6.0),
+            };
+            for (var i = 0; i < raw.Length; i++)
+            {
+                var t = (double)i / SampleRate;
+                var phase = t % period;
+                var on = loop switch
+                {
+                    SoundLoop.MarkerOuter => phase < 0.375,
+                    SoundLoop.MarkerMiddle => phase < 0.1 || (phase > 0.2 && phase < 0.5),
+                    _ => phase < period * 0.5,
+                };
+                raw[i] = on ? Math.Sin(2.0 * Math.PI * freq * t) : 0.0;
             }
         }
 

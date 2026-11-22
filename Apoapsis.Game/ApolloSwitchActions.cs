@@ -113,8 +113,21 @@ public static class ApolloSwitchActions
                 Pyro(game, c, "Tour de sauvetage larguée", () => Separate(game, Find(v, "apollo_les")));
                 break;
             case "P2.CM_SM_SEP_1" or "P2.CM_SM_SEP_2" when state == 1:
-                // Séparateur entre CM et SM s'il y en a un, sinon le SM lui-même.
-                Pyro(game, c, "Séparation CM / SM", () => Separate(game, Find(v, "apollo_separation") ?? Find(v, "apollo_sm")));
+                // Séparateur entre CM et SM s'il y en a un, sinon le SM lui-même. Puis le SM s'écarte à ses RCS (comme
+                // sur le vrai, pour ne pas rattraper le CM freiné par l'atmosphère et le percuter).
+                Pyro(game, c, "Séparation CM / SM", () =>
+                {
+                    var before = game.Debris.Count;
+                    if (!Separate(game, Find(v, "apollo_separation") ?? Find(v, "apollo_sm")))
+                        return false;
+                    foreach (var sm in game.Debris.Skip(before).Where(d => d.Parts.Any(p => p.Id == "apollo_sm")))
+                    {
+                        var side = v.Velocity.Cross(v.Position);
+                        sm.Velocity += (side.LengthSquared() > 1e-9 ? side.Normalized() : v.Attitude.Rotate(DVec3.UnitX)) * 8.0
+                                       - v.Velocity.Normalized() * 4.0;
+                    }
+                    return true;
+                });
                 break;
             // Sonde d'amarrage : EXTD/REL la sort, RETRACT la rentre (verrous de capture).
             case "P2.DOCKING_PROBE_EXTD_REL":

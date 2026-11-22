@@ -129,4 +129,33 @@ public class AnimationTests(ITestOutputHelper output)
         output.WriteLine($"vitesse le long du nez : {along:0.0} m/s");
         Assert.True(along < -0.5, "les inverseurs tirent l'avion vers l'arrière");
     }
+
+    /// <summary>CM : les cinq hublots (deux de rendez-vous, deux latéraux, celui de l'écoutille) passent en verre transparent.</summary>
+    [Fact]
+    public void Command_Module_Windows_Are_Glass()
+    {
+        var part = PartCatalog.LoadEmbedded().Create("apollo_cm")!;
+        var hull = Apoapsis.Game.Models.ModelJoints.Split(part)!.Value.Base;
+        var glazed = Apoapsis.Game.CmWindows.Of(hull);
+        Assert.NotNull(glazed.Glass);
+        Assert.Equal(Apoapsis.Game.PartModel.Mat.Canopy, glazed.Glass!.Material);
+        var panes = Apoapsis.Game.CmWindows.Panes(hull);
+        Assert.Equal(5, panes.Count);
+        // Toutes du côté de l'équipage (−Z), tournées vers le dehors.
+        Assert.All(panes, p => Assert.True(p.Center.Z < -0.5 && p.Normal.Dot(new DVec3(p.Center.X, 0.0, p.Center.Z)) > 0.0));
+        Assert.Equal(hull.Indices.Count, glazed.Indices.Count + glazed.Glass.Indices.Count);
+    }
+
+    /// <summary>LM : l'échelle de la jambe avant, du premier barreau au porche sous l'écoutille.</summary>
+    [Fact]
+    public void Lunar_Module_Ladder_Runs_Up_The_Front_Leg()
+    {
+        var part = PartCatalog.LoadEmbedded().Create("apollo_lm_descente")!;
+        var ladder = Apoapsis.Game.LmLegs.Ladder(Apoapsis.Game.Models.ModelLibrary.ForPart(part)!);
+        Assert.NotNull(ladder);
+        var (foot, top, outward) = ladder!.Value;
+        Assert.True(outward.X > 0.99); // côté des hublots et de l'écoutille
+        Assert.True(top.Y - foot.Y > 1.0);
+        Assert.True(foot.X > top.X); // la jambe s'écarte vers le bas
+    }
 }

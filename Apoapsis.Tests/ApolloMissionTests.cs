@@ -6,14 +6,15 @@ using Xunit.Abstractions;
 namespace Apoapsis.Tests;
 
 /// <summary>
-/// Procédure Apollo 11 complète : du pas de tir de Cap Canaveral au posé sur la Lune, avec la vraie physique. Les
+/// Procédure Apollo 11 complète : du pas de tir de Cap Canaveral au posé sur la Lune, puis la sortie, la remontée, le
+/// rendez-vous avec le CSM, le retour et l'amerrissage, avec la vraie physique. Les
 /// étapes qui attendent une commande (levier, DSKY, « Fait ») sont validées comme le ferait l'équipage ; celles qui
 /// attendent un état du vol doivent se valider d'elles-mêmes quand le vol y arrive.
 /// </summary>
 public class ApolloMissionTests(ITestOutputHelper output)
 {
     [Fact]
-    public void Apollo_11_Procedure_Flies_From_The_Pad_To_The_Moon()
+    public void Apollo_11_Procedure_Flies_To_The_Moon_And_Back()
     {
         var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("canaveral") };
         Assert.True(game.Launch("saturn_v"));
@@ -22,6 +23,9 @@ public class ApolloMissionTests(ITestOutputHelper output)
         run.VerifyDelay = 0.0; // « vérifié » s'affiche en temps réel : rien à attendre ici
         var steps = 0;
         string last = "";
+        var landedOnMoon = false;
+        var peakG = 0.0;
+        var peakAt = "";
 
         void Update(double dt) => game.Update(dt);
         void RunUntil(Func<bool> done, double seconds, double dt = 0.02)
@@ -95,9 +99,22 @@ public class ApolloMissionTests(ITestOutputHelper output)
                 game.Maneuvers.Execute(v);
             }
             else if (c.StartsWith("nonode"))
+            {
+                // Poussée guidée P30 / P40 (TEI) : à défaut d'ordinateur émulé, le nœud est exécuté par le jeu.
+                if (!game.Maneuvers.Executing && game.Maneuvers.Current is { } burn)
+                {
+                    WarpTo(burn.Ut - 300.0);
+                    game.Maneuvers.Execute(v);
+                }
                 RunUntil(() => game.Maneuvers.Nodes.Count == 0, 1500.0);
+            }
             else if (c.StartsWith("target:"))
-                game.SetTarget(game.Debris.Concat(game.Others).First(d => d.Parts.Any(p => p.Id == "apollo_lm_remontee")));
+                game.SetTarget(game.Debris.Concat(game.Others).First(d => d.Parts.Any(p => p.Id == c[7..])));
+            else if (c == "docked" && v.RefBody.Id == "moon")
+            {
+                Assert.True(game.Autopilot.StartRendezvous(game));
+                RunUntil(() => game.Vessel.Ports.Any(p => p.DockedTo is not null), 4000.0);
+            }
             else if (c == "docked")
             {
                 var stack = game.LiveTarget!;
@@ -108,12 +125,83 @@ public class ApolloMissionTests(ITestOutputHelper output)
             }
             else if (c.StartsWith("docked&absent:saturn_s4b"))
                 game.Stage(); // extraction du LM
-            else if (c == "soi:moon")
+            else if (c.StartsWith("soi:"))
             {
                 game.System.WarpIndex = SolarSystem.WarpRails.Length - 1;
-                RunUntil(() => game.Vessel.RefBody.Id == "moon", 400_000.0, 0.05);
+                RunUntil(() => game.Vessel.RefBody.Id == c[4..], 400_000.0, 0.05);
                 game.CancelWarp();
             }
+            else if (c == "eva")
+            {
+                Assert.True(game.StartEva());
+                // Sortie par l'écoutille : en haut de l'échelle de la jambe avant, on la descend (reculer).
+                Assert.NotNull(game.Climbing);
+                var top = game.Climbing!.Value.Height;
+                for (var t = 0.0; t < 30.0 && game.Climbing is not null; t += 0.02)
+                {
+                    game.Vessel.Translate = new DVec3(0.0, -1.0, 0.0);
+                    Update(0.02);
+                }
+                game.Vessel.Translate = DVec3.Zero;
+                output.WriteLine($"échelle du LM : {top + 1.0:0.0} m descendus");
+                Assert.Null(game.Climbing);
+                Assert.InRange(top, 0.5, 5.0);
+            }
+            else if (c.StartsWith("flag:"))
+            {
+                RunUntil(() => game.OnFoot && game.RadarAltitude < 0.3, 30.0);
+                Assert.True(game.PlantFlag(), $"drapeau : à {game.RadarAltitude:0.00} m du sol");
+            }
+            else if (c.StartsWith("samples:"))
+            {
+                RunUntil(() => false, 3.0);
+                Assert.True(game.CollectSample());
+            }
+            else if (c.StartsWith("aboard"))
+            {
+                // Retour au pied de l'échelle, face à elle : on l'attrape et on monte jusqu'au porche, puis l'écoutille.
+                var lm = game.Others.First(o => o.Parts.Any(p => p.Id == "apollo_lm_remontee"));
+                var ladder = game.LaddersOf(lm).First(l => l.Built);
+                var outward = lm.Attitude.Rotate(ladder.Out);
+                game.PlaceOnGround(game.Vessel, BodyFrame.At(lm.RefBody, game.System.Ut).ToBody(lm.Position + lm.Attitude.Rotate(ladder.Foot) + outward * 1.2));
+                var up = game.Vessel.Position.Normalized();
+                var face = -(outward - up * outward.Dot(up)).Normalized();
+                game.Vessel.Attitude = DQuat.FromBasis(up.Cross(face), up, face);
+                RunUntil(() => false, 0.5);
+                for (var t = 0.0; t < 10.0 && !(game.Climbing is { } climb && climb.Height >= ladder.Height - 1.05); t += 0.02)
+                {
+                    game.Vessel.Translate = new DVec3(0.0, 1.0, 0.0);
+                    Update(0.02);
+                }
+                game.Vessel.Translate = DVec3.Zero;
+                Assert.NotNull(game.Climbing);
+                Assert.True(game.Board(), "trop loin du LM pour remonter à bord");
+            }
+            else if (c.StartsWith("orbit:moon:10&"))
+            {
+                game.Autopilot.StartAscent(25e3);
+                RunUntil(() => game.ProcedureCondition(c), 1500.0);
+            }
+            else if (c.StartsWith("autopilot:attitude"))
+                game.Autopilot.StartAttitude(AttitudeMode.Entry);
+            else if (c == "landed:earth")
+            {
+                for (var t = 0.0; t < 4000.0 && !game.Vessel.Landed && !game.Vessel.Crashed; t += 0.02)
+                {
+                    Update(0.02);
+                    if (game.Vessel.AltitudeM is > 10_000.0 and < 130_000.0) // freinage atmosphérique (ni la séparation du SM ni l'amerrissage)
+                    {
+                        var gNow = game.Vessel.ProperAcceleration.Length() / 9.81;
+                        if (gNow > peakG)
+                            peakAt = $"{game.Vessel.AltitudeM / 1000:0.0} km, {game.Vessel.Velocity.Length():0} m/s";
+                        peakG = Math.Max(peakG, gNow);
+                    }
+                }
+                output.WriteLine($"rentrée : {peakG:0.0} g au plus fort ({peakAt}), {game.Status(game.Vessel).State}");
+                Assert.InRange(peakG, 3.0, 10.0);
+            }
+            else if (c == "recovered")
+                Assert.True(game.Recover(), game.RecoveryRefusal(game.Vessel));
             else if (c.StartsWith("orbit:moon"))
             {
                 // Poussée guidée de la LOI : à défaut d'ordinateur émulé, le nœud est exécuté par le jeu.
@@ -130,7 +218,7 @@ public class ApolloMissionTests(ITestOutputHelper output)
                 game.UndockActive();
             else if (c.StartsWith("below:"))
             {
-                game.System.WarpIndex = 3;
+                game.System.WarpIndex = v.RefBody.Id == "earth" ? 5 : 3;
                 RunUntil(() => game.ProcedureCondition(c), 20_000.0, 0.05);
                 game.CancelWarp();
             }
@@ -145,8 +233,9 @@ public class ApolloMissionTests(ITestOutputHelper output)
             // L'étape se valide d'elle-même (affichée « vérifiée » un instant).
             for (var k = 0; k < 100 && run.Index == index && run.Active is not null; k++)
                 Update(0.02);
+            landedOnMoon |= game.Vessel.Landed && game.Vessel.RefBody.Id == "moon" && game.Vessel.Parts.Any(p => p.Id == "apollo_lm_descente");
             last = $"étape {index + 1} « {s.Text} » ({c})";
-            if (c.Length > 0 && game.Vessel.RefBody.Id == "moon")
+            if (c.Length > 0 && game.Vessel.RefBody.Id != "earth" || s.Chapter is "Rentrée")
                 output.WriteLine($"  {index + 1} {c} → {ManeuverGuide.Describe(game.Vessel.OsculatingOrbit, game.Vessel.RefBody)}, nœuds {game.Maneuvers.Nodes.Count}");
             Assert.False(game.Vessel.Crashed, $"écrasé à l'{last}");
             var w = game.Vessel;
@@ -156,12 +245,10 @@ public class ApolloMissionTests(ITestOutputHelper output)
                 + $"{ManeuverGuide.Describe(w.OsculatingOrbit, w.RefBody)}, rencontre {Navigation.NextEncounter(game.System, w, game.System.Ut)?.Body.Id}, "
                 + $"ergols S-IVB {w.Parts.FirstOrDefault(p => p.Id == "saturn_s4b")?.Module<TankModule>()?.Amount:0}");
         }
-        var lm = game.Vessel;
-        output.WriteLine($"fin : {lm.Name} posé {lm.Landed} sur {lm.RefBody.Name}, poste {game.Cockpit?.Part.Id}, AGC CM {game.Apollo?.CommandModule}");
+        output.WriteLine($"fin : {game.Vessel.Name}, drapeaux {string.Join(",", game.Missions.Flags)}, échantillons {game.Missions.Samples.Count}");
         Assert.Null(run.Active);
-        Assert.True(lm.Landed);
-        Assert.Equal("moon", lm.RefBody.Id);
-        Assert.Contains(lm.Parts, p => p.Id == "apollo_lm_descente");
-        Assert.DoesNotContain(lm.Parts, p => p.Id == "apollo_cm");
+        Assert.True(landedOnMoon, "jamais posé sur la Lune");
+        Assert.Contains("moon", game.Missions.Flags);
+        Assert.Contains(game.Missions.Samples, s => s.StartsWith("moon:"));
     }
 }

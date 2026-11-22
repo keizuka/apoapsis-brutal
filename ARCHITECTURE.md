@@ -140,7 +140,14 @@ changements visuels.
   partout où l'aérodynamique prend la vitesse par rapport à l'air.
 - **Pistes** : `Game.Runways(body)` (centres et aéroports, `LaunchSite.Airports`, `LaunchComplex` en mode
   aéroport : `BuildRunway(cap, terminal)`), `NearestRunway`, `Approach` (piste dans l'axe), PAPI (`Light.Papi`).
-  Le pilote automatique : commande de lacet positive = à gauche.
+  Le pilote automatique : commande de lacet positive = à gauche. `Approach()` rend un `RunwayApproach` (écarts
+  angulaires ILS, balise, DME) ; balises sonores : `SoundLoop.Marker*`. Trafic : `Game.AirTraffic.cs` (vols tirés de
+  l'heure, `TrafficAt`, `RestHeight`), dessinés comme les colons ; plein : `Game.ToggleRefuel` / `UpdateRefuel`.
+- **Procédures** : `ProcedureCondition` (états attendus), `ProcedureEta` / `WarpToStep` (accéléré jusqu'à l'étape),
+  sauvegarde à chaque chapitre (`UpdateProcedurePlan`). Postes : un `CockpitInterior` gardé par pièce (`_decks`),
+  leviers conservés quand on change de poste. Contacts : `Vessel.NoContactWith` (étage laissé au sol où l'autre
+  s'emboîtait, jusqu'au dégagement) ; délai des ports qui court aussi sur rails. Montée sans atmosphère :
+  `Autopilot.AirlessAscent` ; rentrée portante : `AttitudeMode.Entry` (roulis seul, SAS coupé dans l'air).
 - **Interface** : `HudSettings` (F1, `hud.json`), `PhotoCamera` (caméra libre, coupe les commandes du vaisseau),
   `Controls.KeyDown` / `APOAPSIS_TOUCHES` (touches simulées pour les captures).
 - **Terrain** : chaque grille de tronçon ne consulte que les zones aplanies à sa portée (`TerrainField.PadsNear`) ;

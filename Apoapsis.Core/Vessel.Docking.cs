@@ -114,6 +114,11 @@ public sealed partial class Vessel
         // 3) Les pièces passent chez nous.
         Parts.AddRange(other.Parts);
         other.Parts.Clear();
+        // Échantillons et mesures passent à bord du vaisseau combiné (LM remonté de la Lune).
+        Samples.AddRange(other.Samples);
+        other.Samples.Clear();
+        ScienceData.AddRange(other.ScienceData);
+        other.ScienceData.Clear();
         mine.DockedTo = theirs.Part;
         theirs.DockedTo = mine.Part;
 

@@ -382,14 +382,17 @@ public sealed class Tutorials
             ],
             "Bien conduit ! Le LRV se déploie aussi depuis le module lunaire posé (apollo_lm_lrv, touche {J}) ; sur Mars, essaie Perseverance en Vol rapide."),
 
-        new("apollo11", "Apollo 11 : de la Terre à la Lune",
-            "Toute la mission guidée par la procédure : Saturn V, orbite, injection translunaire, amarrage du LM, orbite lunaire, alunissage.",
+        new("apollo11", "Apollo 11 : la Lune et retour",
+            "Toute la mission guidée par la procédure : Saturn V, orbite, injection translunaire, amarrage du LM, orbite lunaire, alunissage, "
+            + "sortie, remontée, rendez-vous, retour et rentrée.",
             g => Fly(g, "saturn_v", LaunchSite.Find("canaveral")) && g.Checklist.Start("apollo11"),
             [
                 new("Suis la procédure Apollo 11 dans sa fenêtre (en bas) : chaque étape désigne la commande à manœuvrer, en surbrillance dans le poste ({C} pour la vue intérieure), ou attend un événement du vol et se valide d'elle-même.",
                     g => g.Vessel.Landed && g.Vessel.RefBody.Id == "moon" && g.Vessel.Parts.Any(p => p.Id == "apollo_lm_descente")),
+                new("« The Eagle has landed. » Sortie sur la Lune ({H}), drapeau ({P}), échantillons ({K}), puis retour à bord ({H}) : la procédure continue jusqu'à la Terre. Chaque chapitre commence par une sauvegarde automatique.",
+                    g => g.Missions.Samples.Any(s => s.StartsWith("moon:"))),
             ],
-            "« The Eagle has landed. » Le LM est posé sur la Lune. Sortie extravéhiculaire : {H} ; {P} plante le drapeau."),
+            "Équipage et échantillons lunaires récupérés : mission accomplie."),
 
         new("vol", "Premier vol",
             "Décoller de Cap Canaveral avec le Faucon, monter, revenir sur la piste et s'y poser.",

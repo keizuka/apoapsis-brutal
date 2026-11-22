@@ -77,4 +77,51 @@ public class ChecklistTests
         run.Update(null, null);
         Assert.Equal("P1.DV_THRUST_A", run.Step!.Switch);
     }
+
+    /// <summary>« Accélérer jusqu'à l'étape » : l'orbite dit quand l'altitude attendue sera franchie, et l'accéléré s'y arrête.</summary>
+    [Fact]
+    public void Warp_To_Step_Stops_When_The_Altitude_Is_Reached()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("aurore"));
+        var v = game.Vessel;
+        v.Velocity *= 1.08; // orbite elliptique : l'apoapse monte
+        var o = v.OsculatingOrbit;
+        var middle = ((o.Apoapsis() + o.Periapsis()) * 0.5 - v.RefBody.Radius) / 1000.0;
+        var condition = FormattableString.Invariant($"alt:{middle:0}");
+        Assert.False(game.ProcedureCondition(condition));
+        var eta = game.ProcedureEta(condition);
+        Assert.NotNull(eta);
+        Assert.InRange(eta!.Value - game.System.Ut, 60.0, o.Period());
+
+        game.Checklist.Start(new Checklist("essai", "Essai", "Mission", [new ChecklistStep("Attendre", null, null, null, 0, null, null, false, condition)]));
+        Assert.True(game.WarpToStep());
+        for (var k = 0; k < 200_000 && game.WarpTarget is not null; k++)
+            game.Update(0.02);
+        Assert.True(game.ProcedureCondition(condition) || Math.Abs(game.System.Ut - eta.Value) < 5.0);
+        Assert.Null(game.ProcedureEta("orbit:earth:0")); // pas une affaire de temps
+    }
+
+    /// <summary>Chaque nouveau chapitre d'une procédure de mission commence par une sauvegarde automatique.</summary>
+    [Fact]
+    public void A_New_Chapter_Saves_The_Game()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Launch("aurore"));
+        var steps = new[]
+        {
+            new ChecklistStep("Un", null, null, null, 0, null, null, true, Chapter: "Premier"),
+            new ChecklistStep("Deux", null, null, null, 0, null, null, true),
+            new ChecklistStep("Trois", null, null, null, 0, null, null, true, Chapter: "Second"),
+        };
+        game.Checklist.Start(new Checklist("essai", "Essai", "Mission", steps));
+        game.Update(0.02);
+        var before = game.RiskSaves;
+        game.Checklist.Next();
+        game.Update(0.02);
+        Assert.Equal(before, game.RiskSaves); // même chapitre
+        game.Checklist.Next();
+        game.Update(0.02);
+        Assert.Equal(before + 1, game.RiskSaves);
+    }
 }

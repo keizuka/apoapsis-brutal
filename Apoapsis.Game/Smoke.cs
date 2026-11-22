@@ -8,7 +8,8 @@ namespace Apoapsis.Game;
 /// (poussière sur un corps sans air), traînée de condensation derrière les moteurs dans
 /// l'atmosphère (plus épaisse pour les propulseurs à poudre). Les bouffées sont des
 /// panneaux face à la caméra, dessinés en dernier dans une passe transparente.
-/// Positions relatives au centre du corps, freinées vers l'air qui tourne avec lui.
+/// Positions relatives au centre du corps, freinées vers l'air qui tourne avec lui. Avions : traînées de condensation
+/// des réacteurs au-dessus de 8 km (air glacé), fumée bleutée des pneus qui touchent la piste à l'atterrissage.
 /// </summary>
 public sealed class Smoke
 {
@@ -24,9 +25,21 @@ public sealed class Smoke
 
     private readonly List<Puff> _puffs = [];
     private CelestialBody? _body;
-    private double _groundBudget, _trailBudget, _plasmaBudget, _steamBudget;
+    private double _groundBudget, _trailBudget, _plasmaBudget, _steamBudget, _contrailBudget;
+
+    /// <summary>Roues au sol à la frame précédente (pour voir le contact à l'atterrissage).</summary>
+    private readonly HashSet<WheelModule> _rolling = [];
+
+    /// <summary>Altitude au-dessus de laquelle les réacteurs laissent des traînées de condensation (m).</summary>
+    public const double ContrailAltitude = 8000.0;
 
     public int Count => _puffs.Count;
+
+    /// <summary>Bouffées de traînée de condensation en vie (tests).</summary>
+    public int ContrailPuffs => _puffs.Count(p => p.Life >= 25.0);
+
+    /// <summary>Contacts de pneus fumants depuis le début (tests).</summary>
+    public int TireSmokes { get; private set; }
 
     public void Clear() => _puffs.Clear();
 
@@ -36,6 +49,7 @@ public sealed class Smoke
         if (!realTime || dt <= 0.0 || v.RefBody != _body)
         {
             _puffs.Clear();
+            _rolling.Clear();
             _body = v.RefBody;
             if (!realTime || dt <= 0.0)
                 return;
@@ -129,6 +143,58 @@ public sealed class Smoke
         }
         else
             _steamBudget = 0.0;
+
+        // Traînées de condensation : réacteurs allumés dans l'air glacé de haute altitude (vapeur d'eau des gaz qui gèle).
+        var jets = v.ActiveEngines.Where(e => e.AirBreathing && e.CurrentThrust > 0.0).ToList();
+        if (jets.Count > 0 && body.HasAtmosphere && v.AltitudeM > ContrailAltitude && v.AirSpeed > 50.0)
+        {
+            _contrailBudget += dt * 25.0;
+            for (; _contrailBudget >= 1.0; _contrailBudget -= 1.0)
+            {
+                var jet = jets[rng.Next(jets.Count)];
+                var exit = v.Position + v.Attitude.Rotate(jet.Part.Position - v.CenterOfMassLocal)
+                           - v.Velocity.Normalized() * (3.0 + rng.NextDouble() * Math.Min(v.AirSpeed * dt, 30.0));
+                _puffs.Add(new Puff
+                {
+                    Pos = exit,
+                    Vel = Vessel.SurfaceVelocity(body, exit),
+                    Life = 25.0 + 10.0 * rng.NextDouble(),
+                    Size0 = 1.0, Size1 = 14.0,
+                    Opacity = 0.45f, Shade = 1f,
+                    Seed = rng.NextDouble() * 100.0,
+                });
+            }
+        }
+        else
+            _contrailBudget = 0.0;
+
+        // Pneus qui touchent la piste vite : bouffée de caoutchouc brûlé (la roue passe d'un coup à la vitesse du sol).
+        foreach (var part in v.Parts)
+        {
+            if (part.Module<WheelModule>() is not { } w)
+                continue;
+            if (w.Grounded && !_rolling.Contains(w) && v.AirSpeed > 25.0 && body.HasAtmosphere)
+            {
+                var (mount, leg, _, _) = Vessel.WheelFrame(part, w);
+                var contact = v.Position + v.Attitude.Rotate(mount + leg * w.Reach - v.CenterOfMassLocal);
+                var ground = Vessel.SurfaceVelocity(body, contact);
+                TireSmokes++;
+                for (var k = 0; k < 10; k++)
+                    _puffs.Add(new Puff
+                    {
+                        Pos = contact + v.Position.Normalized() * 0.3,
+                        Vel = ground + (v.Velocity - ground) * (0.15 * rng.NextDouble()) + v.Position.Normalized() * rng.NextDouble(),
+                        Life = 1.5 + 1.5 * rng.NextDouble(),
+                        Size0 = 0.6, Size1 = 4.0 + 2.0 * rng.NextDouble(),
+                        Opacity = 0.5f, Shade = 0.82f,
+                        Seed = rng.NextDouble() * 100.0,
+                    });
+            }
+            if (w.Grounded)
+                _rolling.Add(w);
+            else
+                _rolling.Remove(w);
+        }
 
         // Rentrée : sillage de plasma lumineux (bouffées émissives laissées derrière).
         var plasma = v.PlasmaIntensity;

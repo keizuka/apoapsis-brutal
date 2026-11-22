@@ -129,7 +129,11 @@ public static class VesselMesh
                     TrackFrom = vesselAbs + vessel.Attitude.Rotate(part.Position - com);
                     var rotations = JointRotations(vessel, part, jointed.Pieces);
                     // Hôte de gouvernes découpées : sa base articulée a déjà perdu les gouvernes.
-                    AddModel(scene, (split is { } hs && part == host ? hs.Base : null) ?? jointed.Base, drawAt, q, Glow(part), part.Rotation);
+                    var jointedBase = (split is { } hs && part == host ? hs.Base : null) ?? jointed.Base;
+                    // CM : vitres en verre.
+                    if (part.Id == CmWindows.PartId)
+                        jointedBase = CmWindows.Of(jointedBase);
+                    AddModel(scene, jointedBase, drawAt, q, Glow(part), part.Rotation);
                     // Pièces portées par une autre (tête d'antenne sur son bras) : pivot et
                     // rotation composés avec ceux du porteur (qui précède dans la liste).
                     var origins = new DVec3[jointed.Pieces.Length];
@@ -242,10 +246,52 @@ public static class VesselMesh
                 }
             }
 
+            // CM : derrière chaque vitre un fond sombre ; derrière les trois premières, un astronaute allongé sur sa
+            // couchette, tête vers la vitre et regard vers la pointe (on voit son casque). Vu de l'extérieur seulement.
+            if (part.Id == CmWindows.PartId && vessel != HidePilotOf && !part.Hidden && !part.Shielded
+                && Models.ModelJoints.Split(part) is { } cmJointed)
+            {
+                var qp = vessel.Attitude * part.Rotation;
+                var partAt = origin + vessel.Attitude.Rotate(part.Position - com);
+                var panes = CmWindows.Panes(cmJointed.Base);
+                var lying = part.Crew > 0 ? CrewFigure.Seated() : null;
+                // Les trois couchettes côte à côte : vitres de rendez-vous et écoutille (les plus proches de l'axe X = 0).
+                var couches = panes.Where(p => Math.Abs(p.Center.X) < 0.9).OrderBy(p => p.Center.X).Take(Math.Min(part.Crew, 3)).ToList();
+                for (var i = 0; i < panes.Count; i++)
+                {
+                    var (paneCenter, normal) = panes[i];
+                    var side = DVec3.UnitY.Cross(normal);
+                    side = side.LengthSquared() > 1e-6 ? side.Normalized() : DVec3.UnitX;
+                    var paneFrame = DQuat.FromBasis(side, normal.Cross(side), normal);
+                    AddModel(scene, CmWindows.Backing, partAt + qp.Rotate(paneCenter - normal * 0.6), qp * paneFrame);
+                    if (lying is not null && couches.Contains(panes[i]))
+                    {
+                        // Tête 45 cm derrière la vitre, vers le côté de la vitre ; visage tourné vers la pointe (+Y).
+                        var head = paneCenter - normal * 0.45;
+                        var toward = new DVec3(normal.X, 0.0, normal.Z);
+                        toward = toward.LengthSquared() > 1e-6 ? toward.Normalized() : -DVec3.UnitZ;
+                        var rotation = DQuat.FromBasis(toward.Cross(DVec3.UnitY), toward, DVec3.UnitY);
+                        AddModel(scene, lying, partAt + qp.Rotate(head - toward * 0.76), qp * rotation);
+                    }
+                    // Éclairage de cabine : faisceau court juste derrière la vitre, vers l'intérieur.
+                    if (partAt.Length() < 300.0 && couches.Contains(panes[i]))
+                    {
+                        var lamp = (partAt + qp.Rotate(paneCenter - normal * 0.15)) * 1e-3;
+                        var into = qp.Rotate(-normal) * 1.2e-3;
+                        scene.AddLight(new System.Numerics.Vector3((float)lamp.X, (float)lamp.Y, (float)lamp.Z), 1.0f,
+                            new System.Numerics.Vector4((float)into.X, (float)into.Y, (float)into.Z, -0.3f));
+                    }
+                }
+            }
+
             // Train : jambe le long de +X de la pièce, roue au bout (essieu selon Z) ; roue de
             // flanc : essieu qui sort sur le côté, jambe vers le bas (Vessel.WheelFrame).
             if (!part.Hidden && imported is null && wheel is { Extension: > 0.02 })
                 AddWheel(scene, wheel, part.Position, part.Rotation, part.SizeX, origin - vessel.Attitude.Rotate(com), vessel.Attitude);
+
+            // Aile d'avion : volets de bord de fuite et becs de bord d'attaque, braqués vers le bas selon leur sortie.
+            if (vessel.Flaps > 0.02 && !part.Hidden && part.Module<AeroSurfaceModule>() is { IsControl: false } wing)
+                AddFlaps(scene, vessel, part, wing, center);
 
             // Parachute ouvert : dôme dans le sens du vent relatif, suspentes jusqu'à la pièce.
             if (part.Module<ParachuteModule>() is { IsOpen: true } chute)
@@ -1224,8 +1270,19 @@ public static class VesselMesh
     /// </summary>
     private static void AddGear(SceneView scene, DVec3 center, DVec3 dir, DVec3 fore, DVec3 axle, WheelModule wheel, DVec3? roverUp = null)
     {
-        var length = Math.Max((wheel.Grounded ? wheel.Reach - wheel.Compression - wheel.WheelRadius : wheel.Strut) * wheel.Extension, 0.05);
-        var full = Math.Max(wheel.Strut * wheel.Extension, length);
+        // Train d'avion qui rentre ou sort : la jambe pivote vers l'avant autour de sa charnière (axe de l'essieu), de
+        // 85° une fois rentrée, et la roue monte dans son logement ; un rover garde sa suspension qui se replie.
+        var extension = wheel.Extension;
+        if (roverUp is null && extension < 1.0)
+        {
+            var swing = DQuat.FromAxisAngle(axle, (1.0 - extension) * 85.0 * Math.PI / 180.0);
+            if (swing.Rotate(dir).Dot(fore) < 0.0)
+                swing = DQuat.FromAxisAngle(axle, -(1.0 - extension) * 85.0 * Math.PI / 180.0);
+            (dir, fore) = (swing.Rotate(dir), swing.Rotate(fore));
+            extension = 1.0;
+        }
+        var length = Math.Max((wheel.Grounded ? wheel.Reach - wheel.Compression - wheel.WheelRadius : wheel.Strut) * extension, 0.05);
+        var full = Math.Max(wheel.Strut * extension, length);
         var r = wheel.WheelRadius;
         var strutR = Math.Clamp(r * 0.16, 0.04, 0.12);
         var legRot = DQuat.FromTo(DVec3.UnitY, dir);
@@ -1454,6 +1511,30 @@ public static class VesselMesh
         }
         for (var i = 0; i < Segments; i++)
             Tri(scene, hub, hub + 1 + i, hub + 1 + (i + 1) % Segments);
+    }
+
+    /// <summary>
+    /// Volet (28 % de la corde, au milieu de l'envergure, braqué de 30° au plus) et bec (12 %, 20°) d'une aile, dans son
+    /// repère (X envergure, Y corde, Z portance) ; l'avant et le bas se lisent sur le vaisseau (ailes en miroir).
+    /// </summary>
+    private static void AddFlaps(SceneView scene, Vessel vessel, Part part, AeroSurfaceModule wing, DVec3 center)
+    {
+        var fwd = part.Rotation.RotateInverse(DVec3.UnitY).Y >= 0.0 ? 1.0 : -1.0;
+        var down = part.Rotation.RotateInverse(-DVec3.UnitZ).Z >= 0.0 ? 1.0 : -1.0;
+        var q = vessel.Attitude * part.Rotation;
+        var color = MeshVertex.Rgba(0.72f, 0.74f, 0.78f, 1f);
+        var thick = Math.Clamp(wing.Chord * 0.025, 0.03, 0.08);
+        void Panel(double edge, double toward, double width, double degrees)
+        {
+            var angle = vessel.Flaps * degrees * Math.PI / 180.0;
+            var dir = new DVec3(0.0, toward * Math.Cos(angle), down * Math.Sin(angle));
+            var hinge = new DVec3(0.0, edge * wing.Chord * 0.5, 0.0);
+            var at = hinge + dir * (width * 0.5);
+            var basis = DQuat.FromBasis(DVec3.UnitX, dir, DVec3.UnitX.Cross(dir)).Normalized();
+            AddBox(scene, center + q.Rotate(at), q * basis, wing.Span * 0.6, width, thick, color);
+        }
+        Panel(-fwd, -fwd, wing.Chord * 0.28, 30.0);
+        Panel(fwd, fwd, wing.Chord * 0.12, 20.0);
     }
 
     private static void AddBox(SceneView scene, DVec3 center, DQuat q, double sx, double sy, double sz, uint color)

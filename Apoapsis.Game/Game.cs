@@ -201,17 +201,28 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// Guide d'approche de l'avion piloté vers la piste la plus proche : distance au seuil (m, le long de l'axe),
-    /// écart à droite de l'axe (m), angle sous lequel on voit le point visé (°, 3 sur la pente) et hauteur (m) ;
+    /// Approche vers une piste, comme un ILS : distance au point visé (m, le long de l'axe), écart à droite de l'axe (m),
+    /// angle sous lequel on voit le point visé (°, 3 sur la pente), hauteur (m) ; écarts angulaires lus par les aiguilles
+    /// (alignement : vu de l'antenne au bout de la piste, à droite positif ; pente : au-dessus positif), balise survolée
+    /// (« OM », « MM », « IM ») et distance DME (m, au seuil).
+    /// </summary>
+    public readonly record struct RunwayApproach(string Runway, double Distance, double Lateral, double Glide, double Height,
+        double Localizer, double GlideError, string? Marker, double Dme);
+
+    /// <summary>Balises de l'ILS : distance au seuil (m) et nom.</summary>
+    public static readonly (double At, string Name)[] Markers = [(7200.0, "OM"), (1050.0, "MM"), (300.0, "IM")];
+
+    /// <summary>
+    /// Guide d'approche de l'avion piloté vers la piste la plus proche (voir <see cref="RunwayApproach"/>) ;
     /// null au sol, hors d'un avion, ou loin de l'axe d'approche (plus de 25 km, plus de 3 km de côté, de dos).
     /// </summary>
-    public (string Runway, double Distance, double Lateral, double Glide, double Height)? Approach()
+    public RunwayApproach? Approach()
     {
         var v = Vessel;
         if (!v.IsAircraft || v.Landed || v.GroundedWheels > 0)
             return null;
         // La piste dans l'axe de laquelle on se trouve (la plus proche s'il y en a plusieurs).
-        (string, double, double, double, double)? best = null;
+        RunwayApproach? best = null;
         var up = v.Position.Normalized();
         foreach (var runway in Runways(v.RefBody))
         {
@@ -220,10 +231,17 @@ public sealed partial class Game
             var toAim = runway.Threshold + axis * 200.0 - v.Position;
             var along = toAim.Dot(axis);
             var lateral = -toAim.Dot(side);
-            if (along < 0.0 || along > 25_000.0 || Math.Abs(lateral) > 3000.0 || (best is { } b && b.Item2 <= along))
+            if (along < 0.0 || along > 25_000.0 || Math.Abs(lateral) > 3000.0 || (best is { } b && b.Distance <= along))
                 continue;
             var height = v.Position.Length() - (v.RefBody.Radius + runway.Level);
-            best = (runway.Name, along, lateral, Math.Atan2(height, Math.Max(along, 1.0)) * 180.0 / Math.PI, height);
+            var glide = Math.Atan2(height, Math.Max(along, 1.0)) * 180.0 / Math.PI;
+            // Antenne d'alignement au bout opposé de la piste : l'aiguille devient plus sensible en approchant.
+            var toLocalizer = along - 200.0 + 2.0 * LaunchComplex.RunwayHalfLength - 250.0;
+            var localizer = Math.Atan2(lateral, Math.Max(toLocalizer, 1.0)) * 180.0 / Math.PI;
+            var fromThreshold = along - 200.0;
+            var marker = Markers.FirstOrDefault(m => Math.Abs(fromThreshold - m.At) < Math.Max(150.0, height * 0.6)).Name;
+            best = new RunwayApproach(runway.Name, along, lateral, glide, height, localizer, glide - 3.0, marker,
+                Math.Sqrt(fromThreshold * fromThreshold + height * height));
         }
         return best;
     }
@@ -284,6 +302,9 @@ public sealed partial class Game
 
     private CockpitInterior? _cockpit;
 
+    /// <summary>Postes déjà construits, par pièce : on retrouve ses leviers où on les a laissés (CM quitté pour le LM, puis repris).</summary>
+    private readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<Part, CockpitInterior> _decks = [];
+
     /// <summary>
     /// Intérieur du poste de pilotage du vaisseau actif (le plus haut des postes
     /// habitables), reconstruit si la pièce change ; null sans cockpit.
@@ -291,6 +312,8 @@ public sealed partial class Game
     /// <summary>Jette le poste en cache : la prochaine lecture reconstruit la planche (éditeur).</summary>
     public void RebuildCockpit(string? deckPath = null)
     {
+        if (_cockpit is not null)
+            _decks.Remove(_cockpit.Part);
         _cockpit = null;
         // Éditeur : la planche affichée peut être un autre fichier que celle déclarée.
         if (deckPath is { Length: > 0 })
@@ -310,6 +333,7 @@ public sealed partial class Game
         if (Cockpit is not { } deck || deck.Part.Module<CockpitModule>() is not { Style: "biplace", Seats: > 1 } m)
             return false;
         m.RightSeat = !m.RightSeat;
+        _decks.Remove(deck.Part);
         _cockpit = null;
         Log(m.RightSeat ? "Place de droite (pilote)" : "Place de gauche (commandant)");
         return true;
@@ -344,9 +368,16 @@ public sealed partial class Game
             // Planche éditée sur le disque : on la reconstruit sans relancer.
             if (_cockpit is { DeckFile: { } deckFile } && global::System.IO.File.Exists(deckFile)
                 && global::System.IO.File.GetLastWriteTimeUtc(deckFile) != _cockpit.DeckStamp)
+            {
+                _decks.Remove(_cockpit.Part);
                 _cockpit = null;
+            }
             if (_cockpit?.Part != part)
-                _cockpit = new CockpitInterior(part, part.Module<CockpitModule>()!, null, CockpitDeckOverride);
+            {
+                if (!_decks.TryGetValue(part, out var kept))
+                    _decks.Add(part, kept = new CockpitInterior(part, part.Module<CockpitModule>()!, null, CockpitDeckOverride));
+                _cockpit = kept;
+            }
             return _cockpit;
         }
     }
@@ -501,6 +532,9 @@ public sealed partial class Game
                 // L'équipage est installé dans la moitié qui part (le LM qui quitte le CSM) : on la pilote.
                 if (PreferredCockpit is { } seat && separated.Parts.Contains(seat) && Controllable.Contains(separated))
                 {
+                    // Les échantillons suivent l'équipage.
+                    separated.Samples.AddRange(Vessel.Samples);
+                    Vessel.Samples.Clear();
                     SwitchTo(separated);
                     PreferredCockpit = seat;
                     _cockpit = null;
@@ -1169,6 +1203,7 @@ public sealed partial class Game
 
         CollideWithBuildings();
         WarnJetsWithoutAir();
+        UpdateRefuel(rate <= 1.0 ? dt : delta);
         UpdateColonies(delta);
         UpdateCarried();
         UpdateTrains(delta);
@@ -1409,6 +1444,7 @@ public sealed partial class Game
             AppendLadders(scene, camPos, ut);
             AppendProps(scene, camPos, ut);
             AppendWalkers(scene, camPos, ut);
+            AppendTraffic(scene, camPos, ut);
             AppendElevators(scene, camPos, ut);
             // Salle du centre de mission (pupitres opaques : avant les vitrages) et câbles vus de loin.
             AppendMissionRoom(scene, camPos, ut);

@@ -337,13 +337,24 @@ sans les réacteurs.
   dont la force et la direction changent au fil des jours, rafales sous 400 m. Il s'ajoute à l'air de
   l'aérodynamique ; le panneau Systèmes l'affiche (« Vent 16 km/h du 275° »). `APOAPSIS_VENT=0` le coupe.
 - **Approche** : les quatre feux PAPI de chaque seuil virent au rouge sous 3,5°, 3,17°, 2,83° et 2,5° (deux
-  blancs, deux rouges sur la pente de 3°) ; dans l'axe d'une piste à moins de 25 km, un guide d'approche
-  s'affiche sous la boule (distance, hauteur, pente, écart d'axe, losange). Le pilote automatique atterrit en
+  blancs, deux rouges sur la pente de 3°) ; dans l'axe d'une piste à moins de 25 km, un indicateur **ILS**
+  s'affiche sous la boule (`Game.RunwayApproach`) : aiguille d'alignement (±2,5°, vue de l'antenne au bout de la
+  piste, donc plus sensible en approchant) et de pente (±0,7°), DME, voyants et tonalités des balises extérieure
+  (7,2 km, 400 Hz en traits), médiane (1 050 m, 1 300 Hz point-trait) et intérieure (300 m, 3 000 Hz en points). Le pilote automatique atterrit en
   suivant la route sol (crabe par vent de travers) et sait **rallier la cible** (onglet Avion).
 - **Aéroports réels** (`LaunchSite.Airports`) : Roissy, Blagnac, Marignane, Cayenne, Heathrow, Francfort, JFK,
   LAX, Edwards, la piste de la navette à Kennedy, Haneda, Dubaï, Changi, Sydney, Guarulhos, Johannesburg,
   Keflavík, Cheremetievo. Chacun a une piste à l'emplacement et au cap réels (numéros peints d'après le cap),
   balisage, aire, hangar, tour, manche à air et aérogare ; au hangar, ils servent de site de départ.
+- **Plein de kérosène** (`Game.ToggleRefuel`) : à l'arrêt sur une piste, un bouton pompe 60 kg/s dans les réservoirs
+  de kérosène (2 crédits le kilo en carrière).
+- **Trafic** (`Game.AirTraffic.cs`) : autour de chaque aéroport à moins de 40 km, un décollage puis un atterrissage
+  toutes les cinq minutes (Faucons tirés de l'heure, sans physique : roulage, rotation, montée, train rentré ;
+  approche sur la pente de 3°, arrondi, freinage). Pas de trafic sur la piste qu'on occupe ou vers laquelle on
+  approche, ni en accéléré.
+- Train d'avion qui pivote vers l'avant dans son logement ; train verrouillé au sol (poids sur les roues). Volets de
+  bord de fuite et becs sortis à basse vitesse (`Vessel.Flaps`, visuels). Traînées de condensation des réacteurs
+  au-dessus de 8 km, fumée des pneus au toucher.
 - Tutoriel **Premier vol** : décollage du Faucon à Cap Canaveral, montée, approche, atterrissage.
 
 ## Colonies et ressources (F3)
@@ -947,7 +958,11 @@ suivent aussi le clavier et l'AGC. Les billes FDAI tournent en cap, tangage et r
   `APOAPSIS_JAMBES=0..1` pour les captures). Sonde d'amarrage du CM qui coulisse (articulation `slide`, leviers DOCKING
   PROBE). Hublots du LM transparents (`LmWindows` : les deux facettes avant inclinées, à hauteur des yeux, passent en
   verrière) avec l'équipage debout derrière, un fond sombre et un plafonnier à faisceau court ;
-  `APOAPSIS_LM_HUBLOTS=rouge|ouvert` pour la mise au point.
+  `APOAPSIS_LM_HUBLOTS=rouge|ouvert` pour la mise au point. Hublots du CM transparents (`CmWindows` : le verre du
+  modèle, cinq vitres) avec un fond sombre, un éclairage de cabine et les casques de l'équipage allongé.
+- Échelle du LM (jambe avant, `LmLegs.Ladder`) : la sortie commence sur le porche, on descend barreau par barreau
+  (reculer), on saute sur le patin puis le sol ; pour remonter, avancer face à l'échelle. Le sac dorsal ne tire plus
+  ses jets quand on marche ou qu'on tient une échelle. Salut au drapeau une fois la hampe plantée.
 - Personnages (`SuitAnimation`) : accroupi pour un échantillon, geste du drapeau, caisse portée à deux mains, pas
   sautillant en faible gravité, regard qui balaie au repos ; colons au travail près des chantiers, qui montent dans les
   véhicules à cabine (ils disparaissent le temps de l'arrêt) ; les sas des bâtiments s'ouvrent quand un colon arrive
@@ -956,9 +971,17 @@ suivent aussi le clavier et l'AGC. Les billes FDAI tournent en cap, tangage et r
   plus) ; portes des voitures de voyageurs ouvertes à quai ; grue du rover qui accroche, porte et repose les caisses.
 - Rentrée : calotte de choc incandescente devant le bouclier et lueur visible de loin.
 
-**Mission Apollo 11 guidée** (`Data/checklists/apollo_mission.json`, tutoriel « Apollo 11 : de la Terre à la Lune »,
-ou planchette → Procédures) : une seule procédure du pas de tir au posé, par chapitres (pré-lancement, lancement,
-orbite terrestre, transposition et amarrage, croisière, insertion en orbite lunaire, descente). Les étapes désignent
+**Mission Apollo 11 guidée** (`Data/checklists/apollo_mission.json`, tutoriel « Apollo 11 : la Lune et retour »,
+ou planchette → Procédures) : une seule procédure du pas de tir à la récupération, par chapitres (pré-lancement,
+lancement, orbite terrestre, transposition et amarrage, croisière, insertion en orbite lunaire, descente, sur la Lune,
+remontée, rendez-vous, retour vers la Terre, rentrée). Chaque chapitre commence par une sauvegarde automatique ; une
+étape qui attend que le temps passe (altitude, sphère d'influence) offre « Accélérer jusqu'à l'étape »
+(`Game.ProcedureEta`). Retour : sortie (`eva`), drapeau, échantillons, remontée à bord ; ABORT STAGE puis montée
+guidée sans atmosphère (`Autopilot.AirlessAscent` : vertical 60 m, puis presque tout à l'horizontale dans le plan de la
+cible, coupure à la vitesse orbitale) ; transfert, égalisation des vitesses, amarrage automatique ; passage au CM,
+largage du LM, TEI, correction du périgée à 40 km, séparation CM/SM (le SM s'écarte), rentrée guidée
+(`AttitudeMode.Entry` : portance vers le haut, inclinée si la capsule remonte : 7 g au lieu de 50 en balistique),
+ELS, amerrissage et récupération des échantillons. Le test `ApolloMissionTests` joue toute la mission. Les étapes désignent
 les commandes du poste (surbrillance, CM puis LM) ou attendent un état du vol (`cond` : `liftoff`, `absent:saturn_s1c`,
 `orbit:earth:150&autopilot:off`, `encounter:moon`, `docked`, `soi:moon`, `cockpit:apollo_lm_remontee`, `landed:moon`…,
 voir `Game.ProcedureCondition`) et se valident d'elles-mêmes ; les étapes `plan` calculent la manœuvre (TLI, correction

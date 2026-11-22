@@ -43,7 +43,16 @@ public sealed partial class Vessel
         if (!BayDoorsStopped)
             BayDoors += Math.Clamp((BayDoorsOpen ? 1.0 : 0.0) - BayDoors, -h / 20.0, h / 20.0);
         SpeedBrake += Math.Clamp(Math.Clamp(SpeedBrakeCommand, 0.0, 1.0) - SpeedBrake, -h / 2.0, h / 2.0);
+        // Volets et becs d'un avion : sortis en grand train sorti et lent (approche, décollage), à moitié sous
+        // 140 m/s près du sol, rentrés au-delà ; ils bougent en cinq secondes.
+        var flaps = !IsAircraft ? 0.0
+            : GearDown && AirSpeed < 110.0 ? 1.0
+            : AirSpeed < 140.0 && AltitudeM < 3000.0 ? 0.4 : 0.0;
+        Flaps += Math.Clamp(flaps - Flaps, -h / 5.0, h / 5.0);
     }
+
+    /// <summary>Sortie des volets et des becs des ailes d'un avion (0 rentrés … 1 en grand), dessinée seulement.</summary>
+    public double Flaps { get; set; }
 
     /// <summary>Sortie moyenne du train (0 rentré, 1 sorti) : trappes et jambes dessinées.</summary>
     public double GearExtension

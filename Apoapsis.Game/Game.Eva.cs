@@ -133,6 +133,14 @@ public sealed partial class Game
         Autopilot.Stop(ship);
         eva.RcsOn = true;
         eva.SetSas(SasMode.Stability);
+        // LM posé : on sort par l'écoutille, sur le porche, en haut de l'échelle (reculer pour descendre).
+        if (ship.Landed && LaddersOf(ship).FirstOrDefault(l => l.Built) is { } ladder)
+        {
+            HoldLadderTop(ladder);
+            ClimbLadder(0.0);
+            Log($"Sortie par l'écoutille de {ship.Name} : reculer pour descendre l'échelle");
+            return true;
+        }
         Log($"Sortie extravéhiculaire depuis {ship.Name}");
         return true;
     }
@@ -186,6 +194,8 @@ public sealed partial class Game
             return;
         if (!IsEva || !(v.Landed || v.GroundedWheels > 0 || v.ContactCount > 0 || RadarAltitude < 0.3))
             return;
+        // À pied, les jets du sac dorsal ne servent pas (ils s'allumaient contre le sol pour tenir l'attitude).
+        v.RcsOn = false;
         // APOAPSIS_MARCHE=1 : avance tout seul (captures de la foulée) ; =2 : en courant.
         if (Environment.GetEnvironmentVariable("APOAPSIS_MARCHE") is "1" or "2")
         {

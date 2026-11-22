@@ -131,7 +131,7 @@ public static class AutopilotUi
                     (AttitudeMode.AntiNormal, "Normale -"), (AttitudeMode.RadialOut, "Radiale +"), (AttitudeMode.RadialIn, "Radiale -"),
                     (AttitudeMode.SurfacePrograde, "Prograde sol"), (AttitudeMode.SurfaceRetrograde, "Rétrograde sol"), (AttitudeMode.Up, "Vertical"),
                     (AttitudeMode.TargetPlus, "Vers la cible"), (AttitudeMode.TargetMinus, "Dos à la cible"), (AttitudeMode.RelativePlus, "Vit. relative +"),
-                    (AttitudeMode.RelativeMinus, "Vit. relative -"),
+                    (AttitudeMode.RelativeMinus, "Vit. relative -"), (AttitudeMode.Entry, "Rentrée (portance)"),
                 };
                 for (var i = 0; i < modes.Length; i++)
                 {

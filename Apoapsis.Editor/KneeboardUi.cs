@@ -397,7 +397,15 @@ public static class KneeboardUi
                 }
             }
             else if (s.Condition is { } waiting && !run.Verified)
+            {
                 T(Ink, "En attente : l'étape se valide d'elle-même.");
+                // Le temps seul y mène (altitude, sphère d'influence) : un bouton pour y aller en accéléré.
+                if (game.WarpTarget is null && game.ProcedureEta(waiting) is { } eta)
+                {
+                    if (ImGui.Button(Latin($"Accélérer jusqu'à l'étape ({ManeuverGuide.Clock(eta - game.System.Ut)})##etape_warp")))
+                        game.WarpToStep();
+                }
+            }
             if (ImGui.Button("Fait"u8))
                 run.Next();
             Flow.Next("Retour"u8);

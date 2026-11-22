@@ -34,6 +34,21 @@ public class AviationTests(ITestOutputHelper output)
         Assert.InRange(a.Value.Glide, 2.8, 3.2);
         Assert.InRange(a.Value.Lateral, 80.0, 120.0);
         Assert.InRange(a.Value.Distance, 7800.0, 8200.0);
+        // Aiguilles ILS : 100 m à 10 km de l'antenne d'alignement ≈ 0,6° ; sur la pente ; pas de balise ici.
+        Assert.InRange(a.Value.Localizer, 0.4, 0.8);
+        Assert.InRange(a.Value.GlideError, -0.2, 0.2);
+        Assert.Null(a.Value.Marker);
+        Assert.InRange(a.Value.Dme, 7700.0, 8300.0);
+
+        // Au-dessus de la balise extérieure (7,2 km du seuil), puis de la médiane.
+        foreach (var (before, marker) in new[] { (7400.0, "OM"), (1250.0, "MM") })
+        {
+            var p = aim - axis * before;
+            v.Position = p.Normalized() * (v.RefBody.Radius + runway.Level + Math.Tan(3.0 * Math.PI / 180.0) * before);
+            v.Velocity = Vessel.SurfaceVelocity(v.RefBody, v.Position) + axis * 80.0;
+            game.Update(0.02);
+            Assert.Equal(marker, game.Approach()?.Marker);
+        }
     }
 
     /// <summary>Ralliement : le pilote automatique met le cap sur une destination au nord-est et tourne vers elle.</summary>
@@ -91,5 +106,83 @@ public class AviationTests(ITestOutputHelper output)
         // Il souffle à l'horizontale.
         var w = Wind.At(earth, at, 500.0, 1e6);
         Assert.InRange(Math.Abs(w.Normalized().Dot(at.Normalized())), 0.0, 1e-9);
+    }
+
+    /// <summary>Plein de kérosène : à l'arrêt sur la piste, la pompe remplit les réservoirs (payant en carrière), pas en vol.</summary>
+    [Fact]
+    public void Kerosene_Refuel_On_The_Runway()
+    {
+        var game = new Apoapsis.Game.Game { Career = true, Site = Apoapsis.Game.LaunchSite.Find("lfpg") };
+        game.Missions.Funds = 100_000;
+        Assert.True(game.Launch("faucon"));
+        for (var t = 0.0; t < 2.0; t += 0.02)
+            game.Update(0.02);
+        var tanks = game.Vessel.Parts.Select(p => p.Module<TankModule>()).OfType<TankModule>().Where(t => t.Fuel == TankModule.Kerosene).ToList();
+        Assert.NotEmpty(tanks);
+        Assert.False(game.CanRefuel); // déjà plein
+        foreach (var tank in tanks)
+            tank.Amount *= 0.5;
+        var missing = game.KeroseneMissing;
+        Assert.True(game.CanRefuel);
+        var funds = game.Missions.Funds;
+        Assert.Equal("", game.ToggleRefuel());
+        for (var t = 0.0; t < missing / Apoapsis.Game.Game.RefuelRate + 2.0; t += 0.02)
+            game.Update(0.02);
+        Assert.Null(game.Refueling);
+        Assert.True(game.KeroseneMissing < 1.0);
+        Assert.InRange(funds - game.Missions.Funds, missing * Apoapsis.Game.Game.KerosenePrice * 0.99, missing * Apoapsis.Game.Game.KerosenePrice * 1.01);
+
+        // En vol : pas de plein.
+        var v = game.Vessel;
+        v.Position = v.Position.Normalized() * (v.Position.Length() + 1000.0);
+        game.Update(0.02);
+        Assert.False(game.CanRefuel);
+    }
+
+    /// <summary>Traînées de condensation au-dessus de 8 km (pas en dessous) ; fumée des pneus au contact de la piste.</summary>
+    [Fact]
+    public void Contrails_High_Up_And_Tire_Smoke_On_Touchdown()
+    {
+        var game = new Apoapsis.Game.Game { Site = Apoapsis.Game.LaunchSite.Find("lfpg") };
+        Assert.True(game.Launch("faucon"));
+        for (var t = 0.0; t < 1.0; t += 0.02)
+            game.Update(0.02);
+        var v = game.Vessel;
+        var runway = game.NearestRunway(v)!.Value;
+        var up = v.Position.Normalized();
+        var axis = (runway.Axis - up * runway.Axis.Dot(up)).Normalized();
+        int Contrails(double altitude)
+        {
+            game.Smoke.Clear();
+            for (var t = 0.0; t < 4.0; t += 0.02)
+            {
+                v.Position = up * (v.RefBody.Radius + runway.Level + altitude);
+                v.Velocity = Vessel.SurfaceVelocity(v.RefBody, v.Position) + axis * 220.0;
+                v.Attitude = DQuat.FromBasis(axis.Cross(up), axis, up);
+                v.Throttle = 1.0;
+                game.Update(0.02);
+            }
+            return game.Smoke.ContrailPuffs;
+        }
+        v.GearDown = false;
+        Assert.Equal(0, Contrails(3000.0));
+        Assert.True(Contrails(10_000.0) > 20);
+
+        // Posé sur la piste à 70 m/s, train sorti : les pneus fument.
+        v.GearDown = true;
+        foreach (var w in v.Wheels)
+            w.Extension = 1.0;
+        v.Throttle = 0.0;
+        var before = game.Smoke.TireSmokes;
+        runway = game.NearestRunway(v)!.Value; // la Terre a tourné pendant le vol
+        up = runway.Threshold.Normalized();
+        axis = (runway.Axis - up * runway.Axis.Dot(up)).Normalized();
+        v.Attitude = DQuat.FromBasis(axis.Cross(up), axis, up);
+        v.Position = runway.Threshold.Normalized() * (v.RefBody.Radius + runway.Level + Apoapsis.Game.Game.RestHeight(v) + 0.6);
+        v.Velocity = Vessel.SurfaceVelocity(v.RefBody, v.Position) + axis * 70.0 - v.Position.Normalized() * 1.5;
+        v.AngularVelocity = DVec3.Zero;
+        for (var t = 0.0; t < 2.0; t += 0.02)
+            game.Update(0.02);
+        Assert.True(game.Smoke.TireSmokes > before, "pas de fumée au contact");
     }
 }

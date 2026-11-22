@@ -497,6 +497,14 @@ public sealed partial class Vessel
         var dir = ecart.LengthSquared() > 1e-9 ? Attitude.Rotate(ecart).Normalized() : -Attitude.Rotate(DVec3.UnitY);
         Velocity -= dir * (impulse / Math.Max(Mass, 1.0));
         debris.Velocity += dir * (impulse / Math.Max(debris.Mass, 1.0));
+        // Étage laissé au sol dans lequel l'autre s'emboîte (étage de remontée du LM dans celui de descente) : pas de
+        // contact entre eux tant qu'ils ne se sont pas dégagés, sinon les coques qui se recouvrent se retiennent l'une
+        // l'autre. En vol, les séparations gardent leurs contacts (jupe de l'Atlas qui glisse le long du corps).
+        if (Landed && Embedded(debris))
+        {
+            NoContactWith.Add(debris);
+            debris.NoContactWith.Add(this);
+        }
 
         return debris;
     }
@@ -513,6 +521,9 @@ public sealed partial class Vessel
         Position = o.PositionAt(target);
         Velocity = o.VelocityAt(target);
         Ut = target;
+        // Ports qui viennent d'être désamarrés : le délai court aussi sur rails (CSM qui attend le LM en orbite lunaire).
+        foreach (var port in Ports)
+            port.Cooldown = Math.Max(port.Cooldown - dt, 0.0);
     }
 
     /// <summary>Intègre la physique libre (gravité, poussée, couple) sur <paramref name="dt"/>.</summary>

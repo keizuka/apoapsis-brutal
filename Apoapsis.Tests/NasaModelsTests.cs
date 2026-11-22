@@ -86,6 +86,17 @@ public class EvaTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.True(game.IsEva);
         Assert.Equal(crewBefore - 1, lm.Parts.Sum(p => p.Crew));
         var astronaut = game.Vessel;
+        // Sortie par l'écoutille, en haut de l'échelle : on la descend (reculer), puis on se retourne.
+        Assert.NotNull(game.Climbing);
+        for (var t = 0.0; t < 10.0 && game.Climbing is not null; t += 1.0 / 50.0)
+        {
+            astronaut.Translate = new DVec3(0, -1, 0);
+            game.Update(1.0 / 50.0);
+        }
+        astronaut.Translate = DVec3.Zero;
+        Assert.Null(game.Climbing);
+        var up = astronaut.Position.Normalized();
+        astronaut.Attitude = (DQuat.FromAxisAngle(up, Math.PI) * astronaut.Attitude).Normalized();
         for (var t = 0.0; t < 3.0; t += 1.0 / 50.0)
             game.Update(1.0 / 50.0);
         Assert.False(astronaut.Crashed);

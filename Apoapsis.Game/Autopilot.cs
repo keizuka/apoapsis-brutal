@@ -9,6 +9,8 @@ public enum AttitudeMode
 {
     Prograde, Retrograde, Normal, AntiNormal, RadialOut, RadialIn,
     SurfacePrograde, SurfaceRetrograde, Up, TargetPlus, TargetMinus, RelativePlus, RelativeMinus, Heading,
+    /// <summary>Rentrée d'une capsule portante (Apollo) : bouclier en avant, portance vers le haut (voir <see cref="Autopilot.Entry"/>).</summary>
+    Entry,
 }
 
 /// <summary>
@@ -93,6 +95,8 @@ public sealed class Autopilot
             v.Throttle = 0.0;
             v.Translate = DVec3.Zero;
         }
+        if (Mode == AutopilotMode.Attitude && AttitudeTarget == AttitudeMode.Entry)
+            v.UserControl = DVec3.Zero; // le roulis de rentrée rend la main
         Mode = AutopilotMode.Off;
         Phase = "";
     }
@@ -171,13 +175,69 @@ public sealed class Autopilot
             v.SetSas(SasMode.Maneuver);
     }
 
+    /// <summary>
+    /// Montée sans atmosphère (LM qui quitte la Lune, comme P12) : une dizaine de secondes à la verticale pour dégager
+    /// le sol, puis presque toute la poussée à l'horizontale ; la part verticale suit une vitesse de montée qui amène à
+    /// l'altitude visée (et compense la pesanteur moins la force centrifuge). Moteur coupé à la vitesse orbitale :
+    /// orbite à peu près circulaire, sans roue libre ni circularisation (c'est le plus économe).
+    /// </summary>
+    private void AirlessAscent(Game game, Vessel v, DVec3 up, DVec3 along, double altitude)
+    {
+        var body = v.RefBody;
+        var r = v.Position.Length();
+        var vz = v.Velocity.Dot(up);
+        var vh = (v.Velocity - up * vz).Dot(along);
+        var circular = Math.Sqrt(body.Mu / r);
+        var aMax = v.AvailableThrust() / Math.Max(v.Mass, 1.0);
+        if (vh >= circular - 0.3)
+        {
+            game.Log($"Pilote auto : en orbite ({altitude / 1000:0} km)");
+            Stop(v);
+            v.SetSas(SasMode.Stability);
+            return;
+        }
+        v.Throttle = 1.0;
+        if (game.RadarAltitude < 60.0 && vz < 12.0)
+        {
+            Phase = "montée verticale";
+            Point(v, up);
+            return;
+        }
+        // Vitesse de montée voulue : vers l'altitude visée en une minute, nulle à l'approche de la vitesse orbitale (sinon
+        // l'orbite reste elliptique, périapse bien plus bas), au moins 15 m/s tant que le sol est proche.
+        var missing = circular - vh;
+        var climb = Math.Clamp((TargetAltitude - altitude) / 60.0, -15.0, 40.0) * Math.Clamp(missing / 600.0, 0.0, 1.0);
+        if (game.RadarAltitude < 2000.0)
+            climb = Math.Max(climb, 15.0);
+        var g = body.Mu / (r * r) - vh * vh / r;
+        var av = Math.Clamp(g + (climb - vz) * 0.25, -aMax * 0.5, aMax * 0.95);
+        var ah = Math.Sqrt(Math.Max(aMax * aMax - av * av, 0.0));
+        // Près de la vitesse orbitale, la poussée baisse pour couper juste.
+        if (missing < 20.0 && aMax > 0.0)
+            v.Throttle = Math.Clamp(missing / (aMax * 3.0), 0.05, 1.0);
+        Phase = $"insertion {vh:0} / {circular:0} m/s";
+        Point(v, up * av + along * ah);
+    }
+
     private void Ascent(Game game, Vessel v, double dt)
     {
         var body = v.RefBody;
         var up = v.Position.Normalized();
         var east = DVec3.UnitY.Cross(up);
         east = east.LengthSquared() > 1e-9 ? east.Normalized() : DVec3.UnitX;
+        // Sans atmosphère, avec une cible en orbite (CSM pour le LM qui remonte, comme P12) : la montée suit son plan.
+        if (!body.HasAtmosphere && game.LiveTarget is { } target && target.RefBody == body && !target.Landed)
+        {
+            var along = target.Position.Cross(target.Velocity).Cross(up);
+            if (along.LengthSquared() > 1e-9)
+                east = along.Normalized();
+        }
         var altitude = v.Position.Length() - body.Radius;
+        if (!body.HasAtmosphere)
+        {
+            AirlessAscent(game, v, up, east, altitude);
+            return;
+        }
         var orbit = v.OsculatingOrbit;
         var apo = orbit.Apoapsis() - body.Radius;
         var peri = orbit.Periapsis() - body.Radius;
@@ -537,8 +597,53 @@ public sealed class Autopilot
         return (north * Math.Cos(h) + east * Math.Sin(h)) * Math.Cos(p) + up * Math.Sin(p);
     }
 
+    /// <summary>
+    /// Rentrée d'une capsule à centre de masse décalé (Apollo : finesse 0,3 le long de son axe −Z) : hors de l'air, bouclier
+    /// en avant (rétrograde au SAS) ; dans l'air, SAS coupé, la capsule se tient seule bouclier en avant et l'on ne commande
+    /// que le roulis : portance vers le haut tant qu'elle descend (le freinage s'étale plus haut : 6 à 8 g au lieu de 40
+    /// sur une rentrée balistique de retour lunaire), inclinée vers le bas si elle remonte (pas de rebond hors de l'air).
+    /// </summary>
+    private void Entry(Vessel v)
+    {
+        var air = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);
+        if (v.DynamicPressure < 50.0 || air.LengthSquared() < 1.0)
+        {
+            Point(v, -air);
+            Phase = "bouclier en avant";
+            return;
+        }
+        if (v.SasOn)
+            v.ToggleSas();
+        var u = air.Normalized();
+        var up = v.Position.Normalized();
+        var climbing = air.Dot(up) > 30.0;
+        // Inclinaison voulue : 0 (portance en haut) en descente, 120° en montée.
+        var bank = climbing ? 2.0 * Math.PI / 3.0 : 0.0;
+        var lift = v.Attitude.Rotate(-DVec3.UnitZ);
+        var liftP = lift - u * lift.Dot(u);
+        var upP = up - u * up.Dot(u);
+        if (liftP.LengthSquared() < 1e-9 || upP.LengthSquared() < 1e-9)
+            return;
+        liftP = liftP.Normalized();
+        upP = upP.Normalized();
+        // Angle actuel de la portance depuis la verticale, autour du vent (sens direct autour de −u).
+        var current = Math.Atan2(upP.Cross(liftP).Dot(-u), upP.Dot(liftP));
+        var err = Math.IEEERemainder(bank - Math.Abs(current), 2.0 * Math.PI) * Math.Sign(current == 0.0 ? 1.0 : current);
+        var w = v.AngularVelocity;
+        var along = v.Nose.Dot(-u) >= 0.0 ? 1.0 : -1.0;
+        v.UserControl = new DVec3(Math.Clamp(-2.0 * w.X, -1.0, 1.0),
+            Math.Clamp(2.0 * err * along - 2.5 * w.Y, -1.0, 1.0),
+            Math.Clamp(-2.0 * w.Z, -1.0, 1.0));
+        Phase = climbing ? "portance inclinée vers le bas" : "portance vers le haut";
+    }
+
     private void Attitude(Game game, Vessel v)
     {
+        if (AttitudeTarget == AttitudeMode.Entry)
+        {
+            Entry(v);
+            return;
+        }
         var (up, _, _) = Local(v);
         var orbit = (v.Velocity, v.Position.Cross(v.Velocity));
         var surface = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);

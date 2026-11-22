@@ -13,6 +13,33 @@ public sealed partial class Vessel
     /// <summary>Vaisseaux voisins à tester ce pas-ci (posé par le jeu avant la physique).</summary>
     public IReadOnlyList<Vessel> Neighbors { get; set; } = [];
 
+    /// <summary>Moitiés dont on vient de se séparer : ignorées par les contacts jusqu'à ce que les deux coques se soient dégagées.</summary>
+    public HashSet<Vessel> NoContactWith { get; } = [];
+
+    /// <summary>Points de contact de l'un enfoncés dans la coque de l'autre (moitiés emboîtées, comme les deux étages du LM).</summary>
+    public bool Embedded(Vessel other)
+    {
+        bool Inside(Vessel a, Vessel b) => a._contactPoints.Any(c =>
+            b.ShapeDistance(a.Position + a.Attitude.Rotate(c.Local - a.CenterOfMassLocal)) < 0.0);
+        return Inside(this, other) || Inside(other, this);
+    }
+
+    /// <summary>Contact possible avec <paramref name="other"/> (pas une moitié qu'on vient de larguer, encore emboîtée).</summary>
+    private bool Touchable(Vessel other)
+    {
+        if (other == this || other.Parts.Count == 0 || other.RefBody != RefBody)
+            return false;
+        if (!NoContactWith.Contains(other) && !other.NoContactWith.Contains(this))
+            return true;
+        // Dégagées (sphères englobantes disjointes) : les contacts reprennent.
+        if ((other.Position - Position).Length() > _boundingRadius + other._boundingRadius + 0.5)
+        {
+            NoContactWith.Remove(other);
+            other.NoContactWith.Remove(this);
+        }
+        return false;
+    }
+
     /// <summary>Contacts avec d'autres vaisseaux pendant le dernier StepPhysics (tous sous-pas).</summary>
     public int VesselContacts { get; private set; }
 
@@ -68,7 +95,7 @@ public sealed partial class Vessel
     {
         foreach (var other in Neighbors)
         {
-            if (other == this || other.Parts.Count == 0 || other.RefBody != RefBody)
+            if (!Touchable(other))
                 continue;
             var reach = _boundingRadius + other._boundingRadius + (Velocity - other.Velocity).Length() * dt + 2.0;
             if ((other.Position - Position).Length() < reach)
@@ -85,7 +112,7 @@ public sealed partial class Vessel
 
         foreach (var other in Neighbors)
         {
-            if (other == this || other.Parts.Count == 0 || other.RefBody != RefBody)
+            if (!Touchable(other))
                 continue;
             if ((other.Position - Position).Length() > _boundingRadius + other._boundingRadius + 0.5)
                 continue;

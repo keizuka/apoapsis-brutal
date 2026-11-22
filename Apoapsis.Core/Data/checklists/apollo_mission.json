@@ -2,10 +2,10 @@
 	"checklists": [
 		{
 			"id": "apollo11",
-			"title": "Apollo 11 : de la Terre à la Lune",
+			"title": "Apollo 11 : la Lune et retour",
 			"phase": "Mission",
 			"vehicle": "CSM",
-			"desc": "Toute la mission guidée pas à pas : lancement du Saturn V, orbite terrestre, injection translunaire, transposition et amarrage, croisière, orbite lunaire, descente du LM jusqu'au posé.",
+			"desc": "Toute la mission guidée pas à pas : lancement du Saturn V, orbite terrestre, injection translunaire, transposition et amarrage, croisière, orbite lunaire, descente du LM jusqu'au posé, sortie sur la Lune, remontée, rendez-vous, retour vers la Terre, rentrée et récupération.",
 			"steps": [
 				{
 					"text": "Tu es dans le module de commande, au sommet du Saturn V, sur le pas de tir. Ordinateur au repos : VERB 37 ENTR 00 ENTR.",
@@ -216,6 +216,137 @@
 					"text": "Contact ! Couper le moteur : ENG ARM sur OFF.",
 					"switch": "P1.ENG_ARM",
 					"state": 0
+				},
+				{
+					"text": "Sortie sur la Lune : touche H (ou clic droit sur le LM, « Sortie »). L'astronaute descend l'échelle.",
+					"chapter": "Sur la Lune",
+					"cond": "eva"
+				},
+				{
+					"text": "Planter le drapeau : touche P, à quelques pas du LM.",
+					"cond": "flag:moon"
+				},
+				{
+					"text": "Prélever des échantillons de sol : touche K (un par cellule de 1° : marcher ou rouler pour en prendre d'autres).",
+					"cond": "samples:1"
+				},
+				{
+					"text": "Remonter à bord : revenir au pied de l'échelle, touche H. Les échantillons sont rangés dans le LM.",
+					"cond": "aboard&cockpit:apollo_lm_remontee"
+				},
+				{
+					"text": "Choisir le CSM pour cible (Cible dans la liste des vaisseaux) : la remontée vise son plan d'orbite.",
+					"chapter": "Remontée",
+					"cond": "target:apollo_cm"
+				},
+				{
+					"text": "Armer le moteur de remontée : ENG ARM sur ASC.",
+					"switch": "P1.ENG_ARM",
+					"state": 1
+				},
+				{
+					"text": "Décollage : ABORT STAGE. Les boulons explosifs séparent les étages et le moteur de remontée s'allume ; l'étage de descente sert de rampe et reste sur la Lune.",
+					"button": "P1.ABORT_STAGE",
+					"cond": "absent:apollo_lm_descente"
+				},
+				{
+					"text": "Mise en orbite : pilote automatique tout de suite (F6, Ascension, 25 km). Comme P12, la trajectoire suit le plan du CSM, et l'orbite atteinte est presque ronde.",
+					"cond": "orbit:moon:10&autopilot:off"
+				},
+				{
+					"text": "Rendez-vous : transfert vers le CSM (comme CSI / CDH / TPI). La poussée attend le bon angle de phase.",
+					"chapter": "Rendez-vous",
+					"plan": "node:rdv"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : le moteur de remontée pousse.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Transfert fait.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Freinage au plus près du CSM (comme TPF) : égaliser les vitesses avec la cible.",
+					"plan": "node:egaliser"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter ».",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Vitesses égalisées : le CSM est tout proche.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Approche finale et amarrage : pilote automatique (F6, Rendez-vous, moins de 50 km). Le LM vient présenter sa drogue à la sonde du CM.",
+					"cond": "docked"
+				},
+				{
+					"text": "Transfert de l'équipage et des échantillons : clic droit sur le CM, « S'installer à ce poste ».",
+					"chapter": "Retour vers la Terre",
+					"cond": "cockpit:apollo_cm"
+				},
+				{
+					"text": "Larguer l'étage de remontée : CSM/LM FINAL SEP. Il reste en orbite lunaire.",
+					"button": "P2.CSM_LM_FINAL_SEP_1",
+					"cond": "absent:apollo_lm_remontee"
+				},
+				{
+					"text": "Injection transterrestre (TEI) au SPS, derrière la Lune : la poussée guidée P30 / P40 suit.",
+					"plan": "burn:tei"
+				},
+				{
+					"text": "En route vers la Terre : périgée dans le couloir de rentrée.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Deux jours et demi de croisière : accélérer le temps jusqu'à revenir dans la sphère d'influence de la Terre.",
+					"cond": "soi:earth"
+				},
+				{
+					"text": "Correction de trajectoire : le sol calcule une petite poussée qui place le périgée à 40 km, au milieu du couloir de rentrée.",
+					"plan": "node:mcc:40"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter ».",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Correction faite : périgée vers 40 km.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Accélérer le temps jusqu'à l'approche de la Terre (sous 3 000 km d'altitude).",
+					"chapter": "Rentrée",
+					"cond": "below:3000"
+				},
+				{
+					"text": "Séparer le module de commande du module de service : CM/SM SEP.",
+					"button": "P2.CM_SM_SEP_1",
+					"cond": "absent:apollo_sm"
+				},
+				{
+					"text": "Rentrée guidée : pilote automatique (F6, Smart A.S.S., « Rentrée (portance) »). Bouclier en avant, puis la capsule roule pour porter vers le haut : 6 à 8 g au lieu de 40 en rentrée balistique.",
+					"cond": "autopilot:attitude|sas:retrograde"
+				},
+				{
+					"text": "Armer la séquence d'atterrissage : ELS LOGIC sur ON.",
+					"switch": "P1.ELS_LOGIC",
+					"state": 1
+				},
+				{
+					"text": "ELS AUTO : la calotte avant, les parachutes pilotes puis principaux sortiront d'eux-mêmes.",
+					"switch": "P1.ELS_AUTO",
+					"state": 1
+				},
+				{
+					"text": "Rentrée : interface à 120 km, plasma, puis 7 g au plus fort. Accélérer le temps jusqu'au contact (l'accéléré se coupe dans l'atmosphère).",
+					"cond": "landed:earth"
+				},
+				{
+					"text": "Posé ! (en mer comme Apollo 11, ou sur la terre ferme : le point de chute dépend de l'heure de la TEI.) Récupération (liste des vaisseaux, « Récupérer ») : les échantillons lunaires sont rapportés.",
+					"cond": "recovered"
 				}
 			]
 		}

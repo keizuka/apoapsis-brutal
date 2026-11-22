@@ -1313,6 +1313,8 @@ public static partial class Program
             }
             else if (game.IsEva && game.CrateWithinReach() is not null)
                 game.PickUpCrate();
+            else if (v.GearDown && v.IsAircraft && v.GroundedWheels > 0)
+                game.Log("Train verrouillé : l'avion repose dessus"); // sécurité « poids sur les roues »
             else
                 v.GearDown = !v.GearDown;
         }

@@ -86,6 +86,27 @@ public static class LmLegs
         return new Split(Models.ModelLibrary.Place(model, one, DQuat.Identity, DVec3.Zero, keep: body), parts);
     }
 
+    /// <summary>
+    /// Échelle du LM, sur la jambe avant (celle des hublots et de l'écoutille, côté +X du modèle), le long de la jambe
+    /// principale : du premier barreau, 80 cm au-dessus du patin, au porche sous l'écoutille, en haut de l'étage de
+    /// descente ; et sa normale vers l'extérieur (repère de la pièce).
+    /// </summary>
+    public static (DVec3 Foot, DVec3 Top, DVec3 Out)? Ladder(PartModel model)
+    {
+        var split = Of(model);
+        if (split.Legs.Length == 0 || split.Body.Positions.Count == 0)
+            return null;
+        var front = split.Legs.MaxBy(l => l.Hinge.X / Math.Max(l.Hinge.Length(), 1e-9));
+        if (front.Model.Positions.Count == 0)
+            return null;
+        var dir = new DVec3(front.Hinge.X, 0.0, front.Hinge.Z).Normalized();
+        var reach = front.Model.Positions.Max(p => Math.Sqrt(p.X * p.X + p.Z * p.Z));
+        var pad = dir * reach + DVec3.UnitY * front.Model.Positions.Min(p => p.Y);
+        var porch = dir * (Cut - 0.35) + DVec3.UnitY * (split.Body.Positions.Max(p => p.Y) - 0.15);
+        var along = (porch - pad).Normalized();
+        return (pad + along * 0.8, porch, dir);
+    }
+
     /// <summary>Rotation d'une jambe pour un repli donné (autour de sa charnière, repère de la pièce) : le patin remonte.</summary>
     public static DQuat Turn(DVec3 axis, double fold)
     {

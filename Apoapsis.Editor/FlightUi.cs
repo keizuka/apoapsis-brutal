@@ -119,11 +119,41 @@ public static class FlightUi
         BuildSystemsPanel(game, v);
         BuildAttitude(v, game.LiveTarget, display);
         BuildApproach(game, display);
+        BuildRefuel(game, display);
+    }
+
+    /// <summary>Plein de kérosène, à l'arrêt sur une piste : bouton, puis la jauge pendant le pompage.</summary>
+    private static void BuildRefuel(Apoapsis.Game.Game game, float2 display)
+    {
+        if (game.Refueling is null && !game.CanRefuel)
+            return;
+        var scale = ImGui.GetStyle().FontScaleMain;
+        ImGui.SetNextWindowPos(new float2(display.X * 0.5f, display.Y - 230f * scale), ImGuiCond.Always, new float2(0.5f, 1f));
+        if (!ImGui.Begin("##plein"u8, Overlay | ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            ImGui.End();
+            return;
+        }
+        var missing = game.KeroseneMissing;
+        var cost = game.Career ? $", {missing * Apoapsis.Game.Game.KerosenePrice:N0} cr." : "";
+        if (game.Refueling is not null)
+        {
+            Safe.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"Plein de kérosène en cours : encore {missing:0} kg");
+            if (ImGui.Button("Arrêter le plein"u8))
+                game.ToggleRefuel();
+        }
+        else if (ImGui.Button($"Faire le plein de kérosène ({missing:0} kg{cost})"))
+        {
+            if (game.ToggleRefuel() is { Length: > 0 } why)
+                game.Log(why);
+        }
+        ImGui.End();
     }
 
     /// <summary>
-    /// Guide d'approche (avion en vol dans l'axe d'une piste) : distance, écart d'axe et de pente sur deux échelles,
-    /// losange au centre quand on est sur l'axe et sur la pente de 3°.
+    /// Guide d'approche (avion en vol dans l'axe d'une piste), comme un indicateur ILS : aiguille verticale d'alignement
+    /// (pleine échelle ±2,5°, un point par 0,5°) et horizontale de pente (±0,7°), qui deviennent plus sensibles près de
+    /// la piste ; voyants des balises extérieure (bleu), médiane (ambre) et intérieure (blanc) au survol ; DME.
     /// </summary>
     private static void BuildApproach(Apoapsis.Game.Game game, float2 display)
     {
@@ -136,27 +166,49 @@ public static class FlightUi
             ImGui.End();
             return;
         }
-        Safe.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"Approche {a.Runway}   {a.Distance / 1000.0:0.0} km   hauteur {a.Height:0} m");
-        var side = Math.Abs(a.Lateral) < 15.0 ? "dans l'axe" : a.Lateral > 0 ? $"{a.Lateral:0} m à droite de l'axe" : $"{-a.Lateral:0} m à gauche de l'axe";
-        var slope = Math.Abs(a.Glide - 3.0) < 0.3 ? "sur la pente" : a.Glide > 3.0 ? "trop haut" : "trop bas";
+        Safe.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"ILS {a.Runway}   DME {a.Dme / 1852.0:0.0} NM ({a.Dme / 1000.0:0.0} km)   hauteur {a.Height:0} m");
+        var side = Math.Abs(a.Localizer) < 0.1 ? "dans l'axe" : a.Lateral > 0 ? $"{a.Lateral:0} m à droite" : $"{-a.Lateral:0} m à gauche";
+        var slope = Math.Abs(a.GlideError) < 0.1 ? "sur la pente" : a.GlideError > 0.0 ? "trop haut" : "trop bas";
         ImGui.Text($"Pente {a.Glide:0.0}° ({slope}, 3° visé)   {side}");
-        // Échelles : axe (horizontal, ±300 m) et pente (vertical, ±1°), losange = où l'on est par rapport à la bonne trajectoire.
+
         var dl = ImGui.GetWindowDrawList();
-        var size = 110f * scale;
+        var size = 120f * scale;
         var origin = ImGui.GetCursorScreenPos() + new float2(ImGui.GetContentRegionAvail().X * 0.5f - size * 0.5f, 4f);
         var center = origin + new float2(size * 0.5f, size * 0.5f);
-        var grey = new ImColor8(170, 180, 190, 200);
-        dl.AddRect(origin, origin + new float2(size, size), grey);
-        dl.AddLine(new float2(center.X, origin.Y), new float2(center.X, origin.Y + size), grey);
-        dl.AddLine(new float2(origin.X, center.Y), new float2(origin.X + size, center.Y), grey);
-        var dx = (float)Math.Clamp(-a.Lateral / 300.0, -1.0, 1.0) * size * 0.5f; // à droite de l'axe : la piste est à gauche
-        var dy = (float)Math.Clamp((a.Glide - 3.0) / 1.0, -1.0, 1.0) * size * 0.5f; // trop haut : la pente est en dessous
-        var mark = center + new float2(dx, dy);
-        var on = Math.Abs(a.Lateral) < 15.0 && Math.Abs(a.Glide - 3.0) < 0.3;
-        var color = on ? new ImColor8(110, 255, 140, 255) : new ImColor8(255, 200, 80, 255);
-        var r = 7f * scale;
-        dl.AddQuadFilled(mark + new float2(0, -r), mark + new float2(r, 0), mark + new float2(0, r), mark + new float2(-r, 0), color);
-        ImGui.Dummy(new float2(size, size + 8f));
+        var radius = size * 0.5f;
+        var face = new ImColor8(20, 24, 28, 220);
+        var grey = new ImColor8(200, 205, 210, 220);
+        dl.AddCircleFilled(center, radius, face, 48);
+        dl.AddCircle(center, radius, grey, 48, 1.5f);
+        // Points d'échelle : 4 de chaque côté (alignement 0,5° par point, pente 0,175°).
+        var dot = radius * 0.8f / 4f;
+        for (var i = -4; i <= 4; i++)
+        {
+            if (i == 0)
+                continue;
+            dl.AddCircle(center + new float2(i * dot, 0f), 2.5f * scale, grey, 10);
+            dl.AddCircle(center + new float2(0f, i * dot), 2.5f * scale, grey, 10);
+        }
+        dl.AddCircle(center, dot * 0.5f, grey, 24);
+        // Aiguilles : à droite de l'axe, l'axe est à gauche (aiguille à gauche) ; trop haut, la pente est en dessous.
+        var on = Math.Abs(a.Localizer) < 0.25 && Math.Abs(a.GlideError) < 0.1;
+        var needle = on ? new ImColor8(110, 255, 140, 255) : new ImColor8(255, 255, 255, 255);
+        var lx = (float)Math.Clamp(-a.Localizer / 0.5, -4.6, 4.6) * dot;
+        var gy = (float)Math.Clamp(a.GlideError / 0.175, -4.6, 4.6) * dot;
+        var reach = radius * 0.85f;
+        dl.AddLine(center + new float2(lx, -reach), center + new float2(lx, reach), needle, 3f * scale);
+        dl.AddLine(center + new float2(-reach, gy), center + new float2(reach, gy), needle, 3f * scale);
+        // Voyants des balises, clignotants au survol.
+        var blink = (int)(ImGui.GetTime() * 3.0) % 2 == 0;
+        var lamps = new (string Name, ImColor8 Color)[] { ("OM", new(70, 130, 255, 255)), ("MM", new(255, 180, 40, 255)), ("IM", new(245, 245, 245, 255)) };
+        for (var i = 0; i < lamps.Length; i++)
+        {
+            var at = origin + new float2(size + 14f * scale, 10f * scale + i * 22f * scale);
+            var lit = a.Marker == lamps[i].Name && blink;
+            dl.AddCircleFilled(at, 7f * scale, lit ? lamps[i].Color : new ImColor8(50, 55, 60, 255), 16);
+            dl.AddText(at + new float2(10f * scale, -7f * scale), grey, lamps[i].Name);
+        }
+        ImGui.Dummy(new float2(size + 50f * scale, size + 8f));
         ImGui.End();
     }
 

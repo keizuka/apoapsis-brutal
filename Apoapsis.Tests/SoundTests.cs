@@ -29,6 +29,22 @@ public class SoundTests
         Assert.True(Math.Abs(pcm[0] - pcm[^1]) <= Math.Max(p99, 200), $"clic au raccord : {Math.Abs(pcm[0] - pcm[^1])} > {p99}");
     }
 
+    /// <summary>Balises de l'ILS : bonne tonalité et bon rythme (traits, point-trait, points).</summary>
+    [Theory]
+    [InlineData(SoundLoop.MarkerOuter, 400.0, 0.75)]
+    [InlineData(SoundLoop.MarkerMiddle, 1300.0, 0.5)]
+    [InlineData(SoundLoop.MarkerInner, 3000.0, 0.5)]
+    public void Marker_Beacons_Have_Their_Tone_And_Rhythm(SoundLoop loop, double freq, double duty)
+    {
+        var pcm = SoundSynth.Generate(loop);
+        var seconds = pcm.Length / (double)SoundSynth.SampleRate;
+        var crossings = 0;
+        for (var i = 1; i < pcm.Length; i++)
+            if ((pcm[i - 1] < 0) != (pcm[i] < 0))
+                crossings++;
+        Assert.InRange(crossings / (2.0 * seconds * duty), freq * 0.9, freq * 1.1);
+    }
+
     [Fact]
     public void Engine_Sound_Follows_Thrust_And_Air()
     {

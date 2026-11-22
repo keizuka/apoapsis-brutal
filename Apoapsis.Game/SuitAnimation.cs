@@ -247,7 +247,17 @@ public static class SuitAnimation
                 Add("RightForeArm", z: -(elbow + 30.0 * k));
                 Add(suit.Bone("Spine_") >= 0 ? "Spine_" : ":Spine", x: 2.0 + 10.0 * push);
             }
+            else if (st.Gesture == "salute")
+            {
+                // Salut au drapeau : bras droit levé de côté, avant-bras replié, la main au bord du casque.
+                var hold = Math.Clamp(Math.Min(g, st.GestureLength - g) / 0.6, 0.0, 1.0);
+                Add("RightArm", x: armDown * (1.0 - 0.75 * hold), z: -55.0 * hold);
+                Add("RightForeArm", z: -(elbow + 115.0 * hold));
+                Add("Neck", x: -4.0 * hold);
+            }
         }
+        else if (st.Gesture == "flag")
+            (st.Gesture, st.GestureStart, st.GestureLength) = ("salute", st.Clock, 3.0); // hampe plantée : on salue
         else if (st.Gesture.Length > 0)
             st.Gesture = "";
 
