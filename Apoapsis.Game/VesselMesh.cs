@@ -1461,6 +1461,15 @@ public static class VesselMesh
             }
     }
 
+    /// <summary>Tube de <paramref name="from"/> à <paramref name="to"/> (relatif à la caméra), rayon et couleur donnés.</summary>
+    public static void AddTube(SceneView scene, DVec3 from, DVec3 to, double radius, uint color)
+    {
+        var d = to - from;
+        if (d.LengthSquared() < 1e-9)
+            return;
+        AddFrustum(scene, (from + to) * 0.5, DQuat.FromTo(DVec3.UnitY, d.Normalized()), radius, radius, d.Length(), color, PartModel.Mat.Brushed);
+    }
+
     private static void AddFrustum(SceneView scene, DVec3 center, DQuat q, double rBottom, double rTop, double height, uint color,
         uint material = 0)
     {

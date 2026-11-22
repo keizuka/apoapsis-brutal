@@ -147,7 +147,11 @@ changements visuels.
   sauvegarde à chaque chapitre (`UpdateProcedurePlan`). Postes : un `CockpitInterior` gardé par pièce (`_decks`),
   leviers conservés quand on change de poste. Contacts : `Vessel.NoContactWith` (étage laissé au sol où l'autre
   s'emboîtait, jusqu'au dégagement) ; délai des ports qui court aussi sur rails. Montée sans atmosphère :
-  `Autopilot.AirlessAscent` ; rentrée portante : `AttitudeMode.Entry` (roulis seul, SAS coupé dans l'air).
+  `Autopilot.AirlessAscent` ; rentrée portante : `AttitudeMode.Entry` (roulis seul, SAS coupé dans l'air, point
+  d'amerrissage visé : `Autopilot.SplashTarget`). Navette : `ShuttleEntry` (planification, attitude par incidence et
+  inclinaison) et `Autopilot.Shuttle.cs` (rentrée, TAEM, alignement, approche, arrondi) ; `Vessel.HoldAttitude` tient
+  une attitude complète (roulis compris), `Vessel.PitchTrim` compense le couple de tangage. Bras : `Game.Rms.cs`.
+  Récapitulatif de mission : `Game.UpdateMissionStats`, `ChecklistRunner.Completed`.
 - **Interface** : `HudSettings` (F1, `hud.json`), `PhotoCamera` (caméra libre, coupe les commandes du vaisseau),
   `Controls.KeyDown` / `APOAPSIS_TOUCHES` (touches simulées pour les captures).
 - **Terrain** : chaque grille de tronçon ne consulte que les zones aplanies à sa portée (`TerrainField.PadsNear`) ;

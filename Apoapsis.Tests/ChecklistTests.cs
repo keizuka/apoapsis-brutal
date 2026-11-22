@@ -15,11 +15,19 @@ public class ChecklistTests
         var lm = SwitchTable.LoadEmbedded("apollo_lm"); // la mission passe du CM au LM
         Assert.NotEmpty(ChecklistRunner.Library);
         Assert.NotEmpty(ChecklistRunner.ReferenceFor(true).Programs);
-        foreach (var c in ChecklistRunner.Library.Where(c => c.Vehicle != "OV"))
+        // Missions Mercury et Gemini : leurs propres tables ; l'orbiteur : la sienne.
+        var own = new Dictionary<string, IReadOnlyDictionary<string, SwitchSpec>>
+        {
+            ["MA"] = SwitchTable.LoadEmbedded("mercury_ma6"),
+            ["GT"] = SwitchTable.LoadEmbedded("gemini12"),
+            ["OV"] = SwitchTable.LoadEmbedded("navette_ov104"),
+        };
+        foreach (var c in ChecklistRunner.Library)
             foreach (var s in c.Steps)
             {
                 if ((s.Switch ?? s.Cover ?? s.Button) is { } n)
-                    Assert.True(table.ContainsKey(n) || (c.Phase == "Mission" && lm.ContainsKey(n)), $"{c.Id} : {n}");
+                    Assert.True(own.TryGetValue(c.Vehicle, out var t) ? t.ContainsKey(n)
+                        : table.ContainsKey(n) || (c.Phase == "Mission" && lm.ContainsKey(n)), $"{c.Id} : {n}");
                 if (s.Dsky is { } k)
                     Assert.All(ChecklistRunner.Parse(k), key => Assert.True(Enum.IsDefined(key), $"{c.Id} : {k}"));
             }

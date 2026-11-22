@@ -3,6 +3,7 @@
 	"name": "Moteur de manœuvre orbitale (OMS)",
 	"category": "Moteurs",
 	"description": "Petit moteur d'orbite et de désorbitation : 27 kN, Isp 316 s.",
+	"max_temp": 1700,
 	"mass": 500,
 	"height": 1.5,
 	"radius": 0.45,

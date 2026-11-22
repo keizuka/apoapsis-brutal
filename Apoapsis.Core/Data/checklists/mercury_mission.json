@@ -1,0 +1,99 @@
+{
+	"checklists": [
+		{
+			"id": "ma6",
+			"title": "Mercury-Atlas 6 : Friendship 7",
+			"phase": "Mission",
+			"vehicle": "MA",
+			"desc": "Le premier vol orbital américain : lancement sur Atlas, trois orbites, rétrofusées, rentrée, parachutes, amerrissage et récupération.",
+			"steps": [
+				{
+					"text": "Tu es John Glenn, dans Friendship 7 au sommet de l'Atlas, le 20 février 1962. Stabilisation automatique : ASCS sur AUTO (console gauche).",
+					"chapter": "Pré-lancement",
+					"switch": "LEFT.ASCS_MODE_AUTO",
+					"state": -1
+				},
+				{
+					"text": "Pyrotechnie des parachutes armée : SQUIB sur ARM.",
+					"switch": "LEFT.SQUIB",
+					"state": 1
+				},
+				{
+					"text": "« Godspeed, John Glenn. » Allumage de l'Atlas : pilote automatique (F6, Ascension, 160 km).",
+					"chapter": "Lancement",
+					"cond": "autopilot:ascent|liftoff"
+				},
+				{
+					"text": "Décollage !",
+					"cond": "liftoff"
+				},
+				{
+					"text": "BECO vers 2 min 10 : les deux moteurs d'appoint et leur jupe se détachent, le moteur central continue.",
+					"cond": "absent:atlas_jupe"
+				},
+				{
+					"text": "Tour de sauvetage : JETT TOWER (larguée d'elle-même si le pilote automatique la fait partir avant).",
+					"button": "LEFT.JETT_TOWER",
+					"cond": "absent:mercury_tour"
+				},
+				{
+					"text": "SECO vers 5 min : en orbite.",
+					"cond": "orbit:earth:140&autopilot:off"
+				},
+				{
+					"text": "Séparation de la capsule : SEP CAPSULE. Les fusées de séparation l'écartent de l'Atlas.",
+					"button": "LEFT.SEP_CAPSULE",
+					"cond": "absent:atlas_lr105"
+				},
+				{
+					"text": "Trois orbites (4 h 30) : accélérer le temps. Au-dessus de l'Australie, les « lucioles » brillent autour de la capsule.",
+					"chapter": "Orbite",
+					"cond": "elapsed:16000"
+				},
+				{
+					"text": "Séquence de rétrofusées : RETRO SEQ, la capsule se tourne bouclier en avant (rétrofusées devant).",
+					"chapter": "Rétrofusées",
+					"button": "LEFT.RETRO_SEQ",
+					"cond": "sas:retrograde"
+				},
+				{
+					"text": "FIRE RETRO : les trois rétrofusées brûlent l'une après l'autre ; le périgée descend dans l'atmosphère. (Gardez le paquet : on craignait que le bouclier soit décroché.)",
+					"button": "LEFT.FIRE_RETRO",
+					"cond": "perigee:80"
+				},
+				{
+					"text": "Larguer le paquet de rétrofusées : JETT RETRO (Glenn, lui, l'a gardé, de peur que le bouclier soit décroché).",
+					"button": "LEFT.JETT_RETRO",
+					"cond": "absent:mercury_retro"
+				},
+				{
+					"text": "Rentrée : coupure radio, le plasma entoure la capsule ; Glenn voit des morceaux enflammés passer devant le hublot.",
+					"chapter": "Rentrée",
+					"cond": "blackout|landed:earth"
+				},
+				{
+					"text": "Contact radio rétabli.",
+					"cond": "contact"
+				},
+				{
+					"text": "Sous 7 km : parachute stabilisateur, DROGUE.",
+					"button": "LEFT.DROGUE",
+					"cond": "below:7"
+				},
+				{
+					"text": "Sous 3 km : parachute principal, MAIN.",
+					"button": "LEFT.MAIN",
+					"cond": "below:3"
+				},
+				{
+					"text": "Amerrissage dans l'Atlantique, près de l'USS Noa.",
+					"cond": "landed:earth"
+				},
+				{
+					"text": "Récupération (liste des vaisseaux, « Récupérer ») : mission accomplie.",
+					"cond": "recovered"
+				}
+			]
+		}
+	]
+}

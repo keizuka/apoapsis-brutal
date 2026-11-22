@@ -148,6 +148,108 @@
 					"state": 1
 				}
 			]
+		},
+		{
+			"id": "sts_retour",
+			"title": "STS : retour et atterrissage",
+			"phase": "Mission",
+			"vehicle": "OV",
+			"desc": "De l'orbite à l'arrêt sur la piste : soute fermée, OPS 301, désorbitation vers Kennedy ou Edwards, OPS 304, rentrée au pilote automatique (incidence 40°, virages en S), TAEM, approche à 20°, arrondi, parachute de freinage.",
+			"steps": [
+				{
+					"text": "Soute : PL BAY DOOR SYS 1 ENABLE (R13L, poste arrière).",
+					"chapter": "Préparation",
+					"switch": "R13L.PL_BAY_DOOR_SYS_1",
+					"state": 1
+				},
+				{
+					"text": "PL BAY MECH PWR SYS 1 sur ON.",
+					"switch": "R13L.PL_BAY_MECH_PWR_SYS_1",
+					"state": 1
+				},
+				{
+					"text": "Fermer les portes de soute : PL BAY DOOR sur CLOSE (environ une minute).",
+					"switch": "R13L.PL_BAY_DOOR",
+					"state": -1
+				},
+				{
+					"text": "Logiciel de désorbitation : au clavier C2, OPS 3 0 1 puis PRO.",
+					"cond": "ops:301"
+				},
+				{
+					"text": "Armer le moteur OMS gauche (C3).",
+					"switch": "C3.OMS_ENG_LEFT",
+					"state": 1
+				},
+				{
+					"text": "Armer le moteur OMS droit.",
+					"switch": "C3.OMS_ENG_RIGHT",
+					"state": 1
+				},
+				{
+					"text": "Désorbitation : le sol choisit le passage qui amène Kennedy ou Edwards à portée et calcule la poussée rétrograde.",
+					"chapter": "Désorbitation",
+					"plan": "node:desorbitation_piste"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : les OMS freinent de 50 à 90 m/s, le périgée descend à 30 km.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Désorbitée : plus de retour possible.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Logiciel d'entrée : au clavier C2, OPS 3 0 4 puis PRO.",
+					"chapter": "Rentrée",
+					"cond": "ops:304"
+				},
+				{
+					"text": "Pilote automatique (F6, onglet Navette, « Retour navette ») : incidence de 40°, il choisit l'inclinaison pour arriver à la bonne distance de la piste.",
+					"cond": "autopilot:shuttleentry"
+				},
+				{
+					"text": "Accélérer jusqu'à l'interface d'entrée, vers 122 km (l'accéléré se coupe dans l'air).",
+					"cond": "below:122"
+				},
+				{
+					"text": "Coupure radio : le plasma entoure l'orbiteur (les satellites TDRS la réduisent, mais pas au début).",
+					"cond": "blackout|phase:TAEM"
+				},
+				{
+					"text": "Contact radio rétabli avec Houston.",
+					"cond": "contact"
+				},
+				{
+					"text": "Rentrée : plasma, puis virages en S (renversements de l'inclinaison) pour dissiper l'énergie. Le TAEM commence vers Mach 2,5.",
+					"cond": "phase:TAEM"
+				},
+				{
+					"text": "TAEM : la navette rallie l'axe de la piste, virages en S si elle est trop haute.",
+					"chapter": "Approche",
+					"cond": "phase:alignement|phase:approche"
+				},
+				{
+					"text": "Armer le train : LDG GEAR ARM (F6).",
+					"button": "F6.GEAR_ARM"
+				},
+				{
+					"text": "Armer le parachute de freinage : DRAG CHUTE ARM (F2).",
+					"button": "F2.DRAG_CHUTE_ARM"
+				},
+				{
+					"text": "Pente de 20° vers un point avant la piste, aérofrein pour 150 m/s ; arrondi vers 1 000 m, train sorti à 300 m.",
+					"cond": "phase:arrondi|stopped"
+				},
+				{
+					"text": "Contact ! Parachute de freinage puis freins : arrêt sur la piste.",
+					"cond": "stopped"
+				},
+				{
+					"text": "Larguer le parachute : DRAG CHUTE JETT (F4).",
+					"button": "F4.DRAG_CHUTE_JETT"
+				}
+			]
 		}
 	]
 }

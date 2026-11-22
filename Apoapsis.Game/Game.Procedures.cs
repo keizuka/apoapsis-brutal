@@ -30,7 +30,7 @@ public sealed partial class Game
     /// « &amp; » (tous). Noms : liftoff, absent, present, alt et below (km), orbit (corps:périapse km), soi, encounter, landed,
     /// autopilot, executing, node, nonode, nodein (s avant l'allumage), docked, undocked, cockpit, target, prog, uplink,
     /// eva (à pied), aboard (à bord), flag (drapeau planté sur l'astre), samples (au moins n échantillons à bord ou en poche),
-    /// sas (mode du SAS), recovered (vaisseau récupéré), ops (mode majeur des GPC de la navette, à l'un des claviers).
+    /// sas (mode du SAS), recovered (vaisseau récupéré), ops (mode majeur des GPC de la navette, à l'un des claviers), phase (phase du pilote automatique), stopped (arrêté au sol), blackout / contact (coupure radio du plasma), elapsed (s depuis le lancement), perigee (périgée sous n km).
     /// </summary>
     public bool ProcedureCondition(string condition) =>
         condition.Split('|').Any(any => any.Split('&').All(all => One(all.Trim())));
@@ -102,6 +102,18 @@ public sealed partial class Game
                 return v.SasOn && string.Equals(v.SasMode.ToString(), arg, StringComparison.OrdinalIgnoreCase);
             case "recovered":
                 return _recovered is not null;
+            case "elapsed":
+                return MissionStart >= 0.0 && System.Ut - MissionStart >= Num(arg);
+            case "perigee":
+                return !v.Landed && v.OsculatingOrbit.Periapsis() - v.RefBody.Radius < Num(arg) * 1000.0;
+            case "blackout":
+                return v.RadioBlackout;
+            case "contact":
+                return !v.RadioBlackout;
+            case "phase":
+                return Autopilot.Phase.StartsWith(arg, StringComparison.OrdinalIgnoreCase);
+            case "stopped":
+                return v.Landed || (v.GroundedWheels > 0 && (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length() < 1.0);
             case "ops":
                 return Cockpit?.Meds is { } meds && (meds.Cdr.Ops == (int)Num(arg) || meds.Plt.Ops == (int)Num(arg));
             default:
@@ -162,6 +174,8 @@ public sealed partial class Game
                 return Crossing(v.RefBody.Soi, down: false) + 1.0;
             case "nodein" when Maneuvers.Current is { } node:
                 return node.Ut - Num(arg);
+            case "elapsed" when MissionStart >= 0.0:
+                return MissionStart + Num(arg);
             default:
                 return null;
         }
@@ -198,6 +212,11 @@ public sealed partial class Game
                     Checklist.InsertAfterCurrent([.. burn.Steps]);
                 return $"{kind.Title} : {report}";
             }
+            case "agena":
+                // Cible de Gemini : l'Agena sur notre orbite, n km devant.
+                return SpawnStation("agena_cible", double.Parse(parts[1], CultureInfo.InvariantCulture) * 1000.0) is { } agena
+                    ? $"{agena.Name} à {parts[1]} km devant, choisie pour cible"
+                    : "Pas d'Agena";
             case "checklist":
                 if (ChecklistRunner.Library.FirstOrDefault(c => c.Id == parts[1]) is not { } list)
                     return $"Procédure inconnue : {parts[1]}";
@@ -208,6 +227,60 @@ public sealed partial class Game
         }
     }
 
+    /// <summary>Récapitulatif de la dernière mission guidée menée au bout (fenêtre de fin), null s'il n'y en a pas à montrer.</summary>
+    public string? MissionSummary { get; set; }
+
+    private string? _missionId;
+    private double _missionStartUt, _missionDv, _missionMaxG;
+
+    /// <summary>
+    /// Mesures d'une procédure de mission (phase « Mission ») : durée, Δv dépensé (poussée des moteurs), accélération
+    /// la plus forte en vol ; à la fin de la procédure, le récapitulatif avec la précision du posé.
+    /// </summary>
+    private void UpdateMissionStats(double dt)
+    {
+        var v = Vessel;
+        if (Checklist.Active is { Phase: "Mission" } mission)
+        {
+            if (_missionId != mission.Id)
+                (_missionId, _missionStartUt, _missionDv, _missionMaxG) = (mission.Id, System.Ut, 0.0, 0.0);
+            if (v.Mass > 0.0)
+                _missionDv += v.ActiveEngines.Sum(e => e.CurrentThrust) / v.Mass * dt;
+            if (!v.Landed && v.GroundedWheels == 0 && RadarAltitude > 100.0)
+                _missionMaxG = Math.Max(_missionMaxG, v.ProperAcceleration.Length() / 9.81);
+            return;
+        }
+        if (_missionId is not { } id)
+            return;
+        _missionId = null;
+        if (Checklist.Completed != id || ChecklistRunner.Library.FirstOrDefault(c => c.Id == id) is not { } done)
+            return;
+        var duration = TimeSpan.FromSeconds(System.Ut - _missionStartUt);
+        var lines = new List<string>
+        {
+            $"{done.Title} : mission accomplie.",
+            $"Durée : {(int)duration.TotalDays} j {duration.Hours} h {duration.Minutes:00} min",
+            $"Δv dépensé : {_missionDv:0} m/s",
+            $"Accélération la plus forte : {_missionMaxG:0.0} g",
+        };
+        // Précision du posé : piste la plus proche (avion, navette) ou site le plus proche.
+        if (v.Landed || v.GroundedWheels > 0)
+        {
+            var here = BodyFrame.At(v.RefBody, System.Ut).ToBody(v.Position).Normalized();
+            // Rentrée guidée (Apollo) : écart au point d'amerrissage visé.
+            if (Autopilot.SplashTarget is { } aim && v.RefBody.Id == "earth"
+                && !(NearestRunway(v) is { } nr && (nr.Threshold - v.Position).Length() < 20_000.0))
+                lines.Add($"Amerri à {Math.Acos(Math.Clamp(here.Dot(aim.Normalized()), -1.0, 1.0)) * v.RefBody.Radius / 1000:0.0} km du point visé");
+            if (NearestRunway(v) is { } rw && (rw.Threshold - v.Position).Length() < 20_000.0)
+                lines.Add($"Posé à {(rw.Threshold - v.Position).Length():0} m du seuil de {rw.Name}");
+            else if (LaunchSite.Everywhere.Where(s => s.BodyId == v.RefBody.Id)
+                         .MinBy(s => Math.Acos(Math.Clamp(here.Dot(s.BodyDirection()), -1.0, 1.0))) is { } site)
+                lines.Add($"Posé à {Math.Acos(Math.Clamp(here.Dot(site.BodyDirection()), -1.0, 1.0)) * v.RefBody.Radius / 1000:0} km de {site.Name}");
+        }
+        MissionSummary = string.Join("\n", lines);
+        Log($"{done.Title} : mission accomplie");
+    }
+
     /// <summary>Chapitre de la procédure en cours à la dernière frame (sauvegarde automatique à chaque nouveau chapitre).</summary>
     private string? _procedureChapter;
 
@@ -215,8 +288,9 @@ public sealed partial class Game
     /// Exécute l'étape de préparation en cours, s'il y en a une, et passe à la suivante. Chaque chapitre qui s'ouvre
     /// (lancement, descente, remontée, rentrée…) commence par une sauvegarde automatique : on peut reprendre là.
     /// </summary>
-    private void UpdateProcedurePlan()
+    private void UpdateProcedurePlan(double dt)
     {
+        UpdateMissionStats(dt);
         var chapter = Checklist.Chapter;
         if (chapter != _procedureChapter)
         {

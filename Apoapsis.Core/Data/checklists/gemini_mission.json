@@ -1,0 +1,111 @@
+{
+	"checklists": [
+		{
+			"id": "gt12",
+			"title": "Gemini 12 : rendez-vous avec l'Agena",
+			"phase": "Mission",
+			"vehicle": "GT",
+			"desc": "Dernier vol Gemini : lancement sur Titan II, rendez-vous et amarrage avec l'Agena, désamarrage, rétrofusées, rentrée et récupération.",
+			"steps": [
+				{
+					"text": "Gemini 12, Lovell et Aldrin, 11 novembre 1966. Propulsion d'orbite (OAMS) sous tension (piédestal).",
+					"chapter": "Pré-lancement",
+					"switch": "PEDESTAL.CNTL_PWR_OAMS",
+					"state": 1
+				},
+				{
+					"text": "Allumage du Titan II : pilote automatique (F6, Ascension, 200 km).",
+					"chapter": "Lancement",
+					"cond": "autopilot:ascent|liftoff"
+				},
+				{
+					"text": "Décollage !",
+					"cond": "liftoff"
+				},
+				{
+					"text": "Fin du premier étage : séparation « fire in the hole », le second étage s'allume à travers l'interétage.",
+					"cond": "absent:titan_lr87"
+				},
+				{
+					"text": "SECO : en orbite.",
+					"cond": "orbit:earth:150&autopilot:off"
+				},
+				{
+					"text": "Séparer le vaisseau du lanceur : SEP SPCFT.",
+					"button": "CENTER.SEP_SPCFT",
+					"cond": "absent:titan_s2"
+				},
+				{
+					"text": "L'Agena, lancée 1 h 30 plus tôt, est à 1 km devant après les manœuvres de rattrapage : le sol en donne la position.",
+					"chapter": "Rendez-vous",
+					"plan": "agena:1"
+				},
+				{
+					"text": "Larguer la coiffe de nez : JETT FAIRING (le radar de rendez-vous voit l'Agena).",
+					"button": "CENTER.JETT_FAIRING"
+				},
+				{
+					"text": "Rendez-vous et amarrage : pilote automatique (F6, Rendez-vous). Aldrin a fini à la main, radar en panne, au sextant.",
+					"cond": "docked"
+				},
+				{
+					"text": "Amarrés à l'Agena : trois sorties d'Aldrin, la première EVA réussie sans épuisement.",
+					"manual": true
+				},
+				{
+					"text": "Désamarrer : TDA UNDOCK.",
+					"chapter": "Retour",
+					"button": "CENTER.TDA_UNDOCK",
+					"cond": "undocked"
+				},
+				{
+					"text": "Larguer la section d'équipement : SEP ADAPT.",
+					"button": "CENTER.SEP_ADAPT",
+					"cond": "absent:gemini_equipement"
+				},
+				{
+					"text": "Attitude de rétrofusée : IND RETRO ATT, bouclier en avant.",
+					"button": "CENTER.IND_RETRO_ATT",
+					"cond": "sas:retrograde"
+				},
+				{
+					"text": "MAN FIRE RETRO : les quatre rétrofusées brûlent, le périgée descend dans l'atmosphère.",
+					"button": "CENTER.MAN_FIRE_RETRO",
+					"cond": "perigee:80"
+				},
+				{
+					"text": "Larguer la section rétro : JETT RETRO.",
+					"button": "CENTER.JETT_RETRO",
+					"cond": "absent:gemini_retro"
+				},
+				{
+					"text": "Rentrée : coupure radio dans le plasma.",
+					"chapter": "Rentrée",
+					"cond": "blackout|landed:earth"
+				},
+				{
+					"text": "Contact radio rétabli.",
+					"cond": "contact"
+				},
+				{
+					"text": "Sous 15 km : parachute stabilisateur, HI ALT DROGUE.",
+					"button": "PEDESTAL.HI_ALT_DROGUE",
+					"cond": "below:15"
+				},
+				{
+					"text": "Sous 3 km : parachute principal, PARA.",
+					"button": "PEDESTAL.PARA",
+					"cond": "below:3"
+				},
+				{
+					"text": "Amerrissage dans l'Atlantique, près de l'USS Wasp.",
+					"cond": "landed:earth"
+				},
+				{
+					"text": "Récupération (liste des vaisseaux, « Récupérer ») : fin du programme Gemini.",
+					"cond": "recovered"
+				}
+			]
+		}
+	]
+}

@@ -29,6 +29,7 @@ public static class KneeboardUi
     public static void Build(Apoapsis.Game.Game game, bool cockpit = false)
     {
         Step(game);
+        Summary(game);
         // Postes sans DSKY (Gemini, Friendship 7, navette) : pas de lecture en vue intérieure.
         var noDsky = cockpit && (game.CockpitIfBuilt?.SwitchTableId is Apoapsis.Game.GeminiSwitchActions.Table or "mercury_ma6" or "navette_ov104"
                                  || game.CockpitIfBuilt?.Config.Style == "train");
@@ -77,7 +78,13 @@ public static class KneeboardUi
                 // Programmes : description, déroulé au DSKY et procédure à lancer.
                 if (ImGui.BeginTabItem("Programmes"u8))
                 {
-                    var vehicle = game.Apollo?.CommandModule == true ? "CSM" : "LM";
+                    // Mercury et Gemini : leurs missions guidées ; Apollo : CSM ou LM selon l'ordinateur.
+                    var vehicle = game.CockpitIfBuilt?.SwitchTableId switch
+                    {
+                        "mercury_ma6" => "MA",
+                        Apoapsis.Game.GeminiSwitchActions.Table => "GT",
+                        _ => game.Apollo?.CommandModule == true ? "CSM" : "LM",
+                    };
                     foreach (var (code, name) in r.Programs)
                     {
                         if (!ImGui.CollapsingHeader($"{code}  {Latin(name)}##{code}"))
@@ -105,7 +112,13 @@ public static class KneeboardUi
                     }
                 if (ImGui.BeginTabItem("Procédures"u8))
                 {
-                    var vehicle = game.Apollo?.CommandModule == true ? "CSM" : "LM";
+                    // Mercury et Gemini : leurs missions guidées ; Apollo : CSM ou LM selon l'ordinateur.
+                    var vehicle = game.CockpitIfBuilt?.SwitchTableId switch
+                    {
+                        "mercury_ma6" => "MA",
+                        Apoapsis.Game.GeminiSwitchActions.Table => "GT",
+                        _ => game.Apollo?.CommandModule == true ? "CSM" : "LM",
+                    };
                     foreach (var c in ChecklistRunner.Library.Where(c => c.Vehicle == vehicle && c.Program.Length == 0))
                     {
                         if (ImGui.Button($"Commencer##{c.Id}"))
@@ -355,6 +368,27 @@ public static class KneeboardUi
         'V' => "VERB", 'N' => "NOUN", 'E' => "ENTR", 'P' => "PRO", 'C' => "CLR", 'R' => "RSET", 'K' => "KEY REL", _ => c.ToString(),
     };
 
+    /// <summary>Récapitulatif de fin de mission guidée : durée, Δv, accélération la plus forte, précision du posé.</summary>
+    private static void Summary(Apoapsis.Game.Game game)
+    {
+        if (game.MissionSummary is not { } text)
+            return;
+        var display = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowPos(new float2(display.X * 0.5f, display.Y * 0.4f), ImGuiCond.Appearing, new float2(0.5f, 0.5f));
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, new float4(0.93f, 0.9f, 0.8f, 0.97f));
+        ImGui.PushStyleColor(ImGuiCol.Text, Ink);
+        PaperTitle();
+        if (ImGui.Begin("Mission accomplie###bilan"u8, ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            foreach (var line in text.Split('\n'))
+                T(line.EndsWith("accomplie.") ? Red : Ink, Latin(line));
+            if (ImGui.Button("Fermer"u8))
+                game.MissionSummary = null;
+        }
+        ImGui.End();
+        ImGui.PopStyleColor(4);
+    }
+
     /// <summary>Fenêtre de l'étape en cours : texte, commande visée, Fait / Passer / Retour / Abandonner.</summary>
     private static void Step(Apoapsis.Game.Game game)
     {
@@ -406,7 +440,7 @@ public static class KneeboardUi
                         game.WarpToStep();
                 }
             }
-            if (ImGui.Button("Fait"u8))
+            if (ImGui.Button("Fait (Entrée)"u8))
                 run.Next();
             Flow.Next("Retour"u8);
             if (ImGui.Button("Retour"u8))

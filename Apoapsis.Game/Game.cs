@@ -737,6 +737,16 @@ public sealed partial class Game
         }
         else if (Environment.GetEnvironmentVariable("APOAPSIS_PROCEDURE") is { Length: > 0 } procedure)
             Checklist.Start(procedure);
+        // APOAPSIS_RMS=1 : orbiteur seul, soute ouverte, bras levé (captures du Canadarm).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_RMS") == "1" && Rms is { } rms)
+        {
+            while (Vessel.Parts.Any(p => p.Id is "navette_reservoir" or "navette_srb") && Vessel.CurrentStage > 0)
+                Stage();
+            (Vessel.BayDoorsOpen, Vessel.BayDoors) = (true, 1.0);
+            double[] raised = [0.5, 0.9, -1.3, 0.3, 0.0, 0.0];
+            for (var i = 0; i < 6; i++)
+                rms.Angles[i] = rms.Commands[i] = raised[i];
+        }
         if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_STATION"),
                 global::System.Globalization.CultureInfo.InvariantCulture, out var stationDistance))
             SpawnStation(Vessel.Parts.Any(p => p.Id == "gemini_capsule") ? "agena_cible" : "station_heliade", stationDistance);
@@ -1105,7 +1115,7 @@ public sealed partial class Game
         // Manœuvre automatique et transferts (temps réel, à ×1 seulement pour la poussée).
         Maneuvers.Update(Vessel, rate <= 1.0 ? dt : 0.0);
         Control.Update(this);
-        UpdateProcedurePlan();
+        UpdateProcedurePlan(rate <= 1.0 ? dt : 0.0);
         Checklist.Update(Cockpit, Apollo?.Computer.Dsky, ProcedureCondition);
         if (Cockpit is { } deck)
         {
@@ -1204,6 +1214,7 @@ public sealed partial class Game
         CollideWithBuildings();
         WarnJetsWithoutAir();
         UpdateRefuel(rate <= 1.0 ? dt : delta);
+        UpdateRms(rate <= 1.0 ? dt : 0.0);
         UpdateColonies(delta);
         UpdateCarried();
         UpdateTrains(delta);
@@ -1436,6 +1447,7 @@ public sealed partial class Game
             AppendTransientFlames(scene, camPos, ut);
             AppendWheelTracks(scene, camPos, ut);
             AppendHookedCrates(scene, camPos, ut);
+            AppendRms(scene, camPos, ut);
             AppendLinks(scene, camPos, ut);
             AppendTracks(scene, camPos, ut);
             AppendStationGhost(scene, camPos, ut);

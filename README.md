@@ -999,6 +999,29 @@ l'horizontale jusqu'au MECO, quand le périgée sort du sol), boosters séparés
 MAN, OPS 104, OMS-2 à l'apogée (`node:circ_apo`), OPS 201, DAP LVLH, ouverture de la soute. Le test
 `ShuttleMissionTests` vole toute la procédure (MECO ≈ 219 × 41 km, orbite de 219 km).
 
+**Retour de la navette** (`ShuttleEntry`, `Autopilot.Shuttle.cs`, procédure `sts_retour`, onglet Navette du pilote
+automatique) : désorbitation aux OMS (`node:desorbitation_piste` : périgée à 30 km, au passage qui amène Kennedy ou Edwards
+à 9 000 km devant l'interface d'entrée et à moins de 500 km de côté) ; rentrée à 40° d'incidence (trim du volet de corps :
+`Vessel.PitchTrim` annule le couple de tangage de l'air), part verticale de la portance tirée de la loi du vol plané
+d'équilibre (finesse mesurée en vol, calage ×1,5), virages en S ; TAEM vers un point de l'axe 15 km avant l'entrée de
+l'approche (virages en S si trop haut, aérofrein au-delà de 250 m/s), alignement sur l'axe, approche à 20°, arrondi à
+1 000 m, contact vers 100 m/s, parachute de freinage et freins. Le test `ShuttleReturnTests` vole la procédure jusqu'à
+l'arrêt sur la piste de Kennedy (pic d'accélération ≈ 7 g, la vraie navette restait sous 3 g).
+
+**Bras robotique** (`Game.Rms.cs`, onglet Navette) : Canadarm à six articulations (4°/s), épaule au bord gauche de la
+soute, rangé le long du longeron, sorti soute ouverte ; commande articulation par articulation ou « pince vers la
+cible » (cinématique inverse), saisie d'un vaisseau libre à 2 m, libération à 5 cm/s. `APOAPSIS_RMS=1` pour les captures.
+
+**Missions Mercury et Gemini** (`Data/checklists/mercury_mission.json`, `gemini_mission.json`, tutoriels « Friendship 7 »
+et « Gemini 12 », planchette → Procédures) : Friendship 7 (Atlas, trois orbites, RETRO SEQ, FIRE RETRO, parachutes,
+récupération) et Gemini 12 (Titan II, Agena posée 1 km devant par l'étape `agena:1`, rendez-vous et amarrage, retour).
+Test `CapsuleMissionTests`.
+
+**Procédures** : sauvegarde à chaque chapitre, « Accélérer jusqu'à l'étape », Entrée valide une étape à faire soi-même,
+coupure radio de la rentrée (`blackout`, `contact`), récapitulatif de fin de mission (durée, Δv, accélération la plus
+forte, précision du posé). Apollo : la rentrée (`AttitudeMode.Entry`) vise un point d'amerrissage fixé à l'entrée dans
+l'air (demi-portance) et y mène par la part verticale de la portance (prédicteur de GeminiEntry) : quelques km d'écart.
+
 Le **poste de Friendship 7** (`capsules/friendship7.glb`, projet `mercury_cockpit`) utilise
 le même mécanisme avec la table `Data/switches/mercury_ma6.json`
 (`tools/apollo/interrupteurs.py ~/Projects/mercury_cockpit mercury_ma6 "*.json"`), qui

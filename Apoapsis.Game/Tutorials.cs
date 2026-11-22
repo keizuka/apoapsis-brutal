@@ -404,6 +404,24 @@ public sealed class Tutorials
             ],
             "En orbite ! Ouvre la soute (poste arrière, R13L) pour évacuer la chaleur."),
 
+        new("ma6", "Friendship 7 : trois orbites",
+            "Le premier vol orbital américain guidé pas à pas : Atlas, trois orbites, rétrofusées, rentrée, parachutes, récupération.",
+            g => Fly(g, "mercury_atlas", LaunchSite.Find("canaveral")) && g.Checklist.Start("ma6"),
+            [
+                new("Suis la procédure dans sa fenêtre (en bas) : les commandes à actionner sont en surbrillance dans la capsule ({C}) ; Entrée valide une étape à faire soi-même.",
+                    g => g.Checklist.Completed == "ma6"),
+            ],
+            "« Godspeed, John Glenn » : mission accomplie."),
+
+        new("gt12", "Gemini 12 : rendez-vous avec l'Agena",
+            "Dernier vol Gemini guidé : Titan II, rendez-vous et amarrage avec l'Agena, rétrofusées, rentrée, récupération.",
+            g => Fly(g, "gemini_titan", LaunchSite.Find("canaveral")) && g.Checklist.Start("gt12"),
+            [
+                new("Suis la procédure dans sa fenêtre (en bas) : les commandes à actionner sont en surbrillance dans la capsule ({C}) ; Entrée valide une étape à faire soi-même.",
+                    g => g.Checklist.Completed == "gt12"),
+            ],
+            "Fin du programme Gemini : la route de la Lune est ouverte."),
+
         new("vol", "Premier vol",
             "Décoller de Cap Canaveral avec le Faucon, monter, revenir sur la piste et s'y poser.",
             g => Fly(g, "faucon", LaunchSite.Find("canaveral")),

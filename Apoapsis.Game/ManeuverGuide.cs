@@ -86,6 +86,11 @@ public static class ManeuverGuide
             "En orbite terrestre, pour revenir sur Terre ; séparer ensuite le CM du SM avant l'interface de rentrée.",
             "Poussée rétrograde à l'apoapse qui descend le périapse dans l'atmosphère (≈ 40 km).",
             "km", 40, g => Around(g, "earth") && Closed(g), (g, km) => Single(g, p => p.ChangePeriapsis(g.Vessel, km * 1000.0))),
+        new("desorbitation_piste", "Désorbitation vers une piste (navette)",
+            "Navette en orbite terrestre, réservoir largué : retour à Kennedy ou à Edwards.",
+            "Poussée rétrograde aux OMS (périgée à 30 km) au passage qui amène une piste de la navette à la bonne "
+            + "distance devant l'interface d'entrée ; ensuite, pilote automatique « Retour navette ».",
+            null, 0, g => Around(g, "earth") && Closed(g), (g, _) => ShuttleEntry.Plan(g)),
         new("rdv", "Transfert vers la cible",
             "Cible choisie sur la même orbite ou presque, quelques centaines de km plus haut ou plus bas.",
             "Hohmann vers la cible au bon angle de phase ; finir par « Égaliser les vitesses ».",

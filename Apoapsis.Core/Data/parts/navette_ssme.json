@@ -3,6 +3,7 @@
 	"name": "Moteur principal de navette (type RS-25)",
 	"category": "Moteurs",
 	"description": "Moteur cryogénique réutilisable : 2 279 kN dans le vide, Isp 452 s (366 s au sol).",
+	"max_temp": 1700,
 	"mass": 3500,
 	"height": 4.3,
 	"radius": 1.15,

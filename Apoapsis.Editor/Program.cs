@@ -1295,6 +1295,10 @@ public static partial class Program
         }
         if (game.CanDeployRover && Controls.Edge(window, Command.Rover))
             game.DeployRover();
+        // Entrée : l'étape de procédure à valider soi-même (« Fait ») est faite.
+        if (Controls.Edge(window, Command.StepDone) && game.Checklist.Step is { } done
+            && (done.Manual || done is { Condition: null, Plan: null, Switch: null, Button: null, Cover: null, Dsky: null, Prog: null }))
+            game.Checklist.Next();
 
         // Astronaute au sol : P plante un drapeau, K prélève un échantillon.
         if (game.IsEva && Controls.Edge(window, Command.Flag) && !game.PlantFlag())

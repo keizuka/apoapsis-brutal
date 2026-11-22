@@ -2,7 +2,7 @@ using Apoapsis.Core;
 
 namespace Apoapsis.Game;
 
-public enum AutopilotMode { Off, Ascent, Landing, LunarLanding, Rendezvous, Docking, Attitude, Aircraft, RunwayLanding, Translatron }
+public enum AutopilotMode { Off, Ascent, Landing, LunarLanding, Rendezvous, Docking, Attitude, Aircraft, RunwayLanding, Translatron, ShuttleEntry }
 
 /// <summary>Orientations du Smart A.S.S.</summary>
 public enum AttitudeMode
@@ -26,7 +26,7 @@ public enum AttitudeMode
 /// de la distance d'arrêt (v = √(2·a·h) avec 70 % de la décélération disponible),
 /// puis 2 m/s au contact ; train sorti sous 2 km.
 /// </summary>
-public sealed class Autopilot
+public sealed partial class Autopilot
 {
     public AutopilotMode Mode { get; private set; }
     public double TargetAltitude { get; private set; } = 200e3;
@@ -97,12 +97,14 @@ public sealed class Autopilot
         }
         if (Mode == AutopilotMode.Attitude && AttitudeTarget == AttitudeMode.Entry)
             v.UserControl = DVec3.Zero; // le roulis de rentrée rend la main
+        v.PitchTrim = 0.0;
         Mode = AutopilotMode.Off;
         Phase = "";
     }
 
     public void Update(Game game, double dt)
     {
+        _dtNow = Math.Max(dt, 0.0);
         if ((Mode == AutopilotMode.Off && !AutoStage) || dt <= 0.0)
             return;
         var v = game.Vessel;
@@ -132,6 +134,9 @@ public sealed class Autopilot
                 break;
             case AutopilotMode.Translatron:
                 Translatron(game, v);
+                break;
+            case AutopilotMode.ShuttleEntry:
+                ShuttleReturn(game, v, dt);
                 break;
             case AutopilotMode.Ascent:
                 Ascent(game, v, dt);
@@ -585,6 +590,8 @@ public sealed class Autopilot
 
     public void StartAttitude(AttitudeMode mode)
     {
+        if (mode == AttitudeMode.Entry)
+            (SplashTarget, SplashPredicted, _splashTimer, _splashLambda, _splashSide) = (null, null, 0.0, 1.0, 0.0);
         Mode = AutopilotMode.Attitude;
         AttitudeTarget = mode;
         Phase = mode.ToString();
@@ -619,13 +626,21 @@ public sealed class Autopilot
         return (north * Math.Cos(h) + east * Math.Sin(h)) * Math.Cos(p) + up * Math.Sin(p);
     }
 
+    /// <summary>Point d'amerrissage visé par la rentrée guidée (repère du corps), et le dernier point prévu.</summary>
+    public DVec3? SplashTarget { get; private set; }
+    public DVec3? SplashPredicted { get; private set; }
+
+    private double _splashTimer, _splashLambda = 1.0, _splashSide, _dtNow;
+
     /// <summary>
     /// Rentrée d'une capsule à centre de masse décalé (Apollo : finesse 0,3 le long de son axe −Z) : hors de l'air, bouclier
     /// en avant (rétrograde au SAS) ; dans l'air, SAS coupé, la capsule se tient seule bouclier en avant et l'on ne commande
-    /// que le roulis : portance vers le haut tant qu'elle descend (le freinage s'étale plus haut : 6 à 8 g au lieu de 40
-    /// sur une rentrée balistique de retour lunaire), inclinée vers le bas si elle remonte (pas de rebond hors de l'air).
+    /// que le roulis. À l'entrée dans l'air, le point d'amerrissage visé est celui d'une rentrée à demi-portance (comme la
+    /// cible du sol, P67 d'Apollo) ; ensuite, toutes les deux secondes, la part verticale de la portance λ qui y mène est
+    /// cherchée sur le prédicteur (GeminiEntry.Predict) et la portance latérale va du côté de la cible (renversée quand
+    /// l'écart change de côté). Un rebond hors de l'air prévu compte comme bien trop long : la portance passe vers le bas.
     /// </summary>
-    private void Entry(Vessel v)
+    private void Entry(Game game, Vessel v)
     {
         var air = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);
         if (v.DynamicPressure < 50.0 || air.LengthSquared() < 1.0)
@@ -636,11 +651,54 @@ public sealed class Autopilot
         }
         if (v.SasOn)
             v.ToggleSas();
+        var body = v.RefBody;
         var u = air.Normalized();
         var up = v.Position.Normalized();
-        var climbing = air.Dot(up) > 30.0;
-        // Inclinaison voulue : 0 (portance en haut) en descente, 120° en montée.
-        var bank = climbing ? 2.0 * Math.PI / 3.0 : 0.0;
+        var shield = v.Parts.Where(p => p.BluntOffset > 0.0).MaxBy(p => p.FrontalArea(false));
+        if (shield is not null && v.Mass > 0.0 && (_splashTimer -= _dtNow) <= 0.0 && air.Length() > 1500.0)
+        {
+            _splashTimer = 2.0;
+            var dragArea = shield.DragBase * shield.FrontalArea(false);
+            var here = BodyFrame.At(body, game.System.Ut).ToBody(v.Position);
+            DVec3? Land(double lambda, double mu) => GeminiEntry.Predict(body, v.Position, v.Velocity, game.System.Ut, v.Mass, dragArea,
+                shield.LiftToDrag, lambda, mu) is { } hit ? hit.Fixed : null;
+            SplashTarget ??= Land(0.5, 0.0);
+            if (SplashTarget is { } target)
+            {
+                // Côté de la cible : signe de l'écart latéral par rapport à la route.
+                var n = here.Normalized().Cross(target.Normalized());
+                var track = BodyFrame.At(body, game.System.Ut).ToBody(air);
+                var cross = n.LengthSquared() > 1e-12 ? -track.Normalized().Dot(n.Normalized()) : 0.0;
+                if (_splashSide == 0.0 || Math.Abs(cross) > 0.02)
+                    _splashSide = cross >= 0.0 ? 1.0 : -1.0;
+                // Portée prévue sans portance latérale : les renversements de l'inclinaison l'annulent en moyenne.
+                // Pas de point de chute (rebond hors de l'air) : bien trop long.
+                double Downrange(double lambda) =>
+                    Land(lambda, 0.0) is { } p ? ShuttleEntry.Along(body, here, target, p) : double.MaxValue;
+                var want = ShuttleEntry.Along(body, here, target, target);
+                double lo = -1.0, hi = 1.0;
+                if (Downrange(hi) <= want)
+                    _splashLambda = hi;
+                else if (Downrange(lo) >= want)
+                    _splashLambda = lo;
+                else
+                {
+                    for (var k = 0; k < 10; k++)
+                    {
+                        var mid = (lo + hi) / 2.0;
+                        if (Downrange(mid) < want)
+                            lo = mid;
+                        else
+                            hi = mid;
+                    }
+                    _splashLambda = (lo + hi) / 2.0;
+                }
+                SplashPredicted = Land(_splashLambda, 0.0);
+            }
+        }
+        // Inclinaison voulue : celle du guidage (λ) ; un rebond prévu le pousse lui-même vers le bas.
+        var bank = Math.Acos(Math.Clamp(_splashLambda, -1.0, 1.0));
+        bank *= _splashSide == 0.0 ? 1.0 : _splashSide;
         var lift = v.Attitude.Rotate(-DVec3.UnitZ);
         var liftP = lift - u * lift.Dot(u);
         var upP = up - u * up.Dot(u);
@@ -650,20 +708,21 @@ public sealed class Autopilot
         upP = upP.Normalized();
         // Angle actuel de la portance depuis la verticale, autour du vent (sens direct autour de −u).
         var current = Math.Atan2(upP.Cross(liftP).Dot(-u), upP.Dot(liftP));
-        var err = Math.IEEERemainder(bank - Math.Abs(current), 2.0 * Math.PI) * Math.Sign(current == 0.0 ? 1.0 : current);
+        var err = Math.IEEERemainder(bank - current, 2.0 * Math.PI);
         var w = v.AngularVelocity;
         var along = v.Nose.Dot(-u) >= 0.0 ? 1.0 : -1.0;
         v.UserControl = new DVec3(Math.Clamp(-2.0 * w.X, -1.0, 1.0),
             Math.Clamp(2.0 * err * along - 2.5 * w.Y, -1.0, 1.0),
             Math.Clamp(-2.0 * w.Z, -1.0, 1.0));
-        Phase = climbing ? "portance inclinée vers le bas" : "portance vers le haut";
+        var miss = SplashTarget is { } t2 && SplashPredicted is { } p2 ? (t2 - p2).Length() / 1000.0 : double.NaN;
+        Phase = $"portance λ {_splashLambda:0.00}, écart prévu {miss:0} km";
     }
 
     private void Attitude(Game game, Vessel v)
     {
         if (AttitudeTarget == AttitudeMode.Entry)
         {
-            Entry(v);
+            Entry(game, v);
             return;
         }
         var (up, _, _) = Local(v);

@@ -184,9 +184,9 @@ public class ApolloMissionTests(ITestOutputHelper output)
             }
             else if (c.StartsWith("autopilot:attitude"))
                 game.Autopilot.StartAttitude(AttitudeMode.Entry);
-            else if (c == "landed:earth")
+            else if (c == "landed:earth" || c.StartsWith("blackout") || c == "contact")
             {
-                for (var t = 0.0; t < 4000.0 && !game.Vessel.Landed && !game.Vessel.Crashed; t += 0.02)
+                for (var t = 0.0; t < 4000.0 && !game.ProcedureCondition(c) && !game.Vessel.Crashed; t += 0.02)
                 {
                     Update(0.02);
                     if (game.Vessel.AltitudeM is > 10_000.0 and < 130_000.0) // freinage atmosphérique (ni la séparation du SM ni l'amerrissage)
@@ -197,8 +197,18 @@ public class ApolloMissionTests(ITestOutputHelper output)
                         peakG = Math.Max(peakG, gNow);
                     }
                 }
-                output.WriteLine($"rentrée : {peakG:0.0} g au plus fort ({peakAt}), {game.Status(game.Vessel).State}");
-                Assert.InRange(peakG, 3.0, 10.0);
+                if (c == "landed:earth")
+                {
+                    output.WriteLine($"rentrée : {peakG:0.0} g au plus fort ({peakAt}), {game.Status(game.Vessel).State}");
+                    // Point d'amerrissage visé à l'entrée dans l'air (guidage de la portance).
+                    Assert.NotNull(game.Autopilot.SplashTarget);
+                    var landedAt = BodyFrame.At(game.Vessel.RefBody, game.System.Ut).ToBody(game.Vessel.Position);
+                    var miss = Math.Acos(Math.Clamp(landedAt.Normalized().Dot(game.Autopilot.SplashTarget!.Value.Normalized()), -1.0, 1.0))
+                               * game.Vessel.RefBody.Radius / 1000.0;
+                    output.WriteLine($"amerri à {miss:0.0} km du point visé");
+                    Assert.True(miss < 30.0, $"amerri à {miss:0} km du point visé");
+                    Assert.InRange(peakG, 3.0, 10.0);
+                }
             }
             else if (c == "recovered")
                 Assert.True(game.Recover(), game.RecoveryRefusal(game.Vessel));

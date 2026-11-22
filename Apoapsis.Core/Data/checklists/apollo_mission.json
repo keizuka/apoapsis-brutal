@@ -341,6 +341,14 @@
 					"state": 1
 				},
 				{
+					"text": "Coupure radio : le plasma de la rentrée entoure le CM, plus de liaison avec Houston pendant quelques minutes.",
+					"cond": "blackout|landed:earth"
+				},
+				{
+					"text": "« Apollo 11, Houston, over. » Contact radio rétabli après la coupure : les parachutes vont sortir.",
+					"cond": "contact"
+				},
+				{
 					"text": "Rentrée : interface à 120 km, plasma, puis 7 g au plus fort. Accélérer le temps jusqu'au contact (l'accéléré se coupe dans l'atmosphère).",
 					"cond": "landed:earth"
 				},

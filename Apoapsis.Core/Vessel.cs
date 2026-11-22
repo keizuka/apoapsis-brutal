@@ -690,6 +690,10 @@ public sealed partial class Vessel
 
         // Air : traînée des pièces (et leur couple). Externes : attraction des ports.
         var (aero, aeroTorque) = AeroForces();
+        // Trim (volet de corps et élevons de la navette) : le couple de tangage de l'air est compensé, l'avion tient
+        // l'incidence de rentrée (40°) que ses gouvernes seules ne tiendraient pas.
+        if (PitchTrim > 0.0)
+            aeroTorque = new DVec3(aeroTorque.X * (1.0 - Math.Clamp(PitchTrim, 0.0, 1.0)), aeroTorque.Y, aeroTorque.Z);
         torqueLocal += aeroTorque;
         var (chutes, chuteTorque) = ParachuteForces(h);
         aero += chutes;
@@ -806,6 +810,7 @@ public sealed partial class Vessel
 
     public void ToggleSas()
     {
+        HoldRoll = false;
         SasOn = !SasOn;
         _sasHold = Attitude;
         _sasBias = DVec3.Zero;
@@ -813,8 +818,27 @@ public sealed partial class Vessel
     }
 
     /// <summary>Sélectionne un mode SAS et l'active (recapture la consigne).</summary>
+    /// <summary>Trim en tangage (0 … 1) : part du couple de tangage aérodynamique compensée (volet de corps de la navette).</summary>
+    public double PitchTrim { get; set; }
+
+    /// <summary>Attitude tenue en entier, roulis compris (pilote automatique de rentrée de la navette).</summary>
+    public bool HoldRoll { get; private set; }
+
+    /// <summary>Tient l'attitude <paramref name="target"/> (SAS en stabilité, roulis compris) ; à rappeler à chaque pas.</summary>
+    public void HoldAttitude(DQuat target)
+    {
+        if (!SasOn || SasMode != SasMode.Stability || !HoldRoll)
+        {
+            (SasMode, SasOn, _sasBias) = (SasMode.Stability, true, DVec3.Zero);
+            HoldRoll = true;
+        }
+        _sasHold = target.Normalized();
+        _sasWasActive = true;
+    }
+
     public void SetSas(SasMode mode)
     {
+        HoldRoll = false;
         SasMode = mode;
         SasOn = true;
         _sasHold = Attitude;
@@ -876,7 +900,8 @@ public sealed partial class Vessel
             }
 
             var cmd = Pd(errLocal, AngularVelocity, torqueMax);
-            cmd = new DVec3(cmd.X, Pd(DVec3.Zero, new DVec3(0.0, AngularVelocity.Y, 0.0), torqueMax).Y, cmd.Z);
+            if (!(SasMode == SasMode.Stability && HoldRoll))
+                cmd = new DVec3(cmd.X, Pd(DVec3.Zero, new DVec3(0.0, AngularVelocity.Y, 0.0), torqueMax).Y, cmd.Z);
 
             if (SasMode == SasMode.Stability)
             {

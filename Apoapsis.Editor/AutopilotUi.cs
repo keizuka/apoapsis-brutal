@@ -141,6 +141,15 @@ public static class AutopilotUi
                     if (ImGui.Button(active ? $"[{modes[i].Item2}]" : modes[i].Item2, new float2(130f, 0f)))
                         pilot.StartAttitude(modes[i].Item1);
                 }
+                // Rentrée guidée : point d'amerrissage visé et écart prévu.
+                if (pilot.Mode == AutopilotMode.Attitude && pilot.AttitudeTarget == AttitudeMode.Entry && pilot.SplashTarget is { } aim)
+                {
+                    var lat = Math.Asin(Math.Clamp(aim.Normalized().Y, -1.0, 1.0)) * 180.0 / Math.PI;
+                    var lon = Math.Atan2(-aim.Z, aim.X) * 180.0 / Math.PI;
+                    Safe.TextWrapped($"Amerrissage visé : {Math.Abs(lat):0.0}° {(lat >= 0 ? "N" : "S")}, {Math.Abs(lon):0.0}° {(lon >= 0 ? "E" : "O")}");
+                    if (pilot.SplashPredicted is { } predicted)
+                        Safe.TextWrapped($"Écart prévu : {(aim - predicted).Length() / 1000.0:0.0} km");
+                }
                 ImGui.Separator();
                 IntField("Cap (°)", ref _heading, 0, 359);
                 IntField("Assiette (°)", ref _pitch, -90, 90);
@@ -189,6 +198,60 @@ public static class AutopilotUi
                 if (runway is { } rw && ImGui.Button($"Atterrir sur la piste ({rw.Name})"))
                     pilot.StartRunwayLanding(game, v);
                 Safe.TextDisabled("Ralliement à 8 km dans l'axe, plan de 3°, arrondi, freins."u8);
+                ImGui.EndTabItem();
+            }
+            if (v.Parts.Any(p => p.Id == "navette_nez") && ImGui.BeginTabItem("Navette"u8))
+            {
+                // Retour de l'orbiteur : désorbitation vers Kennedy ou Edwards, puis rentrée guidée jusqu'à l'arrêt.
+                if (v.Parts.Any(p => p.Id == "navette_reservoir"))
+                    Safe.TextDisabled("Larguer d'abord le réservoir externe."u8);
+                else
+                {
+                    if (ImGui.Button("Calculer la désorbitation vers une piste"u8))
+                        game.Log(game.RunProcedurePlan("node:desorbitation_piste"));
+                    Safe.TextDisabled("Poussée OMS rétrograde au passage qui amène Kennedy ou Edwards à portée."u8);
+                    if (ImGui.Button("Retour navette : rentrée, approche et atterrissage"u8))
+                        pilot.StartShuttleEntry(game);
+                    Safe.TextDisabled("Incidence 40°, virages en S, alignement, pente de 20°, arrondi, parachute et freins."u8);
+                    if (pilot.Mode == AutopilotMode.ShuttleEntry)
+                        Safe.TextWrapped($"Piste : {pilot.ShuttleRunwayName}");
+                }
+                // Bras robotique (RMS) : soute ouverte seulement.
+                if (game.Rms is { } arm)
+                {
+                    ImGui.Separator();
+                    Safe.TextColored(new float4(1f, 0.85f, 0.4f, 1f), "Bras robotique (Canadarm)");
+                    if (v.BayDoors < 0.9)
+                        Safe.TextDisabled("Ouvrir les portes de soute (R13L ou touche O)."u8);
+                    else
+                    {
+                        string[] names = ["Épaule, lacet", "Épaule, tangage", "Coude", "Poignet, tangage", "Poignet, lacet", "Poignet, roulis"];
+                        for (var i = 0; i < 6; i++)
+                        {
+                            var deg = (float)(arm.Commands[i] * 180.0 / Math.PI);
+                            if (ImGui.SliderFloat($"{names[i]}##rms{i}", ref deg, -180f, 180f, "%.0f°"))
+                                arm.Commands[i] = deg * Math.PI / 180.0;
+                        }
+                        if (game.LiveTarget is { } goal && ImGui.Button($"Pince vers {goal.Name}"))
+                        {
+                            var local = v.CenterOfMassLocal + v.Attitude.RotateInverse(goal.Position - v.Position);
+                            if (!game.RmsReach(local))
+                                game.Log("Bras : cible hors de portée (15 m)");
+                        }
+                        if (arm.Payload is null && ImGui.Button("Saisir"u8) && game.RmsGrab() is { Length: > 0 } why)
+                            game.Log(why);
+                        if (arm.Payload is { } held)
+                        {
+                            Safe.TextWrapped($"Charge : {held.Name}");
+                            if (ImGui.Button("Libérer"u8))
+                                game.RmsRelease();
+                        }
+                        ImGui.SameLine();
+                        if (ImGui.Button("Ranger"u8))
+                            game.RmsStow();
+                        Safe.TextDisabled("Articulations à 4°/s au plus, comme le vrai bras."u8);
+                    }
+                }
                 ImGui.EndTabItem();
             }
             if (ImGui.BeginTabItem("Translatron"u8))

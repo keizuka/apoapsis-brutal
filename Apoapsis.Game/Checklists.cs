@@ -45,7 +45,8 @@ public sealed class ChecklistRunner
 
     private static List<Checklist> LoadLibrary() =>
         [.. LoadFile("apollo_cm"), .. LoadFile("apollo_lm"), .. LoadFile("apollo_programs_cm"), .. LoadFile("apollo_programs_lm"),
-         .. LoadFile("navette_ov104"), .. LoadFile("apollo_mission"), .. LoadFile("navette_mission")];
+         .. LoadFile("navette_ov104"), .. LoadFile("apollo_mission"), .. LoadFile("navette_mission"),
+         .. LoadFile("mercury_mission"), .. LoadFile("gemini_mission")];
 
     /// <summary>Planchette de l'orbiteur (GPC PASS) : recettes au clavier DPS, programmes OPS, pages SPEC, touches.</summary>
     public sealed record GpcReference(string Rope, IReadOnlyList<(string Title, string Keys, string Text)> Recipes,
@@ -135,6 +136,9 @@ public sealed class ChecklistRunner
 
     public void Abort() => (Active, Index) = (null, 0);
 
+    /// <summary>Dernière procédure menée jusqu'au bout (identifiant), null si aucune.</summary>
+    public string? Completed { get; private set; }
+
     public void Next()
     {
         if (Active is null)
@@ -142,7 +146,10 @@ public sealed class ChecklistRunner
         (Index, KeyIndex, _pressed, _verifiedAt) = (Index + 1, 0, false, null);
         Progress?.Invoke(this);
         if (Index >= Active.Steps.Count)
+        {
+            Completed = Active.Id;
             Active = null;
+        }
     }
 
     public void Back() => (Index, KeyIndex, _pressed) = (Math.Max(Index - 1, 0), 0, false);
