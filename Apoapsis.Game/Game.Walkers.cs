@@ -4,8 +4,9 @@ namespace Apoapsis.Game;
 
 /// <summary>
 /// Colons visibles : autour de chaque colonie fondée et habitée (600 m de la caméra au plus), jusqu'à six colons
-/// en scaphandre font le tour des portes des bâtiments de son réseau (tuyaux, couloirs), à pied, avec une pause
-/// devant chaque porte. Purement visuel : des astronautes transitoires (hors de la flotte) animés par
+/// en scaphandre font le tour des portes des bâtiments de son réseau (tuyaux, couloirs), à pied : ils entrent
+/// par chaque porte et ressortent un moment plus tard ; ils passent aussi voir les véhicules et les chantiers à
+/// moins de 150 m, où ils restent dehors quelques secondes. Purement visuel : des astronautes transitoires (hors de la flotte) animés par
 /// <see cref="SuitAnimation"/> et dessinés comme un astronaute à pied.
 /// </summary>
 public sealed partial class Game
@@ -13,16 +14,25 @@ public sealed partial class Game
     /// <summary>Colons affichés au plus par colonie.</summary>
     public const int MaxWalkers = 6;
 
-    private const double WalkerSpeed = 1.1, WalkerPause = 5.0;
+    private const double WalkerSpeed = 1.1;
+
+    /// <summary>Temps passé à une porte (dont l'entrée et la sortie, une seconde et demie chacune, visibles) et près d'un véhicule ou d'un chantier.</summary>
+    public const double DoorPause = 20.0, WorkPause = 12.0, DoorStep = 1.5;
+
+    /// <summary>Portée (m) autour de la colonie où les colons vont voir véhicules et chantiers.</summary>
+    private const double WalkerReach = 150.0;
 
     private readonly Dictionary<string, List<Vessel>> _walkers = [];
     private double _walkersUt = double.NaN;
 
-    /// <summary>Points de passage (repère du corps, au sol) des colons d'une colonie : devant les portes des bâtiments de son réseau.</summary>
-    public List<DVec3> WalkerStops(Vessel colony)
+    /// <summary>
+    /// Points de passage (repère du corps, au sol) des colons d'une colonie : devant les portes des bâtiments de son
+    /// réseau (<c>Door</c>), puis à côté des véhicules et des chantiers proches.
+    /// </summary>
+    public List<(DVec3 At, bool Door)> WalkerStops(Vessel colony)
     {
         var frame = BodyFrame.At(colony.RefBody, System.Ut);
-        var stops = new List<DVec3>();
+        var stops = new List<(DVec3 At, bool Door)>();
         foreach (var o in NetworkOf(colony, LinkKind.Pipe).Concat(NetworkOf(colony, LinkKind.Corridor)).Prepend(colony).Distinct())
         {
             if (!o.Landed || PartModel.BuildingOf(o, o.Parts[0]) is not { } building)
@@ -30,39 +40,53 @@ public sealed partial class Game
             var part = o.Parts[0];
             var center = o.Position + o.Attitude.Rotate(part.Position - o.CenterOfMassLocal);
             var q = o.Attitude * part.Rotation;
-            stops.AddRange(building.Doors.Select(d => frame.ToBody(center + q.Rotate(d))));
+            stops.AddRange(building.Doors.Select(d => (frame.ToBody(center + q.Rotate(d)), true)));
+        }
+        // Véhicules garés et chantiers proches : on passe à côté (4 m, côté colonie).
+        foreach (var o in Others.Append(Vessel).Distinct())
+        {
+            if (o == colony || o.RefBody != colony.RefBody || !o.Landed || (o.Position - colony.Position).Length() > WalkerReach)
+                continue;
+            var vehicle = o.Parts.Count > 1 && o.Wheels.Any(w => w.Motor > 0.0);
+            if (!vehicle && !UnderConstruction(o))
+                continue;
+            var toward = (colony.Position - o.Position).Normalized();
+            var near = o.Position + toward * (Math.Max(o.BoundingRadius, 2.0) + 2.0);
+            stops.Add((frame.ToBody(near), false));
         }
         return stops;
     }
 
     /// <summary>
     /// Où en est le colon <paramref name="index"/> sur sa tournée à l'instant <paramref name="ut"/> : point (repère du
-    /// corps, au sol, avant correction du relief), direction de marche et s'il marche (sinon : pause à une porte).
-    /// Chaque colon part d'une porte différente ; la tournée boucle sur toutes les portes.
+    /// corps, au sol, avant correction du relief), direction de marche, s'il marche, et s'il est à l'intérieur d'un
+    /// bâtiment (pause à une porte, hors de la première et de la dernière seconde et demie : invisible). Chaque colon
+    /// part d'un point différent ; la tournée boucle sur tous les points.
     /// </summary>
-    public static (DVec3 At, DVec3 Facing, bool Walking) WalkerAt(IReadOnlyList<DVec3> stops, int index, double ut)
+    public static (DVec3 At, DVec3 Facing, bool Walking, bool Inside) WalkerAt(IReadOnlyList<(DVec3 At, bool Door)> stops, int index, double ut)
     {
         var n = stops.Count;
-        var legs = new List<(DVec3 A, DVec3 B, double Length)>();
+        var legs = new List<(DVec3 A, bool Door, DVec3 B, double Length)>();
         for (var k = 0; k < n; k++)
         {
             var (a, b) = (stops[(index + k) % n], stops[(index + k + 1) % n]);
-            legs.Add((a, b, (b - a).Length()));
+            legs.Add((a.At, a.Door, b.At, (b.At - a.At).Length()));
         }
-        var loop = legs.Sum(l => l.Length / WalkerSpeed + WalkerPause);
+        var loop = legs.Sum(l => l.Length / WalkerSpeed + (l.Door ? DoorPause : WorkPause));
         var t = ((ut + index * 7.3) % loop + loop) % loop;
-        foreach (var (a, b, length) in legs)
+        foreach (var (a, door, b, length) in legs)
         {
             var dir = length > 1e-6 ? (b - a) / length : DVec3.UnitX;
-            if (t < WalkerPause)
-                return (a, dir, false);
-            t -= WalkerPause;
+            var pause = door ? DoorPause : WorkPause;
+            if (t < pause)
+                return (a, dir, false, door && t > DoorStep && t < pause - DoorStep);
+            t -= pause;
             var walk = length / WalkerSpeed;
             if (t < walk)
-                return (a + dir * (t * WalkerSpeed), dir, true);
+                return (a + dir * (t * WalkerSpeed), dir, true, false);
             t -= walk;
         }
-        return (stops[index % n], DVec3.UnitX, false);
+        return (stops[index % n].At, DVec3.UnitX, false, false);
     }
 
     /// <summary>Dessine les colons des colonies proches de la caméra.</summary>
@@ -92,7 +116,7 @@ public sealed partial class Game
             for (var i = 0; i < Math.Min(count, figures.Count); i++)
             {
                 var v = figures[i];
-                var (at, facing, walking) = WalkerAt(stops, i, ut);
+                var (at, facing, walking, inside) = WalkerAt(stops, i, ut);
                 var up = at.Normalized();
                 var surface = field is null ? body.Radius : field.Radius + field.Height(up);
                 var face = facing - up * facing.Dot(up);
@@ -104,7 +128,8 @@ public sealed partial class Game
                 v.Velocity = Vessel.SurfaceVelocity(body, v.Position) + (walking ? faceI * WalkerSpeed : DVec3.Zero);
                 v.Attitude = DQuat.FromBasis(upI.Cross(faceI), upI, faceI).Normalized();
                 SuitAnimation.Step(v, dt);
-                VesselMesh.Append(v, bodyAbs + v.Position, camPos, scene);
+                if (!inside) // entré dans le bâtiment : on ne le voit plus jusqu'à sa sortie
+                    VesselMesh.Append(v, bodyAbs + v.Position, camPos, scene);
             }
         }
     }

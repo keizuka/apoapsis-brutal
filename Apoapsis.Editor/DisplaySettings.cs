@@ -88,6 +88,8 @@ public static class DisplaySettings
     public static void ApplyQuality()
     {
         Apoapsis.Game.Game.TerrainDetail = Quality switch { 0 => 1.35, 1 => 1.7, _ => 2.0 };
+        // APOAPSIS_OMBRE_LOINTAINE=0 : carte d'ombre lointaine coupée (comparaison en capture).
+        Apoapsis.Game.Game.FarShadows = Quality >= 1 && Environment.GetEnvironmentVariable("APOAPSIS_OMBRE_LOINTAINE") != "0";
         Apoapsis.Render.Renderer.ShadowSize = Quality >= 2 ? 2048 : 1024;
         // APOAPSIS_ECHELLE=75 : résolution du rendu imposée (captures).
         var percent = int.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_ECHELLE"), out var forced) ? forced : RenderPercent;

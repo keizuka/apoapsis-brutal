@@ -1,0 +1,33 @@
+{
+	"id": "jet_sterne",
+	"name": "Moteur combiné Sterne",
+	"category": "Réacteurs",
+	"description": "Réacteur dans l'air jusqu'à Mach 5 (180 kN au point fixe, kérosène, 0,9 m² d'entrées d'air), puis moteur-fusée de 320 kN (LOX / kérosène) quand l'air ne suffit plus : il bascule tout seul. Pour monter en orbite d'une traite.",
+	"mass": 3100,
+	"height": 3.8,
+	"radius": 0.625,
+	"radius_top": 0.625,
+	"color": [
+		0.2,
+		0.21,
+		0.24
+	],
+	"metallic": 0.8,
+	"modules": [
+		{
+			"type": "engine",
+			"air_breathing": true,
+			"thrust_vac": 180,
+			"isp_vac": 3000,
+			"max_mach": 5.2,
+			"spool": 0.4,
+			"intake_need": 0.9,
+			"rocket_thrust": 320,
+			"rocket_isp_vac": 345,
+			"rocket_isp_sl": 290,
+			"rocket_gimbal": 3,
+			"rocket_fuel": "kerolox"
+		}
+	],
+	"pattern": "avion"
+}

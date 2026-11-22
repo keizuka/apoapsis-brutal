@@ -358,7 +358,10 @@ public sealed class SceneView
     /// chaque frame avec leur seule transformation (origine en km relative à la caméra, axes),
     /// rangée dans les emplacements <see cref="StaticSlot"/>… du tampon des corps.
     /// </summary>
-    public const int StaticSlot = 32, MaxStatics = LightDirSlot - StaticSlot;
+    public const int StaticSlot = 32, MaxStatics = FarShadowSlot - StaticSlot;
+
+    /// <summary>Repère de la carte d'ombre lointaine (juste avant les faisceaux), même disposition que <see cref="ShadowSlot"/>.</summary>
+    public const int FarShadowSlot = LightDirSlot - 1;
     public readonly List<(StaticMesh Mesh, System.Numerics.Vector3 Origin, System.Numerics.Vector3 X, System.Numerics.Vector3 Y, System.Numerics.Vector3 Z, bool Shadow, bool Visible)> StaticDraws = [];
 
     /// <summary>Os des peaux déformées sur le GPU, par dessin statique (index dans <see cref="StaticDraws"/>) : lignes 3 × 4 à la suite.</summary>
@@ -390,18 +393,32 @@ public sealed class SceneView
     public SceneBody ShadowFrame;
     public float ShadowExtent;
 
+    /// <summary>
+    /// Carte d'ombre lointaine (moitié droite de la texture) : même centre, plusieurs kilomètres de côté, pour
+    /// les ombres du relief et des bâtiments au-delà de la carte proche ; éteinte si <see cref="FarShadowExtent"/> = 0.
+    /// </summary>
+    public SceneBody FarShadowFrame;
+    public float FarShadowExtent;
+
     /// <summary>La carte d'ombre de l'image précédente sert encore (repère seulement recentré) : pas de passe d'ombre.</summary>
     public bool ShadowReuse;
 
     /// <summary>Pose le repère d'ombre (km relatifs à la caméra) autour de <paramref name="center"/>.</summary>
-    public void SetShadow(System.Numerics.Vector3 center, System.Numerics.Vector3 toSun, float extentKm)
+    public void SetShadow(System.Numerics.Vector3 center, System.Numerics.Vector3 toSun, float extentKm, float farExtentKm = 0f)
+    {
+        FarShadowExtent = farExtentKm;
+        FarShadowFrame = farExtentKm > 0f ? Frame(center, toSun, farExtentKm) : default;
+        ShadowExtent = extentKm;
+        ShadowFrame = Frame(center, toSun, extentKm);
+    }
+
+    private static SceneBody Frame(System.Numerics.Vector3 center, System.Numerics.Vector3 toSun, float extentKm)
     {
         var dir = System.Numerics.Vector3.Normalize(toSun);
         var helper = MathF.Abs(dir.Y) < 0.9f ? System.Numerics.Vector3.UnitY : System.Numerics.Vector3.UnitX;
         var right = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(helper, dir));
         var up = System.Numerics.Vector3.Cross(dir, right);
-        ShadowExtent = extentKm;
-        ShadowFrame = new SceneBody
+        return new SceneBody
         {
             Px = center.X, Py = center.Y, Pz = center.Z, Radius = extentKm,
             Cr = right.X, Cg = right.Y, Cb = right.Z, IsStar = extentKm * 3f,
@@ -430,6 +447,8 @@ public sealed class SceneView
         MeshBlendStart = -1;
         ShadowExtent = 0f;
         ShadowFrame = default;
+        FarShadowExtent = 0f;
+        FarShadowFrame = default;
         ShadowReuse = false;
         CanvasOrigin = null;
         TerrainDraws.Clear();

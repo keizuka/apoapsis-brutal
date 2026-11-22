@@ -123,24 +123,37 @@ void equirect(vec3 dir, out vec2 uv, out vec2 dx, out vec2 dy)
     if (abs(ay) < abs(dy.x)) dy.x = ay;
 }
 
-// Part éclairée par le Soleil (1) ou dans l'ombre d'un maillage ou du relief proche (0), filtrage 3 × 3 ; -1 hors
-// de la carte (ou carte éteinte). Biais plus fort que pour les maillages : le relief s'ombre lui-même en rasant.
-float sunVisibility(vec3 viewPos)
+
+// Une carte : -1 si le point est hors de son cadre (ou carte éteinte), sinon la part éclairée (filtrage 3 × 3).
+// Les deux cartes partagent la texture : proche à gauche (u 0 … 0,5), lointaine à droite (0,5 … 1).
+float shadowMap(int slot, float half_, float bias, vec3 viewPos)
 {
-    BodyGpu s = u_scene.bodies[1023];
+    BodyGpu s = u_scene.bodies[slot];
     if (s.atmo.w <= 0.0)
         return -1.0;
     vec3 p = viewPos - s.pos_radius.xyz;
     vec2 uv = vec2(dot(p, s.color.xyz), dot(p, s.tex.xyz)) / s.pos_radius.w * 0.5 + 0.5;
     float depth = 0.5 - dot(p, s.atmo.xyz) / (2.0 * s.color.w);
-    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) || depth > 1.0)
+    if (any(lessThan(uv, vec2(0.002))) || any(greaterThan(uv, vec2(0.998))) || depth > 1.0)
         return -1.0;
+    uv.x = uv.x * 0.5 + half_;
     float lit = 0.0;
     vec2 texel = 1.0 / vec2(textureSize(u_shadow, 0));
     for (int i = -1; i <= 1; i++)
         for (int j = -1; j <= 1; j++)
-            lit += depth - 0.004 <= texture(u_shadow, uv + vec2(i, j) * texel).r ? 1.0 : 0.0;
+            lit += depth - bias <= texture(u_shadow, uv + vec2(i, j) * texel).r ? 1.0 : 0.0;
     return lit / 9.0;
+}
+
+// Part éclairée par le Soleil (1) ou dans l'ombre (0) : carte proche, sinon carte lointaine (relief et bâtiments
+// à quelques kilomètres, biais plus faible car sa profondeur couvre davantage) ; -1.0 hors des deux.
+float sunVisibility(vec3 viewPos)
+{
+    float near = shadowMap(1023, 0.0, 0.004, viewPos);
+    if (near >= 0.0)
+        return near;
+    float far = shadowMap(1018, 0.5, 0.004 * 0.08, viewPos);
+    return far >= 0.0 ? far : -1.0;
 }
 
 void main()
@@ -216,7 +229,7 @@ void main()
     float dust = u_scene.bodies[0].extra.w;
     // Ombres de la carte (vaisseaux, bâtiments, relief proche) sur la lumière directe ; ailleurs, l'ombre en
     // sphère du vaisseau ci-dessous.
-    float visible = dist < 2.0 ? sunVisibility(v_viewPos) : -1.0;
+    float visible = dist < 9.0 ? sunVisibility(v_viewPos) : -1.0;
     vec3 lit = albedo * (0.04 + 0.96 * ndl * (visible >= 0.0 ? visible : 1.0) * (1.0 - 0.65 * dust) + vec3(0.2, 0.13, 0.07) * dust) * mix(0.25, 1.0, day);
 
     // Ombre du vaisseau : sa sphère englobante (u.vessel, rayon négatif = ombre seule)

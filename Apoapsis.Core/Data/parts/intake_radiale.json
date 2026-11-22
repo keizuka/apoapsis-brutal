@@ -2,7 +2,7 @@
 	"id": "intake_radiale",
 	"name": "Prise d'air latérale",
 	"category": "Aérodynamique",
-	"description": "Écope à fixer sur le flanc : alimente les réacteurs.",
+	"description": "Écope à fixer sur le flanc : alimente les réacteurs (0,3 m²). Simple, elle étrangle l'air au-delà de Mach 1,6.",
 	"mass": 45,
 	"shape": "box",
 	"size": [
@@ -19,7 +19,8 @@
 	"modules": [
 		{
 			"type": "intake",
-			"area": 0.3
+			"area": 0.3,
+			"max_mach": 1.6
 		}
 	],
 	"pattern": "avion"

@@ -101,13 +101,16 @@ public sealed partial class Vessel
 
     /// <summary>Vitesse d'un point du vaisseau par rapport à l'air (qui tourne avec le corps).</summary>
     private DVec3 AirVelocityAt(DVec3 arm, DVec3 wWorld) =>
-        Velocity + wWorld.Cross(arm) - SurfaceVelocity(RefBody, Position + arm);
+        Velocity + wWorld.Cross(arm) - SurfaceVelocity(RefBody, Position + arm) - WindVelocity;
+
+    /// <summary>Vent au vaisseau (m/s, inertiel, en plus de l'air qui tourne avec l'astre) : <see cref="Wind"/>.</summary>
+    public DVec3 WindVelocity { get; private set; }
 
     /// <summary>Traînée de toutes les pièces : force (inertiel) et couple (local).</summary>
     private (DVec3 Force, DVec3 TorqueLocal) AeroForces()
     {
         var atmosphere = RefBody.Atmosphere;
-        var u0 = Velocity - SurfaceVelocity(RefBody, Position);
+        var u0 = Velocity - SurfaceVelocity(RefBody, Position) - WindVelocity;
         RelativeWind = -u0;
         AirSpeed = u0.Length();
         Mach = atmosphere is null || Density <= 0.0 ? 0.0 : AirSpeed / atmosphere.SpeedOfSound; // pas de Mach dans le vide
@@ -325,7 +328,8 @@ public sealed partial class Vessel
                     continue;
             }
 
-            if (Landed && speed < 0.5)
+            // Posé et arrêté au sol (pas l'air : le vent gonflerait encore la voile) : largage.
+            if (Landed && (Velocity - SurfaceVelocity(RefBody, Position)).Length() < 1.0)
             {
                 chute.State = ParachuteState.Cut;
                 Events.Add($"{part.Name} largué");
@@ -354,7 +358,7 @@ public sealed partial class Vessel
         var heating = Density > 1e-9 && heatK > 0.0;
 
         if (heating)
-            WakeShadow(-(Velocity - SurfaceVelocity(RefBody, Position)));
+            WakeShadow(-(Velocity - SurfaceVelocity(RefBody, Position) - WindVelocity));
         else
             _shadowed.Clear();
 

@@ -393,12 +393,31 @@ public sealed class PartCatalog
                     MinThrottle = Num(m, "min_throttle", 0.0),
                     Solid = Bool(m, "solid", false),
                     AirBreathing = Bool(m, "air_breathing", false),
+                    MaxMach = Num(m, "max_mach", 0.0),
+                    Spool = Num(m, "spool", 1.0),
                     BurnTime = Num(m, "burn_time", 0.0),
                     Fuel = Str(m, "fuel", ""),
                 };
                 e.IspSl = Num(m, "isp_sl", e.IspVac * 0.85);
+                e.IntakeNeed = Num(m, "intake_need", e.ThrustVac / 1000.0 * 0.005);
                 if (e.AirBreathing)
+                {
                     e.Gimbal = Num(m, "gimbal", 0.0) * Math.PI / 180.0;
+                    if (e.Fuel.Length == 0)
+                        e.Fuel = TankModule.Kerosene; // un réacteur brûle du kérosène, l'oxygène vient de l'air
+                    e.AfterburnerThrust = Num(m, "afterburner", 0.0);
+                    e.AfterburnerIsp = Num(m, "afterburner_isp", e.IspVac * 0.5);
+                    // Moteur combiné : la fusée de l'autre mode (oxydant embarqué).
+                    if (Num(m, "rocket_thrust", 0.0) > 0.0)
+                    {
+                        e.Combined = true;
+                        e.OtherThrust = Num(m, "rocket_thrust", 0.0) * 1000.0;
+                        e.OtherIspVac = Num(m, "rocket_isp_vac", 330.0);
+                        e.OtherIspSl = Num(m, "rocket_isp_sl", e.OtherIspVac * 0.85);
+                        e.OtherGimbal = Num(m, "rocket_gimbal", 4.0) * Math.PI / 180.0;
+                        e.OtherFuel = Str(m, "rocket_fuel", "kerolox");
+                    }
+                }
                 return e;
             }
             case "command":
@@ -548,7 +567,7 @@ public sealed class PartCatalog
             case "antenna":
                 return new AntennaModule { Power = Num(m, "power", 2e6), Relay = Bool(m, "relay", false) };
             case "intake":
-                return new IntakeModule { Area = Num(m, "area", 0.3) };
+                return new IntakeModule { Area = Num(m, "area", 0.3), MaxMach = Num(m, "max_mach", 0.0) };
             case "science":
                 return new ScienceModule { Instrument = Str(m, "instrument", "thermometre") };
             case "recycler":

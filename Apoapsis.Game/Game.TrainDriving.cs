@@ -78,6 +78,12 @@ public sealed partial class Game
         s.Odometer += Math.Abs(s.Speed) * h;
         if (Math.Abs(s.Speed) > 0.5)
             s.Hours += h / 3600.0;
+        // Le conducteur touche aux commandes d'un train en navette automatique : il reprend la main.
+        if (s.Auto && v == Vessel && !Paused && Math.Abs(v.DriveInput) > 0.1)
+        {
+            s.Auto = false;
+            Log($"{v.Name} : conduite manuelle (navette automatique coupée)");
+        }
         if (s.Auto)
             DriveAuto(v, s, loco, track, h);
         else

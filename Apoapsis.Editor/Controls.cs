@@ -11,7 +11,7 @@ public enum Command
     ThrottleUp, ThrottleDown, ThrottleFull, ThrottleCut, Stage,
     Sas, Rcs, SasStability, SasPrograde, SasRetrograde, SasRadialOut, SasRadialIn, SasNormalPlus, SasNormalMinus,
     TranslateLeft, TranslateRight, TranslateForward, TranslateBack, TranslateUp, TranslateDown,
-    Gear, Brakes, BayDoors, SpeedBrake, Eva, Flag, Sample, Rover, Lights,
+    Gear, Brakes, BayDoors, SpeedBrake, Eva, Flag, Sample, Rover, Lights, Afterburner,
     Cockpit, Seat, CameraReset, Map, MissionControl, Kneeboard, CommNet, Dsky, WarpDown, WarpUp,
 }
 
@@ -56,6 +56,7 @@ public static class Controls
         (Command.Brakes, "Freins", Glfw.Constants.GLFW_KEY_F),
         (Command.BayDoors, "Portes de soute", Glfw.Constants.GLFW_KEY_O),
         (Command.SpeedBrake, "Aérofrein", Glfw.Constants.GLFW_KEY_L),
+        (Command.Afterburner, "Postcombustion", Glfw.Constants.GLFW_KEY_9),
         (Command.Eva, "Sortie / retour à bord", Glfw.Constants.GLFW_KEY_H),
         (Command.Flag, "Planter un drapeau", Glfw.Constants.GLFW_KEY_P),
         (Command.Sample, "Échantillon", Glfw.Constants.GLFW_KEY_K),
@@ -143,8 +144,36 @@ public static class Controls
             Keys[c] = key;
     }
 
-    public static bool Held(GlfwWindow window, Command c) =>
-        Glfw.PInvoke.GetKey(window, Keys[c]) == Glfw.Constants.GLFW_PRESS;
+    public static bool Held(GlfwWindow window, Command c) => KeyDown(window, Keys[c]);
+
+    /// <summary>Touche enfoncée : clavier, ou appui simulé par <c>APOAPSIS_TOUCHES</c>.</summary>
+    public static bool KeyDown(GlfwWindow window, int key) =>
+        Glfw.PInvoke.GetKey(window, key) == Glfw.Constants.GLFW_PRESS || Simulated(key);
+
+    /// <summary>
+    /// APOAPSIS_TOUCHES=265:9-17,87:20-22 : touches GLFW tenues de t1 à t2 s après le lancement (captures et
+    /// vérification des commandes sans toucher au vrai clavier).
+    /// </summary>
+    private static readonly (int Key, double From, double To)[] SimulatedKeys =
+        (Environment.GetEnvironmentVariable("APOAPSIS_TOUCHES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(e => e.Split(':', '-'))
+        .Where(f => f.Length == 3)
+        .Select(f => (int.Parse(f[0]), double.Parse(f[1], System.Globalization.CultureInfo.InvariantCulture),
+            double.Parse(f[2], System.Globalization.CultureInfo.InvariantCulture)))
+        .ToArray();
+
+    private static readonly System.Diagnostics.Stopwatch Since = System.Diagnostics.Stopwatch.StartNew();
+
+    private static bool Simulated(int key)
+    {
+        if (SimulatedKeys.Length == 0)
+            return false;
+        var t = Since.Elapsed.TotalSeconds;
+        foreach (var (k, from, to) in SimulatedKeys)
+            if (k == key && t >= from && t < to)
+                return true;
+        return false;
+    }
 
     /// <summary>Front montant (une action par appui), suivi par commande.</summary>
     public static bool Edge(GlfwWindow window, Command c)

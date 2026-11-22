@@ -395,9 +395,11 @@ public sealed partial class Vessel
     public double AvailableThrust()
     {
         var t = 0.0;
+        var intake = IntakeShare();
         foreach (var e in ActiveEngines)
             if (PropellantIn(e.Part.Segment, e.Fuel).Amount > 0.0)
-                t += e.ThrustVac * e.ThrustLimit * e.IspAt(PressureAtm) / e.IspVac;
+                t += e.ThrustVac * e.ThrustLimit * e.IspAt(PressureAtm) / e.IspVac
+                     * (e.AirBreathing ? e.AirFactor(Density, Mach, AirHasOxygen) * intake : 1.0);
         return t;
     }
 
@@ -570,11 +572,17 @@ public sealed partial class Vessel
         var torqueLocal = new DVec3(Control.X * wheels.X, Control.Y * wheels.Y, Control.Z * wheels.Z);
 
         // Moteurs : poussée le long du nez, débit tiré du segment d'alimentation.
+        SwitchCombinedEngines();
+        var intakeShare = IntakeShare();
         foreach (var e in Parts.Select(p => p.Module("engine")).OfType<EngineModule>())
         {
             e.CurrentThrust = 0.0;
+            e.NoAir = false;
             if (!e.Active)
+            {
+                e.Rpm = 0.0;
                 continue;
+            }
             if (e.BurnTime > 0.0 && e.Burned >= e.BurnTime)
             {
                 e.Active = false; // arrêt programmé
@@ -583,11 +591,28 @@ public sealed partial class Vessel
             }
 
             var th = e.Solid ? 1.0 : Math.Max(throttle, e.MinThrottle);
-            if (th <= 0.0)
+            // Réacteur : il lui faut de l'air oxygéné, et son régime suit la manette avec retard.
+            var air = e.AirFactor(Density, Mach, AirHasOxygen);
+            if (e.AirBreathing)
+            {
+                e.IntakeShare = intakeShare;
+                air *= intakeShare;
+                e.NoAir = air <= 0.0;
+                var target = e.NoAir ? 0.0 : th;
+                e.Rpm += Math.Clamp(target - e.Rpm, -e.Spool * 2.0 * h, e.Spool * h);
+                th = e.Rpm;
+            }
+            if (th <= 0.0 || air <= 0.0)
                 continue;
 
             var isp = e.IspAt(PressureAtm);
-            var t = e.ThrustVac * e.ThrustLimit * th * isp / e.IspVac;
+            var t = e.ThrustVac * e.ThrustLimit * th * isp / e.IspVac * air;
+            // Postcombustion : plus de poussée, bien plus de débit (Isp plus faible).
+            if (e.AirBreathing && AfterburnerOn && e.AfterburnerThrust > 1.0)
+            {
+                t *= e.AfterburnerThrust;
+                isp = e.AfterburnerIsp;
+            }
             var mdot = t / (isp * G0);
             var got = DrawPropellant(e.Part.Segment, mdot * h, e.Fuel);
             e.Flameout = got < mdot * h * 0.999;
@@ -686,6 +711,64 @@ public sealed partial class Vessel
         Thermal(h);
     }
 
+    /// <summary>
+    /// Part du besoin en air des réacteurs allumés que couvrent les entrées d'air du vaisseau : surface
+    /// totale des prises d'air sur surface demandée (0 sans prise d'air, 1 au plus).
+    /// </summary>
+    public double IntakeShare()
+    {
+        var need = 0.0;
+        var area = 0.0;
+        foreach (var p in Parts)
+        {
+            if (p.Module<EngineModule>() is { AirBreathing: true, Active: true } e)
+                need += e.IntakeNeed * e.ThrustLimit * (AfterburnerOn && e.AfterburnerThrust > 1.0 ? e.AfterburnerThrust : 1.0);
+            if (p.Module<IntakeModule>() is { } i)
+                area += i.AreaAt(Mach);
+        }
+        return need <= 0.0 ? 1.0 : Math.Clamp(area / need, 0.0, 1.0);
+    }
+
+    /// <summary>Postcombustion des réacteurs qui en ont une (touche dédiée).</summary>
+    public bool AfterburnerOn { get; set; }
+
+    /// <summary>
+    /// Moteurs combinés allumés : passent en fusée quand l'air ne donne plus que 15 % de la poussée du réacteur
+    /// (altitude, vitesse, entrées d'air), reviennent en réacteur au-dessus de 35 % (l'écart évite de battre).
+    /// </summary>
+    private void SwitchCombinedEngines()
+    {
+        var share = -1.0;
+        foreach (var p in Parts)
+        {
+            if (p.Module<EngineModule>() is not { Combined: true, Active: true } e)
+                continue;
+            if (share < 0.0)
+                share = IntakeShareIgnoringMode();
+            var air = e.AirModeFactor(Density, Mach, AirHasOxygen) * share;
+            if (e.AirBreathing ? air < 0.15 : air > 0.35)
+                e.SwapMode();
+        }
+    }
+
+    /// <summary>Comme <see cref="IntakeShare"/>, en comptant les moteurs combinés comme s'ils étaient en mode réacteur.</summary>
+    private double IntakeShareIgnoringMode()
+    {
+        var need = 0.0;
+        var area = 0.0;
+        foreach (var p in Parts)
+        {
+            if (p.Module<EngineModule>() is { Active: true } e && (e.AirBreathing || e.Combined))
+                need += e.IntakeNeed * e.ThrustLimit;
+            if (p.Module<IntakeModule>() is { } i)
+                area += i.AreaAt(Mach);
+        }
+        return need <= 0.0 ? 1.0 : Math.Clamp(area / need, 0.0, 1.0);
+    }
+
+    /// <summary>L'air autour du vaisseau contient de l'oxygène (réacteurs) : atmosphère terrestre.</summary>
+    public bool AirHasOxygen => RefBody?.Atmosphere is { Oxygen: true };
+
     private void UpdateEnvironment()
     {
         var r = Position.Length();
@@ -697,6 +780,7 @@ public sealed partial class Vessel
             Density = atmosphere.DensityAt(AltitudeM);
             PressureAtm = atmosphere.PressureAtmAt(AltitudeM);
         }
+        WindVelocity = Density > 0.0 ? Wind.At(RefBody, Position, AltitudeM, Ut) : DVec3.Zero;
     }
 
     // — SAS --------------------------------------------------------------------

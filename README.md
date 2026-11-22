@@ -201,10 +201,11 @@ Les shaders GLSL sont compilés en SPIR-V au lancement (`ShaderCompiler`, via
 | `Tab` / `Maj+Tab` | vaisseau suivant / précédent (stations, modules séparés) |
 | `G` | train d'atterrissage sorti / rentré |
 | `F` (maintenu) | freins des roues (aussi) |
-| flèches haut / bas (RCS coupé) | roues motrices (rovers) |
+| Z / S (ou flèches haut / bas, RCS coupé) | roues motrices (rovers) et traction des trains ; Q / D braquent. Toucher aux commandes d'un train en navette automatique le passe en conduite manuelle |
 | `,` / `.` | warp − / + |
 | `Y` | DSKY (AGC) |
-| `F1` | panneau de débogage |
+| `F1` | réglages rapides : HUD, barre du haut, notifications, repères, compteur d'images, mode photo (F1 pour revenir), caméra libre (drone : touches de marche, A/E monter et descendre, clic droit, molette), champs de vision, ombres ; infos techniques |
+| `9` | postcombustion des réacteurs qui en ont une |
 | `F2` | MFD : 0, 1 ou 2 écrans (un s'allume en vue cockpit) |
 | `F3` | fenêtre Colonie (gisement, stocks, machines, fondation, carte des ressources) |
 | `F4` | multijoueur : joueurs et chat |
@@ -251,7 +252,7 @@ affiché. Profondeur inversée à plan lointain infini (D32).
 Le shader lit la texture du corps en latitude/longitude (pleine résolution pour
 le corps survolé, couche 2048 × 1024 pour les autres), ajoute du grain de près,
 de la roche nue sur les pentes, le reflet du Soleil sur la mer (Terre) et une
-brume d'épaisseur optique exponentielle (Terre, Mars, Vénus). F1 affiche les
+brume d'épaisseur optique exponentielle (Terre, Mars, Vénus). F1 (Infos techniques) affiche les
 statistiques (tronçons, niveau LOD, sommets, temps de maillage).
 
 ## Contact avec le sol
@@ -312,6 +313,39 @@ clignotent et les projecteurs éclairent le lanceur. Une fusée part debout sur 
 dalle ; un avion (plan du hangar) part en bout de piste, nez à l'est, sur ses
 roues.
 
+Les **réacteurs** (`air_breathing`) brûlent l'oxygène de l'air : ils ne poussent
+que dans l'atmosphère terrestre (ni dans le vide, ni sur la Lune, ni dans le CO₂
+de Mars ou de Vénus). Leur poussée suit (ρ/ρ₀)^0,7, gagne un peu avec le Mach,
+retombe à zéro sur le dernier quart avant `max_mach` et s'éteint sous 3 % de la
+densité au sol (vers 26 km). Le régime suit la manette à la vitesse `spool`
+(part du plein régime par seconde). Il leur faut des **entrées d'air** :
+0,5 m² par 100 kN (`intake_need` pour changer), fournis par les prises d'air du
+vaisseau (nez 0,6 m², écope 0,3 m²) ; sans prise d'air, pas de poussée, trop peu
+de surface, poussée réduite d'autant (l'atelier le signale). Le Δv affiché à l'atelier est celui du vide :
+sans les réacteurs.
+
+- **Kérosène** : les réacteurs brûlent l'ergol `kerosene` (réservoirs de fuselage FS-2 et FS-4, ou réservoir
+  perso « Kérosène seul ») et seulement lui ; un moteur-fusée ne peut pas y puiser (pas d'oxydant).
+- **Prises d'air** : l'écope (`max_mach` 1,6) étrangle l'air au-delà de son Mach (surface utile divisée par deux
+  à chaque Mach de plus) ; la prise à cône du nez reste pleine jusqu'à Mach 3,5.
+- **Postcombustion** (`afterburner`, `afterburner_isp`) : touche 9 (ç en AZERTY). Le Foudre passe de 140 à
+  210 kN en brûlant trois fois plus, et demande alors 50 % d'entrée d'air de plus.
+- **Moteur combiné Sterne** (`rocket_thrust`, `rocket_isp_vac`, `rocket_fuel`) : réacteur dans l'air jusqu'à
+  Mach 5, puis moteur-fusée LOX / kérosène quand l'air ne donne plus que 15 % de sa poussée (retour en réacteur
+  au-dessus de 35 %) ; le journal annonce la bascule, le Δv de l'atelier est celui de la fusée.
+- **Vent** (Terre, Mars ; `Wind`) : vent moyen qui forcit avec l'altitude (courant-jet vers 10 km sur Terre),
+  dont la force et la direction changent au fil des jours, rafales sous 400 m. Il s'ajoute à l'air de
+  l'aérodynamique ; le panneau Systèmes l'affiche (« Vent 16 km/h du 275° »). `APOAPSIS_VENT=0` le coupe.
+- **Approche** : les quatre feux PAPI de chaque seuil virent au rouge sous 3,5°, 3,17°, 2,83° et 2,5° (deux
+  blancs, deux rouges sur la pente de 3°) ; dans l'axe d'une piste à moins de 25 km, un guide d'approche
+  s'affiche sous la boule (distance, hauteur, pente, écart d'axe, losange). Le pilote automatique atterrit en
+  suivant la route sol (crabe par vent de travers) et sait **rallier la cible** (onglet Avion).
+- **Aéroports réels** (`LaunchSite.Airports`) : Roissy, Blagnac, Marignane, Cayenne, Heathrow, Francfort, JFK,
+  LAX, Edwards, la piste de la navette à Kennedy, Haneda, Dubaï, Changi, Sydney, Guarulhos, Johannesburg,
+  Keflavík, Cheremetievo. Chacun a une piste à l'emplacement et au cap réels (numéros peints d'après le cap),
+  balisage, aire, hangar, tour, manche à air et aérogare ; au hangar, ils servent de site de départ.
+- Tutoriel **Premier vol** : décollage du Faucon à Cap Canaveral, montée, approche, atterrissage.
+
 ## Colonies et ressources (F3)
 
 Gisements réalistes (`Deposits`) : régolithe partout, glace d'eau dans les
@@ -348,7 +382,8 @@ d'exemple : « Base Séléné ».
     sur les voisins » (cap à 90° près et position au mètre, à 45 m), boutons pour raccorder la structure posée
     à ses voisines (60 m) ;
   - on ne traverse plus les bâtiments, à pied ni en rover ;
-  - jusqu'à six colons en scaphandre font le tour des portes d'une colonie habitée ;
+  - jusqu'à six colons en scaphandre font le tour des portes d'une colonie habitée : ils entrent dans les
+    bâtiments et en ressortent, et passent voir les véhicules et chantiers à moins de 150 m ;
   - sol des dalles et butte aux couleurs de l'astre (gris lunaire, ocre martien, béton terrestre) ;
   - projecteurs en vrais faisceaux (portée et ouverture de la pièce), à allumer structure par structure
     (case dans la fiche) ;
@@ -753,7 +788,10 @@ le Sagittaire, avec ses bandes de poussière.
 **Ombres projetées** : avant la passe principale, une carte de profondeur de 2048²
 vue du Soleil (orthographique, centrée sur le vaisseau, élargie au pas de tir quand
 il est posé) ; `mesh.frag` la lit avec un filtrage 3 × 3. Le repère d'ombre voyage
-dans le dernier emplacement du tampon des corps.
+dans le dernier emplacement du tampon des corps. Près du sol, une **carte lointaine** de 6 km de côté
+occupe la moitié droite de la même texture (emplacement 1018) : relief et bâtiments au-delà de la carte
+proche. Le terrain a un pipeline d'ombre par carte (constante compilée, variante lointaine générée au
+lancement). Coupée en qualité basse ou par `APOAPSIS_OMBRE_LOINTAINE=0`.
 
 `PartModel` construit une fois par type de pièce un modèle détaillé : tuyères
 en cloche (intérieur sombre, lèvre) et grappes de moteurs (« grappe de 5 »),
@@ -955,7 +993,11 @@ périphérique audio, le son se désactive simplement.
 | Variable | Effet |
 | --- | --- |
 | `APOAPSIS_DEPART=lune:3000[:90]` | départ autour d'un autre corps, à 3 000 m au-dessus du relief, décalé de 90° le long de l'orbite ; altitude 0 = posé debout sur un pas de tir aplani |
-| `APOAPSIS_DEBUG=1` | ouvre le panneau F1 au lancement |
+| `APOAPSIS_DEBUG=1` | ouvre les réglages rapides (F1) au lancement |
+| `APOAPSIS_CAMERA_LIBRE=1` | caméra libre (mode photo) dès le départ |
+| `APOAPSIS_VENT=0` | pas de vent |
+| `APOAPSIS_OMBRE_LOINTAINE=0` | pas de carte d'ombre lointaine |
+| `APOAPSIS_TOUCHES=87:6-19,65:12-15` | touches GLFW tenues de t1 à t2 s après le lancement (vérifier les commandes en capture sans le vrai clavier) |
 | `APOAPSIS_SITE=kourou` | départ sur le pas de tir d'un site (kourou, canaveral, baikonour, vandenberg, starbase, wenchang, tanegashima, sriharikota, tranquillite, jezero) |
 | `APOAPSIS_MFD=VOL,ORB` | ouvre les deux MFD au lancement sur ces pages |
 | `APOAPSIS_VAISSEAU=mistral_amarrage` | autre plan au départ (identifiant du catalogue) |

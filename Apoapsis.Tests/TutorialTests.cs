@@ -294,4 +294,59 @@ public class TutorialTests(Xunit.Abstractions.ITestOutputHelper output)
         game.Tutorial.Update(game, 0.6);
         Assert.True(game.Tutorial.Finished);
     }
+
+    /// <summary>
+    /// Premier vol : décollage réel du Faucon à Canaveral (pilote simple), montée rapprochée à 3 km, approche dans
+    /// l'axe, puis atterrissage par le pilote automatique jusqu'à l'arrêt sur la piste.
+    /// </summary>
+    [Fact]
+    public void First_Flight_Takes_Off_Climbs_And_Lands()
+    {
+        var game = new Apoapsis.Game.Game();
+        Assert.True(game.Tutorial.Begin(game, Find("vol")));
+        var v = game.Vessel;
+        Assert.True(v.IsAircraft);
+        v.Throttle = 1.0;
+        for (var t = 0.0; t < 120.0 && game.Tutorial.Step < 2; t += 0.02)
+        {
+            var air = v.AirSpeed;
+            var pitch = Math.Asin(Math.Clamp(v.Nose.Dot(v.Position.Normalized()), -1.0, 1.0)) * 180.0 / Math.PI;
+            v.UserControl = new DVec3(air > 75.0 ? Math.Clamp((10.0 - pitch) * 0.08 - v.AngularVelocity.X * 2.0, -1.0, 1.0) : 0.0, 0.0, 0.0);
+            game.Update(0.02);
+            game.Tutorial.Update(game, 0.02);
+        }
+        output.WriteLine($"en l'air : étape {game.Tutorial.Step}, {game.RadarAltitude:0} m, {v.AirSpeed:0} m/s");
+        Assert.Equal(2, game.Tutorial.Step);
+
+        // Montée (abrégée) : à 3,2 km.
+        v.Position = v.Position.Normalized() * (v.RefBody.Radius + 3200.0);
+        game.Update(0.02);
+        game.Tutorial.Update(game, 0.6);
+        Assert.Equal(3, game.Tutorial.Step);
+
+        // Dans l'axe, 9 km avant la piste, sur la pente : le guide d'approche s'affiche.
+        var runway = game.NearestRunway(v)!.Value;
+        var up = runway.Threshold.Normalized();
+        var axis = (runway.Axis - up * runway.Axis.Dot(up)).Normalized();
+        var at = runway.Threshold + axis * 200.0 - axis * 9000.0;
+        v.Position = at.Normalized() * (v.RefBody.Radius + runway.Level + 480.0);
+        v.Velocity = Vessel.SurfaceVelocity(v.RefBody, v.Position) + axis * 95.0;
+        var right = axis.Cross(v.Position.Normalized());
+        v.Attitude = DQuat.FromBasis(right, axis, v.Position.Normalized());
+        v.AngularVelocity = DVec3.Zero;
+        game.Update(0.02);
+        game.Tutorial.Update(game, 0.6);
+        Assert.Equal(4, game.Tutorial.Step);
+
+        // Atterrissage par le pilote automatique.
+        Assert.True(game.Autopilot.StartRunwayLanding(game, v));
+        for (var t = 0.0; t < 300.0 && !game.Tutorial.Finished && !v.Crashed; t += 0.02)
+        {
+            game.Update(0.02);
+            game.Tutorial.Update(game, 0.02);
+        }
+        output.WriteLine($"fin : étape {game.Tutorial.Step}, {game.Autopilot.Phase}, écrasé {v.Crashed}");
+        Assert.False(v.Crashed);
+        Assert.True(game.Tutorial.Finished);
+    }
 }

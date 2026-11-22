@@ -14,7 +14,8 @@ namespace Apoapsis.Editor;
 /// </summary>
 public static partial class Program
 {
-    private const float FovDeg = 60f;
+    /// <summary>Champ de vision de la caméra extérieure (°) : réglage F1.</summary>
+    private static float FovDeg => (float)HudSettings.Fov;
     private static int _cameraLogged;
 
 
@@ -56,6 +57,10 @@ public static partial class Program
             return;
         }
         DisplaySettings.Load();
+        HudSettings.Load();
+        // APOAPSIS_CAMERA_LIBRE=1 : caméra libre dès le départ (captures).
+        if (Environment.GetEnvironmentVariable("APOAPSIS_CAMERA_LIBRE") == "1")
+            PhotoCamera.Set(true);
         DisplaySettings.BeforeRenderer();
         DisplaySettings.ApplyQuality();
         using var renderer = new Renderer("Apoapsis", DisplaySettings.Width, DisplaySettings.Height);
@@ -307,7 +312,10 @@ public static partial class Program
                         flightCamera.Cockpit = true;
                 }
                 flightCamera.OnFoot = game.IsEva;
-                flightCamera.Update(renderer.Window);
+                if (!PhotoCamera.Active)
+                    flightCamera.Update(renderer.Window);
+                else
+                    flightCamera.Cockpit = false; // la caméra libre est dehors
             }
 
             // En multijoueur l'univers ne s'arrête pas quand un joueur est au menu ou au VAB.
@@ -411,6 +419,9 @@ public static partial class Program
             var seated = game.View == ViewMode.Flight ? game.CentreSeatView() ?? game.TripView() : null;
             if (seated is { } seat)
                 (camPos, forward, up) = (seat.Eye, seat.Forward, (seat.Up - seat.Forward * seat.Up.Dot(seat.Forward)).Normalized());
+            // Caméra libre (mode photo, réglages F1).
+            else if (PhotoCamera.Active && game.View == ViewMode.Flight)
+                PhotoCamera.Apply(renderer.Window, game, dt, ref camPos, ref forward, ref up);
             var inCockpit = flightCamera.Cockpit && game.View == ViewMode.Flight && game.Cockpit is not null;
             // À pied à la première personne : même champ de vision et même son que le poste.
             var firstPerson = inCockpit || (flightCamera.Cockpit && game.View == ViewMode.Flight && game.IsEva) || seated is not null;
@@ -521,7 +532,8 @@ public static partial class Program
             // (l'automatique la garde : pas de clignotement toutes les quelques minutes).
             var thumbnail = _thumbnailFor;
             _thumbnailFor = null;
-            if (thumbnail is not null && !Path.GetFileName(thumbnail).StartsWith("auto", StringComparison.Ordinal))
+            if (thumbnail is not null && !Path.GetFileName(thumbnail).StartsWith("auto", StringComparison.Ordinal)
+                || HudSettings.Photo && game.View is ViewMode.Flight or ViewMode.Map)
             {
             }
             else if (CockpitEditorUi.Open)
@@ -1053,8 +1065,14 @@ public static partial class Program
             return;
         }
 
+        // F1 : réglages rapides ; en mode photo, F1 rend l'interface.
         if (Edge(window, Glfw.Constants.GLFW_KEY_F1))
-            EditorUi.ToggleDebug();
+        {
+            if (HudSettings.Photo)
+                HudSettings.Photo = false;
+            else
+                EditorUi.ToggleDebug();
+        }
 
         // Échap : menu principal (pause) ; depuis le menu, retour au vol en cours. Au VAB, Échap lâche la pièce.
         if (Edge(window, Glfw.Constants.GLFW_KEY_ESCAPE) && !io.WantCaptureKeyboard)
@@ -1157,10 +1175,12 @@ public static partial class Program
             return;
         }
 
-        if (io.WantCaptureKeyboard || game.View == ViewMode.Map)
+        // Carte, saisie de texte, ou caméra libre (ses touches de marche déplacent la caméra) : pas de commandes.
+        if (io.WantCaptureKeyboard || game.View == ViewMode.Map || PhotoCamera.Active)
         {
             game.Vessel.UserControl = DVec3.Zero;
             game.Vessel.Translate = DVec3.Zero;
+            game.Vessel.DriveInput = 0.0;
             return;
         }
 
@@ -1301,12 +1321,26 @@ public static partial class Program
             (v.BayDoorsOpen, v.BayDoorsStopped) = (!v.BayDoorsOpen, false);
         if (Controls.Edge(window, Command.SpeedBrake))
             v.SpeedBrakeCommand = v.SpeedBrakeCommand > 0.0 ? 0.0 : 1.0;
+        // Postcombustion des réacteurs qui en ont une.
+        if (Controls.Edge(window, Command.Afterburner) && v.Parts.Any(p => p.Module<EngineModule>() is { AfterburnerThrust: > 1.0 }))
+        {
+            v.AfterburnerOn = !v.AfterburnerOn;
+            game.Log(v.AfterburnerOn ? "Postcombustion allumée" : "Postcombustion éteinte");
+        }
         // Freins : B ou F maintenus ; Alt+B serre ou desserre le frein de parc.
         if (Held(window, Glfw.Constants.GLFW_KEY_LEFT_ALT) && Edge(window, Glfw.Constants.GLFW_KEY_B))
             _parkingBrake = !_parkingBrake;
         v.Brakes = _parkingBrake || (!Held(window, Glfw.Constants.GLFW_KEY_LEFT_SHIFT) && Held(window, Glfw.Constants.GLFW_KEY_B))
                    || Controls.Held(window, Command.Brakes);
         v.DriveInput = v.RcsOn ? 0.0 : v.Translate.Y;
+        // Engin au sol (rover posé sur ses roues motrices, train sur la voie) : Z/S avancent et reculent
+        // comme à pied, Q/D braquent ; pas de tangage ni de roulis qui le feraient cabrer.
+        var driving = !onFoot && !v.IsAircraft && (game.OnTrack(v) || (v.GroundedWheels > 0 && v.Wheels.Any(w => w.Motor > 0.0)));
+        if (driving)
+        {
+            v.DriveInput = Math.Clamp(v.DriveInput + v.UserControl.X, -1.0, 1.0);
+            v.UserControl = new DVec3(0.0, 0.0, v.UserControl.Z);
+        }
         if (Controls.Edge(window, Command.Sas))
             v.ToggleSas();
         if (Controls.Edge(window, Command.Rcs))
@@ -1330,7 +1364,10 @@ public static partial class Program
                 Math.Clamp(v.Translate.X + g.Translation.X, -1.0, 1.0),
                 Math.Clamp(v.Translate.Y + g.Translation.Y, -1.0, 1.0),
                 v.Translate.Z);
-            v.DriveInput = v.RcsOn ? 0.0 : v.Translate.Y;
+            // S'ajoute au clavier (Z/S, flèches) : recalculer d'après les seules flèches effaçait Z/S.
+            v.DriveInput = Math.Clamp(v.DriveInput + (v.RcsOn ? 0.0 : g.Translation.Y) + (driving ? plane * r.X : 0.0), -1.0, 1.0);
+            if (driving)
+                v.UserControl = new DVec3(0.0, 0.0, v.UserControl.Z);
             v.Throttle = Math.Clamp(g.Throttle ?? v.Throttle + g.ThrottleRate * dt * 0.7, 0.0, 1.0);
             if (g.Stage)
                 game.Stage();
@@ -1379,8 +1416,7 @@ public static partial class Program
             game.System.WarpIndex = Math.Min(game.System.WarpIndex + 1, SolarSystem.WarpRails.Length - 1);
     }
 
-    private static bool Held(GlfwWindow window, int key) =>
-        Glfw.PInvoke.GetKey(window, key) == Glfw.Constants.GLFW_PRESS;
+    private static bool Held(GlfwWindow window, int key) => Controls.KeyDown(window, key);
 
     /// <summary>Front montant d'une touche (une seule action par appui).</summary>
     private static bool Edge(GlfwWindow window, int key)

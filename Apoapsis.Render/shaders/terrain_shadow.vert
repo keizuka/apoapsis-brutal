@@ -32,7 +32,7 @@ layout(push_constant) uniform Scene
     vec4 haze;
 } u;
 
-const int SHADOW = 1023;
+const int SHADOW = 1023; // 1018 pour la carte lointaine (variante compilée par Renderer.Shadow)
 
 void main()
 {

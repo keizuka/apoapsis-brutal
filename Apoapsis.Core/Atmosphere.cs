@@ -28,6 +28,9 @@ public sealed class Atmosphere
     /// <summary>Constante de Sutton-Graves k (q = k √(ρ/rₙ) v³).</summary>
     public double HeatK { get; init; } = 1.7415e-4;
 
+    /// <summary>Air respirable par un réacteur (oxygène libre) : la Terre seulement ; Mars et Vénus sont du CO₂.</summary>
+    public bool Oxygen { get; init; }
+
     /// <summary>Teinte de l'atmosphère (brume, ciel), 0..1.</summary>
     public Vector3 Color { get; init; } = new(0.45f, 0.65f, 1f);
 
@@ -97,6 +100,7 @@ public sealed class Atmosphere
             ScaleHeight = 8500.0,
             Pressure = 101325.0,
             Gamma = 1.4,
+            Oxygen = true,
             Color = new(0.45f, 0.65f, 1f),
             Scattering = new(5.8e-3f, 13.5e-3f, 33.1e-3f),
             DensityTable =

@@ -2,7 +2,7 @@
 	"id": "intake_nez",
 	"name": "Entrée d'air frontale",
 	"category": "Aérodynamique",
-	"description": "Prise d'air annulaire en bout de fuselage : alimente les réacteurs.",
+	"description": "Prise d'air annulaire à cône en bout de fuselage : alimente les réacteurs (0,6 m²), efficace jusqu'à Mach 3,5.",
 	"mass": 110,
 	"height": 1.0,
 	"radius": 0.625,
@@ -16,7 +16,8 @@
 	"modules": [
 		{
 			"type": "intake",
-			"area": 0.6
+			"area": 0.6,
+			"max_mach": 3.5
 		}
 	],
 	"pattern": "avion"

@@ -13,7 +13,8 @@ namespace Apoapsis.Render;
 /// Ombres projetées par le Soleil sur les maillages (vaisseau, complexe de lancement) et sur le terrain, par les
 /// maillages et par le relief proche (tronçons de terrain à moins de la demi-largeur de la carte) :
 /// carte de profondeur orthographique de 2048² rendue avant la passe principale autour du
-/// vaisseau. Son repère (centre, axes, demi-côté, profondeur) est rangé dans le dernier
+/// vaisseau, et à côté (même texture, moitié droite) une carte lointaine de quelques kilomètres pour les
+/// ombres du relief et des bâtiments plus loin (<see cref="SceneView.FarShadowSlot"/>). Son repère (centre, axes, demi-côté, profondeur) est rangé dans le dernier
 /// élément du tampon des corps (<see cref="SceneView.ShadowSlot"/>), lu par shadow.vert et mesh.frag.
 /// </summary>
 public unsafe sealed partial class Renderer
@@ -28,15 +29,15 @@ public unsafe sealed partial class Renderer
     private VkFramebuffer _shadowFramebuffer;
     private VkPipeline _shadowPipeline;
     private VkShaderModule _shadowVsModule;
-    private VkPipeline _terrainShadowPipeline;
-    private VkShaderModule _terrainShadowVsModule;
+    private VkPipeline _terrainShadowPipeline, _farTerrainShadowPipeline;
+    private VkShaderModule _terrainShadowVsModule, _farTerrainShadowVsModule;
     private VkSampler _shadowSampler;
 
     private void CreateShadowResources()
     {
         (_shadowImage, _shadowMemory, _shadowView) = CreateAttachment(
             VkFormat.D32SFloat, VkImageUsageFlags.DepthStencilAttachmentBit | VkImageUsageFlags.SampledBit, VkImageAspectFlags.DepthBit,
-            ShadowSize, ShadowSize);
+            ShadowSize * 2, ShadowSize);
 
         var attachment = new VkAttachmentDescription
         {
@@ -88,7 +89,7 @@ public unsafe sealed partial class Renderer
                 RenderPass = _shadowPass,
                 AttachmentCount = 1,
                 Attachments = &view,
-                Width = ShadowSize,
+                Width = ShadowSize * 2,
                 Height = ShadowSize,
                 Layers = 1,
             },
@@ -132,11 +133,28 @@ public unsafe sealed partial class Renderer
             var info = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)vs.Length, Code = (int*)pVs };
             _shadowVsModule = _device.CreateShaderModule(in info, null);
         }
-        var terrainVs = ShaderCompiler.CompileToSpirV(Path.Combine(AppContext.BaseDirectory, "shaders", "terrain_shadow.vert"), ShaderKind.VertexShader);
-        fixed (byte* pVs = terrainVs)
+        var terrainPath = Path.Combine(AppContext.BaseDirectory, "shaders", "terrain_shadow.vert");
+        _terrainShadowVsModule = VertexModule(ShaderCompiler.CompileToSpirV(terrainPath, ShaderKind.VertexShader));
+        // Carte lointaine : même shader, emplacement du repère changé. Choisir l'emplacement à l'exécution (push,
+        // instance) noircissait toute la carte proche sur le GPU Intel ; une constante par variante est sûre.
+        var farPath = Path.Combine(Path.GetTempPath(), $"apoapsis-terrain_shadow_far-{Environment.ProcessId}.vert");
+        File.WriteAllText(farPath, File.ReadAllText(terrainPath).Replace("const int SHADOW = 1023;", $"const int SHADOW = {SceneView.FarShadowSlot};"));
+        try
         {
-            var info = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)terrainVs.Length, Code = (int*)pVs };
-            _terrainShadowVsModule = _device.CreateShaderModule(in info, null);
+            _farTerrainShadowVsModule = VertexModule(ShaderCompiler.CompileToSpirV(farPath, ShaderKind.VertexShader));
+        }
+        finally
+        {
+            File.Delete(farPath);
+        }
+    }
+
+    private VkShaderModule VertexModule(byte[] spirv)
+    {
+        fixed (byte* p = spirv)
+        {
+            var info = new VkShaderModuleCreateInfo { CodeSize = (ByteSize64)(ulong)spirv.Length, Code = (int*)p };
+            return _device.CreateShaderModule(in info, null);
         }
     }
 
@@ -153,6 +171,7 @@ public unsafe sealed partial class Renderer
         terrainAttributes[1] = new VkVertexInputAttributeDescription { Location = 1, Binding = 0, Format = VkFormat.R8G8B8A8SNorm, Offset = (ByteSize32)12 };
         terrainAttributes[2] = new VkVertexInputAttributeDescription { Location = 2, Binding = 0, Format = VkFormat.R32G32SFloat, Offset = (ByteSize32)16 };
         _terrainShadowPipeline = CreateShadowPipeline(_terrainShadowVsModule, TerrainVertex.Stride, terrainAttributes, 3);
+        _farTerrainShadowPipeline = CreateShadowPipeline(_farTerrainShadowVsModule, TerrainVertex.Stride, terrainAttributes, 3);
     }
 
     private VkPipeline CreateShadowPipeline(VkShaderModule module, int stride, VkVertexInputAttributeDescription* attributes, int attributeCount)
@@ -216,6 +235,7 @@ public unsafe sealed partial class Renderer
     {
         _device.DestroyShaderModule(_shadowVsModule, null);
         _device.DestroyShaderModule(_terrainShadowVsModule, null);
+        _device.DestroyShaderModule(_farTerrainShadowVsModule, null);
         _device.DestroySampler(_shadowSampler, null);
         _device.DestroyFramebuffer(_shadowFramebuffer, null);
         _device.DestroyRenderPass(_shadowPass, null);
@@ -233,7 +253,7 @@ public unsafe sealed partial class Renderer
         {
             RenderPass = _shadowPass,
             Framebuffer = _shadowFramebuffer,
-            RenderArea = new VkRect2D { Extent = new VkExtent2D { Width = ShadowSize, Height = ShadowSize } },
+            RenderArea = new VkRect2D { Extent = new VkExtent2D { Width = ShadowSize * 2, Height = ShadowSize } },
             ClearValueCount = 1,
             ClearValues = &clear,
         }, VkSubpassContents.Inline);
@@ -241,20 +261,26 @@ public unsafe sealed partial class Renderer
         var indexCount = scene?.MeshOpaqueCount ?? 0;
         if (scene is not null && scene.ShadowExtent > 0f && (indexCount > 0 || scene.StaticDraws.Count > 0 || scene.TerrainDraws.Count > 0))
         {
-            cb.BindPipeline(VkPipelineBindPoint.Graphics, _shadowPipeline);
-            cb.SetViewport(0, [new VkViewport { Width = ShadowSize, Height = ShadowSize, MaxDepth = 1f }]);
-            cb.SetScissor(0, [new VkRect2D { Extent = new VkExtent2D { Width = ShadowSize, Height = ShadowSize } }]);
-            cb.BindDescriptorSets(VkPipelineBindPoint.Graphics, _sceneLayout, 0, [_bodiesSets[slot], _textureSet], []);
-            VkBuffer vertexBuffer = _meshBuffers[slot];
-            cb.BindVertexBuffers(0, [vertexBuffer], [(ByteSize64)0]);
-            cb.BindIndexBuffer(_meshIndexBuffers[slot], (ByteSize64)0, VkIndexType.UInt32);
-            var push = BuildPush(scene);
-            cb.PushConstants(_sceneLayout, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, 0,
-                MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
-            if (indexCount > 0)
-                cb.DrawIndexed(indexCount, 1, 0, 0, 0);
-            DrawStatics(cb, scene, shadowPass: true);
-            RecordTerrainShadow(cb, scene);
+            // Carte proche à gauche, lointaine à droite ; push.HazeDensity dit à shadow.vert laquelle (0 ou 1),
+            // le terrain a un pipeline par carte.
+            for (var cascade = 0; cascade < (scene.FarShadowExtent > 0f ? 2 : 1); cascade++)
+            {
+                cb.BindPipeline(VkPipelineBindPoint.Graphics, _shadowPipeline);
+                cb.SetViewport(0, [new VkViewport { X = cascade * ShadowSize, Width = ShadowSize, Height = ShadowSize, MaxDepth = 1f }]);
+                cb.SetScissor(0, [new VkRect2D { Offset = new VkOffset2D { X = cascade * ShadowSize }, Extent = new VkExtent2D { Width = ShadowSize, Height = ShadowSize } }]);
+                cb.BindDescriptorSets(VkPipelineBindPoint.Graphics, _sceneLayout, 0, [_bodiesSets[slot], _textureSet], []);
+                VkBuffer vertexBuffer = _meshBuffers[slot];
+                cb.BindVertexBuffers(0, [vertexBuffer], [(ByteSize64)0]);
+                cb.BindIndexBuffer(_meshIndexBuffers[slot], (ByteSize64)0, VkIndexType.UInt32);
+                var push = BuildPush(scene);
+                push.HazeDensity = cascade;
+                cb.PushConstants(_sceneLayout, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, 0,
+                    MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref push, 1)));
+                if (indexCount > 0)
+                    cb.DrawIndexed(indexCount, 1, 0, 0, 0);
+                DrawStatics(cb, scene, shadowPass: true);
+                RecordTerrainShadow(cb, scene, cascade);
+            }
         }
         cb.EndRenderPass();
     }
@@ -263,19 +289,19 @@ public unsafe sealed partial class Renderer
     /// Relief proche dans la carte d'ombre : les tronçons dont le centre est à moins de 1,5 demi-largeur de carte
     /// (plus 200 m, la diagonale d'un tronçon fin) de son centre ; les autres sont hors de la carte.
     /// </summary>
-    private void RecordTerrainShadow(CommandBuffer cb, SceneView scene)
+    private void RecordTerrainShadow(CommandBuffer cb, SceneView scene, int cascade)
     {
         if (scene.TerrainDraws.Count == 0)
             return;
-        cb.BindPipeline(VkPipelineBindPoint.Graphics, _terrainShadowPipeline);
+        cb.BindPipeline(VkPipelineBindPoint.Graphics, cascade == 0 ? _terrainShadowPipeline : _farTerrainShadowPipeline);
         VkBuffer vertexBuffer = _arenaVertexBuffer;
         cb.BindVertexBuffers(0, [vertexBuffer], [(ByteSize64)0]);
         cb.BindIndexBuffer(_arenaIndexBuffer, (ByteSize64)0, VkIndexType.UInt16);
         var push = BuildPush(scene);
         push.SpinCos = scene.TerrainSpinCos;
         push.SpinSin = scene.TerrainSpinSin;
-        var frame = scene.ShadowFrame;
-        var reach = scene.ShadowExtent * 1.5f + 0.2f;
+        var frame = cascade == 0 ? scene.ShadowFrame : scene.FarShadowFrame;
+        var reach = (cascade == 0 ? scene.ShadowExtent : scene.FarShadowExtent) * 1.5f + 0.2f;
         foreach (var draw in scene.TerrainDraws)
         {
             if (!_chunkSlots.TryGetValue(draw.ChunkId, out var slot))

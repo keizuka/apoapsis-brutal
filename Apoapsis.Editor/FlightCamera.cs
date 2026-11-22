@@ -28,7 +28,7 @@ public sealed class FlightCamera
     public double HeadPitch;
 
     /// <summary>Champ de vue en cockpit (degrés) : la molette zoome de 90° à 20°.</summary>
-    public double CockpitFov = 75.0;
+    public double CockpitFov = HudSettings.CockpitFov;
 
     private double _lastX, _lastY;
     private bool _dragging;
@@ -40,7 +40,7 @@ public sealed class FlightCamera
     {
         Cockpit = false;
         HeadYaw = HeadPitch = 0.0;
-        CockpitFov = 75.0;
+        CockpitFov = HudSettings.CockpitFov;
         Distance = 45.0;
         Yaw = 0.35f;
         Pitch = 0.22f;

@@ -860,6 +860,7 @@ public unsafe sealed partial class Renderer : IDisposable
         _device.DestroyPipeline(_meshBlendPipeline, null);
         _device.DestroyPipeline(_shadowPipeline, null);
         _device.DestroyPipeline(_terrainShadowPipeline, null);
+        _device.DestroyPipeline(_farTerrainShadowPipeline, null);
         _device.DestroyPipeline(_cockpitPipeline, null);
         _device.DestroyPipeline(_cockpitGlassPipeline, null);
     }
@@ -1253,7 +1254,7 @@ public unsafe sealed partial class Renderer : IDisposable
             foreach (var (k, rows) in scene.StaticBones)
             {
                 var bones = rows.Length / 3;
-                if (k >= SceneView.MaxStatics || boneSlot + bones > SceneView.LightDirSlot)
+                if (k >= SceneView.MaxStatics || boneSlot + bones > SceneView.FarShadowSlot)
                     continue;
                 var t = MemoryMarshal.Cast<SceneBody, System.Numerics.Vector4>(bodies.Slice(SceneView.StaticSlot + k, 1));
                 t[4] = new System.Numerics.Vector4(boneSlot, 1f, 0f, 0f);
@@ -1272,6 +1273,7 @@ public unsafe sealed partial class Renderer : IDisposable
                 beams[i] = i < scene.LightCount ? scene.LightBeams[i] : default;
             }
             bodies[SceneView.ShadowSlot] = scene.ShadowFrame;
+            bodies[SceneView.FarShadowSlot] = scene.FarShadowFrame;
             _device.FlushMappedMemoryRanges(
                 [new VkMappedMemoryRange { Memory = _bodiesMemory[slot], Size = VK.WHOLE_SIZE }]);
 

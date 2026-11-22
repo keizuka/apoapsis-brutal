@@ -159,7 +159,7 @@ public sealed partial class Game
 
         // Complexes de lancement des sites de ce corps : zones aplanies permanentes.
         if (ground is not null)
-            foreach (var site in LaunchSite.All.Where(s => s.BodyId == body.Id))
+            foreach (var site in LaunchSite.Everywhere.Where(s => s.BodyId == body.Id))
                 _complexes.Add(new LaunchComplex(site, ground.Field));
         return ground;
     }
@@ -172,19 +172,55 @@ public sealed partial class Game
     /// </summary>
     public (DVec3 Threshold, DVec3 Axis, double Level, string Name)? NearestRunway(Vessel v)
     {
-        GroundFor(v.RefBody);
-        var frame = BodyFrame.At(v.RefBody, System.Ut);
         (DVec3, DVec3, double, string)? best = null;
         var bestD = double.PositiveInfinity;
-        foreach (var c in _complexes.Where(c => c.Body == v.RefBody && c.RunwayDirection is not null))
+        foreach (var runway in Runways(v.RefBody))
+        {
+            var d = (runway.Threshold - v.Position).Length();
+            if (d < bestD)
+                (best, bestD) = (runway, d);
+        }
+        return best;
+    }
+
+    /// <summary>Pistes de l'astre (centres spatiaux et aéroports) : seuil, axe d'atterrissage, hauteur, nom (repère inertiel).</summary>
+    public IEnumerable<(DVec3 Threshold, DVec3 Axis, double Level, string Name)> Runways(CelestialBody body)
+    {
+        GroundFor(body);
+        var frame = BodyFrame.At(body, System.Ut);
+        foreach (var c in _complexes.Where(c => c.Body == body && c.RunwayDirection is not null))
         {
             var dir = frame.ToInertial(c.RunwayDirection!.Value);
             var axis = frame.ToInertial(c.RunwayAxis);
             var level = c.RunwayLevel + TerrainField.DeckThickness;
-            var threshold = dir * (v.RefBody.Radius + level) - axis * (LaunchComplex.RunwayHalfLength - 250.0);
-            var d = (threshold - v.Position).Length();
-            if (d < bestD)
-                (best, bestD) = ((threshold, axis, level, c.Site.Name), d);
+            yield return (dir * (body.Radius + level) - axis * (LaunchComplex.RunwayHalfLength - 250.0), axis, level, c.Site.Name);
+        }
+    }
+
+    /// <summary>
+    /// Guide d'approche de l'avion piloté vers la piste la plus proche : distance au seuil (m, le long de l'axe),
+    /// écart à droite de l'axe (m), angle sous lequel on voit le point visé (°, 3 sur la pente) et hauteur (m) ;
+    /// null au sol, hors d'un avion, ou loin de l'axe d'approche (plus de 25 km, plus de 3 km de côté, de dos).
+    /// </summary>
+    public (string Runway, double Distance, double Lateral, double Glide, double Height)? Approach()
+    {
+        var v = Vessel;
+        if (!v.IsAircraft || v.Landed || v.GroundedWheels > 0)
+            return null;
+        // La piste dans l'axe de laquelle on se trouve (la plus proche s'il y en a plusieurs).
+        (string, double, double, double, double)? best = null;
+        var up = v.Position.Normalized();
+        foreach (var runway in Runways(v.RefBody))
+        {
+            var axis = (runway.Axis - up * runway.Axis.Dot(up)).Normalized();
+            var side = axis.Cross(up);
+            var toAim = runway.Threshold + axis * 200.0 - v.Position;
+            var along = toAim.Dot(axis);
+            var lateral = -toAim.Dot(side);
+            if (along < 0.0 || along > 25_000.0 || Math.Abs(lateral) > 3000.0 || (best is { } b && b.Item2 <= along))
+                continue;
+            var height = v.Position.Length() - (v.RefBody.Radius + runway.Level);
+            best = (runway.Name, along, lateral, Math.Atan2(height, Math.Max(along, 1.0)) * 180.0 / Math.PI, height);
         }
         return best;
     }
@@ -1078,6 +1114,7 @@ public sealed partial class Game
         }
 
         CollideWithBuildings();
+        WarnJetsWithoutAir();
         UpdateColonies(delta);
         UpdateCarried();
         UpdateTrains(delta);
@@ -1258,7 +1295,9 @@ public sealed partial class Game
                 _shadowRendered = !reuse;
                 var center = (shadowBodyAbs + shadowFrame.ToInertial(anchor) - camPos) * km;
                 scene.SetShadow(new System.Numerics.Vector3((float)center.X, (float)center.Y, (float)center.Z),
-                    new System.Numerics.Vector3((float)toSun.X, (float)toSun.Y, (float)toSun.Z), (float)extent);
+                    new System.Numerics.Vector3((float)toSun.X, (float)toSun.Y, (float)toSun.Z), (float)extent,
+                    // Près du sol, carte lointaine de 6 km de côté : relief et bâtiments au-delà de la carte proche.
+                    FarShadows && extent <= 0.13 ? 3f : 0f);
                 scene.ShadowReuse = reuse;
             }
             var tComplex = global::System.Diagnostics.Stopwatch.GetTimestamp();
@@ -1552,6 +1591,9 @@ public sealed partial class Game
     /// <summary>Terrain voxel du corps survolé : LOD autour de la caméra, tronçons persistants.</summary>
     /// <summary>Facteur de subdivision du terrain choisi par la qualité d'affichage (augmenté près du sol).</summary>
     public static double TerrainDetail { get; set; } = 2.0;
+
+    /// <summary>Carte d'ombre lointaine près du sol (réglage de qualité : coupée en qualité basse).</summary>
+    public static bool FarShadows { get; set; } = true;
 
     private void BuildTerrain(DVec3 camPos, double ut, SceneView scene)
     {

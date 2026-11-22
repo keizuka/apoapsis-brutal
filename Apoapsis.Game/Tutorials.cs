@@ -371,7 +371,7 @@ public sealed class Tutorials
             "Conduire le rover lunaire d'Apollo : avancer, tourner, s'arrêter.",
             Rover,
             [
-                new("Le LRV est posé sur la Lune. RCS coupé ({R} s'il est allumé), la flèche haut fait avancer et la flèche bas reculer.",
+                new("Le LRV est posé sur la Lune. {W} fait avancer et {S} reculer (les flèches haut et bas aussi, RCS coupé).",
                     g => GroundSpeed(g.Vessel) > 2.0),
                 new("Tourne avec {A} et {D} : les roues avant et arrière braquent. Doucement, la gravité lunaire est faible et un virage serré renverse le LRV. Fais un demi-tour.",
                     g => RoverTurn(g) > 150.0),
@@ -381,6 +381,24 @@ public sealed class Tutorials
                     g => GroundSpeed(g.Vessel) < 0.3),
             ],
             "Bien conduit ! Le LRV se déploie aussi depuis le module lunaire posé (apollo_lm_lrv, touche {J}) ; sur Mars, essaie Perseverance en Vol rapide."),
+
+        new("vol", "Premier vol",
+            "Décoller de Cap Canaveral avec le Faucon, monter, revenir sur la piste et s'y poser.",
+            g => Fly(g, "faucon", LaunchSite.Find("canaveral")),
+            [
+                new("Le Faucon est en bout de piste. Pleins gaz ({Z}) : le réacteur met quelques secondes à monter en régime. Il brûle le kérosène des réservoirs de fuselage et l'oxygène de l'air, avalé par ses deux écopes.",
+                    g => GroundSpeed(g.Vessel) > 40.0),
+                new("À 75 m/s, cabre doucement ({S}) : l'avion décolle. Rentre le train ({G}) une fois en l'air.",
+                    g => g.Vessel.GroundedWheels == 0 && g.RadarAltitude > 50.0),
+                new("Monte à 3 000 m, en douceur. Le réacteur perd de la poussée avec l'altitude et s'éteint vers 26 km : pour aller plus haut, il faut un moteur-fusée (le moteur combiné Sterne bascule tout seul).",
+                    g => g.Vessel.AltitudeM > 3000.0),
+                new("Reviens vers la piste. Le guide d'approche apparaît sous la boule quand tu es dans l'axe, à moins de 25 km : losange au centre, tu es sur l'axe et sur la pente de 3°. Au bout de la piste, les feux d'approche montrent deux blancs et deux rouges sur la bonne pente.",
+                    g => g.Approach() is not null),
+                new("Pose-toi : train sorti ({G}), gaz réduits, arrondi près du sol, puis freins ({F}) jusqu'à l'arrêt. Le pilote automatique (F6, onglet Avion) sait aussi le faire : « Atterrir sur la piste ».",
+                    g => g.Vessel.GroundedWheels > 0 && GroundSpeed(g.Vessel) < 1.0
+                         && g.NearestRunway(g.Vessel) is { } rw && (rw.Threshold - g.Vessel.Position).Length() < 4000.0),
+            ],
+            "Bel atterrissage ! Au hangar, essaie le Foudre et sa postcombustion (touche {9}), ou le moteur combiné Sterne pour monter en orbite."),
 
         new("rentree", "Rentrée et parachutes",
             "Ramener la capsule Mistral sur Terre : bouclier face à l'air, parachutes, posé en douceur.",

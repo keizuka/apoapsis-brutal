@@ -123,10 +123,26 @@ changements visuels.
 - **Textes ImGui** : `TextWrapped`, `TextColored`, `TextDisabled`, `BulletText`, `SetTooltip` de BRUTAL passent
   le texte comme un format printf ; toujours `Safe.*` (les « % » doublés). `ImGui.Text` est sûr.
 - **Ombres** : `terrain_shadow.vert` dessine les tronçons proches (1,5 demi-largeur de carte) dans la carte
-  d'ombre ; `terrain.frag` la lit (biais 0,004) à moins de 2 km, et ne garde l'ombre en sphère du vaisseau que
-  hors de la carte.
+  d'ombre ; `terrain.frag` la lit (biais 0,004) à moins de 9 km, et ne garde l'ombre en sphère du vaisseau que
+  hors des cartes. Carte lointaine (3 km de demi-côté) dans la moitié droite de la même texture, repère en
+  1018 (`SceneView.FarShadowSlot`) ; `shadow.vert` choisit la carte par `push.HazeDensity`, le terrain a deux
+  pipelines (variante lointaine compilée au lancement depuis une copie de la source à la constante changée).
 - **Faisceaux** : emplacements 1019-1020 du tampon des corps (`SceneView.LightDirSlot`) : axe × portée (km),
-  cosinus du demi-angle ; les maillages statiques et les os s'arrêtent avant.
+  cosinus du demi-angle ; les maillages statiques et les os s'arrêtent avant la carte lointaine.
+
+## Aviation (2026-11-22)
+
+- **Réacteurs** (`EngineModule`) : `AirFactor` (oxygène de l'air, densité, Mach), `Rpm` / `Spool`, entrées d'air
+  partagées (`Vessel.IntakeShare`, `IntakeModule.AreaAt(mach)`), kérosène (`TankModule.Kerosene`, `Feeds`),
+  postcombustion (`Vessel.AfterburnerOn`), moteur combiné (`Combined`, `SwapMode` échange les caractéristiques
+  courantes et celles de l'autre mode ; `VacuumMode` pour le bilan des étages). Annonces : `Game.Jets.cs`.
+- **Vent** : `Core/Wind.cs`, sans état ; `Vessel.WindVelocity` (mis à jour avec l'environnement) est retranché
+  partout où l'aérodynamique prend la vitesse par rapport à l'air.
+- **Pistes** : `Game.Runways(body)` (centres et aéroports, `LaunchSite.Airports`, `LaunchComplex` en mode
+  aéroport : `BuildRunway(cap, terminal)`), `NearestRunway`, `Approach` (piste dans l'axe), PAPI (`Light.Papi`).
+  Le pilote automatique : commande de lacet positive = à gauche.
+- **Interface** : `HudSettings` (F1, `hud.json`), `PhotoCamera` (caméra libre, coupe les commandes du vaisseau),
+  `Controls.KeyDown` / `APOAPSIS_TOUCHES` (touches simulées pour les captures).
 - **Terrain** : chaque grille de tronçon ne consulte que les zones aplanies à sa portée (`TerrainField.PadsNear`) ;
   hauteur exacte seulement là où les quatre coins de la cellule ne sont pas tous dans la zone.
 - **Images d'interface** : `Renderer.UiImage(clé, chargeur)` (texture + `VulkanBackend.AddTexture`) ;

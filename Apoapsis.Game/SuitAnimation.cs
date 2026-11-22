@@ -57,7 +57,10 @@ public static class SuitAnimation
         // Cycle (deux pas) : 1,5 m en marchant, 2,6 m en courant ; l'allure suit la vitesse.
         var run = Math.Clamp((speed - 1.9) / 1.4, 0.0, 1.0);
         st.Run += (run - st.Run) * Math.Min(dt * 5.0, 1.0);
-        st.Phase += speed * dt * (2.0 * Math.PI / (1.5 + 1.1 * st.Run));
+        // À reculons (vitesse opposée au regard), le cycle se déroule à l'envers.
+        var facing = v.Attitude.Rotate(DVec3.UnitZ);
+        var sense = horizontal.Dot(facing) < -0.1 * speed ? -1.0 : 1.0;
+        st.Phase += sense * speed * dt * (2.0 * Math.PI / (1.5 + 1.1 * st.Run));
         st.Walk += (Math.Clamp(speed / 1.2, 0.0, 1.0) - st.Walk) * Math.Min(dt * 8.0, 1.0);
         var grounded = v.Landed || v.ContactCount > 0 || v.GroundedWheels > 0;
         if (FrozenStride is { } stride)
@@ -131,8 +134,9 @@ public static class SuitAnimation
 
         var breathe = Math.Sin(st.Clock * (1.8 + 1.6 * run)) * (1.5 + 1.0 * run);
         // Cuisses en opposition (plus amples en courant) ; le genou plie pendant que la jambe
-        // repasse devant (phase de suspension, cos > 0), à peine au contact du sol.
-        var swing = Math.Sin(phase) * (24.0 + 18.0 * run) * walk;
+        // repasse devant (phase de suspension, cos > 0 à gauche : la cuisse gauche, -swing = sin,
+        // avance alors), à peine au contact du sol.
+        var swing = -Math.Sin(phase) * (24.0 + 18.0 * run) * walk;
         double Knee(double c) => -(5.0 + (8.0 + 6.0 * run) * walk + (40.0 + 55.0 * run) * Math.Pow(Math.Max(0.0, c), 1.4) * walk);
         // Réception : genoux et hanches fléchis, puis on se relève.
         var land = Math.Sin(st.Landing * Math.PI * 0.5);

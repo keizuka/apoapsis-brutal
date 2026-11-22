@@ -14,7 +14,8 @@
 	"modules": [
 		{
 			"type": "tank",
-			"propellant": 1800
+			"propellant": 1800,
+			"fuel": "kerosene"
 		}
 	],
 	"pattern": "avion"

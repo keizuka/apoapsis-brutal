@@ -24,7 +24,8 @@ public sealed class LaunchComplex
     private const double RunwayZoneRadius = 170.0;
 
     /// <summary>Feu : position locale (m), couleur, taille (m), clignotant.</summary>
-    private readonly record struct Light(DVec3 Local, float R, float G, float B, double Size, bool Blink = false);
+    /// <summary>Feu : position locale, couleur, taille ; <paramref name="Papi"/> &gt; 0 : feu d'approche, blanc vu au-dessus de cet angle (°), rouge en dessous.</summary>
+    private readonly record struct Light(DVec3 Local, float R, float G, float B, double Size, bool Blink = false, double Papi = 0.0);
 
     private readonly PartModel _padModel = new();
     private readonly PartModel _runwayModel = new();
@@ -78,6 +79,21 @@ public sealed class LaunchComplex
             return;
         }
 
+        // Aéroport : rien que la piste, à l'emplacement et au cap réels (le « pas de tir » est son centre).
+        if (site.RunwayHeading is { } heading)
+        {
+            var up = PadDirection;
+            var east = DVec3.UnitY.Cross(up).Normalized();
+            var north = up.Cross(east);
+            var h = heading * Math.PI / 180.0;
+            RunwayDirection = up;
+            RunwayAxis = (north * Math.Cos(h) + east * Math.Sin(h)).Normalized();
+            RunwayLevel = field.FlattenZone(up, RunwayAxis, RunwayZoneHalfLength, RunwayZoneRadius, RunwayHalfWidth + 8.0);
+            PadLevel = RunwayLevel;
+            BuildRunway(heading, terminal: true);
+            return;
+        }
+
         PadLevel = field.FlattenZone(PadDirection, DVec3.Zero, 0.0, PadRadius, PadSlab);
         BuildPad();
 
@@ -120,7 +136,7 @@ public sealed class LaunchComplex
             RunwayAxis = (east - runway * east.Dot(runway)).Normalized();
             RunwayDirection = runway;
             RunwayLevel = field.FlattenZone(runway, RunwayAxis, RunwayZoneHalfLength, RunwayZoneRadius, RunwayHalfWidth + 8.0);
-            BuildRunway();
+            BuildRunway(90.0);
         }
     }
 
@@ -231,7 +247,11 @@ public sealed class LaunchComplex
 
     // ------------------------------------------------------------------ piste
 
-    private void BuildRunway()
+    /// <summary>
+    /// Piste (axe X du repère local, décollage vers +X au cap <paramref name="heading"/>), balisage, aire, hangar, tour,
+    /// manche à air ; <paramref name="terminal"/> : aérogare et parkings d'un aéroport.
+    /// </summary>
+    private void BuildRunway(double heading, bool terminal = false)
     {
         var m = _runwayModel;
         var deck = TerrainField.DeckThickness;
@@ -261,8 +281,9 @@ public sealed class LaunchComplex
             foreach (var s in new[] { -1.0, 1.0 })
                 m.Box(new DVec3(end * (L - 330.0), deck + 0.01, s * 9.0), PartModel.Axes, new DVec3(45.0, 0.02, 6.0), paint);
 
-            // Numéro lu depuis l'approche : 09 au seuil ouest (cap 090), 27 au seuil est.
-            Numerals(m, end < 0.0 ? "09" : "27", end * (L - 95.0), end < 0.0 ? 1.0 : -1.0, deck + 0.012, paint);
+            // Numéro lu depuis l'approche : le cap d'atterrissage en dizaines de degrés (09 au seuil ouest d'une piste est-ouest).
+            var number = (int)Math.Round((end < 0.0 ? heading : heading + 180.0) % 360.0 / 10.0);
+            Numerals(m, (number == 0 ? 36 : number).ToString("00"), end * (L - 95.0), end < 0.0 ? 1.0 : -1.0, deck + 0.012, paint);
         }
 
         // Aire de stationnement, bretelle, hangar (au nord, Z < 0), tour de contrôle, manche à air.
@@ -276,6 +297,20 @@ public sealed class LaunchComplex
         m.Lathe([(3.0, 0.0), (2.4, 28.0)], concrete, segs: 16, caps: true, offset: new DVec3(160.0, 0.0, -95.0));
         m.Lathe([(5.0, 28.0), (5.4, 32.0), (4.6, 34.0)], PartModel.Color(0.12, 0.2, 0.25, Finish.Glass), segs: 16, caps: true, offset: new DVec3(160.0, 0.0, -95.0));
         _runwayLights.Add(new Light(new DVec3(160.0, 36.5, -95.0), 1f, 0.1f, 0.05f, 0.8, Blink: true));
+        if (terminal)
+        {
+            // Aérogare : grand hall vitré au bord de l'aire, passerelles, parking devant.
+            var glass = PartModel.Color(0.16, 0.26, 0.32, Finish.Glass);
+            var wall = PartModel.Color(0.85, 0.85, 0.82, Finish.Paint);
+            m.Box(new DVec3(-520.0, deck * 0.5 - 0.5, -95.0), PartModel.Axes, new DVec3(520.0, deck + 1.0, 80.0), concrete);
+            m.Box(new DVec3(-520.0, 9.0, -150.0), PartModel.Axes, new DVec3(360.0, 18.0, 30.0), wall);
+            m.Box(new DVec3(-520.0, 9.0, -134.8), PartModel.Axes, new DVec3(352.0, 14.0, 0.4), glass);
+            m.Box(new DVec3(-520.0, 18.6, -150.0), PartModel.Axes, new DVec3(366.0, 1.2, 36.0), PartModel.Color(0.6, 0.6, 0.62, Finish.Metal));
+            for (var x = -660.0; x <= -380.0; x += 70.0)
+                m.Box(new DVec3(x, 5.0, -122.0), PartModel.Axes, new DVec3(4.0, 3.5, 22.0), wall);
+            for (var x = -680.0; x <= -360.0; x += 160.0)
+                _runwayLights.Add(new Light(new DVec3(x, 19.5, -150.0), 1f, 0.85f, 0.6f, 0.6));
+        }
         m.Lathe([(0.15, 0.0), (0.1, 8.0)], paint, segs: 8, offset: new DVec3(-200.0, 0.0, -42.0));
         m.Lathe([(0.9, 0.0), (0.35, 4.0)], PartModel.Color(1.0, 0.45, 0.1, Finish.Paint), segs: 12, offset: new DVec3(-200.0, 7.5, -42.0),
             rotation: DQuat.FromTo(DVec3.UnitY, DVec3.UnitX));
@@ -299,12 +334,11 @@ public sealed class LaunchComplex
                     for (var z = -18.0; z <= 18.1; z += 3.0)
                         _runwayLights.Add(new Light(new DVec3(end * (L + d), 0.8, z), 1f, 1f, 0.95f, 0.5));
             }
+            // PAPI : quatre feux à gauche du seuil ; le plus proche de la piste vire au blanc au-dessus de 3,5°,
+            // le plus éloigné au-dessus de 2,5° : sur la pente de 3°, deux blancs et deux rouges.
             for (var k = 0; k < 4; k++)
-            {
-                var white = k < 2;
                 _runwayLights.Add(new Light(new DVec3(end * (L - 330.0), 1.0, (W + 12.0 + k * 9.0)),
-                    1f, white ? 1f : 0.15f, white ? 0.95f : 0.1f, 0.7));
-            }
+                    1f, 1f, 0.95f, 0.7, Papi: 3.5 - k / 3.0));
         }
         for (var z = -W - 2.0; z >= -55.0; z -= 8.0)
             _runwayLights.Add(new Light(new DVec3(0.0, deck + 0.3, z), 0.2f, 0.9f, 0.4f, 0.35));
@@ -406,7 +440,15 @@ public sealed class LaunchComplex
             var p = rel + q.Rotate(light.Local);
             // La nuit, le feu garde au moins ~3 pixels de large quelle que soit la distance.
             var size = Math.Max(light.Size, night > 0.05 ? p.Length() * scene.PixelAngle * 3.0 * night : 0.0);
-            var color = MeshVertex.Rgba(light.R * brightness, light.G * brightness, light.B * brightness, 0f);
+            var (r, g, b) = (light.R, light.G, light.B);
+            if (light.Papi > 0.0)
+            {
+                // Angle sous lequel on voit le feu, au-dessus de l'horizontale du site ; un peu plus gros (visibles de loin).
+                var elevation = Math.Asin(Math.Clamp(-p.Dot(q.Rotate(DVec3.UnitY)) / Math.Max(p.Length(), 1e-6), -1.0, 1.0)) * 180.0 / Math.PI;
+                (r, g, b) = elevation >= light.Papi ? (1f, 1f, 0.95f) : (1f, 0.12f, 0.08f);
+                size = Math.Max(size, p.Length() * scene.PixelAngle * 4.0);
+            }
+            var color = MeshVertex.Rgba(r * brightness, g * brightness, b * brightness, 0f);
             VesselMesh.AddLight(scene, p, ax, ay, az, size, color);
         }
     }

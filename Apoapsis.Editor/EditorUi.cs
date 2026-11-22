@@ -45,7 +45,11 @@ public static class EditorUi
 
     public static void Build(Renderer renderer, Apoapsis.Game.Game game, MapCamera mapCamera, FlightCamera flightCamera)
     {
-        BuildTopBar(renderer, game);
+        var delta = ImGui.GetIO().DeltaTime;
+        if (delta > 0f)
+            _smoothedFps += (1f / delta - _smoothedFps) * 0.05f;
+        if (HudSettings.TopBar || game.View is not (Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map))
+            BuildTopBar(renderer, game);
         MultiplayerUi.EnterControlWhenWelcomed(game);
 
         switch (game.View)
@@ -93,7 +97,7 @@ public static class EditorUi
         }
 
         // Notifications : en vol, sur la carte et à l'atelier (pas dans le menu).
-        if (game.View is not Apoapsis.Game.ViewMode.Menu)
+        if (game.View is not Apoapsis.Game.ViewMode.Menu && HudSettings.Toasts)
             ToastsUi.Build(game);
         DskyUi.Build(game);
         if (game.View is Apoapsis.Game.ViewMode.Flight or Apoapsis.Game.ViewMode.Map)
@@ -125,8 +129,10 @@ public static class EditorUi
         if (game.View != Apoapsis.Game.ViewMode.Menu)
             PartMenuUi.Build(game);
 
+        if (HudSettings.Fps)
+            DrawFps();
         if (_showDebug)
-            BuildDebugWindow(renderer, game);
+            BuildDebugWindow(renderer, game, flightCamera);
     }
 
     // ---------------------------------------------------------------- barre
@@ -209,9 +215,6 @@ public static class EditorUi
             if (ImGui.SmallButton(">"u8))
                 game.System.WarpIndex = Math.Min(game.System.WarpIndex + 1, SolarSystem.WarpRails.Length - 1);
 
-            var delta = ImGui.GetIO().DeltaTime;
-            if (delta > 0f)
-                _smoothedFps += (1f / delta - _smoothedFps) * 0.05f;
             ImGui.SameLine();
             ImGui.Text($"   {_smoothedFps:0} FPS   {SolarSystem.UtcDate(game.System.Ut):HH:mm:ss}");
             ImGui.SameLine();
@@ -397,36 +400,121 @@ public static class EditorUi
 
     // ------------------------------------------------------------------ debug
 
-    private static void BuildDebugWindow(Renderer renderer, Apoapsis.Game.Game game)
+    /// <summary>Compteur d'images dans le coin haut droit (réglage F1).</summary>
+    private static void DrawFps()
     {
-        ImGui.SetNextWindowSize(new float2(420f, 0f), ImGuiCond.FirstUseEver);
-        if (ImGui.Begin("Socle BRUTAL (F1)"u8))
+        var display = ImGui.GetIO().DisplaySize;
+        var text = $"{_smoothedFps:0} FPS";
+        var size = ImGui.CalcTextSize(text);
+        var at = new float2(display.X - size.X - 12f, 8f);
+        var dl = ImGui.GetForegroundDrawList();
+        dl.AddText(at + new float2(1f, 1f), new ImColor8(0, 0, 0, 200), text);
+        dl.AddText(at, new ImColor8(140, 255, 150, 255), text);
+    }
+
+    /// <summary>
+    /// Fenêtre F1 : réglages rapides (ce que montre l'interface, mode photo, champs de vision, ombres),
+    /// puis les infos techniques du moteur.
+    /// </summary>
+    private static void BuildDebugWindow(Renderer renderer, Apoapsis.Game.Game game, FlightCamera flightCamera)
+    {
+        ImGui.SetNextWindowPos(new float2(12f, ImGui.GetIO().DisplaySize.Y * 0.2f), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new float2(440f, 0f), ImGuiCond.FirstUseEver);
+        var open = true;
+        if (ImGui.Begin("Réglages rapides (F1)"u8, ref open))
         {
-            var delta = ImGui.GetIO().DeltaTime;
-            ImGui.Text($"GPU : {renderer.GpuName}");
-            ImGui.Text($"Swapchain : {renderer.Width} x {renderer.Height}, {renderer.ImageCount} images");
-            ImGui.Text($"Frame : {delta * 1000f:0.00} ms   ({_smoothedFps:0.0} FPS)");
-            ImGui.Text($"Débris : {game.Debris.Count}");
-
-            ImGui.Separator();
-            ImGui.Text($"UT : {game.System.Ut:0} s depuis J2000");
-            ImGui.Text($"SAS : {game.Vessel.SasMode}");
-
-            if (game.Terrain is { } terrain)
+            var changed = false;
+            if (ImGui.CollapsingHeader("Interface"u8, ImGuiTreeNodeFlags.DefaultOpen))
             {
-                ImGui.Separator();
-                ImGui.Text($"Terrain voxel : {terrain.Body.Name} ({(game.TerrainVisible ? "affiché" : "masqué")})");
-                ImGui.Text($"Relief : {terrain.Field.Source}");
-                ImGui.Text($"Tronçons : {terrain.DrawnChunks} dessinés, {terrain.GpuChunks} sur le GPU, {terrain.PendingJobs} en attente");
-                ImGui.Text($"LOD : niveau {terrain.DeepestDrawnLevel} / {terrain.MaxLevel}");
-                ImGui.Text($"Sommets : {terrain.GpuVertices / 1000} k, indices {terrain.GpuIndices / 1000} k (arène {renderer.TerrainArenaUsage * 100f:0} %)");
-                ImGui.Text($"Maillage : {terrain.JobsDone} tâches, {terrain.MeshMilliseconds / Math.Max(terrain.JobsDone, 1):0.0} ms/tâche");
+                changed |= ImGui.Checkbox("HUD de vol (orbite, systèmes, boule)"u8, ref HudSettings.Hud);
+                changed |= ImGui.Checkbox("Barre du haut"u8, ref HudSettings.TopBar);
+                Tip("Masquée en vol et sur la carte ; Échap ouvre toujours le menu."u8);
+                changed |= ImGui.Checkbox("Notifications"u8, ref HudSettings.Toasts);
+                changed |= ImGui.Checkbox("Repères (cible, gares, chaleur des pièces)"u8, ref HudSettings.Marks);
+                changed |= ImGui.Checkbox("Compteur d'images"u8, ref HudSettings.Fps);
+                var mfd = MfdUi.Open;
+                if (ImGui.Checkbox("Écrans multifonctions (F2)"u8, ref mfd))
+                    MfdUi.Open = mfd;
+                ImGui.Checkbox("Infos de la planche (F10)"u8, ref FlightUi.ShowDeckInfo);
+                ImGui.Checkbox("Réseau (N) : portées, orbite rouge sans liaison"u8, ref game.ShowCommNet);
+                if (ImGui.Button("Mode photo"u8))
+                {
+                    HudSettings.Photo = true;
+                    _showDebug = false;
+                    game.Log("Mode photo : F1 pour rendre l'interface");
+                }
+                Tip("Masque toute l'interface en vol et sur la carte ; F1 la rend."u8);
+                ImGui.SameLine();
+                var free = PhotoCamera.Active;
+                if (ImGui.Checkbox("Caméra libre"u8, ref free))
+                    PhotoCamera.Set(free);
+                Tip("Drone : touches de marche pour avancer et glisser, A / E pour descendre et monter, Maj plus vite, clic droit pour regarder, molette pour la vitesse. Le vaisseau ne reçoit plus de commandes."u8);
+                ImGui.SameLine();
+                if (ImGui.Button("Tout afficher"u8))
+                {
+                    HudSettings.Hud = HudSettings.TopBar = HudSettings.Toasts = HudSettings.Marks = true;
+                    changed = true;
+                }
+                if (PhotoCamera.Active)
+                    Safe.TextDisabled($"Caméra libre : {PhotoCamera.Speed:0} m/s (molette)");
             }
 
-            ImGui.Separator();
-            if (ImGui.Button("Quitter"u8))
-                renderer.RequestClose();
+            if (ImGui.CollapsingHeader("Caméra et rendu"u8, ImGuiTreeNodeFlags.DefaultOpen))
+            {
+                var fov = (float)HudSettings.Fov;
+                if (ImGui.SliderFloat("Champ extérieur"u8, ref fov, 30f, 100f, "%.0f°"u8))
+                {
+                    HudSettings.Fov = fov;
+                    changed = true;
+                }
+                var cockpitFov = (float)flightCamera.CockpitFov;
+                if (ImGui.SliderFloat("Champ en cabine"u8, ref cockpitFov, 20f, 90f, "%.0f°"u8))
+                {
+                    HudSettings.CockpitFov = flightCamera.CockpitFov = cockpitFov;
+                    changed = true;
+                }
+                Tip("Aussi à la molette en cabine ; la valeur choisie ici revient à chaque vol."u8);
+                var shadows = DisplaySettings.Shadows;
+                if (ImGui.Checkbox("Ombres projetées"u8, ref shadows))
+                {
+                    DisplaySettings.Shadows = game.Shadows = shadows;
+                    DisplaySettings.Save();
+                }
+                Safe.TextDisabled("Qualité, résolution et taille d'interface : Menu → Options."u8);
+            }
+            if (changed)
+                HudSettings.Save();
+
+            if (ImGui.CollapsingHeader("Infos techniques"u8))
+            {
+                var delta = ImGui.GetIO().DeltaTime;
+                ImGui.Text($"GPU : {renderer.GpuName}");
+                ImGui.Text($"Swapchain : {renderer.Width} x {renderer.Height}, {renderer.ImageCount} images");
+                ImGui.Text($"Frame : {delta * 1000f:0.00} ms   ({_smoothedFps:0.0} FPS)");
+                ImGui.Text($"Débris : {game.Debris.Count}");
+
+                ImGui.Separator();
+                ImGui.Text($"UT : {game.System.Ut:0} s depuis J2000");
+                ImGui.Text($"SAS : {game.Vessel.SasMode}");
+
+                if (game.Terrain is { } terrain)
+                {
+                    ImGui.Separator();
+                    ImGui.Text($"Terrain voxel : {terrain.Body.Name} ({(game.TerrainVisible ? "affiché" : "masqué")})");
+                    ImGui.Text($"Relief : {terrain.Field.Source}");
+                    ImGui.Text($"Tronçons : {terrain.DrawnChunks} dessinés, {terrain.GpuChunks} sur le GPU, {terrain.PendingJobs} en attente");
+                    ImGui.Text($"LOD : niveau {terrain.DeepestDrawnLevel} / {terrain.MaxLevel}");
+                    ImGui.Text($"Sommets : {terrain.GpuVertices / 1000} k, indices {terrain.GpuIndices / 1000} k (arène {renderer.TerrainArenaUsage * 100f:0} %)");
+                    ImGui.Text($"Maillage : {terrain.JobsDone} tâches, {terrain.MeshMilliseconds / Math.Max(terrain.JobsDone, 1):0.0} ms/tâche");
+                }
+
+                ImGui.Separator();
+                if (ImGui.Button("Quitter le jeu"u8))
+                    renderer.RequestClose();
+            }
         }
         ImGui.End();
+        if (!open)
+            _showDebug = false;
     }
 }

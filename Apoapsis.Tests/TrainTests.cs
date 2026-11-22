@@ -121,6 +121,23 @@ public class TrainTests(ITestOutputHelper output)
         Assert.Equal(0.0, game.Trains[train.Id].Speed, 3);
         Assert.False(train.Crashed);
 
+        // En navette automatique, toucher aux commandes rend la main au conducteur.
+        game.Trains[train.Id].Auto = true;
+        train.Brakes = false;
+        for (var t = 0.0; t < 1.0; t += 1.0 / 50.0)
+        {
+            train.DriveInput = 1.0;
+            game.Update(1.0 / 50.0);
+        }
+        Assert.False(game.Trains[train.Id].Auto);
+        Assert.True(Math.Abs(game.Trains[train.Id].Speed) > 0.1, "le train repart à la main");
+        for (var t = 0.0; t < 20.0; t += 1.0 / 50.0)
+        {
+            train.DriveInput = 0.0;
+            train.Brakes = true;
+            game.Update(1.0 / 50.0);
+        }
+
         // Descendre de la voie, y remonter près d'une gare.
         game.LeaveTrack(train);
         Assert.False(game.OnTrack(train));

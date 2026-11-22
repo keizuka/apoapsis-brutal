@@ -84,12 +84,17 @@ public static class FlightUi
     {
         var v = game.Vessel;
         var display = ImGui.GetIO().DisplaySize;
-        DrawHeatGauges();
-        DrawTargetMark();
-        if (game.CenterOnFoot() is null)
-            DrawCenterMarks(); // noms des gares proches
+        if (HudSettings.Marks)
+        {
+            DrawHeatGauges();
+            DrawTargetMark();
+            if (game.CenterOnFoot() is null)
+                DrawCenterMarks(); // noms des gares proches
+        }
         CrashPanel(game);
         BuildDeckInfo(game, display);
+        if (!HudSettings.Hud)
+            return; // HUD masqué (réglages F1)
 
         // En cockpit, la planche montre tout : un bandeau compact suffit (comme le jeu Godot).
         if (camera.Cockpit && game.Cockpit is not null)
@@ -103,7 +108,8 @@ public static class FlightUi
         if (game.CenterOnFoot() is { } here)
         {
             BuildCenterPanel(game, here.Center, here.Local);
-            DrawCenterMarks();
+            if (HudSettings.Marks)
+                DrawCenterMarks();
             DrawCompass(here.Center, here.Local, display);
             DrawCenterMap(here.Center, here.Local, here.Forward, display);
             return;
@@ -112,6 +118,46 @@ public static class FlightUi
         BuildOrbitPanel(v, game);
         BuildSystemsPanel(game, v);
         BuildAttitude(v, game.LiveTarget, display);
+        BuildApproach(game, display);
+    }
+
+    /// <summary>
+    /// Guide d'approche (avion en vol dans l'axe d'une piste) : distance, écart d'axe et de pente sur deux échelles,
+    /// losange au centre quand on est sur l'axe et sur la pente de 3°.
+    /// </summary>
+    private static void BuildApproach(Apoapsis.Game.Game game, float2 display)
+    {
+        if (game.Approach() is not { } a)
+            return;
+        var scale = ImGui.GetStyle().FontScaleMain;
+        ImGui.SetNextWindowPos(new float2(display.X * 0.5f, display.Y - 230f * scale), ImGuiCond.Always, new float2(0.5f, 1f));
+        if (!ImGui.Begin("##approche"u8, Overlay | ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            ImGui.End();
+            return;
+        }
+        Safe.TextColored(new float4(0.55f, 1f, 0.6f, 1f), $"Approche {a.Runway}   {a.Distance / 1000.0:0.0} km   hauteur {a.Height:0} m");
+        var side = Math.Abs(a.Lateral) < 15.0 ? "dans l'axe" : a.Lateral > 0 ? $"{a.Lateral:0} m à droite de l'axe" : $"{-a.Lateral:0} m à gauche de l'axe";
+        var slope = Math.Abs(a.Glide - 3.0) < 0.3 ? "sur la pente" : a.Glide > 3.0 ? "trop haut" : "trop bas";
+        ImGui.Text($"Pente {a.Glide:0.0}° ({slope}, 3° visé)   {side}");
+        // Échelles : axe (horizontal, ±300 m) et pente (vertical, ±1°), losange = où l'on est par rapport à la bonne trajectoire.
+        var dl = ImGui.GetWindowDrawList();
+        var size = 110f * scale;
+        var origin = ImGui.GetCursorScreenPos() + new float2(ImGui.GetContentRegionAvail().X * 0.5f - size * 0.5f, 4f);
+        var center = origin + new float2(size * 0.5f, size * 0.5f);
+        var grey = new ImColor8(170, 180, 190, 200);
+        dl.AddRect(origin, origin + new float2(size, size), grey);
+        dl.AddLine(new float2(center.X, origin.Y), new float2(center.X, origin.Y + size), grey);
+        dl.AddLine(new float2(origin.X, center.Y), new float2(origin.X + size, center.Y), grey);
+        var dx = (float)Math.Clamp(-a.Lateral / 300.0, -1.0, 1.0) * size * 0.5f; // à droite de l'axe : la piste est à gauche
+        var dy = (float)Math.Clamp((a.Glide - 3.0) / 1.0, -1.0, 1.0) * size * 0.5f; // trop haut : la pente est en dessous
+        var mark = center + new float2(dx, dy);
+        var on = Math.Abs(a.Lateral) < 15.0 && Math.Abs(a.Glide - 3.0) < 0.3;
+        var color = on ? new ImColor8(110, 255, 140, 255) : new ImColor8(255, 200, 80, 255);
+        var r = 7f * scale;
+        dl.AddQuadFilled(mark + new float2(0, -r), mark + new float2(r, 0), mark + new float2(0, r), mark + new float2(-r, 0), color);
+        ImGui.Dummy(new float2(size, size + 8f));
+        ImGui.End();
     }
 
     // ---------------------------------------------------------------- centre spatial à pied
@@ -511,6 +557,11 @@ public static class FlightUi
                 var air = v.RefBody.Atmosphere!;
                 ImGui.Text($"Air       {air.PressureAt(v.AltitudeM) / 1000.0:0.###} kPa   Mach {v.Mach:0.00}");
                 ImGui.Text($"Q         {v.DynamicPressure / 1000.0:0.0} kPa   Traînée {v.DragForce / 1000.0:0.0} kN");
+                if (v.WindVelocity.LengthSquared() > 0.04)
+                {
+                    var (from, speed) = Wind.Describe(v.WindVelocity, v.Position);
+                    ImGui.Text($"Vent      {speed * 3.6:0} km/h du {from:000}°");
+                }
             }
             if (v.HottestRatio > 0.5)
             {

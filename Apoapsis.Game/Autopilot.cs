@@ -576,9 +576,13 @@ public sealed class Autopilot
 
     private double _lastPitch, _lastBank;
 
+    /// <summary>Ralliement : l'avion met le cap sur ce vaisseau ou cette structure (même astre), jusqu'à 2 km.</summary>
+    public Vessel? Destination { get; set; }
+
     public void StartAircraft(Vessel v)
     {
         Mode = AutopilotMode.Aircraft;
+        Destination = null;
         Phase = "tenue";
         var (h, _, _) = Angles(v);
         HoldHeading = Math.Round(h);
@@ -620,6 +624,20 @@ public sealed class Autopilot
 
     private void Aircraft(Game game, Vessel v, double dt)
     {
+        // Ralliement : cap au plus court vers la destination ; à 2 km, on la survole et on garde le cap.
+        if (Destination is { } goal)
+        {
+            var toGoal = goal.RefBody == v.RefBody ? goal.Position - v.Position : DVec3.Zero;
+            var (gUp, gNorth, gEast) = Local(v);
+            var flat = toGoal - gUp * toGoal.Dot(gUp);
+            if (goal.RefBody != v.RefBody || flat.Length() < 2000.0)
+            {
+                game.Log(goal.RefBody != v.RefBody ? "Pilote auto : destination sur un autre astre" : $"Pilote auto : {goal.Name} rallié");
+                Destination = null;
+            }
+            else
+                HoldHeading = Math.Round((Math.Atan2(flat.Dot(gEast), flat.Dot(gNorth)) * 180.0 / Math.PI + 360.0) % 360.0);
+        }
         var (heading, _, _) = Angles(v);
         var (up, _, _) = Local(v);
         var surface = v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position);
@@ -630,7 +648,8 @@ public sealed class Autopilot
         var targetPitch = Math.Clamp(Math.Asin(Math.Clamp(targetVs / speed, -0.5, 0.5)) * 180.0 / Math.PI + 3.0 + (targetVs - vs) * 0.3, -15.0, 20.0);
         var targetBank = HoldHeadingOn ? Math.Clamp(Wrap180(HoldHeading - heading) * 1.2, -30.0, 30.0) : 0.0;
         Fly(v, dt, targetPitch, targetBank, HoldSpeedOn ? HoldSpeed : null);
-        Phase = $"cap {heading:000}  alt {altitude:0} m  {speed:0} m/s";
+        Phase = $"cap {heading:000}  alt {altitude:0} m  {speed:0} m/s"
+                + (Destination is { } d ? $"  → {d.Name} {(d.Position - v.Position).Length() / 1000.0:0.0} km" : "");
     }
 
     // ------------------------------------------------------------------ atterrissage sur piste
@@ -690,7 +709,7 @@ public sealed class Autopilot
             var err = Wrap180(wanted - heading);
             var yawRate = Wrap180(heading - _lastHeading) / dt;
             _lastHeading = heading;
-            v.UserControl = new DVec3(0.0, 0.0, Math.Clamp(err * 0.04 - yawRate * 0.15, -1.0, 1.0));
+            v.UserControl = new DVec3(0.0, 0.0, -Math.Clamp(err * 0.04 - yawRate * 0.15, -1.0, 1.0));
             if (speed < 1.0)
             {
                 game.Log($"Pilote auto : posé sur la piste de {_runwayName}");
@@ -721,8 +740,11 @@ public sealed class Autopilot
         // Finale : plan à 3°, axe tenu par l'écart latéral.
         var glide = Math.Max(along, 0.0) * Math.Tan(3.0 * Math.PI / 180.0);
         var flare = height < 12.0;
-        var trackHeading = HeadingOf(axis) - Math.Clamp(lateral / 40.0, -25.0, 25.0); // à droite de l'axe → virer à gauche
-        var bankWanted = flare ? 0.0 : Math.Clamp(Wrap180(trackHeading - heading) * 1.5, -20.0, 20.0);
+        var trackHeading = HeadingOf(axis) - Math.Clamp(lateral / 20.0, -25.0, 25.0); // à droite de l'axe → virer à gauche
+        // Route sol plutôt que cap du nez : par vent de travers, l'avion se met en crabe pour rester sur l'axe.
+        var flat = surface - up * surface.Dot(up);
+        var track = flat.Length() > 5.0 ? HeadingOf(flat) : heading;
+        var bankWanted = Math.Clamp(Wrap180(trackHeading - track) * 1.5, flare ? -5.0 : -20.0, flare ? 5.0 : 20.0);
         var vsNow = surface.Dot(up);
         double pitchWanted;
         if (flare)
@@ -740,7 +762,8 @@ public sealed class Autopilot
             pitchWanted = Math.Clamp(Math.Asin(Math.Clamp(targetVs / Math.Max(speed, 30.0), -0.5, 0.5)) * 180.0 / Math.PI + 4.0
                                      + (targetVs - vsNow) * 0.5 + _vsIntegral * 0.25, -10.0, 15.0);
         }
-        var rudder = Math.Clamp(Wrap180(HeadingOf(axis) - heading) * (flare ? 0.05 : 0.0), -1.0, 1.0);
+        // Commande de lacet positive = à gauche : un cap à rattraper vers la droite (écart positif) se corrige en négatif.
+        var rudder = -Math.Clamp(Wrap180(HeadingOf(axis) - heading) * (flare ? 0.05 : 0.0), -1.0, 1.0);
         Fly(v, dt, pitchWanted, bankWanted, flare ? null : 85.0, rudder);
     }
 

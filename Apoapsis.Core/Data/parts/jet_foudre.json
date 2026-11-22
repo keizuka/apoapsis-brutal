@@ -2,7 +2,7 @@
 	"id": "jet_foudre",
 	"name": "Réacteur Foudre (postcombustion)",
 	"category": "Réacteurs",
-	"description": "Réacteur à postcombustion : 210 kN, jusqu'à Mach 3, gourmand.",
+	"description": "Réacteur à postcombustion : 140 kN à sec, 210 kN postcombustion allumée (touche 9), qui brûle alors trois fois plus. Jusqu'à Mach 3. Il lui faut 0,7 m² d'entrées d'air (1,05 m² en postcombustion).",
 	"mass": 2200,
 	"height": 3.2,
 	"radius": 0.625,
@@ -16,10 +16,13 @@
 		{
 			"type": "engine",
 			"air_breathing": true,
-			"thrust_vac": 210,
+			"thrust_vac": 140,
 			"isp_vac": 3400,
 			"max_mach": 3.3,
-			"spool": 0.5
+			"spool": 0.5,
+			"afterburner": 1.5,
+			"afterburner_isp": 1700,
+			"intake_need": 0.7
 		}
 	],
 	"pattern": "avion"

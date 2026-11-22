@@ -120,11 +120,16 @@ public class GroundBuildingTests(ITestOutputHelper output)
         Assert.True(game.ColonyCrew(anchor) > 0);
         var stops = game.WalkerStops(anchor);
         Assert.True(stops.Count >= 3, "portes de l'Ancre et de l'usine");
-        // Une pause à la première porte, puis en marche vers la suivante, sur le segment.
+        Assert.True(stops[0].Door);
+        output.WriteLine($"arrêts hors portes (véhicules, chantiers) : {stops.Count(s => !s.Door)}");
+        // À la première porte : il entre (visible une seconde et demie), reste dedans, ressort, puis marche vers la suivante.
         Assert.False(Apoapsis.Game.Game.WalkerAt(stops, 0, 1.0).Walking);
-        var (at, _, walking) = Apoapsis.Game.Game.WalkerAt(stops, 0, 6.0);
+        Assert.False(Apoapsis.Game.Game.WalkerAt(stops, 0, 1.0).Inside);
+        Assert.True(Apoapsis.Game.Game.WalkerAt(stops, 0, 10.0).Inside);
+        var (at, _, walking, inside) = Apoapsis.Game.Game.WalkerAt(stops, 0, Apoapsis.Game.Game.DoorPause + 1.0);
         Assert.True(walking);
-        Assert.InRange((at - stops[0]).Length(), 0.5, 1.6);
+        Assert.False(inside);
+        Assert.InRange((at - stops[0].At).Length(), 0.5, 1.6);
     }
 
     /// <summary>Teinte du sol selon l'astre, éclairage à part (et sa version de secours), faisceau des projecteurs, aperçu des pièces.</summary>

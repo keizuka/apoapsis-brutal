@@ -716,8 +716,10 @@ public class PartDesignTests(ITestOutputHelper output)
     {
         // Un moteur du jeu (non typé) vide un réservoir perso ; un moteur perso vide un réservoir du jeu.
         var catalog = PartCatalog.LoadEmbedded();
-        Assert.All(catalog.All.Select(p => p.Module<TankModule>()).OfType<TankModule>(), t => Assert.Equal("", t.Fuel));
-        Assert.All(catalog.All.Select(p => p.Module<EngineModule>()).OfType<EngineModule>(), e => Assert.Equal("", e.Fuel));
+        // Seul le kérosène des avions est à part (réservoirs de fuselage, réacteurs).
+        Assert.All(catalog.All.Select(p => p.Module<TankModule>()).OfType<TankModule>(), t => Assert.Contains(t.Fuel, new[] { "", TankModule.Kerosene }));
+        Assert.All(catalog.All.Select(p => p.Module<EngineModule>()).OfType<EngineModule>(),
+            e => Assert.Equal(e.AirBreathing ? TankModule.Kerosene : "", e.Fuel));
         var v = FuelStack("kerolox", out var kero, out _);
         Assert.True(kero.Feeds(""));
         Assert.True(new TankModule().Feeds("hydrolox"));

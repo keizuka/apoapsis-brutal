@@ -272,8 +272,16 @@ public sealed class TankModule : PartModule
     /// <summary>Ergols contenus (kerolox, hydrolox…) ; vide : réservoir universel (pièces du jeu).</summary>
     public string Fuel = "";
 
-    /// <summary>Ce réservoir peut-il alimenter des moteurs à <paramref name="fuel"/> ? (vide d'un côté : oui)</summary>
-    public bool Feeds(string fuel) => Fuel.Length == 0 || fuel.Length == 0 || Fuel == fuel;
+    /// <summary>
+    /// Ce réservoir peut-il alimenter des moteurs à <paramref name="fuel"/> ? (vide d'un côté : oui). Le kérosène
+    /// des réacteurs (<see cref="Kerosene"/>) est à part : sans oxydant, seul un réacteur le brûle, et un réacteur
+    /// ne brûle que lui.
+    /// </summary>
+    public bool Feeds(string fuel) =>
+        Fuel == Kerosene || fuel == Kerosene ? Fuel == fuel : Fuel.Length == 0 || fuel.Length == 0 || Fuel == fuel;
+
+    /// <summary>Carburant des réacteurs (sans oxydant : l'oxygène vient de l'air).</summary>
+    public const string Kerosene = "kerosene";
 
     public override double ExtraMass => Amount;
 
@@ -298,7 +306,97 @@ public sealed class EngineModule : PartModule
     public double ThrustLimit = 1.0;
     public double GimbalLimit = 1.0;
     public bool Solid;
+
+    /// <summary>
+    /// Réacteur (turbofan, turboréacteur) : il brûle l'oxygène de l'air, pas d'un réservoir. Sans air
+    /// oxygéné (vide, Lune, Mars), il ne pousse pas ; sa poussée baisse avec la densité de l'air et
+    /// tombe à zéro en approchant de <see cref="MaxMach"/> ; il met du temps à monter en régime.
+    /// </summary>
     public bool AirBreathing;
+
+    /// <summary>Réacteur : Mach au-delà duquel il ne pousse plus (0 : pas de limite).</summary>
+    public double MaxMach;
+
+    /// <summary>
+    /// Postcombustion (réacteur) : facteur de poussée quand elle est allumée (0 : pas de postcombustion) et Isp
+    /// correspondante (bien plus faible : elle brûle beaucoup plus pour pousser un peu plus).
+    /// </summary>
+    public double AfterburnerThrust;
+    public double AfterburnerIsp;
+
+    /// <summary>
+    /// Moteur combiné : réacteur dans l'air, moteur-fusée (oxydant embarqué) quand l'air ne suffit plus. Les
+    /// caractéristiques de l'autre mode sont rangées ici et échangées avec les courantes à chaque bascule
+    /// (<see cref="SwapMode"/>) ; <see cref="AirBreathing"/> dit le mode courant.
+    /// </summary>
+    public bool Combined;
+    public double OtherThrust, OtherIspVac, OtherIspSl, OtherGimbal;
+    public string OtherFuel = "";
+
+    /// <summary>Moteur combiné : le mode réacteur (la fusée est l'autre).</summary>
+    public bool InAirMode => !Combined || AirBreathing;
+
+    /// <summary>Bascule réacteur ↔ fusée d'un moteur combiné.</summary>
+    public void SwapMode()
+    {
+        (ThrustVac, OtherThrust) = (OtherThrust, ThrustVac);
+        (IspVac, OtherIspVac) = (OtherIspVac, IspVac);
+        (IspSl, OtherIspSl) = (OtherIspSl, IspSl);
+        (Gimbal, OtherGimbal) = (OtherGimbal, Gimbal);
+        (Fuel, OtherFuel) = (OtherFuel, Fuel);
+        AirBreathing = !AirBreathing;
+        Rpm = AirBreathing ? 0.0 : Rpm;
+    }
+
+    /// <summary>
+    /// Caractéristiques dans le vide (bilan Δv de l'atelier) : celles de la fusée pour un moteur combiné, rien pour un
+    /// réacteur seul.
+    /// </summary>
+    public (double Thrust, double IspVac, double IspSl, string Fuel)? VacuumMode() =>
+        !Combined ? (AirBreathing ? null : (ThrustVac, IspVac, IspSl, Fuel))
+        : AirBreathing ? (OtherThrust, OtherIspVac, OtherIspSl, OtherFuel) : (ThrustVac, IspVac, IspSl, Fuel);
+
+    /// <summary>Réacteur : surface d'entrée d'air qu'il lui faut à plein régime (m² ; par défaut 0,5 m² par 100 kN).</summary>
+    public double IntakeNeed;
+
+    /// <summary>Réacteur : part de son besoin en air que les entrées d'air du vaisseau couvrent (0 … 1).</summary>
+    public double IntakeShare = 1.0;
+
+    /// <summary>Réacteur : vitesse de montée en régime (part du plein régime par seconde).</summary>
+    public double Spool = 1.0;
+
+    /// <summary>Réacteur : régime courant (0 … 1), suit la manette à la vitesse <see cref="Spool"/>.</summary>
+    public double Rpm;
+
+    /// <summary>Réacteur éteint faute d'air (vide, air trop rare, air sans oxygène).</summary>
+    public bool NoAir;
+
+    /// <summary>Densité relative (ρ / ρ₀ au sol terrestre) sous laquelle un réacteur s'éteint (vers 26 km).</summary>
+    public const double MinAirRatio = 0.03;
+
+    /// <summary>
+    /// Part de la poussée au point fixe qu'un réacteur donne dans cet air : 0 sans oxygène ou sous
+    /// <see cref="MinAirRatio"/>, ∝ (ρ/ρ₀)^0,7 (moins d'air avalé en altitude), un gain de compression
+    /// dynamique avec le Mach, puis une chute à zéro sur le dernier quart avant <see cref="MaxMach"/>.
+    /// </summary>
+    public double AirFactor(double density, double mach, bool oxygen)
+    {
+        if (!AirBreathing)
+            return 1.0;
+        return AirModeFactor(density, mach, oxygen);
+    }
+
+    /// <summary><see cref="AirFactor"/> du mode réacteur, quel que soit le mode courant (bascule d'un moteur combiné).</summary>
+    public double AirModeFactor(double density, double mach, bool oxygen)
+    {
+        var ratio = density / 1.225;
+        if (!oxygen || ratio <= MinAirRatio)
+            return 0.0;
+        var thin = Math.Pow(ratio, 0.7) * Math.Clamp((ratio - MinAirRatio) / MinAirRatio, 0.0, 1.0);
+        var ram = 1.0 + 0.35 * mach;
+        var limit = MaxMach > 0.0 ? Math.Clamp((MaxMach - mach) / (0.25 * MaxMach), 0.0, 1.0) : 1.0;
+        return thin * ram * limit;
+    }
 
     /// <summary>Ergols brûlés (kerolox, hydrolox…) ; vide : n'importe quel réservoir (pièces du jeu).</summary>
     public string Fuel = "";
@@ -326,6 +424,10 @@ public sealed class EngineModule : PartModule
     {
         if (Cutoff)
             return "arrêt programmé";
+        if (NoAir && Active)
+            return IntakeShare <= 0.0 ? "éteint : pas d'entrée d'air" : "éteint : pas d'air";
+        if (Combined && Active)
+            return $"{(AirBreathing ? "réacteur" : "fusée")} {CurrentThrust / 1000.0:0} kN";
         if (Flameout && Active)
             return "panne sèche";
         return Active ? $"{CurrentThrust / 1000.0:0} kN" : "éteint";
@@ -529,12 +631,23 @@ public sealed class DecouplerModule : PartModule
 /// Bouclier thermique ablatif : au-delà de <see cref="AblateTemp"/>, il absorbe le
 /// flux reçu en consommant son ablateur (port de heatshield_module.gd).
 /// </summary>
-/// <summary>Prise d'air (surface de captation, m²) ; sert au dessin et aux réglages.</summary>
+/// <summary>
+/// Prise d'air (surface de captation, m²) : les réacteurs du vaisseau se partagent leur surface. Au-delà de son
+/// Mach de conception, une prise simple (écope) étrangle l'air (onde de choc droite) : sa surface utile baisse ;
+/// une prise à cône (nez) reste efficace bien plus vite.
+/// </summary>
 public sealed class IntakeModule : PartModule
 {
     public override string Type => "intake";
 
     public double Area = 0.3;
+
+    /// <summary>Mach jusqu'où la prise donne toute sa surface (0 : pas de limite).</summary>
+    public double MaxMach;
+
+    /// <summary>Surface utile (m²) au nombre de Mach donné : pleine jusqu'à <see cref="MaxMach"/>, puis divisée par deux à chaque Mach de plus.</summary>
+    public double AreaAt(double mach) =>
+        MaxMach <= 0.0 || mach <= MaxMach ? Area : Area * Math.Pow(0.5, mach - MaxMach);
 
     public override PartModule Clone() => (IntakeModule)MemberwiseClone();
 }

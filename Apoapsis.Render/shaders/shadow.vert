@@ -44,12 +44,25 @@ vec3 skinPoint(BodyGpu t, vec3 p, vec3 local, out mat3 rot)
     return total > 0.0 ? sum / total : p;
 }
 
+layout(push_constant) uniform Scene
+{
+    vec4 forward;
+    vec4 up;
+    vec4 misc;
+    vec4 vessel;
+    vec4 origin;
+    vec4 center;
+    vec4 body;
+    vec4 haze; // w : carte proche (0) ou lointaine (1) pendant la passe d'ombre
+} u;
+
 const int SHADOW = 1023;
+const int FAR_SHADOW = 1018;
 const int STATIC0 = 32; // maillages statiques (voir mesh.vert)
 
 void main()
 {
-    BodyGpu s = u_scene.bodies[SHADOW];
+    BodyGpu s = u_scene.bodies[u.haze.w > 0.5 ? FAR_SHADOW : SHADOW];
     vec3 world = in_pos;
     if (gl_InstanceIndex > 0)
     {

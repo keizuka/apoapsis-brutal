@@ -2,7 +2,7 @@
 	"id": "jet_albatros",
 	"name": "Turbofan Albatros",
 	"category": "Réacteurs",
-	"description": "Turbofan économe pour vols subsoniques : 140 kN, très sobre, sans poussée au-delà de Mach 1,1.",
+	"description": "Turbofan économe pour vols subsoniques : 140 kN, très sobre, sans poussée au-delà de Mach 1,1. Il lui faut 0,7 m² d'entrées d'air.",
 	"mass": 1500,
 	"height": 2.6,
 	"radius": 0.625,

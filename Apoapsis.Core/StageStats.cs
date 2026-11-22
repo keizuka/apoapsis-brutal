@@ -126,19 +126,31 @@ public static class StageStats
     public static List<string> FuelProblems(IReadOnlyList<Part> parts)
     {
         var problems = new List<string>();
-        var engines = parts.Where(p => p.Module<EngineModule>() is { Solid: false, AirBreathing: false }).ToList();
+        var engines = parts.Where(p => p.Module<EngineModule>() is { Solid: false }).ToList();
         var tanks = parts.Where(p => p.Module<TankModule>() is not null).ToList();
         foreach (var p in engines)
         {
             var e = p.Module<EngineModule>()!;
-            if (e.Fuel.Length > 0 && !tanks.Any(t => t.Segment == p.Segment && t.Module<TankModule>()!.Feeds(e.Fuel)))
-                problems.Add($"{p.Name} : aucun réservoir {FuelName(e.Fuel)} relié");
+            foreach (var need in e.Combined ? new[] { e.Fuel, e.OtherFuel } : [e.Fuel])
+                if (need.Length > 0 && !tanks.Any(t => t.Segment == p.Segment && t.Module<TankModule>()!.Feeds(need)))
+                    problems.Add($"{p.Name} : aucun réservoir {FuelName(need)} relié");
+        }
+        // Réacteurs : surface d'entrée d'air contre leur besoin à plein régime.
+        var jets = parts.Select(p => p.Module<EngineModule>()).OfType<EngineModule>().Where(e => e.AirBreathing || e.Combined).ToList();
+        if (jets.Count > 0)
+        {
+            var need = jets.Sum(e => e.IntakeNeed * e.ThrustLimit);
+            var area = parts.Select(p => p.Module<IntakeModule>()).OfType<IntakeModule>().Sum(i => i.Area); // au décollage
+            if (area <= 0.0)
+                problems.Add("Réacteurs sans entrée d'air : ils ne pousseront pas");
+            else if (area < need * 0.999)
+                problems.Add($"Entrées d'air : {area:0.0#} m² pour {need:0.0#} m² demandés, poussée réduite à {area / need * 100.0:0} %");
         }
         foreach (var p in tanks)
         {
             var t = p.Module<TankModule>()!;
             var same = engines.Where(q => q.Segment == p.Segment).Select(q => q.Module<EngineModule>()!).ToList();
-            if (t.Fuel.Length > 0 && same.Count > 0 && !same.Any(e => t.Feeds(e.Fuel)))
+            if (t.Fuel.Length > 0 && same.Count > 0 && !same.Any(e => t.Feeds(e.Fuel) || (e.Combined && t.Feeds(e.OtherFuel))))
                 problems.Add($"{p.Name} : {FuelName(t.Fuel)}, aucun moteur ne le brûle");
         }
         return problems;
@@ -182,13 +194,14 @@ public static class StageStats
 
             var thrustAsl0 = 0.0;
             foreach (var e in Engines(parts, attached, s))
-                thrustAsl0 += e.ThrustVac * e.IspSl / e.IspVac;
+                thrustAsl0 += e.ThrustVac * e.IspSl / e.IspVac; // réacteur : poussée au point fixe
             info = info with { TwrAsl = mass0 > 0.0 ? thrustAsl0 / (mass0 * gSurface) : 0.0 };
 
             for (var guard = 0; guard < 16; guard++)
             {
+                // Δv dans le vide : les réacteurs n'y poussent pas.
                 var active = Engines(parts, attached, s)
-                    .Where(e => GroupFuel(parts, attached, fuel, e.Part.Segment, e.Fuel) > 0.0)
+                    .Where(e => e.VacuumMode() is { } m && GroupFuel(parts, attached, fuel, e.Part.Segment, m.Fuel) > 0.0)
                     .ToList();
                 if (active.Count == 0)
                     break;
@@ -205,12 +218,13 @@ public static class StageStats
                 var mdot = 0.0;
                 foreach (var e in active)
                 {
-                    var md = e.ThrustVac / (e.IspVac * G0);
-                    var key = (e.Part.Segment, e.Fuel);
+                    var vac = e.VacuumMode()!.Value;
+                    var md = vac.Thrust / (vac.IspVac * G0);
+                    var key = (e.Part.Segment, vac.Fuel);
                     rate[key] = rate.GetValueOrDefault(key) + md;
                     mdot += md;
-                    f += e.ThrustVac;
-                    fAsl += e.ThrustVac * e.IspSl / e.IspVac;
+                    f += vac.Thrust;
+                    fAsl += vac.Thrust * vac.IspSl / vac.IspVac;
                 }
 
                 var t = double.PositiveInfinity;

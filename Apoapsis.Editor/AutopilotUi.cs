@@ -162,6 +162,22 @@ public static class AutopilotUi
                     pilot.StartAircraft(v);
                     (pilot.HoldHeading, pilot.HoldAltitude, pilot.HoldSpeed) = (_heading, _altitude, _speed);
                 }
+                // Ralliement de la cible (vaisseau, colonie, station sur le même astre).
+                if (game.LiveTarget is { } goal && goal.RefBody == v.RefBody && v.IsAircraft)
+                {
+                    if (ImGui.Button($"Rallier la cible ({goal.Name})"))
+                    {
+                        if (pilot.Mode != AutopilotMode.Aircraft)
+                        {
+                            pilot.StartAircraft(v);
+                            (pilot.HoldAltitude, pilot.HoldSpeed) = (Math.Max(_altitude, 1500), _speed);
+                        }
+                        pilot.Destination = goal;
+                    }
+                    Safe.TextDisabled("Cap au plus court, à l'altitude et la vitesse ci-dessus ; survol à 2 km."u8);
+                }
+                if (pilot.Mode == AutopilotMode.Aircraft && pilot.Destination is not null)
+                    _heading = (int)pilot.HoldHeading; // le ralliement mène le cap
                 if (pilot.Mode == AutopilotMode.Aircraft)
                 {
                     pilot.HoldHeading = _heading;

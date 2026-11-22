@@ -103,6 +103,7 @@ public sealed class PartDesign
         ("methalox", "LOX / méthane", 830.0, 0.08),
         ("hypergolique", "Hypergoliques (N2O4 / UDMH)", 1180.0, 0.07),
         ("monergol", "Monergol (hydrazine, RCS)", 1010.0, 0.10),
+        ("kerosene", "Kérosène seul (réacteurs)", 800.0, 0.06),
     ];
 
     public const double MinDiameter = 0.3, MaxDiameter = 10.0, MinHeight = 0.2, MaxHeight = 30.0;

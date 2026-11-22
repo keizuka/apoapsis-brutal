@@ -808,6 +808,14 @@ public sealed class VabEditor
             foreach (var site in LaunchSite.All)
                 if (ImGui.Selectable(site.Name, _game.Site == site && BuildColony is null))
                     (_game.Site, BuildColony) = (site, null);
+            // Avions : aussi les aéroports réels.
+            if (Hangar)
+            {
+                ImGui.SeparatorText("Aéroports"u8);
+                foreach (var site in LaunchSite.Airports)
+                    if (ImGui.Selectable(site.Name, _game.Site == site && BuildColony is null))
+                        (_game.Site, BuildColony) = (site, null);
+            }
             // Colonies à chantier : construction sur place, payée en matériaux et ergols.
             foreach (var colony in _game.Colonies.Where(x => x.Parts.Any(p => p.Module("shipyard") is not null)))
                 if (ImGui.Selectable($"Colonie {Apoapsis.Game.Game.ColonyName(colony) ?? "?"} ({colony.RefBody.Name})##col{colony.GetHashCode()}", BuildColony == colony))
