@@ -933,6 +933,19 @@ alimentent les instruments — sans eux le DSKY s'éteint, les billes FDAI se fi
 poste (`draw` : 1 200 W dans `apollo_cm.json`) ne consomme plus que 35 %. Les leviers
 suivent aussi le clavier et l'AGC. Les billes FDAI tournent en cap, tangage et roulis vus de l'équipage.
 
+**Mission Apollo 11 guidée** (`Data/checklists/apollo_mission.json`, tutoriel « Apollo 11 : de la Terre à la Lune »,
+ou planchette → Procédures) : une seule procédure du pas de tir au posé, par chapitres (pré-lancement, lancement,
+orbite terrestre, transposition et amarrage, croisière, insertion en orbite lunaire, descente). Les étapes désignent
+les commandes du poste (surbrillance, CM puis LM) ou attendent un état du vol (`cond` : `liftoff`, `absent:saturn_s1c`,
+`orbit:earth:150&autopilot:off`, `encounter:moon`, `docked`, `soi:moon`, `cockpit:apollo_lm_remontee`, `landed:moon`…,
+voir `Game.ProcedureCondition`) et se valident d'elles-mêmes ; les étapes `plan` calculent la manœuvre (TLI, correction
+de trajectoire, DOI) ou insèrent la poussée guidée P30/P40 (LOI). La **correction à mi-parcours** (`mcc`) se fait côté
+Terre juste après l'injection (la plus petite poussée qui amène le périlune de la rencontre prévue à 110 km, Gauss-Newton
+sur les trois axes : une quinzaine de m/s), puis un ajustement fin à l'arrivée (quelques m/s). La descente motorisée
+attend le périlune de 15 km. Dans un vaisseau à plusieurs postes, clic droit
+→ « S'installer à ce poste » : l'ordinateur suit (Comanche au CM, Luminary au LM) et le désamarrage garde la moitié où
+l'on est installé. Le S-IVB pèse 15,5 t à vide (AS-506) : il met en orbite puis assure la TLI.
+
 Le **poste de Friendship 7** (`capsules/friendship7.glb`, projet `mercury_cockpit`) utilise
 le même mécanisme avec la table `Data/switches/mercury_ma6.json`
 (`tools/apollo/interrupteurs.py ~/Projects/mercury_cockpit mercury_ma6 "*.json"`), qui

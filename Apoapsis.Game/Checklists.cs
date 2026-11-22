@@ -3,8 +3,16 @@ using Apoapsis.Agc;
 
 namespace Apoapsis.Game;
 
-/// <summary>Étape d'une procédure : levier (Switch, State), cache (Cover), bouton, séquence DSKY (et PROG attendu) ou manuelle.</summary>
-public sealed record ChecklistStep(string Text, string? Switch, string? Cover, string? Button, int State, string? Dsky, string? Prog, bool Manual);
+/// <summary>
+/// Étape d'une procédure : levier (Switch, State), cache (Cover), bouton, séquence DSKY (et PROG attendu) ou manuelle.
+/// <paramref name="Condition"/> : état du vol qui valide aussi l'étape (« absent:saturn_s1c », « orbit:earth:150 »…, voir
+/// <see cref="Game.ProcedureCondition"/>) ; seule, l'étape attend cet état (la commande éventuelle reste en surbrillance).
+/// <paramref name="Plan"/> : étape de préparation (« node:tli:110 », « burn:loi », « checklist:lm_descent ») que le jeu exécute
+/// en y arrivant (nœuds calculés, étapes de la poussée guidée insérées à la suite). <paramref name="Chapter"/> : titre de la
+/// phase de vol qui commence à cette étape.
+/// </summary>
+public sealed record ChecklistStep(string Text, string? Switch, string? Cover, string? Button, int State, string? Dsky, string? Prog, bool Manual,
+    string? Condition = null, string? Plan = null, string? Chapter = null);
 
 public sealed record Checklist(string Id, string Title, string Phase, IReadOnlyList<ChecklistStep> Steps, string Vehicle = "CSM",
     string Program = "", string Description = "");
@@ -37,7 +45,7 @@ public sealed class ChecklistRunner
 
     private static List<Checklist> LoadLibrary() =>
         [.. LoadFile("apollo_cm"), .. LoadFile("apollo_lm"), .. LoadFile("apollo_programs_cm"), .. LoadFile("apollo_programs_lm"),
-         .. LoadFile("navette_ov104")];
+         .. LoadFile("navette_ov104"), .. LoadFile("apollo_mission")];
 
     /// <summary>Planchette de l'orbiteur (GPC PASS) : recettes au clavier DPS, programmes OPS, pages SPEC, touches.</summary>
     public sealed record GpcReference(string Rope, IReadOnlyList<(string Title, string Keys, string Text)> Recipes,
@@ -69,7 +77,7 @@ public sealed class ChecklistRunner
         return [.. doc.RootElement.GetProperty("checklists"u8).EnumerateArray().Select(c => new Checklist(S(c, "id")!, S(c, "title")!, S(c, "phase") ?? "",
             [.. c.GetProperty("steps"u8).EnumerateArray().Select(s => new ChecklistStep(S(s, "text")!, S(s, "switch"), S(s, "cover"), S(s, "button"),
                 s.TryGetProperty("state"u8, out var st) ? st.GetInt32() : 1, S(s, "dsky"), S(s, "prog"),
-                s.TryGetProperty("manual"u8, out var m) && m.GetBoolean()))], S(c, "vehicle") ?? "CSM",
+                s.TryGetProperty("manual"u8, out var m) && m.GetBoolean(), S(s, "cond"), S(s, "plan"), S(s, "chapter")))], S(c, "vehicle") ?? "CSM",
             S(c, "program") ?? "", S(c, "desc") ?? ""))];
     }
 
@@ -139,6 +147,19 @@ public sealed class ChecklistRunner
 
     public void Back() => (Index, KeyIndex, _pressed) = (Math.Max(Index - 1, 0), 0, false);
 
+    /// <summary>Insère <paramref name="steps"/> juste après l'étape en cours (poussée guidée calculée en vol).</summary>
+    public void InsertAfterCurrent(IReadOnlyList<ChecklistStep> steps)
+    {
+        if (Active is not { } a || steps.Count == 0)
+            return;
+        var list = a.Steps.ToList();
+        list.InsertRange(Math.Min(Index + 1, list.Count), steps);
+        Active = a with { Steps = list };
+    }
+
+    /// <summary>Phase de vol de l'étape en cours : le dernier chapitre ouvert à cette étape ou avant.</summary>
+    public string? Chapter => Active is { } a ? a.Steps.Take(Index + 1).LastOrDefault(s => s.Chapter is not null)?.Chapter : null;
+
     /// <summary>Prochaine touche DSKY à presser (surbrillance), ou null.</summary>
     public DskyKey? NextKey => Step?.Dsky is { } k && KeyIndex < k.Length ? Parse(k)[KeyIndex] : null;
 
@@ -153,11 +174,11 @@ public sealed class ChecklistRunner
     public void OnSwitch(string name) => _pressed |= Step?.Button == name;
 
     /// <summary>Valide l'étape si la commande est en place (ou la séquence tapée et PROG affiché).</summary>
-    public void Update(CockpitInterior? c, Dsky? dsky)
+    public void Update(CockpitInterior? c, Dsky? dsky, Func<string, bool>? condition = null)
     {
-        if (Step is not { } s || s.Manual)
+        if (Step is not { } s || s.Manual || s.Plan is not null)
             return;
-        var done = s switch
+        var done = s.Condition is { } cond && condition?.Invoke(cond) == true || s switch
         {
             { Switch: { } sw } => c?.SwitchState(sw) == s.State,
             { Cover: { } cv } => c?.CoverState(cv) == s.State,

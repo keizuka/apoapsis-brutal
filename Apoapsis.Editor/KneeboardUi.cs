@@ -372,6 +372,8 @@ public static class KneeboardUi
             if (run.From.Length > 0)
                 T(Red, $"Demandée par {run.From}");
             ImGui.ProgressBar((float)run.Index / c.Steps.Count, new float2(-1f, 6f), ""u8);
+            if (run.Chapter is { } chapter)
+                T(Red, Latin(chapter).ToUpperInvariant());
             Safe.TextWrapped(Latin(s.Text));
             var target = s.Switch ?? s.Cover ?? s.Button;
             if (target is not null)
@@ -382,11 +384,20 @@ public static class KneeboardUi
                 T(Red,"> DSKY : " + string.Join(" ", keys.Select((k, i) => i < run.KeyIndex ? $"[{Key(k)}]" : Key(k))) + (s.Prog is { } p ? $"  (PROG {p})" : ""));
             if (run.Verified)
                 T(Green, "Vérifié");
-            if (c.Id == "poussee" && ManeuverGuide.Upcoming(game) is [var next, ..])
+            if (ManeuverGuide.Upcoming(game) is [var next, ..])
             {
                 T(Ink, $"Allumage dans {ManeuverGuide.Clock(next.Ut - game.System.Ut)}");
                 WarpButton(game, next);
+                // Étape qui attend l'exécution du nœud (poussée du S-IVB, du LM) : le bouton la lance.
+                if (s.Condition?.Contains("executing") == true && !game.Maneuvers.Executing)
+                {
+                    Flow.Next("Exécuter"u8);
+                    if (ImGui.Button("Exécuter"u8))
+                        game.Maneuvers.Execute(game.Vessel);
+                }
             }
+            else if (s.Condition is { } waiting && !run.Verified)
+                T(Ink, "En attente : l'étape se valide d'elle-même.");
             if (ImGui.Button("Fait"u8))
                 run.Next();
             Flow.Next("Retour"u8);

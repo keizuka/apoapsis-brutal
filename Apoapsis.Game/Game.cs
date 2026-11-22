@@ -113,7 +113,10 @@ public sealed partial class Game
     /// </summary>
     private void SelectRope()
     {
-        var cm = Vessel.Parts.Any(p => p.Module<CockpitModule>() is { } c && CockpitInterior.ModelDeckName(c) == "apollo/poste");
+        // Le poste où l'on est (CM ou LM, amarrés ou non) décide du logiciel.
+        var cm = Cockpit?.Part.Module<CockpitModule>() is { } deck
+            ? CockpitInterior.ModelDeckName(deck) == "apollo/poste"
+            : Vessel.Parts.Any(p => p.Module<CockpitModule>() is { } c && CockpitInterior.ModelDeckName(c) == "apollo/poste");
         if (Apollo is null || Apollo.CommandModule == cm || AgcPilot.TryCreate(cm) is not { } next)
             return;
         Apollo.Dispose();
@@ -299,10 +302,12 @@ public sealed partial class Game
                     _cockpit = new CockpitInterior(forced, forcedModule, null, CockpitDeckOverride);
                 return _cockpit;
             }
-            var part = Vessel.Parts
-                .Where(p => p.Module<CockpitModule>() is not null)
-                .OrderByDescending(p => p.Position.Y)
-                .FirstOrDefault();
+            // Poste choisi par l'équipage ; sinon, dans un assemblage (CSM et LM amarrés), celui de la pièce de
+            // départ du vaisseau (le CM qui a amarré le LM) ; sinon le plus haut.
+            var decks = Vessel.Parts.Where(p => p.Module<CockpitModule>() is not null).ToList();
+            var part = PreferredCockpit is { } chosen && decks.Contains(chosen) ? chosen
+                : decks.Count > 1 && decks.FirstOrDefault(p => p.Parent is null) is { } root ? root
+                : decks.OrderByDescending(p => p.Position.Y).FirstOrDefault();
             if (part is null)
                 return _cockpit = null;
             // Planche éditée sur le disque : on la reconstruit sans relancer.
@@ -462,6 +467,14 @@ public sealed partial class Game
                 else
                     Others.Add(separated);
                 Target = separated;
+                // L'équipage est installé dans la moitié qui part (le LM qui quitte le CSM) : on la pilote.
+                if (PreferredCockpit is { } seat && separated.Parts.Contains(seat) && Controllable.Contains(separated))
+                {
+                    SwitchTo(separated);
+                    PreferredCockpit = seat;
+                    _cockpit = null;
+                    SelectRope();
+                }
             }
     }
 
@@ -875,6 +888,7 @@ public sealed partial class Game
         Transfers.Clear();
         Target = null;
         MissionStart = -1.0;
+        PreferredCockpit = null;
         ResetCallouts();
         Say("go");
         if (Apollo is not null)
@@ -1019,7 +1033,8 @@ public sealed partial class Game
         // Manœuvre automatique et transferts (temps réel, à ×1 seulement pour la poussée).
         Maneuvers.Update(Vessel, rate <= 1.0 ? dt : 0.0);
         Control.Update(this);
-        Checklist.Update(Cockpit, Apollo?.Computer.Dsky);
+        UpdateProcedurePlan();
+        Checklist.Update(Cockpit, Apollo?.Computer.Dsky, ProcedureCondition);
         if (Cockpit is { } deck)
         {
             var s = Checklist.Step;

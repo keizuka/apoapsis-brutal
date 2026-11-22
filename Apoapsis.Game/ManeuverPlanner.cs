@@ -32,6 +32,8 @@ public sealed partial class ManeuverPlanner
     /// <summary>Exécution automatique en cours.</summary>
     public bool Executing { get; private set; }
 
+    private bool _lit;
+
     /// <summary>Δv restant de l'exécution en cours (repère inertiel).</summary>
     public DVec3 Remaining { get; private set; }
 
@@ -139,6 +141,7 @@ public sealed partial class ManeuverPlanner
             return;
         Remaining = WorldDv(vessel.OsculatingOrbit, node);
         Executing = true;
+        _lit = false;
         vessel.SetSas(SasMode.Maneuver);
     }
 
@@ -163,7 +166,9 @@ public sealed partial class ManeuverPlanner
         var aligned = vessel.Nose.Dot(Remaining.Normalized()) > Math.Cos(5.0 * Math.PI / 180.0);
         var start = node.Ut - BurnTime(vessel, Remaining.Length()) * 0.5;
 
-        if (Remaining.Length() < 0.1 || (Remaining.Dot(vessel.Nose) < 0.0 && thrust > 0.0))
+        // Dépassement (Δv restant derrière le nez) : seulement une fois la poussée commandée, pas d'une poussée
+        // résiduelle d'avant l'alignement.
+        if (Remaining.Length() < 0.1 || (_lit && Remaining.Dot(vessel.Nose) < 0.0 && thrust > 0.0))
         {
             vessel.Throttle = 0.0;
             Executing = false;
@@ -178,5 +183,6 @@ public sealed partial class ManeuverPlanner
         var full = vessel.AvailableThrust();
         var needed = full > 0.0 ? Remaining.Length() * vessel.Mass / (full * Math.Max(dt, 1e-3)) : 0.0;
         vessel.Throttle = vessel.Ut >= start && aligned ? Math.Clamp(needed, 0.05, 1.0) : 0.0;
+        _lit |= vessel.Throttle > 0.0;
     }
 }

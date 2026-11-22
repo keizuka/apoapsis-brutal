@@ -12,13 +12,14 @@ public class ChecklistTests
     public void Every_Step_Names_A_Real_Switch_And_A_Valid_Dsky_Sequence()
     {
         var table = SwitchTable.LoadEmbedded("apollo_mdc");
+        var lm = SwitchTable.LoadEmbedded("apollo_lm"); // la mission passe du CM au LM
         Assert.NotEmpty(ChecklistRunner.Library);
         Assert.NotEmpty(ChecklistRunner.ReferenceFor(true).Programs);
         foreach (var c in ChecklistRunner.Library.Where(c => c.Vehicle != "OV"))
             foreach (var s in c.Steps)
             {
                 if ((s.Switch ?? s.Cover ?? s.Button) is { } n)
-                    Assert.True(table.ContainsKey(n), $"{c.Id} : {n}");
+                    Assert.True(table.ContainsKey(n) || (c.Phase == "Mission" && lm.ContainsKey(n)), $"{c.Id} : {n}");
                 if (s.Dsky is { } k)
                     Assert.All(ChecklistRunner.Parse(k), key => Assert.True(Enum.IsDefined(key), $"{c.Id} : {k}"));
             }

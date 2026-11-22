@@ -118,7 +118,17 @@ public static class ApolloSwitchActions
                 break;
             case "P1.CSM_LV_SEP" when state == 1:
                 Pyro(game, c, "Séparation CSM / lanceur", () =>
-                    Separate(game, v.Parts.FirstOrDefault(p => p.Parent?.Id == "apollo_sm" && p.Module<DecouplerModule>() is not null)));
+                {
+                    var joint = v.Parts.FirstOrDefault(p => p.Parent?.Id == "apollo_sm" && p.Module<DecouplerModule>() is not null);
+                    // Séparation prévue comme l'étage suivant (Saturn V) : on passe par l'étagement, qui arme aussi le
+                    // SPS ; sinon l'appui suivant sur Espace rejouerait cet étage au lieu de libérer le LM.
+                    if (joint is not null && joint.Stage == v.CurrentStage - 1)
+                    {
+                        game.Stage();
+                        return true;
+                    }
+                    return Separate(game, joint);
+                });
                 break;
             case "P2.CSM_LM_FINAL_SEP_1" or "P2.CSM_LM_FINAL_SEP_2" when state == 1:
                 Pyro(game, c, "Séparation finale CSM / LM", () =>

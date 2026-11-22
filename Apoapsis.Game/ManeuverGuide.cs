@@ -66,6 +66,12 @@ public static class ManeuverGuide
             "Grosse poussée prograde (≈ 3 100 m/s) qui porte l'apoapse jusqu'à la Lune, au moment où "
             + "elle sera au rendez-vous. Le réglage est l'altitude visée au périsélène.",
             "km", 110, g => Around(g, "earth") && Closed(g), Tli),
+        new("mcc", "Correction de trajectoire (périlune)",
+            "Après l'injection translunaire, en route vers la Lune (Apollo : corrections à mi-parcours), ou à l'arrivée pour affiner.",
+            "Petite poussée dans 10 min qui déplace le point de passage à la Lune : le plus tôt est le moins cher. "
+            + "Le réglage est l'altitude visée au périlune.",
+            "km", 110, g => (Around(g, "moon") && g.Vessel.OsculatingOrbit.E >= 1.0) || (Around(g, "earth") && MoonAhead(g)),
+            (g, km) => Single(g, p => g.Vessel.RefBody.Id == "moon" ? PerilunCorrection(g, km * 1000.0) : EarthSideCorrection(g, km * 1000.0), lead: false)),
         new("loi", "Insertion en orbite lunaire (LOI)",
             "En arrivant chez la Lune, avant le périsélène (Apollo : derrière la Lune, hors contact radio).",
             "Freinage rétrograde au périsélène : le vaisseau est capturé sur une orbite circulaire.",
@@ -90,6 +96,98 @@ public static class ManeuverGuide
     ];
 
     /// <summary>Remplace le plan par un nœud ; trop proche, il est repoussé d'une orbite.</summary>
+    /// <summary>
+    /// Correction du périapse sur une trajectoire d'approche : poussée dans 10 min contre la vitesse transverse (vers
+    /// l'astre) ou avec elle, réglée par dichotomie pour que le périapse tombe à <paramref name="altitude"/> m ; null si
+    /// hors d'atteinte (plus de 1 000 m/s).
+    /// </summary>
+    private static ManeuverNode? PerilunCorrection(Game g, double altitude)
+    {
+        var v = g.Vessel;
+        var orbit = v.OsculatingOrbit;
+        var radius = v.RefBody.Radius;
+        var node = g.Maneuvers.AddAt(g.System.Ut + 600.0);
+        // Contre la composante transverse de la vitesse (dans le plan) : le moment cinétique, donc le périapse, baisse.
+        var r = orbit.PositionAt(node.Ut);
+        var vel = orbit.VelocityAt(node.Ut);
+        var transverse = vel - r.Normalized() * vel.Dot(r.Normalized());
+        var (pro, nrm, rad) = ManeuverPlanner.Frame(r, vel);
+        var w = -transverse.Normalized();
+        var local = new DVec3(w.Dot(pro), w.Dot(nrm), w.Dot(rad));
+        double Pe(double k)
+        {
+            node.Dv = local * k;
+            var after = ManeuverPlanner.OrbitAfter(orbit, node);
+            // Trajectoire qui traverse le centre (k trop grand) : périapse négatif, au-dessous de toute cible.
+            return after.Periapsis() - radius;
+        }
+        // Contre la vitesse transverse (k > 0) le périapse descend ; on cherche k entre 0 et la borne du bon côté.
+        // Au-delà de la vitesse transverse, le moment cinétique s'inverse et le périapse remonte : borne à elle.
+        var (lo, hi) = Pe(0.0) > altitude ? (0.0, Math.Min(1000.0, transverse.Length() * 0.999)) : (-1000.0, 0.0);
+        if ((Pe(lo) - altitude) * (Pe(hi) - altitude) > 0.0)
+        {
+            g.Maneuvers.Nodes.Remove(node);
+            return null;
+        }
+        for (var i = 0; i < 60; i++)
+        {
+            var mid = (lo + hi) * 0.5;
+            if ((Pe(mid) - altitude) * (Pe(lo) - altitude) > 0.0)
+                lo = mid;
+            else
+                hi = mid;
+        }
+        Pe((lo + hi) * 0.5);
+        return node;
+    }
+
+    private static bool MoonAhead(Game g) =>
+        Navigation.NextEncounter(g.System, g.Vessel, g.System.Ut) is { } e && e.Body.Id == "moon";
+
+    /// <summary>
+    /// Correction à mi-parcours côté Terre : poussée dans 10 min, la plus petite qui amène le périlune de la rencontre
+    /// prévue à <paramref name="altitude"/> m (Gauss-Newton à norme minimale sur les trois axes, dérivées numériques).
+    /// Null sans rencontre de la Lune ou si l'on n'y arrive pas à 2 km près en moins de 300 m/s.
+    /// </summary>
+    private static ManeuverNode? EarthSideCorrection(Game g, double altitude)
+    {
+        var orbit = g.Vessel.OsculatingOrbit;
+        var node = g.Maneuvers.AddAt(g.System.Ut + 600.0);
+        double? Error(DVec3 dv)
+        {
+            node.Dv = dv;
+            return Navigation.NextEncounter(g.System, g.Vessel.RefBody, ManeuverPlanner.OrbitAfter(orbit, node), node.Ut) is { Body.Id: "moon" } e
+                ? e.PeriapsisAltitude - altitude
+                : null;
+        }
+        var dv = DVec3.Zero;
+        for (var i = 0; i < 25 && Error(dv) is { } f; i++)
+        {
+            if (Math.Abs(f) < 2000.0)
+            {
+                node.Dv = dv;
+                return node;
+            }
+            // Gradient numérique (pas de 5 cm/s par axe), puis pas de norme minimale, borné à 20 m/s.
+            const double h = 0.05;
+            DVec3 axis(int k) => k == 0 ? DVec3.UnitX : k == 1 ? DVec3.UnitY : DVec3.UnitZ;
+            var grad = DVec3.Zero;
+            for (var k = 0; k < 3; k++)
+                if (Error(dv + axis(k) * h) is { } fk)
+                    grad += axis(k) * ((fk - f) / h);
+            if (grad.LengthSquared() < 1e-9)
+                break;
+            var step = grad * (-f / grad.LengthSquared());
+            if (step.Length() > 20.0)
+                step = step.Normalized() * 20.0;
+            dv += step;
+            if (dv.Length() > 300.0)
+                break;
+        }
+        g.Maneuvers.Nodes.Remove(node);
+        return null;
+    }
+
     private static string Single(Game g, Func<ManeuverPlanner, ManeuverNode?> make, bool lead = true)
     {
         g.Maneuvers.Nodes.Clear();

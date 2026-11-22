@@ -98,6 +98,10 @@ public static class PartMenuUi
             foreach (var (s, i) in p.Modules.OfType<ScienceModule>().Select((s, i) => (s, i)))
                 if (ImGui.Button($"Mesurer : {Science.Label(s.Instrument)}##sci{i}"))
                     _status = game.Measure(s);
+            // Plusieurs postes (CSM et LM amarrés) : l'équipage passe de l'un à l'autre.
+            if (p.Module<CockpitModule>() is not null && p.Crew > 0 && game.Vessel.Parts.Contains(p) && game.Cockpit?.Part != p
+                && ImGui.Button("S'installer à ce poste"u8))
+                _status = game.SitAt(p) ? $"Installé : {p.Name}" : "Impossible";
             if (p.Module<DockingPortModule>() is { DockedTo: not null } && ImGui.Button("Désamarrer"u8))
             {
                 game.UndockActive();

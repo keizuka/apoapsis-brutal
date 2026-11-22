@@ -1,0 +1,223 @@
+{
+	"checklists": [
+		{
+			"id": "apollo11",
+			"title": "Apollo 11 : de la Terre à la Lune",
+			"phase": "Mission",
+			"vehicle": "CSM",
+			"desc": "Toute la mission guidée pas à pas : lancement du Saturn V, orbite terrestre, injection translunaire, transposition et amarrage, croisière, orbite lunaire, descente du LM jusqu'au posé.",
+			"steps": [
+				{
+					"text": "Tu es dans le module de commande, au sommet du Saturn V, sur le pas de tir. Ordinateur au repos : VERB 37 ENTR 00 ENTR.",
+					"chapter": "Pré-lancement",
+					"dsky": "V37E00E",
+					"prog": "00"
+				},
+				{
+					"text": "Commande du vaisseau par l'ordinateur : SC CONT sur CMC.",
+					"switch": "P1.SC_CONT",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir le cache de SECS PYRO ARM A (la pyrotechnie largue la tour et sépare les modules).",
+					"cover": "P8.SECS_PYRO_ARM_A",
+					"state": 1
+				},
+				{
+					"text": "Armer la pyrotechnie, voie A.",
+					"switch": "P8.SECS_PYRO_ARM_A",
+					"state": 1
+				},
+				{
+					"text": "Guidage du lanceur : le pilote automatique (F6, onglet Ascension) tient le rôle de l'unité d'instruments du Saturn. Altitude 185 km, puis « Engager ».",
+					"cond": "autopilot:ascent|liftoff"
+				},
+				{
+					"text": "Allumage des cinq F-1 et décollage (le pilote automatique allume ; à la main : Espace et pleins gaz).",
+					"chapter": "Lancement",
+					"cond": "liftoff"
+				},
+				{
+					"text": "Le lanceur bascule vers l'est. Vers 2 min 40, coupure des F-1 et séparation du premier étage (S-IC).",
+					"cond": "absent:saturn_s1c"
+				},
+				{
+					"text": "Le S-II allume ses cinq J-2 ; une demi-minute plus tard, l'interétage est largué.",
+					"cond": "absent:saturn_interetage"
+				},
+				{
+					"text": "La tour de sauvetage n'est plus utile : ouvrir le cache de TOWER JETT 1.",
+					"cover": "P2.TWR_JETT_1",
+					"state": 1,
+					"cond": "absent:apollo_les"
+				},
+				{
+					"text": "TOWER JETT 1 vers le haut : la tour est larguée.",
+					"switch": "P2.TWR_JETT_1",
+					"state": 1,
+					"cond": "absent:apollo_les"
+				},
+				{
+					"text": "Vers 9 min, coupure et séparation du deuxième étage (S-II) ; le S-IVB prend le relais.",
+					"cond": "absent:saturn_s2"
+				},
+				{
+					"text": "Le S-IVB met le vaisseau en orbite vers 185 km et s'éteint.",
+					"cond": "orbit:earth:150&autopilot:off"
+				},
+				{
+					"text": "En orbite ! Vérifier l'orbite : VERB 82 ENTR (V04N12 demande de quel vaisseau).",
+					"chapter": "Orbite terrestre",
+					"dsky": "V82E"
+				},
+				{
+					"text": "PRO : ce vaisseau. V16N44 montre l'apoapse et le périapse (milles nautiques).",
+					"dsky": "P"
+				},
+				{
+					"text": "PRO ferme l'affichage.",
+					"dsky": "P"
+				},
+				{
+					"text": "Le sol met à jour l'ordinateur (P27 : état vecteur, REFSMMAT) : attendre le message du sol.",
+					"cond": "uplink"
+				},
+				{
+					"text": "Préparation de l'injection translunaire (TLI) : le sol calcule la poussée.",
+					"plan": "node:tli:110"
+				},
+				{
+					"text": "Accélérer le temps jusqu'à quelques minutes de l'allumage (bouton « Accélérer » de cette fenêtre).",
+					"cond": "nodein:420|executing|nonode"
+				},
+				{
+					"text": "Lancer l'injection : bouton « Exécuter » de cette fenêtre (ou écran MAN, EXÉCUTER). Le S-IVB s'oriente et rallume pour environ 6 minutes.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Le S-IVB pousse jusqu'à la vitesse de libération vers la Lune.",
+					"cond": "nonode&encounter:moon"
+				},
+				{
+					"text": "En route vers la Lune. Séparation CSM / S-IVB : bouton CSM/LV SEP. Le SLA s'ouvre, le LM est à découvert au sommet du S-IVB.",
+					"chapter": "Transposition et amarrage",
+					"button": "P1.CSM_LV_SEP",
+					"cond": "absent:saturn_s4b"
+				},
+				{
+					"text": "Désigner le LM comme cible : écran AMR, ou clic sur l'ensemble S-IVB et LM.",
+					"cond": "target:apollo_lm_remontee"
+				},
+				{
+					"text": "Sortir la sonde d'amarrage : DOCKING PROBE sur EXTD/REL.",
+					"switch": "P2.DOCKING_PROBE_EXTD_REL",
+					"state": 1
+				},
+				{
+					"text": "Faire demi-tour et approcher la drogue du LM à moins de 0,3 m/s (pilote automatique F6, onglet Amarrage, ou RCS aux flèches).",
+					"cond": "docked"
+				},
+				{
+					"text": "Rétracter la sonde : DOCKING PROBE RETRACT sur PRIM, les verrous se ferment.",
+					"switch": "P2.DOCKING_PROBE_RETRACT_PRIM",
+					"state": 1
+				},
+				{
+					"text": "Extraire le LM du S-IVB : Espace (libération du LM).",
+					"cond": "docked&absent:saturn_s4b"
+				},
+				{
+					"text": "Correction à mi-parcours : le sol calcule la petite poussée qui amène le périlune prévu à 110 km (l'injection n'est jamais parfaite).",
+					"chapter": "Croisière",
+					"plan": "node:mcc:110"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : le SPS corrige la trajectoire (quelques m/s).",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Correction faite : passage prévu à 110 km de la Lune.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Trois jours de croisière : accélérer le temps jusqu'à entrer dans la sphère d'influence de la Lune.",
+					"cond": "soi:moon"
+				},
+				{
+					"text": "Ajustement fin à l'arrivée : le sol recalcule le périlune (110 km) avec la trajectoire réelle.",
+					"plan": "node:mcc:110"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : le SPS corrige la trajectoire.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Correction faite : périlune vers 110 km.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Insertion en orbite lunaire (LOI) au SPS, derrière la Lune : la poussée guidée P30 / P40 suit.",
+					"chapter": "Insertion en orbite lunaire",
+					"plan": "burn:loi"
+				},
+				{
+					"text": "Orbite lunaire atteinte.",
+					"cond": "orbit:moon:10"
+				},
+				{
+					"text": "Passer dans le LM : clic droit sur l'étage de remontée, « S'installer à ce poste ». L'ordinateur du LM (Luminary) prend le relais.",
+					"chapter": "Descente",
+					"cond": "cockpit:apollo_lm_remontee"
+				},
+				{
+					"text": "Ouvrir les vannes du RCS du LM : MAIN SOV A sur OPEN.",
+					"switch": "P2.MAIN_SOV_A",
+					"state": 1
+				},
+				{
+					"text": "Attitude tenue : PGNS MODE sur ATT HOLD.",
+					"switch": "P3.PGNS_MODE",
+					"state": 0
+				},
+				{
+					"text": "Désamarrer : clic droit sur la drogue du LM, « Désamarrer ». Le CSM reste en orbite avec le pilote du module de commande.",
+					"cond": "present:apollo_lm_descente&undocked"
+				},
+				{
+					"text": "S'éloigner du CSM de quelques dizaines de mètres au RCS (flèches), puis « Fait ».",
+					"manual": true
+				},
+				{
+					"text": "Armer le moteur de descente : ENG ARM sur DES.",
+					"switch": "P1.ENG_ARM",
+					"state": -1
+				},
+				{
+					"text": "Mise en orbite de descente (DOI) : le périlune descend à 15 km.",
+					"plan": "node:periapse:15"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : le moteur de descente freine.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Orbite de descente : périlune à 15 km.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Accélérer le temps jusqu'à l'approche du périlune (sous 20 km d'altitude) : la descente motorisée commence là, comme P63.",
+					"cond": "below:20"
+				},
+				{
+					"text": "Descente motorisée : pilote automatique (F6, onglet Alunissage), ou P63 au DSKY et le pilotage final à la main. Train sorti.",
+					"cond": "landed:moon"
+				},
+				{
+					"text": "Contact ! Couper le moteur : ENG ARM sur OFF.",
+					"switch": "P1.ENG_ARM",
+					"state": 0
+				}
+			]
+		}
+	]
+}

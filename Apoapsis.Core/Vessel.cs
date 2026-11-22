@@ -590,7 +590,8 @@ public sealed partial class Vessel
                 continue;
             }
 
-            var th = e.Solid ? 1.0 : Math.Max(throttle, e.MinThrottle);
+            // Manette à zéro : moteur éteint ; allumé, il ne descend pas sous son régime minimal (DPS : 10 %).
+            var th = e.Solid ? 1.0 : throttle <= 0.0 ? 0.0 : Math.Max(throttle, e.MinThrottle);
             // Réacteur : il lui faut de l'air oxygéné, et son régime suit la manette avec retard.
             var air = e.AirFactor(Density, Mach, AirHasOxygen);
             if (e.AirBreathing)
