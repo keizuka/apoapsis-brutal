@@ -70,7 +70,8 @@
 				},
 				{
 					"text": "Max Q passé, gaz réduits puis remis ; vers 2 min les boosters s'épuisent et se séparent (OPS 102, deuxième étage).",
-					"cond": "absent:navette_srb"
+					"cond": "absent:navette_srb",
+					"say": "pleine_poussee"
 				},
 				{
 					"text": "Deuxième étage sur les trois SSME, réservoir externe vidé. MECO vers 8 min 30 : les moteurs principaux se coupent.",
@@ -247,7 +248,538 @@
 				},
 				{
 					"text": "Larguer le parachute : DRAG CHUTE JETT (F4).",
-					"button": "F4.DRAG_CHUTE_JETT"
+					"button": "F4.DRAG_CHUTE_JETT",
+					"say": "arret_roues"
+				}
+			]
+		},
+		{
+			"id": "sts_iss",
+			"title": "STS : amarrage à l'ISS",
+			"phase": "Mission",
+			"vehicle": "OV",
+			"desc": "Lancement de la navette, rendez-vous avec la Station spatiale internationale à 400 km, amarrage par le système d'amarrage de l'orbiteur, désamarrage.",
+			"steps": [
+				{
+					"text": "Tu es au siège du commandant, sur le pas de tir 39A. Alimentation : bus principal A du système de vol sur ON (panneau R1, à droite).",
+					"chapter": "Pré-lancement",
+					"switch": "R1.FC_MAIN_BUS_A",
+					"state": 1
+				},
+				{
+					"text": "Bus principal B sur ON.",
+					"switch": "R1.FC_MAIN_BUS_B",
+					"state": 1
+				},
+				{
+					"text": "Bus principal C sur ON.",
+					"switch": "R1.FC_MAIN_BUS_C",
+					"state": 1
+				},
+				{
+					"text": "Ordinateurs de vol : ouvrir le capot de GPC POWER 1 (plafond, O6).",
+					"cover": "O6.GPC_POWER_1",
+					"state": 1
+				},
+				{
+					"text": "GPC 1 sur ON.",
+					"switch": "O6.GPC_POWER_1",
+					"state": 1
+				},
+				{
+					"text": "GPC 2 sur ON.",
+					"switch": "O6.GPC_POWER_2",
+					"state": 1
+				},
+				{
+					"text": "GPC 3 sur ON.",
+					"switch": "O6.GPC_POWER_3",
+					"state": 1
+				},
+				{
+					"text": "Logiciel de montée : au clavier de gauche (C2), taper OPS 1 0 1 puis PRO. Le mode majeur 101 (compte à rebours terminal) s'affiche sur les écrans.",
+					"cond": "ops:101"
+				},
+				{
+					"text": "Pilote automatique en tangage : PITCH AUTO (pare-soleil, F2).",
+					"button": "F2.PITCH_AUTO"
+				},
+				{
+					"text": "Pilote automatique en roulis et lacet : ROLL/YAW AUTO.",
+					"button": "F2.ROLL_YAW_AUTO"
+				},
+				{
+					"text": "Séparations des boosters et du réservoir laissées en AUTO (C3) : le logiciel les commande. T-31 s : la séquence passe aux ordinateurs de bord.",
+					"manual": true
+				},
+				{
+					"text": "T-0 : les trois SSME s'allument à T-6,6 s, puis les deux boosters. Pilote automatique (F6, Ascension, 200 km) : il suit la trajectoire de montée et coupe les moteurs au MECO.",
+					"chapter": "Lancement",
+					"cond": "autopilot:ascent|liftoff"
+				},
+				{
+					"text": "Décollage ! La tour est dégagée, la navette roule sur le dos vers son azimut de lancement.",
+					"cond": "liftoff"
+				},
+				{
+					"text": "Max Q passé, gaz réduits puis remis ; vers 2 min les boosters s'épuisent et se séparent (OPS 102, deuxième étage).",
+					"cond": "absent:navette_srb",
+					"say": "pleine_poussee"
+				},
+				{
+					"text": "Deuxième étage sur les trois SSME, réservoir externe vidé. MECO vers 8 min 30 : les moteurs principaux se coupent.",
+					"cond": "autopilot:off&liftoff"
+				},
+				{
+					"text": "Séparation du réservoir externe : ET SEP sur MAN (C3).",
+					"chapter": "Séparation du réservoir",
+					"switch": "C3.ET_SEP_MODE",
+					"state": 1
+				},
+				{
+					"text": "ET SEP : le réservoir s'écarte, il retombera dans l'océan.",
+					"button": "C3.ET_SEP",
+					"cond": "absent:navette_reservoir"
+				},
+				{
+					"text": "Logiciel d'insertion : au clavier C2, OPS 1 0 4 puis PRO (manœuvre OMS-2).",
+					"cond": "ops:104"
+				},
+				{
+					"text": "Armer le moteur OMS gauche (C3, OMS ENG LEFT).",
+					"chapter": "Insertion en orbite",
+					"switch": "C3.OMS_ENG_LEFT",
+					"state": 1
+				},
+				{
+					"text": "Armer le moteur OMS droit.",
+					"switch": "C3.OMS_ENG_RIGHT",
+					"state": 1
+				},
+				{
+					"text": "OMS-2 : à l'apogée, poussée qui relève le périgée et arrondit l'orbite (le sol la calcule).",
+					"plan": "node:circ_apo"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : les deux OMS poussent quelques minutes.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Insertion faite.",
+					"cond": "nonode"
+				},
+				{
+					"text": "En orbite ! Périgée au-dessus de 150 km.",
+					"cond": "orbit:earth:150"
+				},
+				{
+					"text": "La Station spatiale internationale tourne à 400 km, un peu devant : le sol donne sa position, elle devient la cible.",
+					"chapter": "Rendez-vous",
+					"plan": "station:station_iss:400"
+				},
+				{
+					"text": "Transfert vers l'ISS aux OMS : la poussée attend le bon angle de phase.",
+					"plan": "node:rdv"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter ».",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Transfert fait.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Freinage au plus près de la station : égaliser les vitesses.",
+					"plan": "node:egaliser"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter ».",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Vitesses égalisées : l'ISS est toute proche (la vraie navette faisait un tour complet sous la station pour les photos du bouclier).",
+					"cond": "nonode"
+				},
+				{
+					"text": "Approche et amarrage : pilote automatique (F6, Rendez-vous). Le système d'amarrage de l'orbiteur, à l'avant de la soute, vient sur un port de la station.",
+					"chapter": "Amarrage",
+					"cond": "docked"
+				},
+				{
+					"text": "Amarrés à l'ISS ! Vérifier l'étanchéité, puis ouvrir les écoutilles : l'équipage de la station accueille la navette.",
+					"manual": true,
+					"say": "orbite"
+				},
+				{
+					"text": "Désamarrer (clic droit sur le port, « Désamarrer ») : la navette s'écarte doucement.",
+					"chapter": "Départ",
+					"cond": "undocked"
+				}
+			]
+		},
+		{
+			"id": "sts31",
+			"title": "STS-31 : déploiement de Hubble",
+			"phase": "Mission",
+			"vehicle": "OV",
+			"desc": "Lancement de Discovery avec le télescope spatial Hubble dans la soute, ouverture des portes, puis le bras robotique le sort et le libère.",
+			"steps": [
+				{
+					"text": "STS-31, Discovery, 24 avril 1990 : Hubble est dans la soute. Tu es au siège du commandant, sur le pas de tir 39A. Alimentation : bus principal A du système de vol sur ON (panneau R1, à droite).",
+					"chapter": "Pré-lancement",
+					"switch": "R1.FC_MAIN_BUS_A",
+					"state": 1
+				},
+				{
+					"text": "Bus principal B sur ON.",
+					"switch": "R1.FC_MAIN_BUS_B",
+					"state": 1
+				},
+				{
+					"text": "Bus principal C sur ON.",
+					"switch": "R1.FC_MAIN_BUS_C",
+					"state": 1
+				},
+				{
+					"text": "Ordinateurs de vol : ouvrir le capot de GPC POWER 1 (plafond, O6).",
+					"cover": "O6.GPC_POWER_1",
+					"state": 1
+				},
+				{
+					"text": "GPC 1 sur ON.",
+					"switch": "O6.GPC_POWER_1",
+					"state": 1
+				},
+				{
+					"text": "GPC 2 sur ON.",
+					"switch": "O6.GPC_POWER_2",
+					"state": 1
+				},
+				{
+					"text": "GPC 3 sur ON.",
+					"switch": "O6.GPC_POWER_3",
+					"state": 1
+				},
+				{
+					"text": "Logiciel de montée : au clavier de gauche (C2), taper OPS 1 0 1 puis PRO. Le mode majeur 101 (compte à rebours terminal) s'affiche sur les écrans.",
+					"cond": "ops:101"
+				},
+				{
+					"text": "Pilote automatique en tangage : PITCH AUTO (pare-soleil, F2).",
+					"button": "F2.PITCH_AUTO"
+				},
+				{
+					"text": "Pilote automatique en roulis et lacet : ROLL/YAW AUTO.",
+					"button": "F2.ROLL_YAW_AUTO"
+				},
+				{
+					"text": "Séparations des boosters et du réservoir laissées en AUTO (C3) : le logiciel les commande. T-31 s : la séquence passe aux ordinateurs de bord.",
+					"manual": true
+				},
+				{
+					"text": "T-0 : les trois SSME s'allument à T-6,6 s, puis les deux boosters. Pilote automatique (F6, Ascension, 200 km) : il suit la trajectoire de montée et coupe les moteurs au MECO.",
+					"chapter": "Lancement",
+					"cond": "autopilot:ascent|liftoff"
+				},
+				{
+					"text": "Décollage ! La tour est dégagée, la navette roule sur le dos vers son azimut de lancement.",
+					"cond": "liftoff"
+				},
+				{
+					"text": "Max Q passé, gaz réduits puis remis ; vers 2 min les boosters s'épuisent et se séparent (OPS 102, deuxième étage).",
+					"cond": "absent:navette_srb",
+					"say": "pleine_poussee"
+				},
+				{
+					"text": "Deuxième étage sur les trois SSME, réservoir externe vidé. MECO vers 8 min 30 : les moteurs principaux se coupent.",
+					"cond": "autopilot:off&liftoff"
+				},
+				{
+					"text": "Séparation du réservoir externe : ET SEP sur MAN (C3).",
+					"chapter": "Séparation du réservoir",
+					"switch": "C3.ET_SEP_MODE",
+					"state": 1
+				},
+				{
+					"text": "ET SEP : le réservoir s'écarte, il retombera dans l'océan.",
+					"button": "C3.ET_SEP",
+					"cond": "absent:navette_reservoir"
+				},
+				{
+					"text": "Logiciel d'insertion : au clavier C2, OPS 1 0 4 puis PRO (manœuvre OMS-2).",
+					"cond": "ops:104"
+				},
+				{
+					"text": "Armer le moteur OMS gauche (C3, OMS ENG LEFT).",
+					"chapter": "Insertion en orbite",
+					"switch": "C3.OMS_ENG_LEFT",
+					"state": 1
+				},
+				{
+					"text": "Armer le moteur OMS droit.",
+					"switch": "C3.OMS_ENG_RIGHT",
+					"state": 1
+				},
+				{
+					"text": "OMS-2 : à l'apogée, poussée qui relève le périgée et arrondit l'orbite (le sol la calcule).",
+					"plan": "node:circ_apo"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : les deux OMS poussent quelques minutes.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Insertion faite.",
+					"cond": "nonode"
+				},
+				{
+					"text": "En orbite ! Périgée au-dessus de 150 km.",
+					"cond": "orbit:earth:150"
+				},
+				{
+					"text": "Logiciel d'orbite : au clavier C2, OPS 2 0 1 puis PRO.",
+					"chapter": "Orbite",
+					"cond": "ops:201"
+				},
+				{
+					"text": "Tenue sur l'orbite : DAP sur LVLH (poste arrière, A6U).",
+					"button": "A6U.DAP_LVLH"
+				},
+				{
+					"text": "Portes de soute (R13L, poste arrière) : PL BAY DOOR SYS 1 ENABLE.",
+					"switch": "R13L.PL_BAY_DOOR_SYS_1",
+					"state": 1
+				},
+				{
+					"text": "PL BAY MECH PWR SYS 1 sur ON.",
+					"switch": "R13L.PL_BAY_MECH_PWR_SYS_1",
+					"state": 1
+				},
+				{
+					"text": "PL BAY DOOR sur OPEN : les portes s'ouvrent (environ une minute).",
+					"switch": "R13L.PL_BAY_DOOR",
+					"state": 1
+				},
+				{
+					"text": "Radiateurs : système A. Les radiateurs des portes évacuent la chaleur de l'orbiteur : la mission peut commencer.",
+					"switch": "R13L.RADIATOR_CONTROL_SYS_A",
+					"state": 1
+				},
+				{
+					"cond": "soute_ouverte",
+					"text": "Attendre que les portes de soute soient grandes ouvertes (environ une minute)."
+				},
+				{
+					"chapter": "Déploiement de Hubble",
+					"plan": "soute:hubble",
+					"text": "Hubble (11 t) voyage dans la soute, tenu par ses verrous, depuis le lancement. (La vraie Discovery est montée à 612 km, record d'altitude de la navette.)"
+				},
+				{
+					"switch": "A8U.AUTO_SEQ",
+					"state": 1,
+					"cond": "rms:arrive",
+					"text": "Bras (poste arrière, A8U, en regardant par les hublots arrière) : AUTO SEQ sur PROCEED. La pince descend vers l'attache de Hubble à 4°/s, comme le vrai : patience. (Aussi à l'onglet Navette du pilote automatique, F6.)"
+				},
+				{
+					"switch": "A8U.END_EFF_MAN_CONTR",
+					"state": 1,
+					"cond": "rms:saisi",
+					"text": "Pince sur l'attache : END EFF sur RIGID. Les verrous de soute s'ouvrent, Hubble est au bout du bras."
+				},
+				{
+					"plan": "rms:lever",
+					"text": "Séquence suivante : le bras sort Hubble de la soute et le tient 9 m au-dessus."
+				},
+				{
+					"cond": "rms:arrive",
+					"text": "Hubble au-dessus de la soute."
+				},
+				{
+					"manual": true,
+					"text": "Panneaux solaires et antennes déployés. (Un panneau s'est coincé : Kathryn Sullivan et Bruce McCandless ont enfilé leur scaphandre, prêts à sortir le débloquer à la main.)"
+				},
+				{
+					"cover": "A8U.PAYLOAD_RELEASE",
+					"state": 1,
+					"text": "Ouvrir le capot de PAYLOAD RELEASE."
+				},
+				{
+					"switch": "A8U.PAYLOAD_RELEASE",
+					"state": 1,
+					"cond": "rms:libre",
+					"text": "PAYLOAD RELEASE sur ON : la pince lâche Hubble, qui s'écarte à 5 cm/s. 25 avril 1990, 19 h 38 UTC."
+				},
+				{
+					"manual": true,
+					"text": "Une petite poussée au RCS éloigne la navette. Le télescope commence plus de trente ans d'observations."
+				}
+			]
+		},
+		{
+			"id": "sts41b",
+			"title": "STS-41-B : premier vol libre sur le MMU",
+			"phase": "Mission",
+			"vehicle": "OV",
+			"desc": "Lancement de Challenger, ouverture de la soute, puis la sortie de Bruce McCandless par le sas : premier vol libre d'un homme dans l'espace, sur le MMU, et retour à bord.",
+			"steps": [
+				{
+					"text": "STS-41-B, Challenger, 3 février 1984 : deux MMU sont accrochés dans la soute. Tu es au siège du commandant, sur le pas de tir 39A. Alimentation : bus principal A du système de vol sur ON (panneau R1, à droite).",
+					"chapter": "Pré-lancement",
+					"switch": "R1.FC_MAIN_BUS_A",
+					"state": 1
+				},
+				{
+					"text": "Bus principal B sur ON.",
+					"switch": "R1.FC_MAIN_BUS_B",
+					"state": 1
+				},
+				{
+					"text": "Bus principal C sur ON.",
+					"switch": "R1.FC_MAIN_BUS_C",
+					"state": 1
+				},
+				{
+					"text": "Ordinateurs de vol : ouvrir le capot de GPC POWER 1 (plafond, O6).",
+					"cover": "O6.GPC_POWER_1",
+					"state": 1
+				},
+				{
+					"text": "GPC 1 sur ON.",
+					"switch": "O6.GPC_POWER_1",
+					"state": 1
+				},
+				{
+					"text": "GPC 2 sur ON.",
+					"switch": "O6.GPC_POWER_2",
+					"state": 1
+				},
+				{
+					"text": "GPC 3 sur ON.",
+					"switch": "O6.GPC_POWER_3",
+					"state": 1
+				},
+				{
+					"text": "Logiciel de montée : au clavier de gauche (C2), taper OPS 1 0 1 puis PRO. Le mode majeur 101 (compte à rebours terminal) s'affiche sur les écrans.",
+					"cond": "ops:101"
+				},
+				{
+					"text": "Pilote automatique en tangage : PITCH AUTO (pare-soleil, F2).",
+					"button": "F2.PITCH_AUTO"
+				},
+				{
+					"text": "Pilote automatique en roulis et lacet : ROLL/YAW AUTO.",
+					"button": "F2.ROLL_YAW_AUTO"
+				},
+				{
+					"text": "Séparations des boosters et du réservoir laissées en AUTO (C3) : le logiciel les commande. T-31 s : la séquence passe aux ordinateurs de bord.",
+					"manual": true
+				},
+				{
+					"text": "T-0 : les trois SSME s'allument à T-6,6 s, puis les deux boosters. Pilote automatique (F6, Ascension, 200 km) : il suit la trajectoire de montée et coupe les moteurs au MECO.",
+					"chapter": "Lancement",
+					"cond": "autopilot:ascent|liftoff"
+				},
+				{
+					"text": "Décollage ! La tour est dégagée, la navette roule sur le dos vers son azimut de lancement.",
+					"cond": "liftoff"
+				},
+				{
+					"text": "Max Q passé, gaz réduits puis remis ; vers 2 min les boosters s'épuisent et se séparent (OPS 102, deuxième étage).",
+					"cond": "absent:navette_srb",
+					"say": "pleine_poussee"
+				},
+				{
+					"text": "Deuxième étage sur les trois SSME, réservoir externe vidé. MECO vers 8 min 30 : les moteurs principaux se coupent.",
+					"cond": "autopilot:off&liftoff"
+				},
+				{
+					"text": "Séparation du réservoir externe : ET SEP sur MAN (C3).",
+					"chapter": "Séparation du réservoir",
+					"switch": "C3.ET_SEP_MODE",
+					"state": 1
+				},
+				{
+					"text": "ET SEP : le réservoir s'écarte, il retombera dans l'océan.",
+					"button": "C3.ET_SEP",
+					"cond": "absent:navette_reservoir"
+				},
+				{
+					"text": "Logiciel d'insertion : au clavier C2, OPS 1 0 4 puis PRO (manœuvre OMS-2).",
+					"cond": "ops:104"
+				},
+				{
+					"text": "Armer le moteur OMS gauche (C3, OMS ENG LEFT).",
+					"chapter": "Insertion en orbite",
+					"switch": "C3.OMS_ENG_LEFT",
+					"state": 1
+				},
+				{
+					"text": "Armer le moteur OMS droit.",
+					"switch": "C3.OMS_ENG_RIGHT",
+					"state": 1
+				},
+				{
+					"text": "OMS-2 : à l'apogée, poussée qui relève le périgée et arrondit l'orbite (le sol la calcule).",
+					"plan": "node:circ_apo"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : les deux OMS poussent quelques minutes.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Insertion faite.",
+					"cond": "nonode"
+				},
+				{
+					"text": "En orbite ! Périgée au-dessus de 150 km.",
+					"cond": "orbit:earth:150"
+				},
+				{
+					"text": "Logiciel d'orbite : au clavier C2, OPS 2 0 1 puis PRO.",
+					"chapter": "Orbite",
+					"cond": "ops:201"
+				},
+				{
+					"text": "Tenue sur l'orbite : DAP sur LVLH (poste arrière, A6U).",
+					"button": "A6U.DAP_LVLH"
+				},
+				{
+					"text": "Portes de soute (R13L, poste arrière) : PL BAY DOOR SYS 1 ENABLE.",
+					"switch": "R13L.PL_BAY_DOOR_SYS_1",
+					"state": 1
+				},
+				{
+					"text": "PL BAY MECH PWR SYS 1 sur ON.",
+					"switch": "R13L.PL_BAY_MECH_PWR_SYS_1",
+					"state": 1
+				},
+				{
+					"text": "PL BAY DOOR sur OPEN : les portes s'ouvrent (environ une minute).",
+					"switch": "R13L.PL_BAY_DOOR",
+					"state": 1
+				},
+				{
+					"text": "Radiateurs : système A. Les radiateurs des portes évacuent la chaleur de l'orbiteur : la mission peut commencer.",
+					"switch": "R13L.RADIATOR_CONTROL_SYS_A",
+					"state": 1
+				},
+				{
+					"cond": "soute_ouverte",
+					"text": "Attendre que les portes de soute soient grandes ouvertes."
+				},
+				{
+					"chapter": "Vol libre",
+					"cond": "eva",
+					"text": "7 février 1984 : Bruce McCandless sort par le sas, à l'avant de la soute (touche H, ou clic droit sur l'orbiteur, « Sortie »), et s'installe sur le MMU."
+				},
+				{
+					"cond": "loin:50",
+					"text": "Premier vol libre, sans câble : s'éloigner de 50 m aux jets du MMU (translation). McCandless est allé jusqu'à 98 m : « That may have been one small step for Neil, but it's a heck of a big leap for me. »"
+				},
+				{
+					"cond": "aboard",
+					"text": "Revenir vers la soute et rentrer par le sas (touche H tout près)."
 				}
 			]
 		}

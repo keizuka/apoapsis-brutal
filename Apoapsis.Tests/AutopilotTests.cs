@@ -158,7 +158,7 @@ public class AutopilotGuidanceTests(ITestOutputHelper output)
                 output.WriteLine($"{t:0} s : {game.Autopilot.Phase}");
             }
         }
-        output.WriteLine($"fin {t:0} s : {game.Autopilot.Mode} {game.Autopilot.Phase}, pièces {game.Vessel.Parts.Count}");
+        output.WriteLine($"fin {t:0} s : {game.Autopilot.Mode} {game.Autopilot.Phase}, pièces {game.Vessel.Parts.Count},");
         Assert.Contains(game.Vessel.Ports, p => p.DockedTo is not null);
     }
 }

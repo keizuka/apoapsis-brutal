@@ -150,9 +150,15 @@ changements visuels.
   `Autopilot.AirlessAscent` ; rentrée portante : `AttitudeMode.Entry` (roulis seul, SAS coupé dans l'air, point
   d'amerrissage visé : `Autopilot.SplashTarget`). Navette : `ShuttleEntry` (planification, attitude par incidence et
   inclinaison) et `Autopilot.Shuttle.cs` (rentrée, TAEM, alignement, approche, arrondi) ; `Vessel.HoldAttitude` tient
-  une attitude complète (roulis compris), `Vessel.PitchTrim` compense le couple de tangage. Bras : `Game.Rms.cs`.
-  Récapitulatif de mission : `Game.UpdateMissionStats`, `ChecklistRunner.Completed`.
+  une attitude complète (roulis compris), `Vessel.PitchTrim` compense le couple de tangage. Bras : `Game.Rms.cs`
+  (charge de la soute `BayCargo`, `RmsToCargo`, `RmsLift`, `RmsHold`, `RmsJog` ; A8U dans `ShuttleSwitchActions`).
+  Récapitulatif de mission : `Game.UpdateMissionStats`, `ChecklistRunner.Completed`, inscrit au carnet (`MissionLog`).
+  Plans de procédure : `node:`/`burn:` (dont `retour_libre`, `pc2`), `agena:<km>`, `station:<vaisseau>:<km>`,
+  `soute:<vaisseau>`, `rms:prendre|lever`, `panne:o2`, `checklist:`. Rendez-vous : `MatchVelocities` freine avant le
+  point le plus proche ; l'approche d'un grand vaisseau (navette) se règle sur son temps de retournement et son RCS,
+  l'accostage aligne l'axe de n'importe quel port (`Vessel.PortAxis`) et recule de 1,5 fois sa taille avant de corriger.
 - **Interface** : `HudSettings` (F1, `hud.json`), `PhotoCamera` (caméra libre, coupe les commandes du vaisseau),
+  `CinemaCamera` (plans automatiques du rejeu), `CockpitInterior.AftStation` (vue du poste arrière de la navette),
   `Controls.KeyDown` / `APOAPSIS_TOUCHES` (touches simulées pour les captures).
 - **Terrain** : chaque grille de tronçon ne consulte que les zones aplanies à sa portée (`TerrainField.PadsNear`) ;
   hauteur exacte seulement là où les quatre coins de la cellule ne sont pas tous dans la zone.

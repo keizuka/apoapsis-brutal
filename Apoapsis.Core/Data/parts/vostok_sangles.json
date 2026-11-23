@@ -1,0 +1,21 @@
+{
+	"id": "vostok_sangles",
+	"name": "Vostok - Sangles de séparation",
+	"category": "Vostok",
+	"description": "Sangles métalliques qui tiennent la sphère sur le module d'équipement ; coupées après le rétrofreinage.",
+	"mass": 10,
+	"height": 0.02,
+	"radius": 0.4,
+	"hidden": true,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 300
+		}
+	]
+}

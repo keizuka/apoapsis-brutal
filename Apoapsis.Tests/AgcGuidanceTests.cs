@@ -386,6 +386,7 @@ public class AgcGuidanceTests : IDisposable
         Assert.True(staged);
         Assert.True(sawP67);
         Assert.InRange(peakG, 2.0, 6.0);
-        Assert.Contains(v.Parts, p => p.Module<ParachuteModule>() is { IsOpen: true });
+        // Parachutes ouverts, ou largués au contact de l'eau (comme l'équipage d'Apollo).
+        Assert.Contains(v.Parts, p => p.Module<ParachuteModule>() is { IsOpen: true } or { State: ParachuteState.Cut });
     }
 }

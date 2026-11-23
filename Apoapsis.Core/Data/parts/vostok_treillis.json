@@ -1,0 +1,21 @@
+{
+	"id": "vostok_treillis",
+	"name": "Vostok-K - Treillis inter-étages",
+	"category": "Vostok",
+	"description": "Treillis ouvert entre le Block A et le Block E : le RD-0109 s'allume à travers, avant la séparation.",
+	"mass": 350,
+	"height": 0.8,
+	"radius": 1.28,
+	"radius_top": 1.28,
+	"color": [
+		0.4,
+		0.42,
+		0.4
+	],
+	"modules": [
+		{
+			"type": "decoupler",
+			"impulse": 3000
+		}
+	]
+}

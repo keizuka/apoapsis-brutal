@@ -3,7 +3,7 @@ using Brutal.Numerics;
 
 namespace Apoapsis.Editor;
 
-/// <summary>Barre de lecture d'un vol enregistré : pause, vitesse, position dans le temps, sortie.</summary>
+/// <summary>Barre de lecture d'un vol enregistré : pause, vitesse, position dans le temps, caméra de cinéma, sortie.</summary>
 public static class ReplayUi
 {
     private static readonly double[] Speeds = [0.25, 1.0, 10.0, 100.0, 1000.0];
@@ -37,6 +37,10 @@ public static class ReplayUi
                 if (ImGui.RadioButton(label, replay.Speed == speed))
                     replay.Speed = speed;
             }
+            Flow.Next("Caméra de cinéma"u8);
+            var cinema = CinemaCamera.Active;
+            if (ImGui.Checkbox("Caméra de cinéma"u8, ref cinema))
+                CinemaCamera.Active = cinema;
             Flow.Next("Quitter la lecture"u8);
             if (ImGui.Button("Quitter la lecture"u8))
                 game.StopReplay();

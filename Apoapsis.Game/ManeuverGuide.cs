@@ -82,6 +82,16 @@ public static class ManeuverGuide
             "Poussée prograde qui fait quitter la Lune avec un périgée dans le couloir de rentrée. "
             + "Le réglage est l'altitude visée au périgée (≈ 40 km pour une rentrée).",
             "km", 40, g => Around(g, "moon") && Closed(g), Tei),
+        new("retour_libre", "Retour libre (contourner la Lune)",
+            "En route vers la Lune, quand on ne peut plus s'y mettre en orbite (Apollo 13 : poussée DPS-1 au moteur du LM).",
+            "Petite poussée dans 10 min qui fait passer derrière la Lune et revenir seul vers la Terre, périgée dans le couloir "
+            + "de rentrée. Le réglage est l'altitude visée au périgée (≈ 40 km).",
+            "km", 40, g => Around(g, "earth") && MoonAhead(g), FreeReturn),
+        new("pc2", "Retour après survol de la Lune (PC+2)",
+            "Survol de la Lune sans s'y mettre en orbite (Apollo 13 : deux heures après le périlune, au moteur de descente du LM).",
+            "Poussée qui ramène vers la Terre avec un périgée dans le couloir de rentrée, et raccourcit le retour. "
+            + "Le réglage est l'altitude visée au périgée (≈ 40 km).",
+            "km", 40, g => Around(g, "moon") && g.Vessel.OsculatingOrbit.E >= 1.0, Pc2),
         new("desorbitation", "Désorbitation (rentrée)",
             "En orbite terrestre, pour revenir sur Terre ; séparer ensuite le CM du SM avant l'interface de rentrée.",
             "Poussée rétrograde à l'apoapse qui descend le périapse dans l'atmosphère (≈ 40 km).",
@@ -347,32 +357,7 @@ public static class ManeuverGuide
         if (moon.Parent is not { } earth)
             return "Corps parent introuvable.";
         var want = km * 1000.0;
-        double Perigee(double ut, double dv)
-        {
-            var after = ManeuverPlanner.OrbitAfter(o, new ManeuverNode { Ut = ut, Dv = new DVec3(dv, 0.0, 0.0) });
-            if (after.E < 1.0)
-                return double.NaN;
-            double lo = ut, hi = ut + 600.0;
-            while (after.PositionAt(hi).Length() < moon.Soi)
-            {
-                (lo, hi) = (hi, hi + 3600.0);
-                if (hi - ut > 10 * 86400.0)
-                    return double.NaN;
-            }
-            for (var k = 0; k < 30; k++)
-            {
-                var mid = 0.5 * (lo + hi);
-                if (after.PositionAt(mid).Length() < moon.Soi)
-                    lo = mid;
-                else
-                    hi = mid;
-            }
-            var r = after.PositionAt(hi) + g.System.PositionBetween(moon, earth, hi);
-            var vel = after.VelocityAt(hi) + g.System.VelocityBetween(moon, earth, hi);
-            var back = Orbit.FromState(r, vel, earth.Mu, hi);
-            // Il faut redescendre vers la Terre (pas s'en éloigner sur une orbite ouverte).
-            return back.E < 1.0 ? back.Periapsis() - earth.Radius : double.NaN;
-        }
+        double Perigee(double ut, double dv) => EarthPerigeeAfter(g, o, ut, dv);
         var start = g.System.Ut + MinLead;
         var period = o.Period();
         double Error(double ut, double dv) => ut >= start && Perigee(ut, dv) is var p && !double.IsNaN(p)
@@ -396,6 +381,131 @@ public static class ManeuverGuide
         g.Maneuvers.Nodes.Clear();
         g.Maneuvers.AddAt(x[0]).Dv = new DVec3(x[1], 0.0, 0.0);
         return $"{Posed(g)} Périgée prévu à {Num(Perigee(x[0], x[1]) / 1000.0, "0")} km.";
+    }
+
+    /// <summary>
+    /// Altitude du périgée terrestre (m) après une poussée prograde de <paramref name="dv"/> m/s à <paramref name="ut"/> sur
+    /// <paramref name="o"/> (orbite autour de la Lune), à la sortie de sa sphère d'influence ; NaN si le vaisseau reste
+    /// lié à la Lune ou s'éloigne de la Terre.
+    /// </summary>
+    private static double EarthPerigeeAfter(Game g, Orbit o, double ut, double dv) => EarthPerigeeAfter(g, g.Vessel.RefBody, o, ut, new DVec3(dv, 0.0, 0.0));
+
+    /// <summary>Même chose pour une orbite autour de <paramref name="moon"/> et une poussée quelconque (prograde, normale, radiale).</summary>
+    private static double EarthPerigeeAfter(Game g, CelestialBody moon, Orbit o, double ut, DVec3 dv)
+    {
+        if (moon.Parent is not { } earth)
+            return double.NaN;
+        var after = ManeuverPlanner.OrbitAfter(o, new ManeuverNode { Ut = ut, Dv = dv });
+        if (after.E < 1.0)
+            return double.NaN;
+        double lo = ut, hi = ut + 600.0;
+        while (after.PositionAt(hi).Length() < moon.Soi)
+        {
+            (lo, hi) = (hi, hi + 3600.0);
+            if (hi - ut > 10 * 86400.0)
+                return double.NaN;
+        }
+        for (var k = 0; k < 30; k++)
+        {
+            var mid = 0.5 * (lo + hi);
+            if (after.PositionAt(mid).Length() < moon.Soi)
+                lo = mid;
+            else
+                hi = mid;
+        }
+        var r = after.PositionAt(hi) + g.System.PositionBetween(moon, earth, hi);
+        var vel = after.VelocityAt(hi) + g.System.VelocityBetween(moon, earth, hi);
+        var back = Orbit.FromState(r, vel, earth.Mu, hi);
+        // Il faut redescendre vers la Terre (pas s'en éloigner sur une orbite ouverte).
+        return back.E < 1.0 ? back.Periapsis() - earth.Radius : double.NaN;
+    }
+
+    /// <summary>
+    /// Retour libre (Apollo 13, poussée « DPS-1 ») : en route vers la Lune, la plus petite poussée dans 10 min qui fait
+    /// contourner la Lune (périlune au-dessus de 50 km) et revenir vers la Terre avec un périgée à <paramref name="km"/> km,
+    /// sans autre poussée. Grille grossière, puis Gauss-Newton à norme minimale sur les trois axes.
+    /// </summary>
+    private static string FreeReturn(Game g, double km)
+    {
+        var orbit = g.Vessel.OsculatingOrbit;
+        var earth = g.Vessel.RefBody;
+        var want = km * 1000.0;
+        var ut = g.System.Ut + 600.0;
+        double? Error(DVec3 dv)
+        {
+            var after = ManeuverPlanner.OrbitAfter(orbit, new ManeuverNode { Ut = ut, Dv = dv });
+            if (Navigation.NextEncounter(g.System, earth, after, ut) is not { Body.Id: "moon" } e || e.PeriapsisAltitude < 50e3)
+                return null;
+            var p = EarthPerigeeAfter(g, e.Body, e.Arrival, e.Ut, DVec3.Zero);
+            return double.IsNaN(p) ? null : p - want;
+        }
+        var dv = DVec3.Zero;
+        var best = Error(dv) is { } f0 ? Math.Abs(f0) : double.PositiveInfinity;
+        for (var a = -60.0; a <= 60.0; a += 10.0)
+            for (var b = -60.0; b <= 60.0; b += 10.0)
+                for (var c = -60.0; c <= 60.0; c += 20.0)
+                    if (Error(new DVec3(a, b, c)) is { } f && Math.Abs(f) < best)
+                        (best, dv) = (Math.Abs(f), new DVec3(a, b, c));
+        for (var i = 0; i < 40 && Error(dv) is { } f; i++)
+        {
+            if (Math.Abs(f) < 5000.0)
+            {
+                g.Maneuvers.Nodes.Clear();
+                g.Maneuvers.AddAt(ut).Dv = dv;
+                return $"{Posed(g)} Périgée du retour prévu à {Num((f + want) / 1000.0, "0")} km.";
+            }
+            const double h = 0.05;
+            DVec3 axis(int k) => k == 0 ? DVec3.UnitX : k == 1 ? DVec3.UnitY : DVec3.UnitZ;
+            var grad = DVec3.Zero;
+            for (var k = 0; k < 3; k++)
+                if (Error(dv + axis(k) * h) is { } fk)
+                    grad += axis(k) * ((fk - f) / h);
+            if (grad.LengthSquared() < 1e-9)
+                break;
+            var step = grad * (-f / grad.LengthSquared());
+            if (step.Length() > 20.0)
+                step = step.Normalized() * 20.0;
+            dv += step;
+            if (dv.Length() > 400.0)
+                break;
+        }
+        return "Aucun retour libre trouvé.";
+    }
+
+    /// <summary>
+    /// Poussée « PC+2 » d'Apollo 13 : sur une trajectoire de survol de la Lune, deux heures après le périlune (ou dans
+    /// quelques minutes s'il est passé), poussée prograde ou rétrograde réglée pour que le retour tombe dans le couloir
+    /// de rentrée (périgée à <paramref name="km"/> km) — et plus vite.
+    /// </summary>
+    private static string Pc2(Game g, double km)
+    {
+        var o = g.Vessel.OsculatingOrbit;
+        var want = km * 1000.0;
+        // Périlune : le point le plus proche dans les trois prochains jours (ou maintenant, s'il est passé).
+        var periselene = g.System.Ut;
+        var closest = double.MaxValue;
+        for (var t = g.System.Ut; t < g.System.Ut + 3 * 86400.0; t += 60.0)
+        {
+            var r = o.PositionAt(t).Length();
+            if (r > g.Vessel.RefBody.Soi)
+                break;
+            if (r < closest)
+                (closest, periselene) = (r, t);
+        }
+        var ut = Math.Max(periselene + 2.0 * 3600.0, g.System.Ut + MinLead);
+        if (o.PositionAt(ut).Length() > g.Vessel.RefBody.Soi * 0.9)
+            ut = g.System.Ut + MinLead;
+        double Error(double dv) => EarthPerigeeAfter(g, o, ut, dv) is var p && !double.IsNaN(p) ? Math.Abs(p - want) : double.PositiveInfinity;
+        var best = (Dv: 0.0, Err: double.PositiveInfinity);
+        for (var dv = -900.0; dv <= 900.0; dv += 5.0)
+            if (Error(dv) is var e && e / 20_000.0 + Math.Abs(dv) < best.Err / 20_000.0 + Math.Abs(best.Dv))
+                best = (dv, e);
+        if (double.IsPositiveInfinity(best.Err))
+            return "Aucun retour vers la Terre trouvé.";
+        var x = Refine([best.Dv], x => Error(x[0]), [2.0], 8);
+        g.Maneuvers.Nodes.Clear();
+        g.Maneuvers.AddAt(ut).Dv = new DVec3(x[0], 0.0, 0.0);
+        return $"{Posed(g)} Périgée prévu à {Num(EarthPerigeeAfter(g, o, ut, x[0]) / 1000.0, "0")} km.";
     }
 
     /// <summary>

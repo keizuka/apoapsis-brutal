@@ -1,0 +1,83 @@
+{
+	"checklists": [
+		{
+			"id": "vostok1",
+			"title": "Vostok 1 : Youri Gagarine",
+			"phase": "Mission",
+			"vehicle": "VK",
+			"desc": "Le premier vol d'un homme dans l'espace : R-7 depuis Baïkonour, une orbite, rétrofreinage automatique, rentrée balistique et atterrissage.",
+			"steps": [
+				{
+					"chapter": "Pré-lancement",
+					"manual": true,
+					"text": "Tu es Youri Gagarine, dans Vostok au sommet de la Vostok-K, à Baïkonour, le 12 avril 1961 à 9 h 07. Les commandes manuelles sont verrouillées : tout le vol est automatique (le code de déverrouillage est sous enveloppe)."
+				},
+				{
+					"chapter": "Lancement",
+					"cond": "autopilot:ascent|liftoff",
+					"say": "poiekhali",
+					"text": "« Poïekhali ! » Allumage des cinq moteurs de la R-7 : pilote automatique (F6, Ascension, 200 km)."
+				},
+				{
+					"cond": "liftoff",
+					"text": "Décollage !"
+				},
+				{
+					"cond": "absent:vostok_bloc_lateral",
+					"text": "Vers 2 min, les quatre blocs latéraux vides se détachent ensemble : la « croix de Korolev »."
+				},
+				{
+					"cond": "absent:vostok_bloc_a",
+					"text": "Vers 5 min, le Block E s'allume à travers le treillis, puis le Block A se sépare."
+				},
+				{
+					"cond": "orbit:earth:150&autopilot:off",
+					"text": "Le Block E s'éteint : en orbite, un peu plus haut que prévu (181 × 327 km)."
+				},
+				{
+					"cond": "absent:vostok_bloc_e",
+					"text": "Séparation du Block E (Espace) : Vostok vole seul."
+				},
+				{
+					"chapter": "Une orbite",
+					"cond": "elapsed:4200",
+					"text": "Un seul tour de la Terre en 108 minutes : accélérer le temps. Gagarine mange, boit, note ses impressions ; « la Terre est bleue »."
+				},
+				{
+					"chapter": "Rétrofreinage",
+					"cond": "sas:retrograde",
+					"text": "Au-dessus de l'Afrique, le vaisseau s'oriente seul sur le Soleil, rétrofusée vers l'avant : SAS en rétrograde."
+				},
+				{
+					"cond": "perigee:80",
+					"text": "Allumage de la TDU-1 : Espace, puis gaz à fond. 42 s de poussée, le périgée plonge dans l'atmosphère."
+				},
+				{
+					"cond": "absent:vostok_equipement",
+					"text": "Séparation de la sphère (Espace). En vrai, un faisceau de câbles a retenu le module d'équipement une dizaine de minutes : la sphère a tourné sur elle-même."
+				},
+				{
+					"chapter": "Rentrée",
+					"cond": "blackout|landed:earth",
+					"text": "Rentrée balistique, sans portance : 8 à 9 g, plasma autour de la sphère, coupure radio."
+				},
+				{
+					"cond": "contact",
+					"text": "Contact radio rétabli."
+				},
+				{
+					"cond": "below:7",
+					"text": "À 7 km, la trappe saute et Gagarine est éjecté avec son siège ; il descend sous son propre parachute (le parachute de la sphère s'ouvre de lui-même)."
+				},
+				{
+					"cond": "landed:earth",
+					"text": "Posé près de Smelovka, dans la région de Saratov, 108 minutes après le départ. Une paysanne et sa petite-fille voient arriver un homme en combinaison orange."
+				},
+				{
+					"cond": "recovered",
+					"text": "Récupération (liste des vaisseaux, « Récupérer ») : premier homme dans l'espace !"
+				}
+			]
+		}
+	]
+}

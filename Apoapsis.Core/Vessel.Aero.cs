@@ -328,8 +328,9 @@ public sealed partial class Vessel
                     continue;
             }
 
-            // Posé et arrêté au sol (pas l'air : le vent gonflerait encore la voile) : largage.
-            if (Landed && (Velocity - SurfaceVelocity(RefBody, Position)).Length() < 1.0)
+            // Au sol (posé, ou la coque qui touche et que la voile traîne au vent, comme la sphère de Vostok) : largage.
+            var groundSpeed = (Velocity - SurfaceVelocity(RefBody, Position)).Length();
+            if ((Landed && groundSpeed < 1.0) || (ContactCount > 0 && groundSpeed < 3.0))
             {
                 chute.State = ParachuteState.Cut;
                 Events.Add($"{part.Name} largué");

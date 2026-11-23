@@ -13,12 +13,14 @@ namespace Apoapsis.Tests;
 /// </summary>
 public class ApolloMissionTests(ITestOutputHelper output)
 {
-    [Fact]
-    public void Apollo_11_Procedure_Flies_To_The_Moon_And_Back()
+    [Theory]
+    [InlineData("apollo11")]
+    [InlineData("apollo13")]
+    public void Apollo_11_Procedure_Flies_To_The_Moon_And_Back(string mission)
     {
         var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("canaveral") };
         Assert.True(game.Launch("saturn_v"));
-        Assert.True(game.Checklist.Start("apollo11"));
+        Assert.True(game.Checklist.Start(mission));
         var run = game.Checklist;
         run.VerifyDelay = 0.0; // « vérifié » s'affiche en temps réel : rien à attendre ici
         var steps = 0;
@@ -72,7 +74,7 @@ public class ApolloMissionTests(ITestOutputHelper output)
                 run.OnSwitch(button);
                 handled = true;
             }
-            else if (s.Condition is null)
+            else if (s.Condition is null || s.Manual)
             {
                 run.Next(); // cache ouvert, séquence tapée au DSKY, « Fait »
                 continue;
@@ -224,7 +226,7 @@ public class ApolloMissionTests(ITestOutputHelper output)
             }
             else if (c.StartsWith("cockpit:"))
                 game.SitAt(v.Parts.First(p => p.Id == c[8..]));
-            else if (c.StartsWith("present:apollo_lm_descente&undocked"))
+            else if (c.StartsWith("present:apollo_lm_descente&undocked") || c == "undocked")
                 game.UndockActive();
             else if (c.StartsWith("below:"))
             {
@@ -257,7 +259,17 @@ public class ApolloMissionTests(ITestOutputHelper output)
         }
         output.WriteLine($"fin : {game.Vessel.Name}, drapeaux {string.Join(",", game.Missions.Flags)}, échantillons {game.Missions.Samples.Count}");
         Assert.Null(run.Active);
+        if (mission == "apollo13")
+        {
+            // Retour sans alunissage, au moteur du LM ; le CM seul amerrit (récupéré plus haut).
+            Assert.False(landedOnMoon);
+            Assert.Contains("probleme", game.CalloutLog);
+            return;
+        }
         Assert.True(landedOnMoon, "jamais posé sur la Lune");
+        // Voix du contrôle de mission aux étapes clés.
+        foreach (var line in new[] { "go_tli", "aigle", "petit_pas", "amerrissage" })
+            Assert.Contains(line, game.CalloutLog);
         Assert.Contains("moon", game.Missions.Flags);
         Assert.Contains(game.Missions.Samples, s => s.StartsWith("moon:"));
     }

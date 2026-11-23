@@ -321,11 +321,15 @@ public static partial class Program
             // En multijoueur l'univers ne s'arrête pas quand un joueur est au menu ou au VAB.
             game.Paused = game.Session is null && game.View is ViewMode.Vab or ViewMode.Menu or ViewMode.PartEditor;
             game.Session?.Update(game, dt);
-            // APOAPSIS_EVA=1 : sortie extravéhiculaire dès que le vaisseau est posé (captures).
-            if (evaDebug && game.Vessel.Landed && game.StartEva())
+            // APOAPSIS_EVA=1 : sortie extravéhiculaire dès que le vaisseau est posé, ou par le sas de l'orbiteur soute
+            // ouverte, sur le MMU (captures).
+            if (evaDebug && (game.Vessel.Landed || game.Vessel.BayDoors > 0.9) && game.StartEva())
             {
                 evaDebug = false;
-                FrameOnFoot(flightCamera);
+                if (game.Vessel.Mmu)
+                    flightCamera.Distance = 6.0;
+                else
+                    FrameOnFoot(flightCamera);
                 if (Environment.GetEnvironmentVariable("APOAPSIS_COCKPIT") == "1")
                     flightCamera.Cockpit = true;
             }
@@ -422,6 +426,9 @@ public static partial class Program
             // Caméra libre (mode photo, réglages F1).
             else if (PhotoCamera.Active && game.View == ViewMode.Flight)
                 PhotoCamera.Apply(renderer.Window, game, dt, ref camPos, ref forward, ref up);
+            // Rejeu en mode film : plans automatiques.
+            else if (CinemaCamera.Active && game.Replay is not null && game.View == ViewMode.Flight)
+                CinemaCamera.Apply(game, dt, ref camPos, ref forward, ref up);
             var inCockpit = flightCamera.Cockpit && game.View == ViewMode.Flight && game.Cockpit is not null;
             // À pied à la première personne : même champ de vision et même son que le poste.
             var firstPerson = inCockpit || (flightCamera.Cockpit && game.View == ViewMode.Flight && game.IsEva) || seated is not null;

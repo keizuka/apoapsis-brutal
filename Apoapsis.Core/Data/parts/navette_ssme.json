@@ -21,7 +21,8 @@
 			"isp_vac": 452,
 			"isp_sl": 366,
 			"gimbal": 10,
-			"plume": "hydrolox"
+			"plume": "hydrolox",
+			"fuel": "hydrolox"
 		}
 	],
 	"nozzles": [

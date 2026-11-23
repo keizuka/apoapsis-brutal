@@ -21,7 +21,8 @@
 			"isp_vac": 316,
 			"isp_sl": 200,
 			"gimbal": 6,
-			"plume": "hypergolique"
+			"plume": "hypergolique",
+			"fuel": "hypergolique"
 		}
 	],
 	"hidden": true,

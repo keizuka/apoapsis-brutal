@@ -221,6 +221,12 @@ public static class AutopilotUi
                 {
                     ImGui.Separator();
                     Safe.TextColored(new float4(1f, 0.85f, 0.4f, 1f), "Bras robotique (Canadarm)");
+                    if (game.Cockpit is { } deck)
+                    {
+                        var aft = deck.AftStation;
+                        if (ImGui.Checkbox("Vue du poste arrière (A8U, hublots sur la soute)"u8, ref aft))
+                            deck.AftStation = aft;
+                    }
                     if (v.BayDoors < 0.9)
                         Safe.TextDisabled("Ouvrir les portes de soute (R13L ou touche O)."u8);
                     else

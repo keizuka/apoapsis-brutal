@@ -33,6 +33,9 @@ public enum SasMode
 /// </summary>
 public sealed partial class Vessel
 {
+    /// <summary>Astronaute équipé du MMU (fauteuil propulsé, sorties depuis la navette) : jets plus forts, réserve d'azote.</summary>
+    public bool Mmu { get; set; }
+
     private const double G0 = 9.80665;
 
     public string Name { get; set; } = "Vaisseau";

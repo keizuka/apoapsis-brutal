@@ -22,6 +22,19 @@ public static class Callouts
         ("panne", "On a une panne, une équipe s'en occupe."),
         ("train", "Le train entre en gare."),
         ("but", "La colonie est autonome. Félicitations à toute l'équipe."),
+        ("roulis", "Programme de roulis."),
+        ("pleine_poussee", "Go pour pleine poussée."),
+        ("go_tli", "Apollo 11, vous êtes GO pour l'injection translunaire."),
+        ("go_loi", "Vous êtes GO pour l'insertion en orbite lunaire."),
+        ("go_descente", "Vous êtes GO pour la descente motorisée."),
+        ("aigle", "Houston, ici la base de la Tranquillité. L'Aigle a atterri."),
+        ("petit_pas", "C'est un petit pas pour l'homme, un bond de géant pour l'humanité."),
+        ("go_remontee", "Vous êtes GO pour la remontée."),
+        ("amerrissage", "Amerrissage confirmé. Bienvenue à la maison."),
+        ("godspeed", "Bonne chance, John Glenn."),
+        ("arret_roues", "Arrêt des roues. Bienvenue à la maison, et félicitations pour une superbe mission."),
+        ("probleme", "Houston, nous avons eu un problème."),
+        ("poiekhali", "Poïékhali ! C'est parti !"),
     ];
 
     public static string Text(string id) => All.FirstOrDefault(c => c.Id == id).Text ?? id;

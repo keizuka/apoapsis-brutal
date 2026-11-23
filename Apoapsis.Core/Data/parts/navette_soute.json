@@ -23,7 +23,8 @@
 	"modules": [
 		{
 			"type": "tank",
-			"propellant": 10000
+			"propellant": 10000,
+			"fuel": "hypergolique"
 		}
 	],
 	"hidden": true

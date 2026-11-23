@@ -394,6 +394,16 @@ public sealed class Tutorials
             ],
             "Équipage et échantillons lunaires récupérés : mission accomplie."),
 
+        new("apollo13", "Apollo 13 : « Houston, on a eu un problème »",
+            "En route vers la Lune, le réservoir d'oxygène explose : le LM devient canot de sauvetage, retour libre autour de la "
+            + "Lune au moteur de descente, poussée PC+2, rentrée dans le CM.",
+            g => Fly(g, "saturn_v", LaunchSite.Find("canaveral")) && g.Checklist.Start("apollo13"),
+            [
+                new("Suis la procédure dans sa fenêtre (en bas) : après l'explosion, passe dans le LM ; toutes les poussées du retour se font à son moteur de descente.",
+                    g => g.Checklist.Completed == "apollo13"),
+            ],
+            "Équipage récupéré : « un échec réussi »."),
+
         new("sts", "Navette : lancement et mise en orbite",
             "Toute la montée guidée par la procédure STS depuis le poste du commandant : mise sous tension, GPC, OPS 101, "
             + "boosters, MECO, réservoir externe, insertion OMS-2, orbite et soute ouverte.",
@@ -403,6 +413,46 @@ public sealed class Tutorials
                     g => g.Vessel.Parts.All(p => p.Id != "navette_reservoir") && g.Vessel.OsculatingOrbit.Periapsis() - g.Vessel.RefBody.Radius > 150e3),
             ],
             "En orbite ! Ouvre la soute (poste arrière, R13L) pour évacuer la chaleur."),
+
+        new("sts31", "STS-31 : déploiement de Hubble",
+            "Discovery emporte le télescope spatial dans sa soute : montée, ouverture des portes, puis le bras robotique "
+            + "saisit Hubble, le sort de la soute et le libère.",
+            g => Fly(g, "navette", LaunchSite.Find("canaveral")) && g.Checklist.Start("sts31"),
+            [
+                new("Suis la procédure dans sa fenêtre (en bas) ; le bras se commande à l'onglet Navette du pilote automatique (F6) ou au poste arrière (A8U), en regardant par les hublots arrière.",
+                    g => g.Checklist.Completed == "sts31"),
+            ],
+            "Hubble est en orbite : trente ans de découvertes commencent."),
+
+        new("sts41b", "STS-41-B : vol libre sur le MMU",
+            "Bruce McCandless, 7 février 1984 : sortie par le sas de la soute sur le fauteuil propulsé (MMU), premier vol "
+            + "d'un homme sans câble dans l'espace, puis retour à bord.",
+            g => Fly(g, "navette", LaunchSite.Find("canaveral")) && g.Checklist.Start("sts41b"),
+            [
+                new("Suis la procédure dans sa fenêtre (en bas). Sur le MMU, la translation (comme le RCS) pousse aux jets d'azote : 11,8 kg, de quoi faire une vingtaine de m/s en tout, à garder pour revenir.",
+                    g => g.Checklist.Completed == "sts41b"),
+            ],
+            "Retour à bord : « a heck of a big leap for me »."),
+
+        new("sts_iss", "Navette : amarrage à l'ISS",
+            "Lancement, rendez-vous avec la Station spatiale internationale à 400 km, amarrage par le système d'amarrage "
+            + "de l'orbiteur (à l'avant de la soute), désamarrage.",
+            g => Fly(g, "navette", LaunchSite.Find("canaveral")) && g.Checklist.Start("sts_iss"),
+            [
+                new("Suis la procédure dans sa fenêtre (en bas) : montée, puis transfert et freinage aux OMS vers l'ISS, approche et amarrage au pilote automatique (F6, Rendez-vous).",
+                    g => g.Checklist.Completed == "sts_iss"),
+            ],
+            "La navette a quitté l'ISS : mission accomplie."),
+
+        new("vostok1", "Vostok 1 : Youri Gagarine",
+            "Le premier homme dans l'espace, 12 avril 1961 : R-7 depuis Baïkonour, un tour de la Terre, rétrofreinage, "
+            + "rentrée balistique et atterrissage dans la steppe.",
+            g => Fly(g, "vostok", LaunchSite.Find("baikonour")) && g.Checklist.Start("vostok1"),
+            [
+                new("Suis la procédure dans sa fenêtre (en bas) : le vol est automatique, il suffit d'étager (Espace) au bon moment et d'accélérer le temps.",
+                    g => g.Checklist.Completed == "vostok1"),
+            ],
+            "« Poïekhali ! » : 108 minutes, premier homme dans l'espace."),
 
         new("ma6", "Friendship 7 : trois orbites",
             "Le premier vol orbital américain guidé pas à pas : Atlas, trois orbites, rétrofusées, rentrée, parachutes, récupération.",

@@ -116,6 +116,19 @@ public sealed partial class Game
                 return v.Landed || (v.GroundedWheels > 0 && (v.Velocity - Vessel.SurfaceVelocity(v.RefBody, v.Position)).Length() < 1.0);
             case "ops":
                 return Cockpit?.Meds is { } meds && (meds.Cdr.Ops == (int)Num(arg) || meds.Plt.Ops == (int)Num(arg));
+            case "loin":
+                // Astronaute à plus de n mètres du vaisseau qu'il a quitté.
+                return IsEva && Target is { } left && (left.Position - v.Position).Length() > Num(arg);
+            case "soute_ouverte":
+                return v.BayDoors >= 0.99;
+            case "rms" when arg == "arrive":
+                // Chaque articulation a rejoint sa consigne.
+                return Rms is { } moving && moving.Angles.Zip(moving.Commands).All(a => Math.Abs(a.First - a.Second) < 1e-3);
+            case "rms" when arg == "saisi":
+                return Rms?.Payload is not null;
+            case "rms" when arg == "libre":
+                // La charge de la soute a quitté les verrous et le bras l'a lâchée.
+                return Rms is { Payload: null } && BayCargo is null;
             default:
                 return false;
         }
@@ -212,11 +225,58 @@ public sealed partial class Game
                     Checklist.InsertAfterCurrent([.. burn.Steps]);
                 return $"{kind.Title} : {report}";
             }
-            case "agena":
-                // Cible de Gemini : l'Agena sur notre orbite, n km devant.
-                return SpawnStation("agena_cible", double.Parse(parts[1], CultureInfo.InvariantCulture) * 1000.0) is { } agena
-                    ? $"{agena.Name} à {parts[1]} km devant, choisie pour cible"
-                    : "Pas d'Agena";
+            case "agena" or "station":
+            {
+                // Cible : l'Agena (Gemini) ou une station (« station:station_iss:400 ») sur une orbite ronde à n km
+                // d'altitude, dans notre plan, 10° devant.
+                var craftId = parts[0] == "agena" ? "agena_cible" : parts[1];
+                if (parts[0] == "station")
+                    parts = [parts[0], parts[2]];
+                if (SpawnStation(craftId, 1000.0) is not { } agena)
+                    return $"Pas de {craftId}";
+                var v = Vessel;
+                var n = v.Position.Cross(v.Velocity).Normalized();
+                var r = v.RefBody.Radius + double.Parse(parts[1], CultureInfo.InvariantCulture) * 1000.0;
+                var dir = DQuat.FromAxisAngle(n, 10.0 * Math.PI / 180.0).Rotate(v.Position.Normalized());
+                agena.Position = dir * r;
+                agena.Velocity = n.Cross(dir) * Math.Sqrt(v.RefBody.Mu / r);
+                agena.Attitude = DQuat.FromTo(DVec3.UnitY, -agena.Velocity.Normalized());
+                return $"{agena.Name} sur une orbite de {parts[1]} km, 10° devant : choisie pour cible";
+            }
+            case "panne" when parts[1] == "o2":
+            {
+                // Apollo 13 : le réservoir d'oxygène n° 2 explose ; les piles à combustible du module de service meurent,
+                // son moteur (SPS) est jugé inutilisable (ergols verrouillés, moteur coupé). Il reste le LM.
+                if (Vessel.Parts.FirstOrDefault(p => p.Id == "apollo_sm") is not { } sm)
+                    return "Pas de module de service";
+                if (sm.Module<TankModule>() is { } tank)
+                    tank.Locked = true;
+                if (sm.Module<EngineModule>() is { } sps)
+                    sps.Active = false;
+                if (sm.Module<SolarModule>() is { } cells)
+                    cells.Power = 0.0;
+                if (sm.Module<BatteryModule>() is { } battery)
+                    battery.Stored = 0.0;
+                Log("Explosion du réservoir d'oxygène n° 2 : module de service hors d'usage");
+                return "Module de service perdu : piles à combustible, oxygène et moteur SPS";
+            }
+            case "soute":
+            {
+                // Charge arrimée dans la soute depuis le lancement (STS-31 : Hubble) ; elle suit l'orbiteur.
+                if (SpawnStation(parts[1], 1000.0) is not { } cargo)
+                    return $"Pas de {parts[1]}";
+                StowInBay(cargo);
+                return $"{cargo.Name} arrimé dans la soute";
+            }
+            case "rms":
+            {
+                // Bras : « prendre » amène la pince sur l'attache de la charge de la soute ; « lever » la sort, 9 m au-dessus.
+                if (Rms is null)
+                    return "Pas de bras robotique";
+                return parts[1] == "prendre"
+                    ? RmsToCargo() ? "Bras vers l'attache" : "Pas de charge à portée"
+                    : RmsLift() ? "Bras : charge levée hors de la soute" : "Hors de portée du bras";
+            }
             case "checklist":
                 if (ChecklistRunner.Library.FirstOrDefault(c => c.Id == parts[1]) is not { } list)
                     return $"Procédure inconnue : {parts[1]}";
@@ -231,6 +291,7 @@ public sealed partial class Game
     public string? MissionSummary { get; set; }
 
     private string? _missionId;
+    private (string, int) _spokenAt;
     private double _missionStartUt, _missionDv, _missionMaxG;
 
     /// <summary>
@@ -278,6 +339,7 @@ public sealed partial class Game
                 lines.Add($"Posé à {Math.Acos(Math.Clamp(here.Dot(site.BodyDirection()), -1.0, 1.0)) * v.RefBody.Radius / 1000:0} km de {site.Name}");
         }
         MissionSummary = string.Join("\n", lines);
+        MissionLog.Add(done.Title, MissionSummary);
         Log($"{done.Title} : mission accomplie");
     }
 
@@ -291,6 +353,13 @@ public sealed partial class Game
     private void UpdateProcedurePlan(double dt)
     {
         UpdateMissionStats(dt);
+        // Voix du contrôle de mission attachée à l'étape qui commence (« Go for TLI », « The Eagle has landed »).
+        if (Checklist.Active is { } running && (running.Id, Checklist.Index) != _spokenAt)
+        {
+            _spokenAt = (running.Id, Checklist.Index);
+            if (Checklist.Step?.Say is { } line)
+                Say(line);
+        }
         var chapter = Checklist.Chapter;
         if (chapter != _procedureChapter)
         {

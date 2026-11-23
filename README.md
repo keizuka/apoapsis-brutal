@@ -1006,16 +1006,43 @@ automatique) : désorbitation aux OMS (`node:desorbitation_piste` : périgée à
 d'équilibre (finesse mesurée en vol, calage ×1,5), virages en S ; TAEM vers un point de l'axe 15 km avant l'entrée de
 l'approche (virages en S si trop haut, aérofrein au-delà de 250 m/s), alignement sur l'axe, approche à 20°, arrondi à
 1 000 m, contact vers 100 m/s, parachute de freinage et freins. Le test `ShuttleReturnTests` vole la procédure jusqu'à
-l'arrêt sur la piste de Kennedy (pic d'accélération ≈ 7 g, la vraie navette restait sous 3 g).
+l'arrêt sur la piste de Kennedy. Allègement de la charge : l'incidence baisse au-delà de 2,5 g, l'aérofrein ne sort
+qu'en subsonique et l'incidence commandée varie de 2°/s au plus : pic ≈ 3,8 g (la vraie navette restait sous 3 g).
 
 **Bras robotique** (`Game.Rms.cs`, onglet Navette) : Canadarm à six articulations (4°/s), épaule au bord gauche de la
 soute, rangé le long du longeron, sorti soute ouverte ; commande articulation par articulation ou « pince vers la
-cible » (cinématique inverse), saisie d'un vaisseau libre à 2 m, libération à 5 cm/s. `APOAPSIS_RMS=1` pour les captures.
+cible » (cinématique inverse), saisie d'un vaisseau libre à 2 m, libération à 5 cm/s. `APOAPSIS_RMS=1` pour les captures
+(`APOAPSIS_RMS_HUBBLE=1` : Hubble dans la soute ; `APOAPSIS_POSTE_ARRIERE=1` : vue du poste arrière). Commandes du
+panneau A8U : AUTO SEQ PROCEED (vers l'attache de la charge de la soute, puis levée) / STOP, BRAKES, SAFING, END EFF
+RIGID (saisie) / DERIGID, PAYLOAD RELEASE, DIRECT DRIVE et SINGLE DIRECT DRIVE (épaule, 5° par appui). Vue du poste
+arrière (case de l'onglet Navette) : debout face à A8U et aux hublots qui donnent sur la soute. Charge de la soute
+(`Game.BayCargo`, plan `soute:<vaisseau>`) : tenue par les verrous, libérée quand la pince la saisit.
+
+**Missions navette** (`navette_mission.json`, tutoriels) : `sts31` (STS-31, Hubble dans la soute, saisi au bras depuis
+A8U, levé, lâché), `sts_iss` (rendez-vous à 400 km, plan `station:station_iss:400`, amarrage du système d'amarrage
+de l'orbiteur, port APAS à l'avant de la soute ; RCS avant et nacelles OMS/RCS de l'orbiteur), `sts41b` (STS-41-B :
+sortie par le sas sur le MMU, `Vessel.Mmu`, vol libre à 50 m, condition `loin:50`, retour à bord). Les SSME ne brûlent
+que l'hydrolox du réservoir externe ; les OMS, leurs hypergoliques.
 
 **Missions Mercury et Gemini** (`Data/checklists/mercury_mission.json`, `gemini_mission.json`, tutoriels « Friendship 7 »
 et « Gemini 12 », planchette → Procédures) : Friendship 7 (Atlas, trois orbites, RETRO SEQ, FIRE RETRO, parachutes,
-récupération) et Gemini 12 (Titan II, Agena posée 1 km devant par l'étape `agena:1`, rendez-vous et amarrage, retour).
+récupération), Gemini 12 (Titan II, Agena sur une orbite de 230 km par l'étape `agena:230`, rattrapage au transfert
+et au freinage de l'OAMS — ses propulseurs arrière s'allument avec CNTL PWR OAMS —, amarrage, périgée abaissé à
+l'OAMS, retour) et Vostok 1 (vaisseau `vostok` : Vostok-K à quatre blocs latéraux largués vides, Block E, sphère et
+module d'équipement ; un tour, TDU-1, rentrée balistique, parachute largué au contact du sol ; départ de Baïkonour).
 Test `CapsuleMissionTests`.
+
+**Apollo 13** (`apollo13`, tutoriel) : la procédure d'Apollo 11 jusqu'à la croisière, puis l'explosion (`panne:o2` :
+réservoir du SM verrouillé, SPS coupé, piles à combustible et batterie du SM à zéro, voix « probleme »), le LM en
+canot de sauvetage, retour libre au moteur de descente (`node:retour_libre:40` : Δv 3 axes qui donne, après le survol
+de la Lune, un périgée de 40 km), poussée PC+2 (`burn:pc2:40`), correction à 35 km, CM/SM SEP, largage d'Aquarius,
+rentrée. La rentrée guidée ne relève plus la portance quand la capsule remonte au-dessus de 55 km plus vite que la
+vitesse circulaire (garde anti-rebond) et la relève au-delà de 5 g (Apollo 11 ≈ 8,6 g, Apollo 13 ≈ 6 g).
+
+**Carnet de vol** (`MissionLog`, `carnet.json` du dossier de configuration ; menu Archives → Carnet de vol) : chaque
+mission guidée menée au bout, avec sa date et son récapitulatif. **Rejeu en film** : case « Caméra de cinéma » de la
+barre de lecture (`CinemaCamera`) : un plan toutes les 9 s (poursuite, profil, contre-plongée, nez, plan fixe au sol
+près du sol).
 
 **Procédures** : sauvegarde à chaque chapitre, « Accélérer jusqu'à l'étape », Entrée valide une étape à faire soi-même,
 coupure radio de la rentrée (`blackout`, `contact`), récapitulatif de fin de mission (durée, Δv, accélération la plus

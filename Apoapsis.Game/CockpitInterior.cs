@@ -73,6 +73,13 @@ public sealed class CockpitInterior
     public DVec3 Eye { get; private set; }
     public (DVec3 X, DVec3 Y, DVec3 Z) Look { get; private set; }
 
+    /// <summary>
+    /// Navette : œil au poste arrière (bras robotique, A8U, et hublots arrière W9/W10 sur la soute) au lieu du siège
+    /// du commandant. Repère de la pièce (Y vers l'avant, Z vers le haut).
+    /// </summary>
+    public bool AftStation { get; set; }
+    public static readonly DVec3 AftEye = new(-0.9, 1.75, 2.5), AftLook = new(-0.2, -1.0, -0.08);
+
     /// <summary>Planche : centre et axes (X droite, Y haut, Z vers le pilote), repère de la pièce.</summary>
     public DVec3 PanelCenter { get; private set; }
 
@@ -3363,6 +3370,19 @@ public sealed class CockpitInterior
     {
         var (origin, q) = PartToWorld(vessel, vesselAbs);
         var (x, y, z) = Look;
+        if (AftStation && Config.Style == "navette")
+        {
+            // Debout au poste arrière, face à A8U et aux hublots qui donnent sur la soute.
+            var d = AftLook.Normalized();
+            z = -d;
+            x = DVec3.UnitZ.Cross(z).Normalized();
+            y = z.Cross(x);
+            var turn = DQuat.FromAxisAngle(y, yaw) * DQuat.FromAxisAngle(x, pitch);
+            position = origin + q.Rotate(AftEye);
+            forward = q.Rotate(turn.Rotate(-z)).Normalized();
+            up = q.Rotate(turn.Rotate(y)).Normalized();
+            return;
+        }
         var head = DQuat.FromAxisAngle(y, yaw) * DQuat.FromAxisAngle(x, pitch);
         position = origin + q.Rotate(Eye);
         forward = q.Rotate(head.Rotate(-z)).Normalized();

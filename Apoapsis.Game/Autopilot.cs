@@ -170,8 +170,9 @@ public sealed partial class Autopilot
         if (next.All(p => p.Module<DecouplerModule>()!.Jettison))
             return !v.RefBody.HasAtmosphere || v.AltitudeM > v.RefBody.AtmoHeight * 0.5;
         var engines = next.SelectMany(Part.Subtree).Select(p => p.Module<EngineModule>()).OfType<EngineModule>().ToList();
-        // Épuisés : coupure programmée, ou propulseur à poudre qui n'a plus de poudre (boosters de la navette).
-        return engines.Count > 0 && engines.All(e => e.Cutoff || (e.Solid && e.Flameout));
+        // Épuisés : coupure programmée, ou propulseur qui n'a plus d'ergols (boosters à poudre de la navette, blocs
+        // latéraux à liquide de la R-7).
+        return engines.Count > 0 && engines.All(e => e.Cutoff || e.Flameout);
     }
 
     private void Point(Vessel v, DVec3 direction)
@@ -507,7 +508,16 @@ public sealed partial class Autopilot
         var amax = Math.Max(MaxAccel(v), 0.05);
         // Point d'attente au-delà de la cible (sa taille + 30 m), puis l'accostage prend la main.
         var standoff = Size(target) + Size(v) + 30.0;
+        // Vitesse qu'on peut encore annuler ; un grand vaisseau (l'orbiteur) tourne lentement pour freiner : ≈ 2 s par
+        // mètre de taille.
         var speed = Math.Clamp(Math.Sqrt(2.0 * amax * 0.3 * Math.Max(dist - standoff, 0.0)), 0.0, 100.0);
+        if (Size(v) > 10.0)
+            speed = Math.Min(speed, Math.Max(dist - standoff, 0.0) / (2.0 * Size(v)) + 0.2);
+        // Les derniers m/s s'annulent au RCS : sur un vaisseau lourd (navette), il est faible, la vitesse se règle sur
+        // ce qu'il peut arrêter à temps.
+        var rcsAccel = v.Parts.Sum(p => p.Module<RcsModule>()?.Thrust ?? 0.0) / Math.Max(v.Mass, 1.0);
+        if (rcsAccel > 0.0 && Size(v) > 10.0)
+            speed = Math.Min(speed, Math.Max(Math.Sqrt(2.0 * rcsAccel * 0.5 * Math.Max(dist - standoff, 0.0)), 0.2));
         var desired = dist > 1e-3 ? offset / dist * speed : DVec3.Zero;
         var dv = desired - (-relVel); // notre vitesse relative à la cible = −relVel
         if (dv.Length() > 3.0 && MaxAccel(v) > 0.0)
@@ -555,22 +565,24 @@ public sealed partial class Autopilot
         }
         v.RcsOn = true;
         v.Throttle = 0.0;
-        // Notre port face au leur : le nez suit l'axe opposé (port au nez) ou le même (port en bas).
+        // Notre port face au leur, où qu'il soit sur le vaisseau (au nez, dessous, ou dans la soute de la navette) :
+        // le vaisseau tourne pour amener l'axe de son port sur l'axe opposé à celui de la cible.
         var axis = target.PortAxis(theirs);
-        var portLocal = ours.Part.Rotation.Rotate(DVec3.UnitY);
-        Point(v, portLocal.Y >= 0.0 ? -axis : axis);
+        v.HoldAttitude((DQuat.FromTo(v.PortAxis(ours), -axis) * v.Attitude).Normalized());
 
         var face = v.PortFace(ours);
         var error = face - target.PortFace(theirs); // même corps de référence : même repère
         var along = error.Dot(axis);
         var lateral = error - axis * along;
         var aligned = v.PortAxis(ours).Dot(-axis) > 0.995;
-        // Hors de l'axe ou de travers : on recule jusqu'à 8 m et on corrige ; dans l'axe,
-        // on avance (0,1–0,8 m/s, plus lent près du port) ; trop loin (face dépassée) : recul.
+        // Hors de l'axe ou de travers : on recule (8 m, ou la taille du vaisseau : la coque de la navette ne doit pas
+        // frôler la station en corrigeant) et on corrige ; dans l'axe, on avance (0,1–0,8 m/s, plus lent près du port) ;
+        // trop loin (face dépassée) : recul.
         var onAxis = aligned && lateral.Length() < 0.3;
+        var backOff = Size(v) > 10.0 ? 1.5 * Size(v) : 8.0;
         var approach = along < -0.05 ? -0.3
             : onAxis ? Math.Clamp(along * 0.04, 0.1, 0.8)
-            : along < 8.0 ? -0.3 : 0.0;
+            : along < backOff || (lateral.Length() > 1.0 && v.Embedded(target)) ? -0.3 : 0.0;
         var desired = -lateral.Normalized() * Math.Min(lateral.Length() * 0.1, 0.5) - axis * approach;
         if (lateral.LengthSquared() < 1e-8)
             desired = -axis * approach;
@@ -696,8 +708,19 @@ public sealed partial class Autopilot
                 SplashPredicted = Land(_splashLambda, 0.0);
             }
         }
-        // Inclinaison voulue : celle du guidage (λ) ; un rebond prévu le pousse lui-même vers le bas.
-        var bank = Math.Acos(Math.Clamp(_splashLambda, -1.0, 1.0));
+        // Inclinaison voulue : celle du guidage (λ) ; un rebond prévu le pousse lui-même vers le bas. Garde anti-rebond
+        // (comme la phase « upcontrol » d'Apollo) : remonter au-dessus de 55 km plus vite que la vitesse circulaire, c'est
+        // ressortir de l'air ; la portance ne pousse plus vers le haut.
+        var lambda = _splashLambda;
+        var circular = Math.Sqrt(body.Mu / v.Position.Length());
+        if (v.Velocity.Dot(up) > 0.0 && v.AltitudeM > 55e3 && v.Velocity.Length() > circular)
+            lambda = Math.Min(lambda, 0.0);
+        // Allègement de la charge en descente : au-delà de 5 g, la portance se relève (l'équipage d'Apollo ne dépassait
+        // guère 6,5 g).
+        var load = v.ProperAcceleration.Length() / 9.81;
+        if (v.Velocity.Dot(up) < 0.0 && load > 5.0)
+            lambda = Math.Max(lambda, Math.Clamp((load - 5.0) / 1.5, 0.0, 1.0));
+        var bank = Math.Acos(Math.Clamp(lambda, -1.0, 1.0));
         bank *= _splashSide == 0.0 ? 1.0 : _splashSide;
         var lift = v.Attitude.Rotate(-DVec3.UnitZ);
         var liftP = lift - u * lift.Dot(u);

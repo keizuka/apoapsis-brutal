@@ -16,7 +16,8 @@
 	"modules": [
 		{
 			"type": "tank",
-			"propellant": 735000
+			"propellant": 735000,
+			"fuel": "hydrolox"
 		}
 	],
 	"model": {

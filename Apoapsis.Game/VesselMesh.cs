@@ -123,6 +123,19 @@ public static class VesselMesh
                         : SuitAnimation.Rotations(vessel, suit);
                     AddSkinned(scene, suit, drawAt, q, suit.Pose(pose));
                 }
+                // MMU dans le dos (Z de la pièce = devant) : deux tours d'azote, le dossier, les bras de commande.
+                if (suit is not null && vessel.Mmu)
+                {
+                    DVec3 At(double x, double y, double z) => drawAt + q.Rotate(new DVec3(x, y, z));
+                    var white = MeshVertex.Rgba(0.92f, 0.92f, 0.9f, 1f);
+                    var grey = MeshVertex.Rgba(0.3f, 0.3f, 0.32f, 1f);
+                    foreach (var x in new[] { -0.3, 0.3 })
+                    {
+                        AddTube(scene, At(x, -0.35, -0.38), At(x, 0.45, -0.38), 0.12, white);
+                        AddTube(scene, At(x, -0.05, -0.3), At(x * 1.3, -0.12, 0.25), 0.035, grey);
+                    }
+                    AddTube(scene, At(-0.3, 0.05, -0.45), At(0.3, 0.05, -0.45), 0.18, white);
+                }
                 // Articulations du modèle importé (tuyère orientable, antenne dépliable).
                 else if (visual == imported && Models.ModelJoints.Split(part) is { } jointed)
                 {

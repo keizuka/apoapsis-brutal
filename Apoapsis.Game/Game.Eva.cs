@@ -113,6 +113,20 @@ public sealed partial class Game
         eva.CurrentStage = -1;
         eva.Velocity = ship.Velocity;
         eva.Position = cabinPos + side * (cabin.Radius + 1.0);
+        // Orbiteur en vol : sortie par le sas, à l'avant de la soute, avec le MMU (148 kg, 11,8 kg d'azote, 24 jets).
+        if (!ship.Landed && ship.Parts.FirstOrDefault(p => p.Id == "navette_soute") is { } bay)
+        {
+            eva.Position = ship.Position + ship.Attitude.Rotate(bay.Position + new DVec3(0.0, bay.Height * 0.5 - 2.5, bay.Radius + 0.8) - ship.CenterOfMassLocal);
+            eva.Mmu = true;
+            if (eva.Parts[0].Module<RcsModule>() is { } jets)
+            {
+                jets.Thrust += 30.0;
+                jets.Capacity += 11.8;
+                jets.Amount += 11.8;
+            }
+            eva.NoContactWith.Add(ship);
+            ship.NoContactWith.Add(eva);
+        }
         if (ship.Landed && GroundFor(ship.RefBody) is { } ground)
         {
             // Au sol : debout à côté du vaisseau, les pieds sur le terrain.
@@ -141,7 +155,7 @@ public sealed partial class Game
             Log($"Sortie par l'écoutille de {ship.Name} : reculer pour descendre l'échelle");
             return true;
         }
-        Log($"Sortie extravéhiculaire depuis {ship.Name}");
+        Log(eva.Mmu ? $"Sortie par le sas de {ship.Name}, sur le MMU" : $"Sortie extravéhiculaire depuis {ship.Name}");
         return true;
     }
 

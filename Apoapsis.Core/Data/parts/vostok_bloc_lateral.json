@@ -1,0 +1,31 @@
+{
+	"id": "vostok_bloc_lateral",
+	"name": "Vostok-K - Bloc latéral (B, V, G, D)",
+	"category": "Vostok",
+	"description": "Un des quatre propulseurs coniques de la R-7 : RD-107, 1 000 kN dans le vide. Ils se détachent ensemble vers 2 min, en « croix de Korolev ».",
+	"mass": 3450,
+	"height": 19.8,
+	"radius": 1.34,
+	"radius_top": 0.35,
+	"color": [
+		0.8,
+		0.81,
+		0.78
+	],
+	"pattern": "panels",
+	"drag_base": 0.6,
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 39200
+		},
+		{
+			"type": "engine",
+			"thrust_vac": 1000,
+			"isp_vac": 314,
+			"isp_sl": 256,
+			"gimbal": 5,
+			"plume": "kerolox"
+		}
+	]
+}

@@ -16,7 +16,7 @@ public static class MenuUi
 {
     // Au lancement, le choix jeu / éditeur (Launch) ; côté jeu, l'accueil (reprendre, Jouer,
     // Construire, Sauvegardes, Options, Quitter) et ses sous-menus ; côté éditeur, ses outils.
-    private enum Page { Launch, Main, Editor, Play, Build, Archives, QuickFlight, Options, Multiplayer, Tutorials, Saves, Journal }
+    private enum Page { Launch, Main, Editor, Play, Build, Archives, QuickFlight, Options, Multiplayer, Tutorials, Saves, Journal, Logbook }
 
     private static Page _page = Page.Launch;
     private static Page _optionsBack = Page.Main;
@@ -25,7 +25,7 @@ public static class MenuUi
     private static Page Parent(Page page) => page switch
     {
         Page.QuickFlight or Page.Multiplayer or Page.Tutorials => Page.Play,
-        Page.Saves or Page.Journal => Page.Archives,
+        Page.Saves or Page.Journal or Page.Logbook => Page.Archives,
         Page.Main or Page.Editor => Page.Launch,
         Page.Options => _optionsBack,
         _ => Page.Main,
@@ -142,6 +142,9 @@ public static class MenuUi
                 break;
             case Page.Journal:
                 JournalPage(game, left);
+                break;
+            case Page.Logbook:
+                LogbookPage(left);
                 break;
             case Page.Multiplayer:
                 MultiplayerUi.MenuPage(game, left);
@@ -419,8 +422,34 @@ public static class MenuUi
             _page = Page.Saves;
         if (Big("Journal de bord"))
             _page = Page.Journal;
+        if (Big("Carnet de vol (missions accomplies)"))
+            _page = Page.Logbook;
         if (Big("Retour"))
             _page = Page.Main;
+    }
+
+    /// <summary>Carnet de vol : missions guidées accomplies, la plus récente en haut, avec leur récapitulatif.</summary>
+    private static void LogbookPage(float left)
+    {
+        ImGui.SetCursorPosX(left);
+        Safe.TextColored(new float4(0.45f, 0.67f, 1f, 1f), "CARNET DE VOL"u8);
+        ImGui.SetCursorPosX(left);
+        if (ImGui.BeginChild("##carnet"u8, new float2(520f, ImGui.GetIO().DisplaySize.Y * 0.55f), ImGuiChildFlags.Borders))
+        {
+            var entries = Apoapsis.Game.MissionLog.Load();
+            if (entries.Count == 0)
+                Safe.TextDisabled("Aucune mission guidée menée au bout pour l'instant (tutoriels Apollo 11, STS, Friendship 7, Gemini 12…)."u8);
+            foreach (var e in Enumerable.Reverse(entries))
+            {
+                Safe.TextColored(new float4(1f, 0.85f, 0.4f, 1f), $"{e.Date:dd/MM/yyyy HH:mm}  {e.Title}");
+                foreach (var line in e.Summary.Split('\n').Skip(1))
+                    Safe.TextWrapped("   " + line);
+                ImGui.Separator();
+            }
+        }
+        ImGui.EndChild();
+        if (Big("Retour"))
+            _page = Parent(_page);
     }
 
     private static string? _journalSaved;

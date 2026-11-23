@@ -1,0 +1,30 @@
+{
+	"id": "vostok_bloc_e",
+	"name": "Vostok-K - Block E (troisième étage)",
+	"category": "Vostok",
+	"description": "Troisième étage de la Vostok-K : kérosène et oxygène liquide, moteur RD-0109 (54,5 kN, Isp 323 s) qui brûle 7 min.",
+	"mass": 1440,
+	"height": 3.1,
+	"radius": 1.28,
+	"radius_top": 1.28,
+	"color": [
+		0.72,
+		0.74,
+		0.71
+	],
+	"pattern": "panels",
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 7800
+		},
+		{
+			"type": "engine",
+			"thrust_vac": 54.5,
+			"isp_vac": 323,
+			"isp_sl": 250,
+			"gimbal": 3,
+			"plume": "kerolox"
+		}
+	]
+}

@@ -1,0 +1,31 @@
+{
+	"id": "vostok_bloc_a",
+	"name": "Vostok-K - Block A (étage central)",
+	"category": "Vostok",
+	"description": "Corps central de la R-7 (« Semiorka »), effilé vers le bas : RD-108 à quatre chambres et quatre verniers, 941 kN dans le vide. Il brûle cinq minutes.",
+	"mass": 6500,
+	"height": 28.0,
+	"radius": 1.075,
+	"radius_top": 1.475,
+	"color": [
+		0.8,
+		0.81,
+		0.78
+	],
+	"pattern": "panels",
+	"drag_base": 0.6,
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 93000
+		},
+		{
+			"type": "engine",
+			"thrust_vac": 941,
+			"isp_vac": 315,
+			"isp_sl": 248,
+			"gimbal": 5,
+			"plume": "kerolox"
+		}
+	]
+}

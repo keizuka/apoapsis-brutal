@@ -716,10 +716,14 @@ public class PartDesignTests(ITestOutputHelper output)
     {
         // Un moteur du jeu (non typé) vide un réservoir perso ; un moteur perso vide un réservoir du jeu.
         var catalog = PartCatalog.LoadEmbedded();
-        // Seul le kérosène des avions est à part (réservoirs de fuselage, réacteurs).
-        Assert.All(catalog.All.Select(p => p.Module<TankModule>()).OfType<TankModule>(), t => Assert.Contains(t.Fuel, new[] { "", TankModule.Kerosene }));
-        Assert.All(catalog.All.Select(p => p.Module<EngineModule>()).OfType<EngineModule>(),
+        // Seul le kérosène des avions est à part (réservoirs de fuselage, réacteurs) ; et l'orbiteur historique, dont les
+        // SSME ne boivent que l'hydrolox du réservoir externe et les OMS leurs hypergoliques (un réservoir universel les
+        // alimente toujours).
+        var generic = catalog.All.Where(p => !p.Id.StartsWith("navette_", StringComparison.Ordinal)).ToList();
+        Assert.All(generic.Select(p => p.Module<TankModule>()).OfType<TankModule>(), t => Assert.Contains(t.Fuel, new[] { "", TankModule.Kerosene }));
+        Assert.All(generic.Select(p => p.Module<EngineModule>()).OfType<EngineModule>(),
             e => Assert.Equal(e.AirBreathing ? TankModule.Kerosene : "", e.Fuel));
+        Assert.True(new TankModule().Feeds("hypergolique"));
         var v = FuelStack("kerolox", out var kero, out _);
         Assert.True(kero.Feeds(""));
         Assert.True(new TankModule().Feeds("hydrolox"));

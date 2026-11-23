@@ -20,5 +20,13 @@
 	"max_temp": 1900,
 	"skin_mass": 45,
 	"crash_tolerance": 20,
-	"hidden": true
+	"hidden": true,
+	"modules": [
+		{
+			"type": "rcs",
+			"thrust": 3.87,
+			"isp": 289,
+			"propellant": 2200
+		}
+	]
 }

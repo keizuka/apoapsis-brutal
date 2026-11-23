@@ -114,7 +114,10 @@ public static class GeminiSwitchActions
                 game.Log("Attitude d'amerrissage (capsule suspendue à deux points)");
                 break;
             case "PEDESTAL.CNTL_PWR_OAMS":
+                // OAMS : propulseurs d'attitude et de translation, et les deux propulseurs arrière de manœuvre.
                 v.RcsOn = state == 1;
+                if (Find(v, "gemini_equipement")?.Module<EngineModule>() is { } oams)
+                    oams.Active = state == 1;
                 break;
             case "PEDESTAL.CNTL_PWR_RCS_A" or "PEDESTAL.CNTL_PWR_RCS_B":
             {

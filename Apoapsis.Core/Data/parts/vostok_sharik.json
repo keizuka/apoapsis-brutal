@@ -1,0 +1,102 @@
+{
+	"id": "vostok_sharik",
+	"name": "Vostok - Module de descente (« Charik »)",
+	"category": "Vostok",
+	"description": "Sphère de 2,3 m couverte d'ablatif, siège éjectable : le cosmonaute sort à 7 km et se pose sous son propre parachute. Rentrée balistique, 8 à 9 g.",
+	"mass": 2460,
+	"height": 2.3,
+	"radius": 1.15,
+	"radius_top": 1.15,
+	"color": [
+		0.5,
+		0.5,
+		0.47
+	],
+	"roughness": 0.85,
+	"drag": 0.5,
+	"drag_base": 0.9,
+	"max_temp": 3000,
+	"crash_tolerance": 14,
+	"crew_capacity": 1,
+	"radial_profile": [
+		[
+			0.0,
+			-0.5
+		],
+		[
+			0.28,
+			-0.48
+		],
+		[
+			0.475,
+			-0.44
+		],
+		[
+			0.6499,
+			-0.38
+		],
+		[
+			0.8,
+			-0.3
+		],
+		[
+			0.9165,
+			-0.2
+		],
+		[
+			0.9798,
+			-0.1
+		],
+		[
+			1.0,
+			0.0
+		],
+		[
+			0.9798,
+			0.1
+		],
+		[
+			0.9165,
+			0.2
+		],
+		[
+			0.8,
+			0.3
+		],
+		[
+			0.6499,
+			0.38
+		],
+		[
+			0.475,
+			0.44
+		],
+		[
+			0.28,
+			0.48
+		],
+		[
+			0.0,
+			0.5
+		]
+	],
+	"modules": [
+		{
+			"type": "command",
+			"torque": 3
+		},
+		{
+			"type": "cockpit",
+			"seats": 1
+		},
+		{
+			"type": "battery",
+			"capacity": 2000
+		},
+		{
+			"type": "heatshield",
+			"ablator": 800,
+			"ablate_temp": 700
+		}
+	]
+}

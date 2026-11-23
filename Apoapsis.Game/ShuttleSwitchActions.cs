@@ -17,6 +17,8 @@ namespace Apoapsis.Game;
 ///   O6 GPC POWER 1-5 : les pages DPS meurent sans ordinateur (« POLL FAIL »).
 ///   F2/F3/F4 DRAG CHUTE ARM, DPY, JETT : parachute de freinage (pièce navette_parachute).
 ///   R13L PL BAY DOOR OPEN/STOP/CLOSE : portes de soute (SYS 1/2 ENABLE et MECH PWR requis).
+///   A8U bras robotique : AUTO SEQ PROCEED/STOP, BRAKES, SAFING, END EFF RIGID/DERIGID, PAYLOAD RELEASE,
+///   DIRECT DRIVE et SINGLE DIRECT DRIVE (épaule).
 ///   Touches des écrans et des claviers C2 : <see cref="ShuttleMeds"/>.
 /// Les commandes sans équivalent dans le jeu bougent sans effet.
 /// </summary>
@@ -64,6 +66,34 @@ public static class ShuttleSwitchActions
                 break;
             case "DAP_LVLH":
                 v.SetSas(SasMode.Prograde);
+                break;
+            // Bras robotique (A8U) : séquence automatique (vers la charge de la soute, puis levée), freins, sécurité,
+            // pince rigide (saisie) ou relâchée, pilotage direct de l'épaule (lacet et tangage, 5° par appui).
+            case "AUTO_SEQ" when state == 1:
+                if (game.Rms is not { } arm)
+                    break;
+                game.Log(arm.Payload is null && game.RmsToCargo() ? "RMS : séquence automatique vers l'attache"
+                    : game.RmsLift() ? "RMS : séquence automatique, bras levé" : "RMS : séquence impossible");
+                break;
+            case "AUTO_SEQ" or "BRAKES" when state == (id == "BRAKES" ? 1 : -1):
+                game.RmsHold();
+                game.Log("RMS : bras arrêté");
+                break;
+            case "SAFING" when state == 1:
+                game.RmsStow();
+                game.Log("RMS : bras en sécurité, rangé");
+                break;
+            case "END_EFF_MAN_CONTR" when state == 1:
+                game.Log(game.RmsGrab() is { Length: > 0 } refusal ? $"RMS : {refusal}" : "RMS : pince rigide, charge saisie");
+                break;
+            case "END_EFF_MAN_CONTR" or "PAYLOAD_RELEASE" when state == (id == "PAYLOAD_RELEASE" ? 1 : -1):
+                game.RmsRelease();
+                break;
+            case "SINGLE_DIRECT_DRIVE" when state != 0:
+                game.RmsJog(0, state * 5.0 * Math.PI / 180.0);
+                break;
+            case "DIRECT_DRIVE" when state != 0:
+                game.RmsJog(1, state * 5.0 * Math.PI / 180.0);
                 break;
             case "SPD_BK_THROT":
                 v.SpeedBrakeCommand = v.SpeedBrakeCommand > 0.0 ? 0.0 : 1.0;

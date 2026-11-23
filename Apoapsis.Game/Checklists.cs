@@ -12,7 +12,7 @@ namespace Apoapsis.Game;
 /// phase de vol qui commence à cette étape.
 /// </summary>
 public sealed record ChecklistStep(string Text, string? Switch, string? Cover, string? Button, int State, string? Dsky, string? Prog, bool Manual,
-    string? Condition = null, string? Plan = null, string? Chapter = null);
+    string? Condition = null, string? Plan = null, string? Chapter = null, string? Say = null);
 
 public sealed record Checklist(string Id, string Title, string Phase, IReadOnlyList<ChecklistStep> Steps, string Vehicle = "CSM",
     string Program = "", string Description = "");
@@ -46,7 +46,7 @@ public sealed class ChecklistRunner
     private static List<Checklist> LoadLibrary() =>
         [.. LoadFile("apollo_cm"), .. LoadFile("apollo_lm"), .. LoadFile("apollo_programs_cm"), .. LoadFile("apollo_programs_lm"),
          .. LoadFile("navette_ov104"), .. LoadFile("apollo_mission"), .. LoadFile("navette_mission"),
-         .. LoadFile("mercury_mission"), .. LoadFile("gemini_mission")];
+         .. LoadFile("mercury_mission"), .. LoadFile("gemini_mission"), .. LoadFile("vostok_mission")];
 
     /// <summary>Planchette de l'orbiteur (GPC PASS) : recettes au clavier DPS, programmes OPS, pages SPEC, touches.</summary>
     public sealed record GpcReference(string Rope, IReadOnlyList<(string Title, string Keys, string Text)> Recipes,
@@ -78,7 +78,7 @@ public sealed class ChecklistRunner
         return [.. doc.RootElement.GetProperty("checklists"u8).EnumerateArray().Select(c => new Checklist(S(c, "id")!, S(c, "title")!, S(c, "phase") ?? "",
             [.. c.GetProperty("steps"u8).EnumerateArray().Select(s => new ChecklistStep(S(s, "text")!, S(s, "switch"), S(s, "cover"), S(s, "button"),
                 s.TryGetProperty("state"u8, out var st) ? st.GetInt32() : 1, S(s, "dsky"), S(s, "prog"),
-                s.TryGetProperty("manual"u8, out var m) && m.GetBoolean(), S(s, "cond"), S(s, "plan"), S(s, "chapter")))], S(c, "vehicle") ?? "CSM",
+                s.TryGetProperty("manual"u8, out var m) && m.GetBoolean(), S(s, "cond"), S(s, "plan"), S(s, "chapter"), S(s, "say")))], S(c, "vehicle") ?? "CSM",
             S(c, "program") ?? "", S(c, "desc") ?? ""))];
     }
 

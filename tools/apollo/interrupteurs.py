@@ -33,8 +33,8 @@ for f in sorted(glob.glob(str(src / "data" / "panels" / pattern))):
         name = "%s.%s" % (panel, it["id"])
         if it.get("type") == "toggle":
             e = {"pos": it.get("pos", 2)}
-            if it.get("label"):
-                e["up"] = it["label"]
+            if it.get("label") or it.get("up"):
+                e["up"] = it.get("label") or it["up"]
             if it.get("down"):
                 e["down"] = it["down"]
             if it.get("guard") == "cover":

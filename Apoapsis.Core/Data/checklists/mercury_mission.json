@@ -21,7 +21,8 @@
 				{
 					"text": "« Godspeed, John Glenn. » Allumage de l'Atlas : pilote automatique (F6, Ascension, 160 km).",
 					"chapter": "Lancement",
-					"cond": "autopilot:ascent|liftoff"
+					"cond": "autopilot:ascent|liftoff",
+					"say": "godspeed"
 				},
 				{
 					"text": "Décollage !",

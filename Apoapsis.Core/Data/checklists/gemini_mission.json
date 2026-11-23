@@ -8,13 +8,7 @@
 			"desc": "Dernier vol Gemini : lancement sur Titan II, rendez-vous et amarrage avec l'Agena, désamarrage, rétrofusées, rentrée et récupération.",
 			"steps": [
 				{
-					"text": "Gemini 12, Lovell et Aldrin, 11 novembre 1966. Propulsion d'orbite (OAMS) sous tension (piédestal).",
-					"chapter": "Pré-lancement",
-					"switch": "PEDESTAL.CNTL_PWR_OAMS",
-					"state": 1
-				},
-				{
-					"text": "Allumage du Titan II : pilote automatique (F6, Ascension, 200 km).",
+					"text": "Gemini 12, Lovell et Aldrin, 11 novembre 1966. Allumage du Titan II : pilote automatique (F6, Ascension, 200 km).",
 					"chapter": "Lancement",
 					"cond": "autopilot:ascent|liftoff"
 				},
@@ -36,16 +30,45 @@
 					"cond": "absent:titan_s2"
 				},
 				{
-					"text": "L'Agena, lancée 1 h 30 plus tôt, est à 1 km devant après les manœuvres de rattrapage : le sol en donne la position.",
+					"text": "Propulsion d'orbite (OAMS) sous tension (piédestal) : propulseurs d'attitude et de manœuvre prêts.",
+					"switch": "PEDESTAL.CNTL_PWR_OAMS",
+					"state": 1
+				},
+				{
+					"text": "L'Agena, lancée 1 h 30 plus tôt, tourne sur une orbite de 230 km, un peu devant : le sol en donne la position.",
 					"chapter": "Rendez-vous",
-					"plan": "agena:1"
+					"plan": "agena:230"
 				},
 				{
 					"text": "Larguer la coiffe de nez : JETT FAIRING (le radar de rendez-vous voit l'Agena).",
 					"button": "CENTER.JETT_FAIRING"
 				},
 				{
-					"text": "Rendez-vous et amarrage : pilote automatique (F6, Rendez-vous). Aldrin a fini à la main, radar en panne, au sextant.",
+					"text": "Rattrapage (comme NC / NH / NSR) : transfert vers l'Agena, la poussée attend le bon angle de phase.",
+					"plan": "node:rdv"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : l'OAMS pousse.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Transfert fait.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Freinage au plus près de l'Agena (comme TPF) : égaliser les vitesses.",
+					"plan": "node:egaliser"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter ».",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Vitesses égalisées : l'Agena est toute proche.",
+					"cond": "nonode"
+				},
+				{
+					"text": "Approche finale et amarrage : pilote automatique (F6, Rendez-vous). Aldrin a fini à la main, radar en panne, au sextant.",
 					"cond": "docked"
 				},
 				{
@@ -57,6 +80,18 @@
 					"chapter": "Retour",
 					"button": "CENTER.TDA_UNDOCK",
 					"cond": "undocked"
+				},
+				{
+					"text": "Préparer la rentrée : l'OAMS abaisse le périgée à 100 km (l'orbite de l'Agena est trop haute pour les seules rétrofusées).",
+					"plan": "node:periapse:100"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter ».",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Périgée abaissé.",
+					"cond": "nonode"
 				},
 				{
 					"text": "Larguer la section d'équipement : SEP ADAPT.",

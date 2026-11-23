@@ -24,6 +24,38 @@ public sealed partial class Game
         public DQuat PayloadTurn = DQuat.Identity;
     }
 
+    /// <summary>Charge tenue par les verrous de la soute (null : aucune) ; la pince la libère en la saisissant.</summary>
+    public Vessel? BayCargo { get; private set; }
+
+    /// <summary>Centre de la charge de la soute (repère du vaisseau) : au milieu, derrière le port d'amarrage, un peu haut.</summary>
+    public DVec3 BayCargoLocal => Vessel.Parts.FirstOrDefault(p => p.Id == "navette_soute") is { } bay
+        ? bay.Position + new DVec3(0.0, -0.5, 0.2) : DVec3.Zero;
+
+    /// <summary>Arrime <paramref name="cargo"/> dans la soute (axe le long de l'orbiteur) ; pas de contact tant qu'ils se chevauchent.</summary>
+    public void StowInBay(Vessel cargo)
+    {
+        BayCargo = cargo;
+        cargo.NoContactWith.Add(Vessel);
+        Vessel.NoContactWith.Add(cargo);
+        HoldBayCargo();
+    }
+
+    private void HoldBayCargo()
+    {
+        if (BayCargo is not { } cargo)
+            return;
+        if (!Others.Contains(cargo) || Rms is null)
+        {
+            BayCargo = null;
+            return;
+        }
+        cargo.Position = Vessel.Position + Vessel.Attitude.Rotate(BayCargoLocal - Vessel.CenterOfMassLocal);
+        cargo.Attitude = Vessel.Attitude;
+        cargo.Velocity = Vessel.Velocity;
+        cargo.AngularVelocity = DVec3.Zero;
+        cargo.Ut = System.Ut;
+    }
+
     /// <summary>Bras de l'orbiteur piloté (null : pas d'orbiteur).</summary>
     public RmsArm? Rms => Vessel.Parts.Any(p => p.Id == "navette_soute") ? _rms ??= new RmsArm() : null;
     private RmsArm? _rms;
@@ -77,6 +109,26 @@ public sealed partial class Game
     }
 
     /// <summary>Bras rangé le long du longeron (la charge saisie est d'abord libérée).</summary>
+    /// <summary>Bras vers l'attache de la charge de la soute (pince 2,5 m au-dessus de son centre) ; false sans charge ou hors de portée.</summary>
+    public bool RmsToCargo() => BayCargo is not null && RmsReach(BayCargoLocal + new DVec3(0.0, 0.0, 2.5));
+
+    /// <summary>Bras levé : la pince 9 m au-dessus du milieu de la soute (charge sortie, ou bras prêt).</summary>
+    public bool RmsLift() => Vessel.Parts.FirstOrDefault(p => p.Id == "navette_soute") is { } bay && RmsReach(bay.Position + new DVec3(0.0, -0.5, 9.0));
+
+    /// <summary>Freins : chaque articulation s'arrête où elle est.</summary>
+    public void RmsHold()
+    {
+        if (Rms is { } arm)
+            Array.Copy(arm.Angles, arm.Commands, 6);
+    }
+
+    /// <summary>Pilotage direct d'une articulation : <paramref name="delta"/> rad de plus sur sa consigne.</summary>
+    public void RmsJog(int joint, double delta)
+    {
+        if (Rms is { } arm)
+            arm.Commands[joint] += delta;
+    }
+
     public void RmsStow()
     {
         if (Rms is not { } arm)
@@ -105,6 +157,11 @@ public sealed partial class Game
         if (RmsGrappleable() is not { } target)
             return "Rien à portée de la pince (2 m).";
         var (frame, tip) = RmsEffector(arm);
+        if (target == BayCargo)
+        {
+            BayCargo = null; // la pince la tient : verrous de soute ouverts
+            Log($"Soute : verrous de {target.Name} ouverts");
+        }
         arm.Payload = target;
         arm.PayloadOffset = frame.RotateInverse(target.Position - tip);
         arm.PayloadTurn = frame.Conjugate() * target.Attitude;
@@ -138,6 +195,7 @@ public sealed partial class Game
     /// <summary>Articulations vers leurs consignes ; la charge saisie suit l'effecteur.</summary>
     private void UpdateRms(double dt)
     {
+        HoldBayCargo();
         if (_rms is not { } arm || Rms is null)
             return;
         // Soute fermée : le bras reste rangé.

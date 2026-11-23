@@ -746,6 +746,11 @@ public sealed partial class Game
             double[] raised = [0.5, 0.9, -1.3, 0.3, 0.0, 0.0];
             for (var i = 0; i < 6; i++)
                 rms.Angles[i] = rms.Commands[i] = raised[i];
+            // … avec Hubble dans la soute (APOAPSIS_RMS_HUBBLE=1) ; vue du poste arrière (APOAPSIS_POSTE_ARRIERE=1).
+            if (Environment.GetEnvironmentVariable("APOAPSIS_RMS_HUBBLE") == "1")
+                RunProcedurePlan("soute:hubble");
+            if (Environment.GetEnvironmentVariable("APOAPSIS_POSTE_ARRIERE") == "1" && Cockpit is { } deck)
+                deck.AftStation = true;
         }
         if (double.TryParse(Environment.GetEnvironmentVariable("APOAPSIS_STATION"),
                 global::System.Globalization.CultureInfo.InvariantCulture, out var stationDistance))

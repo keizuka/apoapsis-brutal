@@ -144,6 +144,11 @@ public sealed partial class ManeuverPlanner
             return null;
         var (when, _) = ClosestApproach(vessel, target, ut);
         var mine = Nodes.Count > 0 ? OrbitAfter(vessel.OsculatingOrbit, Nodes[^1]) : vessel.OsculatingOrbit;
+        // Freinage avant le point le plus proche, la cible encore à 1 km environ : un transfert bien visé passe dessus
+        // (et la percute) ; l'approche finale fait le reste.
+        var closing = (target.OsculatingOrbit.VelocityAt(when) - mine.VelocityAt(when)).Length();
+        if (closing > 1.0)
+            when = Math.Max(when - Math.Min(1000.0 / closing, 120.0), ut + 1.0);
         var dv = target.OsculatingOrbit.VelocityAt(when) - mine.VelocityAt(when);
         return AddWorld(mine, when, dv);
     }

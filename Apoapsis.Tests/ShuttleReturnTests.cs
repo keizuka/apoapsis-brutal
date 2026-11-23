@@ -24,13 +24,17 @@ public class ShuttleReturnTests(ITestOutputHelper output)
         var run = game.Checklist;
         run.VerifyDelay = 0.0;
         var peakG = 0.0;
+        var peakAt = "";
         void RunUntil(Func<bool> done, double seconds)
         {
             for (var t = 0.0; t < seconds && !done() && !v.Crashed; t += 0.02)
             {
                 game.Update(0.02);
-                if (v.AltitudeM > 1000.0)
-                    peakG = Math.Max(peakG, v.ProperAcceleration.Length() / 9.81);
+                if (v.AltitudeM is > 1000.0 and < 130_000.0 && v.ProperAcceleration.Length() / 9.81 > peakG)
+                {
+                    peakG = v.ProperAcceleration.Length() / 9.81;
+                    peakAt = $"{v.AltitudeM / 1000:0} km, {v.AirSpeed:0} m/s, {game.Autopilot.Phase}";
+                }
             }
         }
         for (var steps = 0; run.Active is not null && steps < 100; steps++)
@@ -84,14 +88,16 @@ public class ShuttleReturnTests(ITestOutputHelper output)
             Assert.False(v.Crashed, $"écrasée à l'étape {index + 1} « {s.Text} »");
             Assert.True(run.Index != index || run.Active is null, $"bloqué à l'étape {index + 1} « {s.Text} » ({c})");
         }
-        output.WriteLine($"{peakG:0.0} g au plus fort ; {string.Join(" / ", game.FlightLog.TakeLast(4).Select(l => l.Item2))}");
+        output.WriteLine($"{peakG:0.0} g au plus fort ({peakAt}) ; {string.Join(" / ", game.FlightLog.TakeLast(4).Select(l => l.Item2))}");
         Assert.Null(run.Active);
         game.Update(0.02);
         output.WriteLine(game.MissionSummary ?? "(pas de récapitulatif)");
         Assert.Contains("mission accomplie", game.MissionSummary);
         Assert.Contains("du seuil de", game.MissionSummary);
+        // Inscrite au carnet de vol.
+        Assert.Contains(MissionLog.Load(), e => e.Title == "STS : retour et atterrissage" && e.Summary.Contains("du seuil de"));
         Assert.False(v.BayDoorsOpen);
-        Assert.InRange(peakG, 1.0, 8.0); // la vraie navette : moins de 3 g ; celle du jeu plonge plus en fin de rentrée
+        Assert.InRange(peakG, 1.0, 4.5); // la vraie navette : moins de 3 g ; celle du jeu ≈ 3,8 g (traînée transsonique)
         // Arrêtée sur la piste : entre le seuil et le bout, près de l'axe.
         var runway = game.NearestRunway(v)!.Value;
         var up = v.Position.Normalized();

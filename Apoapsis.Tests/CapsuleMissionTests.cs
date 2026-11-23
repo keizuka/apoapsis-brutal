@@ -11,9 +11,10 @@ public class CapsuleMissionTests(ITestOutputHelper output)
     [Theory]
     [InlineData("ma6", "mercury_atlas", 160)]
     [InlineData("gt12", "gemini_titan", 200)]
+    [InlineData("vostok1", "vostok", 200)]
     public void Capsule_Mission_Flies_To_Recovery(string mission, string craft, int orbitKm)
     {
-        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("canaveral") };
+        var game = new Apoapsis.Game.Game { Site = LaunchSite.Find(mission == "vostok1" ? "baikonour" : "canaveral") };
         Assert.True(game.Launch(craft));
         Assert.True(game.Checklist.Start(mission));
         var run = game.Checklist;
@@ -34,7 +35,7 @@ public class CapsuleMissionTests(ITestOutputHelper output)
         {
             var s = run.Step!;
             var index = run.Index;
-            var deck = game.Cockpit!;
+            var deck = game.Cockpit!; // Vostok : pas de poste (vol automatique), aucune commande à manœuvrer
             var c = s.Condition ?? "";
             var v = game.Vessel;
             if (s.Plan is not null)
@@ -61,6 +62,29 @@ public class CapsuleMissionTests(ITestOutputHelper output)
             {
                 run.Next();
                 continue;
+            }
+            else if (c.StartsWith("executing"))
+            {
+                game.WarpTo(game.Maneuvers.Current!.Ut - 120.0, "test");
+                for (var k = 0; k < 400_000 && game.WarpTarget is not null; k++)
+                    game.Update(0.02);
+                game.CancelWarp();
+                game.Maneuvers.Execute(game.Vessel);
+            }
+            else if (c == "nonode")
+                RunUntil(() => game.Maneuvers.Nodes.Count == 0, 1500.0);
+            // Vostok : les séparations et la rétrofusée se font à l'étage suivant (Espace) ; le SAS tient le rétrograde.
+            else if (mission == "vostok1" && c is "absent:vostok_bloc_e" or "absent:vostok_equipement")
+                game.Stage();
+            else if (mission == "vostok1" && c == "sas:retrograde")
+                game.Vessel.SetSas(SasMode.Retrograde);
+            else if (mission == "vostok1" && c.StartsWith("perigee:"))
+            {
+                game.Stage();
+                game.Vessel.Throttle = 1.0;
+                RunUntil(() => game.ProcedureCondition(c), 120.0);
+                RunUntil(() => game.Vessel.AvailableThrust() <= 0.0, 120.0);
+                game.Vessel.Throttle = 0.0;
             }
             else if (c.StartsWith("autopilot:ascent"))
                 game.Autopilot.StartAscent(orbitKm * 1000.0);

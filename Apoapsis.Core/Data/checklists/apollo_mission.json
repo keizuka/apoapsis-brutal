@@ -84,7 +84,8 @@
 				},
 				{
 					"text": "Préparation de l'injection translunaire (TLI) : le sol calcule la poussée.",
-					"plan": "node:tli:110"
+					"plan": "node:tli:110",
+					"say": "go_tli"
 				},
 				{
 					"text": "Accélérer le temps jusqu'à quelques minutes de l'allumage (bouton « Accélérer » de cette fenêtre).",
@@ -158,7 +159,8 @@
 				{
 					"text": "Insertion en orbite lunaire (LOI) au SPS, derrière la Lune : la poussée guidée P30 / P40 suit.",
 					"chapter": "Insertion en orbite lunaire",
-					"plan": "burn:loi"
+					"plan": "burn:loi",
+					"say": "go_loi"
 				},
 				{
 					"text": "Orbite lunaire atteinte.",
@@ -210,12 +212,14 @@
 				},
 				{
 					"text": "Descente motorisée : pilote automatique (F6, onglet Alunissage), ou P63 au DSKY et le pilotage final à la main. Train sorti.",
-					"cond": "landed:moon"
+					"cond": "landed:moon",
+					"say": "go_descente"
 				},
 				{
 					"text": "Contact ! Couper le moteur : ENG ARM sur OFF.",
 					"switch": "P1.ENG_ARM",
-					"state": 0
+					"state": 0,
+					"say": "aigle"
 				},
 				{
 					"text": "Sortie sur la Lune : touche H (ou clic droit sur le LM, « Sortie »). L'astronaute descend l'échelle.",
@@ -224,7 +228,8 @@
 				},
 				{
 					"text": "Planter le drapeau : touche P, à quelques pas du LM.",
-					"cond": "flag:moon"
+					"cond": "flag:moon",
+					"say": "petit_pas"
 				},
 				{
 					"text": "Prélever des échantillons de sol : touche K (un par cellule de 1° : marcher ou rouler pour en prendre d'autres).",
@@ -237,7 +242,8 @@
 				{
 					"text": "Choisir le CSM pour cible (Cible dans la liste des vaisseaux) : la remontée vise son plan d'orbite.",
 					"chapter": "Remontée",
-					"cond": "target:apollo_cm"
+					"cond": "target:apollo_cm",
+					"say": "go_remontee"
 				},
 				{
 					"text": "Armer le moteur de remontée : ENG ARM sur ASC.",
@@ -354,7 +360,265 @@
 				},
 				{
 					"text": "Posé ! (en mer comme Apollo 11, ou sur la terre ferme : le point de chute dépend de l'heure de la TEI.) Récupération (liste des vaisseaux, « Récupérer ») : les échantillons lunaires sont rapportés.",
-					"cond": "recovered"
+					"cond": "recovered",
+					"say": "amerrissage"
+				}
+			]
+		},
+		{
+			"id": "apollo13",
+			"title": "Apollo 13 : « un échec réussi »",
+			"phase": "Mission",
+			"vehicle": "CSM",
+			"desc": "Lancement, injection translunaire, puis l'explosion du réservoir d'oxygène : le LM sert de canot de sauvetage, tour de la Lune, poussée PC+2 et retour.",
+			"steps": [
+				{
+					"text": "Tu es dans le module de commande, au sommet du Saturn V, sur le pas de tir. Ordinateur au repos : VERB 37 ENTR 00 ENTR.",
+					"chapter": "Pré-lancement",
+					"dsky": "V37E00E",
+					"prog": "00"
+				},
+				{
+					"text": "Commande du vaisseau par l'ordinateur : SC CONT sur CMC.",
+					"switch": "P1.SC_CONT",
+					"state": 1
+				},
+				{
+					"text": "Ouvrir le cache de SECS PYRO ARM A (la pyrotechnie largue la tour et sépare les modules).",
+					"cover": "P8.SECS_PYRO_ARM_A",
+					"state": 1
+				},
+				{
+					"text": "Armer la pyrotechnie, voie A.",
+					"switch": "P8.SECS_PYRO_ARM_A",
+					"state": 1
+				},
+				{
+					"text": "Guidage du lanceur : le pilote automatique (F6, onglet Ascension) tient le rôle de l'unité d'instruments du Saturn. Altitude 185 km, puis « Engager ».",
+					"cond": "autopilot:ascent|liftoff"
+				},
+				{
+					"text": "Allumage des cinq F-1 et décollage (le pilote automatique allume ; à la main : Espace et pleins gaz).",
+					"chapter": "Lancement",
+					"cond": "liftoff"
+				},
+				{
+					"text": "Le lanceur bascule vers l'est. Vers 2 min 40, coupure des F-1 et séparation du premier étage (S-IC).",
+					"cond": "absent:saturn_s1c"
+				},
+				{
+					"text": "Le S-II allume ses cinq J-2 ; une demi-minute plus tard, l'interétage est largué.",
+					"cond": "absent:saturn_interetage"
+				},
+				{
+					"text": "La tour de sauvetage n'est plus utile : ouvrir le cache de TOWER JETT 1.",
+					"cover": "P2.TWR_JETT_1",
+					"state": 1,
+					"cond": "absent:apollo_les"
+				},
+				{
+					"text": "TOWER JETT 1 vers le haut : la tour est larguée.",
+					"switch": "P2.TWR_JETT_1",
+					"state": 1,
+					"cond": "absent:apollo_les"
+				},
+				{
+					"text": "Vers 9 min, coupure et séparation du deuxième étage (S-II) ; le S-IVB prend le relais.",
+					"cond": "absent:saturn_s2"
+				},
+				{
+					"text": "Le S-IVB met le vaisseau en orbite vers 185 km et s'éteint.",
+					"cond": "orbit:earth:150&autopilot:off"
+				},
+				{
+					"text": "En orbite ! Vérifier l'orbite : VERB 82 ENTR (V04N12 demande de quel vaisseau).",
+					"chapter": "Orbite terrestre",
+					"dsky": "V82E"
+				},
+				{
+					"text": "PRO : ce vaisseau. V16N44 montre l'apoapse et le périapse (milles nautiques).",
+					"dsky": "P"
+				},
+				{
+					"text": "PRO ferme l'affichage.",
+					"dsky": "P"
+				},
+				{
+					"text": "Le sol met à jour l'ordinateur (P27 : état vecteur, REFSMMAT) : attendre le message du sol.",
+					"cond": "uplink"
+				},
+				{
+					"text": "Préparation de l'injection translunaire (TLI) : le sol calcule la poussée.",
+					"plan": "node:tli:110",
+					"say": "go_tli"
+				},
+				{
+					"text": "Accélérer le temps jusqu'à quelques minutes de l'allumage (bouton « Accélérer » de cette fenêtre).",
+					"cond": "nodein:420|executing|nonode"
+				},
+				{
+					"text": "Lancer l'injection : bouton « Exécuter » de cette fenêtre (ou écran MAN, EXÉCUTER). Le S-IVB s'oriente et rallume pour environ 6 minutes.",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Le S-IVB pousse jusqu'à la vitesse de libération vers la Lune.",
+					"cond": "nonode&encounter:moon"
+				},
+				{
+					"text": "En route vers la Lune. Séparation CSM / S-IVB : bouton CSM/LV SEP. Le SLA s'ouvre, le LM est à découvert au sommet du S-IVB.",
+					"chapter": "Transposition et amarrage",
+					"button": "P1.CSM_LV_SEP",
+					"cond": "absent:saturn_s4b"
+				},
+				{
+					"text": "Désigner le LM comme cible : écran AMR, ou clic sur l'ensemble S-IVB et LM.",
+					"cond": "target:apollo_lm_remontee"
+				},
+				{
+					"text": "Sortir la sonde d'amarrage : DOCKING PROBE sur EXTD/REL.",
+					"switch": "P2.DOCKING_PROBE_EXTD_REL",
+					"state": 1
+				},
+				{
+					"text": "Faire demi-tour et approcher la drogue du LM à moins de 0,3 m/s (pilote automatique F6, onglet Amarrage, ou RCS aux flèches).",
+					"cond": "docked"
+				},
+				{
+					"text": "Rétracter la sonde : DOCKING PROBE RETRACT sur PRIM, les verrous se ferment.",
+					"switch": "P2.DOCKING_PROBE_RETRACT_PRIM",
+					"state": 1
+				},
+				{
+					"text": "Extraire le LM du S-IVB : Espace (libération du LM).",
+					"cond": "docked&absent:saturn_s4b"
+				},
+				{
+					"text": "Correction à mi-parcours : le sol calcule la petite poussée qui amène le périlune prévu à 110 km (l'injection n'est jamais parfaite).",
+					"chapter": "Croisière",
+					"plan": "node:mcc:110"
+				},
+				{
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : le SPS corrige la trajectoire (quelques m/s).",
+					"cond": "executing|nonode"
+				},
+				{
+					"text": "Correction faite : passage prévu à 110 km de la Lune.",
+					"cond": "nonode"
+				},
+				{
+					"chapter": "« Houston, on a eu un problème »",
+					"plan": "panne:o2",
+					"say": "probleme",
+					"text": "55 h 54 min, à 320 000 km de la Terre : au brassage des réservoirs d'oxygène, le n° 2 explose. Le module de service perd ses piles à combustible, son oxygène, et le moteur SPS n'est plus sûr."
+				},
+				{
+					"manual": true,
+					"text": "Le CM n'a plus que ses batteries de rentrée : l'éteindre pour les garder. Le LM Aquarius devient le canot de sauvetage (oxygène, eau, électricité, moteur de descente)."
+				},
+				{
+					"cond": "cockpit:apollo_lm_remontee",
+					"text": "Passer dans le LM : clic droit sur l'étage de remontée, « S'installer aux commandes »."
+				},
+				{
+					"switch": "P2.MAIN_SOV_A",
+					"state": 1,
+					"text": "Ouvrir les vannes du RCS du LM : MAIN SOV A sur OPEN."
+				},
+				{
+					"switch": "P1.ENG_ARM",
+					"state": -1,
+					"text": "Armer le moteur de descente : ENG ARM sur DES. C'est lui qui fera les poussées du retour, avec le CSM inerte au bout."
+				},
+				{
+					"plan": "node:retour_libre:40",
+					"text": "DPS-1, cinq heures après l'explosion : la trajectoire visait l'orbite lunaire. Le sol calcule la petite poussée qui remet sur un retour libre : contourner la Lune et revenir seul vers la Terre."
+				},
+				{
+					"cond": "executing|nonode",
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter » : le moteur de descente du LM pousse tout l'ensemble."
+				},
+				{
+					"cond": "nonode",
+					"text": "Retour libre rétabli."
+				},
+				{
+					"chapter": "Autour de la Lune",
+					"cond": "soi:moon",
+					"text": "Pas d'alunissage : on contourne la Lune. Accélérer le temps jusqu'à entrer dans sa sphère d'influence."
+				},
+				{
+					"plan": "burn:pc2:40",
+					"text": "PC+2 : deux heures après le passage derrière la Lune, poussée au moteur de descente qui affine le couloir de rentrée (la vraie a aussi raccourci le retour d'une demi-journée)."
+				},
+				{
+					"cond": "nonode",
+					"text": "Poussée faite : en route vers la Terre."
+				},
+				{
+					"chapter": "Retour",
+					"cond": "soi:earth",
+					"text": "Trois jours glacés dans le LM : accélérer le temps jusqu'à revenir dans la sphère de la Terre."
+				},
+				{
+					"plan": "node:mcc:35",
+					"text": "Correction de trajectoire au moteur de descente (le périgée dérive) : périgée vers 35 km, retour plus rapide donc couloir un peu plus raide."
+				},
+				{
+					"cond": "executing|nonode",
+					"text": "Accélérer jusqu'à l'allumage, puis « Exécuter »."
+				},
+				{
+					"cond": "nonode",
+					"text": "Correction faite : périgée vers 35 km."
+				},
+				{
+					"chapter": "Rentrée",
+					"cond": "below:3000",
+					"text": "Accélérer le temps jusqu'à l'approche de la Terre (sous 3 000 km d'altitude)."
+				},
+				{
+					"cond": "cockpit:apollo_cm",
+					"text": "Retour dans le CM et remise sous tension sur batteries : clic droit sur le CM, « S'installer aux commandes »."
+				},
+				{
+					"button": "P2.CM_SM_SEP_1",
+					"cond": "absent:apollo_sm",
+					"text": "Larguer le module de service : CM/SM SEP. L'équipage photographie le panneau arraché par l'explosion."
+				},
+				{
+					"cond": "undocked",
+					"text": "Larguer Aquarius : clic droit sur la sonde, « Désamarrer ». « Farewell, Aquarius, and we thank you. »"
+				},
+				{
+					"text": "Rentrée guidée : pilote automatique (F6, Smart A.S.S., « Rentrée (portance) »). Bouclier en avant, puis la capsule roule pour porter vers le haut : 6 à 8 g au lieu de 40 en rentrée balistique.",
+					"cond": "autopilot:attitude|sas:retrograde"
+				},
+				{
+					"text": "Armer la séquence d'atterrissage : ELS LOGIC sur ON.",
+					"switch": "P1.ELS_LOGIC",
+					"state": 1
+				},
+				{
+					"text": "ELS AUTO : la calotte avant, les parachutes pilotes puis principaux sortiront d'eux-mêmes.",
+					"switch": "P1.ELS_AUTO",
+					"state": 1
+				},
+				{
+					"text": "Coupure radio : le plasma de la rentrée entoure le CM, plus de liaison avec Houston pendant quelques minutes.",
+					"cond": "blackout|landed:earth"
+				},
+				{
+					"text": "« Apollo 13, Houston, over. » Contact radio rétabli après la coupure : les parachutes vont sortir.",
+					"cond": "contact"
+				},
+				{
+					"text": "Rentrée : interface à 120 km, plasma, puis 7 g au plus fort. Accélérer le temps jusqu'au contact (l'accéléré se coupe dans l'atmosphère).",
+					"cond": "landed:earth"
+				},
+				{
+					"text": "Posé ! (en mer comme Apollo 13, ou sur la terre ferme : le point de chute dépend de l'heure de la TEI.) Récupération (liste des vaisseaux, « Récupérer ») : les échantillons lunaires sont rapportés.",
+					"cond": "recovered",
+					"say": "amerrissage"
 				}
 			]
 		}

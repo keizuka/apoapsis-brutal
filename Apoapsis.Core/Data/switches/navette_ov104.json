@@ -1,354 +1,326 @@
 {
+ "A11.CCU_PWR": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ON"
+ },
  "A11.CRYO_HTR_1": {
-  "pos": 2
+  "pos": 3
  },
  "A11.CRYO_HTR_2": {
-  "pos": 2
+  "pos": 3
  },
  "A11.CRYO_HTR_3": {
-  "pos": 2
+  "pos": 3
  },
  "A11.CRYO_HTR_4": {
-  "pos": 2
+  "pos": 3
  },
  "A11.CRYO_HTR_5": {
+  "pos": 3
+ },
+ "A11.DC_UTIL_PWR": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "MNC ON"
+ },
+ "A12.APU_GG_FUEL_PUMP_1": {
+  "pos": 3
+ },
+ "A12.APU_GG_FUEL_PUMP_2": {
+  "pos": 3
+ },
+ "A12.APU_GG_FUEL_PUMP_3": {
+  "pos": 3
+ },
+ "A12.APU_LUBE_OIL_1": {
+  "pos": 3
+ },
+ "A12.APU_LUBE_OIL_2": {
+  "pos": 3
+ },
+ "A12.APU_LUBE_OIL_3": {
+  "pos": 3
+ },
+ "A12.APU_TANK_1A": {
   "pos": 2
  },
- "A11.PWR2_1": {
+ "A12.APU_TANK_1B": {
   "pos": 2
  },
- "A11.PWR_1": {
+ "A12.APU_TANK_2A": {
   "pos": 2
  },
- "A11.PWR_2": {
+ "A12.APU_TANK_2B": {
   "pos": 2
  },
- "A12.APU_HEATER_R1_1": {
-  "pos": 3
- },
- "A12.APU_HEATER_R1_2": {
-  "pos": 3
- },
- "A12.APU_HEATER_R1_3": {
-  "pos": 3
- },
- "A12.APU_HEATER_R1_4": {
-  "pos": 3
- },
- "A12.APU_HEATER_R1_5": {
-  "pos": 3
- },
- "A12.APU_HEATER_R1_6": {
-  "pos": 3
- },
- "A12.APU_HEATER_R2_1": {
-  "pos": 3
- },
- "A12.APU_HEATER_R2_2": {
-  "pos": 3
- },
- "A12.APU_HEATER_R2_3": {
-  "pos": 3
- },
- "A12.APU_HEATER_R2_4": {
-  "pos": 3
- },
- "A12.APU_HEATER_R2_5": {
-  "pos": 3
- },
- "A12.APU_HEATER_R2_6": {
-  "pos": 3
- },
- "A12.BOTTOM_RIGHT_1": {
+ "A12.APU_TANK_3A": {
   "pos": 2
  },
- "A12.BOTTOM_RIGHT_2": {
+ "A12.APU_TANK_3B": {
   "pos": 2
  },
- "A12.BOTTOM_RIGHT_3": {
-  "pos": 2
- },
- "A12.HEATERS_R3_1": {
-  "pos": 3
- },
- "A12.HEATERS_R3_2": {
-  "pos": 3
- },
- "A12.HEATERS_R3_3": {
-  "pos": 3
- },
- "A12.HEATERS_R3_4": {
-  "pos": 3
- },
- "A12.HEATERS_R3_5": {
-  "pos": 3
- },
- "A12.HEATERS_R3_6": {
-  "pos": 3
- },
- "A12.HEATERS_R3_7": {
-  "pos": 3
- },
- "A12.HEATERS_R3_8": {
-  "pos": 3
- },
- "A12.RIGHT_COL2_1": {
-  "pos": 3
- },
- "A12.RIGHT_COL_1": {
-  "pos": 2
- },
- "A13.DS_AUDIO_1": {
-  "pos": 3
- },
- "A13.DS_AUDIO_2": {
-  "pos": 3
- },
- "A13.DS_AUDIO_3": {
-  "pos": 3
- },
- "A13.DS_AUDIO_4": {
-  "pos": 3
- },
- "A13.DS_AUDIO_5": {
-  "pos": 3
- },
- "A13.PAGE_1": {
-  "pos": 2
- },
- "A13.POWER_1": {
-  "pos": 2
- },
- "A14.PYRO_R2_1": {
-  "pos": 2
- },
- "A14.PYRO_R2_2": {
-  "pos": 2
- },
- "A14.PYRO_R2_3": {
-  "pos": 2
- },
- "A14.PYRO_R2_4": {
-  "pos": 2
- },
- "A14.PYRO_R2_5": {
-  "pos": 2
- },
- "A14.PYRO_R2_6": {
-  "pos": 2
- },
- "A14.PYRO_R3_1": {
-  "pos": 2
- },
- "A14.PYRO_R3_2": {
-  "pos": 2
- },
- "A14.PYRO_R3_3": {
-  "pos": 2
- },
- "A14.PYRO_R3_4": {
-  "pos": 2
- },
- "A14.PYRO_R3_5": {
-  "pos": 2
- },
- "A14.PYRO_R3_6": {
-  "pos": 2
- },
- "A14.RCS_OMS_HTR_R1B_1": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R1B_2": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R1_1": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R1_2": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R1_3": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R1_4": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R2_1": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R2_2": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R2_3": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R2_4": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R3_1": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R3_2": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R3_3": {
-  "pos": 3
- },
- "A14.RCS_OMS_HTR_R3_4": {
-  "pos": 3
- },
- "A15.CRYO_TK_HTR_2_1": {
-  "pos": 2
- },
- "A15.CRYO_TK_HTR_2_2": {
-  "pos": 2
- },
- "A15.CRYO_TK_HTR_2_3": {
-  "pos": 2
- },
- "A15.CRYO_TK_HTR_GUARDED_1": {
+ "A12.FC3_STRUCT_RTN": {
   "guard": true,
   "pos": 2
  },
- "A15.CRYO_TK_HTR_GUARDED_2": {
+ "A12.HYD_CIRC_PUMP_1": {
+  "pos": 3
+ },
+ "A12.HYD_CIRC_PUMP_2": {
+  "pos": 3
+ },
+ "A12.HYD_CIRC_PUMP_3": {
+  "pos": 3
+ },
+ "A12.HYD_HTR_AFT_FUS_A": {
+  "pos": 2
+ },
+ "A12.HYD_HTR_AFT_FUS_B": {
+  "pos": 2
+ },
+ "A12.HYD_HTR_BODY_FLAP_A": {
+  "pos": 2
+ },
+ "A12.HYD_HTR_BODY_FLAP_B": {
+  "pos": 2
+ },
+ "A12.HYD_HTR_ELEVON_A": {
+  "pos": 2
+ },
+ "A12.HYD_HTR_ELEVON_B": {
+  "pos": 2
+ },
+ "A12.HYD_HTR_RUDDER_A": {
+  "pos": 2
+ },
+ "A12.HYD_HTR_RUDDER_B": {
+  "pos": 2
+ },
+ "A12.LG_ARM_RESET": {
+  "pos": 2
+ },
+ "A13.GPS_MODE_1": {
+  "pos": 3
+ },
+ "A13.GPS_MODE_2": {
+  "pos": 3
+ },
+ "A13.GPS_POWER_1": {
+  "pos": 2
+ },
+ "A13.GPS_POWER_2": {
+  "pos": 2
+ },
+ "A13.PRE_AMPL_LC": {
+  "pos": 3
+ },
+ "A13.PRE_AMPL_UC": {
+  "pos": 3
+ },
+ "A13.SPKR_PWR": {
+  "pos": 3
+ },
+ "A14.AFT_RCS_JET_HTR_1": {
+  "pos": 2
+ },
+ "A14.AFT_RCS_JET_HTR_2": {
+  "pos": 2
+ },
+ "A14.AFT_RCS_JET_HTR_3": {
+  "pos": 2
+ },
+ "A14.AFT_RCS_JET_HTR_4": {
+  "pos": 2
+ },
+ "A14.AFT_RCS_JET_HTR_5": {
+  "pos": 2
+ },
+ "A14.FWD_RCS_JET_HTR_1": {
+  "pos": 2
+ },
+ "A14.FWD_RCS_JET_HTR_2": {
+  "pos": 2
+ },
+ "A14.FWD_RCS_JET_HTR_3": {
+  "pos": 2
+ },
+ "A14.FWD_RCS_JET_HTR_4": {
+  "pos": 2
+ },
+ "A14.FWD_RCS_JET_HTR_5": {
+  "pos": 2
+ },
+ "A14.KU_ANT_ARM": {
+  "pos": 2
+ },
+ "A14.KU_ANT_JETT": {
   "guard": true,
   "pos": 2
  },
- "A15.CRYO_TK_HTR_GUARDED_3": {
-  "guard": true,
+ "A14.OMS_HTR_CRSFD_A": {
+  "pos": 3
+ },
+ "A14.OMS_HTR_CRSFD_B": {
+  "pos": 3
+ },
+ "A14.OMS_HTR_KIT": {
+  "pos": 3
+ },
+ "A14.PORT_LATCH_AFT": {
   "pos": 2
  },
- "A15.CRYO_TK_HTR_GUARDED_4": {
-  "guard": true,
+ "A14.PORT_LATCH_FWD": {
   "pos": 2
  },
- "A15.CRYO_TK_HTR_GUARDED_5": {
-  "guard": true,
+ "A14.PORT_LATCH_MID": {
   "pos": 2
  },
- "A15.CRYO_TK_HTR_GUARDED_6": {
-  "guard": true,
+ "A14.PORT_RMS_ARM": {
   "pos": 2
  },
- "A15.PALLET_CRYO_R1_1": {
+ "A14.PORT_RMS_JETT": {
+  "pos": 2
+ },
+ "A14.RCS_HTR_FWD": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R1_2": {
+ "A14.RCS_HTR_LPOD_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R1_3": {
+ "A14.RCS_HTR_LPOD_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R1_4": {
+ "A14.RCS_HTR_RPOD_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R1_5": {
+ "A14.RCS_HTR_RPOD_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R2_1": {
+ "A14.RMS_JETT_LATCH_RESET": {
+  "pos": 2
+ },
+ "A14.STBD_LATCH_AFT": {
+  "pos": 2
+ },
+ "A14.STBD_LATCH_FWD": {
+  "pos": 2
+ },
+ "A14.STBD_LATCH_MID": {
+  "pos": 2
+ },
+ "A14.STBD_RMS_ARM": {
+  "pos": 2
+ },
+ "A14.STBD_RMS_JETT": {
+  "pos": 2
+ },
+ "A15.AC_UTIL_PWR": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "AC 3 ON"
+ },
+ "A15.CRYO_TK5_HTR_1": {
+  "guard": true,
   "pos": 3
  },
- "A15.PALLET_CRYO_R2_2": {
+ "A15.CRYO_TK5_HTR_2": {
+  "guard": true,
   "pos": 3
  },
- "A15.PALLET_CRYO_R2_3": {
+ "A15.CRYO_TK5_HTR_3": {
+  "guard": true,
   "pos": 3
  },
- "A15.PALLET_CRYO_R2_4": {
+ "A15.CRYO_TK5_HTR_4": {
+  "guard": true,
   "pos": 3
  },
- "A15.PALLET_CRYO_R2_5": {
+ "A15.CRYO_TK5_HTR_5": {
+  "guard": true,
   "pos": 3
  },
- "A15.PALLET_CRYO_R3_1": {
+ "A15.DC_UTIL_PWR": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "MN C ON"
+ },
+ "A15.PALLET_HTR_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R3_2": {
+ "A15.PALLET_HTR_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R3_3": {
+ "A15.PALLET_PWR_MNA": {
+  "pos": 2
+ },
+ "A15.PALLET_PWR_MNB": {
+  "pos": 2
+ },
+ "A15.PALLET_T6_H2_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R3_4": {
+ "A15.PALLET_T6_H2_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R3_5": {
+ "A15.PALLET_T6_O2_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R4_1": {
+ "A15.PALLET_T6_O2_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R4_2": {
+ "A15.PALLET_T6_RESET": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R4_3": {
+ "A15.PALLET_T7_H2_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R4_4": {
+ "A15.PALLET_T7_H2_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R4_5": {
+ "A15.PALLET_T7_O2_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R5_1": {
+ "A15.PALLET_T7_O2_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R5_2": {
+ "A15.PALLET_T7_RESET": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R5_3": {
+ "A15.PALLET_T8_H2_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R5_4": {
+ "A15.PALLET_T8_H2_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R5_5": {
+ "A15.PALLET_T8_O2_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R6_1": {
+ "A15.PALLET_T8_O2_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R6_2": {
+ "A15.PALLET_T8_RESET": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R6_3": {
+ "A15.PALLET_T9_H2_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R6_4": {
+ "A15.PALLET_T9_H2_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R6_5": {
+ "A15.PALLET_T9_O2_A": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R7_1": {
+ "A15.PALLET_T9_O2_B": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R7_2": {
+ "A15.PALLET_T9_RESET": {
   "pos": 3
  },
- "A15.PALLET_CRYO_R7_3": {
-  "pos": 3
- },
- "A15.PALLET_CRYO_R7_4": {
-  "pos": 3
- },
- "A15.PALLET_CRYO_R7_5": {
-  "pos": 3
- },
- "A15.PALLET_CRYO_R8_1": {
-  "pos": 3
- },
- "A15.PALLET_CRYO_R8_2": {
-  "pos": 3
- },
- "A15.PALLET_CRYO_R8_3": {
-  "pos": 3
- },
- "A15.PALLET_CRYO_R8_4": {
-  "pos": 3
- },
- "A15.PALLET_CRYO_R8_5": {
-  "pos": 3
+ "A15.PS_CCU_PWR": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ON"
  },
  "A1L.ENCRYPTION_MODE": {
   "down": "SELECT",
@@ -1104,34 +1076,36 @@
  "A7U.VIDEO_OUT_RCDR": {
   "kind": "button"
  },
- "A8L.PORT_MPM_1": {
+ "A8L.PORT_HTR_A": {
+  "pos": 2
+ },
+ "A8L.PORT_HTR_B": {
+  "pos": 2
+ },
+ "A8L.PORT_MPM": {
   "pos": 3
  },
- "A8L.PORT_MPM_2": {
+ "A8L.PORT_MRL": {
   "pos": 3
  },
- "A8L.PORT_MRL_1": {
+ "A8L.RMS_POWER": {
+  "down": "BACKUP",
+  "pos": 3,
+  "up": "PRIMARY"
+ },
+ "A8L.RMS_SELECT": {
   "pos": 3
  },
- "A8L.PORT_MRL_2": {
+ "A8L.STBD_HTR_A": {
+  "pos": 2
+ },
+ "A8L.STBD_HTR_B": {
+  "pos": 2
+ },
+ "A8L.STBD_MPM": {
   "pos": 3
  },
- "A8L.RMS_POWER_1": {
-  "pos": 3
- },
- "A8L.RMS_SELECT_1": {
-  "pos": 3
- },
- "A8L.STBD_MPM_1": {
-  "pos": 3
- },
- "A8L.STBD_MPM_2": {
-  "pos": 3
- },
- "A8L.STBD_MRL_1": {
-  "pos": 3
- },
- "A8L.STBD_MRL_2": {
+ "A8L.STBD_MRL": {
   "pos": 3
  },
  "A8U.AUTO_SEQ": {
@@ -2252,184 +2226,62 @@
   "pos": 2,
   "up": "POWER|ON"
  },
- "MA73C.ROW10_1": {
+ "MA73C.S1": {
   "pos": 2
  },
- "MA73C.ROW10_2": {
+ "MA73C.S10": {
   "pos": 2
  },
- "MA73C.ROW10_3": {
+ "MA73C.S11": {
   "pos": 2
  },
- "MA73C.ROW10_4": {
+ "MA73C.S12": {
   "pos": 2
  },
- "MA73C.ROW10_5": {
+ "MA73C.S13": {
   "pos": 2
  },
- "MA73C.ROW10_6": {
+ "MA73C.S14": {
   "pos": 2
  },
- "MA73C.ROW1_1": {
+ "MA73C.S15": {
+  "down": "OFF",
   "pos": 2
  },
- "MA73C.ROW1_2": {
+ "MA73C.S16": {
+  "down": "OFF",
   "pos": 2
  },
- "MA73C.ROW1_3": {
+ "MA73C.S17": {
+  "down": "OFF",
   "pos": 2
  },
- "MA73C.ROW1_4": {
+ "MA73C.S18": {
+  "down": "OFF",
   "pos": 2
  },
- "MA73C.ROW1_5": {
+ "MA73C.S2": {
   "pos": 2
  },
- "MA73C.ROW1_6": {
+ "MA73C.S3": {
   "pos": 2
  },
- "MA73C.ROW2_1": {
+ "MA73C.S4": {
   "pos": 2
  },
- "MA73C.ROW2_2": {
+ "MA73C.S5": {
   "pos": 2
  },
- "MA73C.ROW2_3": {
+ "MA73C.S6": {
   "pos": 2
  },
- "MA73C.ROW2_4": {
+ "MA73C.S7": {
   "pos": 2
  },
- "MA73C.ROW2_5": {
+ "MA73C.S8": {
   "pos": 2
  },
- "MA73C.ROW2_6": {
-  "pos": 2
- },
- "MA73C.ROW3_1": {
-  "pos": 2
- },
- "MA73C.ROW3_2": {
-  "pos": 2
- },
- "MA73C.ROW3_3": {
-  "pos": 2
- },
- "MA73C.ROW3_4": {
-  "pos": 2
- },
- "MA73C.ROW3_5": {
-  "pos": 2
- },
- "MA73C.ROW3_6": {
-  "pos": 2
- },
- "MA73C.ROW4_1": {
-  "pos": 2
- },
- "MA73C.ROW4_2": {
-  "pos": 2
- },
- "MA73C.ROW4_3": {
-  "pos": 2
- },
- "MA73C.ROW4_4": {
-  "pos": 2
- },
- "MA73C.ROW4_5": {
-  "pos": 2
- },
- "MA73C.ROW4_6": {
-  "pos": 2
- },
- "MA73C.ROW5_1": {
-  "pos": 2
- },
- "MA73C.ROW5_2": {
-  "pos": 2
- },
- "MA73C.ROW5_3": {
-  "pos": 2
- },
- "MA73C.ROW5_4": {
-  "pos": 2
- },
- "MA73C.ROW5_5": {
-  "pos": 2
- },
- "MA73C.ROW5_6": {
-  "pos": 2
- },
- "MA73C.ROW6_1": {
-  "pos": 2
- },
- "MA73C.ROW6_2": {
-  "pos": 2
- },
- "MA73C.ROW6_3": {
-  "pos": 2
- },
- "MA73C.ROW6_4": {
-  "pos": 2
- },
- "MA73C.ROW6_5": {
-  "pos": 2
- },
- "MA73C.ROW6_6": {
-  "pos": 2
- },
- "MA73C.ROW7_1": {
-  "pos": 2
- },
- "MA73C.ROW7_2": {
-  "pos": 2
- },
- "MA73C.ROW7_3": {
-  "pos": 2
- },
- "MA73C.ROW7_4": {
-  "pos": 2
- },
- "MA73C.ROW7_5": {
-  "pos": 2
- },
- "MA73C.ROW7_6": {
-  "pos": 2
- },
- "MA73C.ROW8_1": {
-  "pos": 2
- },
- "MA73C.ROW8_2": {
-  "pos": 2
- },
- "MA73C.ROW8_3": {
-  "pos": 2
- },
- "MA73C.ROW8_4": {
-  "pos": 2
- },
- "MA73C.ROW8_5": {
-  "pos": 2
- },
- "MA73C.ROW8_6": {
-  "pos": 2
- },
- "MA73C.ROW9_1": {
-  "pos": 2
- },
- "MA73C.ROW9_2": {
-  "pos": 2
- },
- "MA73C.ROW9_3": {
-  "pos": 2
- },
- "MA73C.ROW9_4": {
-  "pos": 2
- },
- "MA73C.ROW9_5": {
-  "pos": 2
- },
- "MA73C.ROW9_6": {
+ "MA73C.S9": {
   "pos": 2
  },
  "ML18F.COMPARTMENT_FLOOD_1": {
@@ -2444,47 +2296,80 @@
  "ML26C.SUPPLY_H2O_2": {
   "pos": 3
  },
- "ML31C.SUPPLY_H2O_1": {
+ "ML31C.S1": {
+  "down": "CLOSE",
+  "pos": 2,
+  "up": "OPEN"
+ },
+ "ML31C.S10": {
+  "down": "MN B",
+  "pos": 3,
+  "up": "MN A"
+ },
+ "ML31C.S11": {
+  "down": "CLOSE",
+  "pos": 2,
+  "up": "OPEN"
+ },
+ "ML31C.S2": {
+  "down": "CLOSE",
+  "pos": 2,
+  "up": "OPEN"
+ },
+ "ML31C.S3": {
+  "down": "CLOSE",
+  "pos": 2,
+  "up": "OPEN"
+ },
+ "ML31C.S4": {
+  "down": "CLOSE",
+  "pos": 2,
+  "up": "OPEN"
+ },
+ "ML31C.S6": {
+  "down": "CLOSE",
+  "pos": 2,
+  "up": "OPEN"
+ },
+ "ML31C.S7": {
+  "down": "CLOSE",
+  "pos": 2,
+  "up": "OPEN"
+ },
+ "ML31C.S8": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ON"
+ },
+ "ML31C.S9": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ON"
+ },
+ "ML85E.S1": {
+  "down": "OFF",
   "pos": 2
  },
- "ML31C.SUPPLY_H2O_2": {
+ "ML85E.S2": {
+  "down": "OFF",
   "pos": 2
  },
- "ML31C.SUPPLY_H2O_3": {
+ "ML85E.S3": {
+  "down": "OFF",
   "pos": 2
  },
- "ML31C.SUPPLY_H2O_4": {
+ "ML85E.S4": {
+  "down": "OFF",
   "pos": 2
  },
- "ML31C.VACUUM_VENT_1": {
+ "ML85E.S5": {
+  "down": "OFF",
   "pos": 2
  },
- "ML31C.VACUUM_VENT_2": {
-  "pos": 2
- },
- "ML31C.VACUUM_VENT_3": {
-  "pos": 2
- },
- "ML31C.VACUUM_VENT_4": {
-  "pos": 2
- },
- "ML31C.VACUUM_VENT_5": {
-  "pos": 2
- },
- "ML31C.WASTE_H2O_1": {
-  "pos": 2
- },
- "ML31C.WASTE_H2O_2": {
-  "pos": 2
- },
- "ML31C.WASTE_H2O_3": {
-  "pos": 2
- },
- "ML31C.WASTE_H2O_4": {
-  "pos": 2
- },
- "ML31C.WASTE_H2O_5": {
-  "pos": 2
+ "ML85E.S6": {
+  "down": "OFF",
+  "pos": 2,
+  "up": "ON"
  },
  "MO10W.VLV_1": {
   "pos": 2

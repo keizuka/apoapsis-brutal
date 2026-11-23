@@ -1,0 +1,73 @@
+{
+	"id": "vostok_equipement",
+	"name": "Vostok - Module d'équipement",
+	"category": "Vostok",
+	"description": "Double cône sous la sphère : batteries, azote de l'orientation, rétrofusée TDU-1 (15,8 kN, Isp 266 s, 155 m/s de freinage).",
+	"mass": 2000,
+	"height": 2.25,
+	"radius": 1.215,
+	"radius_top": 0.55,
+	"color": [
+		0.8,
+		0.81,
+		0.82
+	],
+	"metallic": 0.6,
+	"roughness": 0.4,
+	"max_temp": 1500,
+	"crash_tolerance": 8,
+	"radial_profile": [
+		[
+			0.55,
+			-0.5
+		],
+		[
+			0.8,
+			-0.38
+		],
+		[
+			1.0,
+			-0.22
+		],
+		[
+			1.0,
+			-0.05
+		],
+		[
+			0.82,
+			0.18
+		],
+		[
+			0.62,
+			0.38
+		],
+		[
+			0.45,
+			0.5
+		]
+	],
+	"modules": [
+		{
+			"type": "tank",
+			"propellant": 275
+		},
+		{
+			"type": "engine",
+			"thrust_vac": 15.8,
+			"isp_vac": 266,
+			"isp_sl": 230,
+			"gimbal": 0,
+			"plume": "hypergolique"
+		},
+		{
+			"type": "rcs",
+			"thrust": 0.05,
+			"isp": 65,
+			"propellant": 20
+		},
+		{
+			"type": "battery",
+			"capacity": 3000
+		}
+	]
+}

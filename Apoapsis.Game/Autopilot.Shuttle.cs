@@ -6,7 +6,7 @@ namespace Apoapsis.Game;
 public sealed partial class Autopilot
 {
     private const double Deg = Math.PI / 180.0;
-    private double _lastGamma, _gammaRate, _sTurn, _climbAverage, _entryTimer, _lambda = 0.6, _bankSign, _ballistic = 1.0 / 7000.0, _liftToDrag = 2.1, _gammaIntegral;
+    private double _alphaCmd = double.NaN, _lastGamma, _gammaRate, _sTurn, _climbAverage, _entryTimer, _lambda = 0.6, _bankSign, _ballistic = 1.0 / 7000.0, _liftToDrag = 2.1, _gammaIntegral;
 
     /// <summary>Rapport entre la portée réelle de l'orbiteur et celle de la loi du vol plané d'équilibre.</summary>
     public const double RangeGain = 1.5;
@@ -145,8 +145,15 @@ public sealed partial class Autopilot
                 _bankSign = -_bankSign;
                 game.Log($"Navette : renversement de l'inclinaison ({speed:0} m/s)");
             }
-            var bank = _bankSign * Math.Acos(Math.Clamp(_lambda, -1.0, 1.0));
-            var alpha = (15.0 + 25.0 * Math.Clamp((speed - ShuttleEntry.TaemSpeed) / (4000.0 - ShuttleEntry.TaemSpeed), 0.0, 1.0)) * Deg;
+            // Allègement de la charge : au-delà de 2,5 g, l'inclinaison se réduit (portance vers le haut, freinage plus haut).
+            var load = v.ProperAcceleration.Length() / 9.81;
+            var lambdaCmd = load > 2.5 ? Math.Max(_lambda, Math.Clamp((load - 2.5) / 1.0, 0.0, 1.0)) : _lambda;
+            var bank = _bankSign * Math.Acos(Math.Clamp(lambdaCmd, -1.0, 1.0));
+            // Incidence : 40° jusqu'à 2 500 m/s, puis vers 20° au TAEM (la navette freine haut, dans un air peu dense).
+            var alpha = (20.0 + 20.0 * Math.Clamp((speed - ShuttleEntry.TaemSpeed) / (2500.0 - ShuttleEntry.TaemSpeed), 0.0, 1.0)) * Deg;
+            // Charge bornée à 2,5 g : l'incidence baisse d'1° par dixième de g au-delà.
+            if (load > 2.5)
+                alpha = Math.Max(alpha - (load - 2.5) * 10.0 * Deg, 3.0 * Deg);
             v.HoldAttitude(ShuttleEntry.Attitude(v, alpha, bank));
             return;
         }
@@ -163,6 +170,7 @@ public sealed partial class Autopilot
         {
             Phase = "TAEM";
             _gammaIntegral = 0.0;
+            _alphaCmd = double.NaN;
             game.Log($"Navette : TAEM, {(gate - v.Position).Length() / 1000:0} km de l'entrée de l'approche, {height / 1000:0.0} km");
         }
         // Séquence : TAEM (ralliement d'un point de l'axe 15 km avant l'entrée de l'approche), alignement (on rejoint
@@ -199,7 +207,7 @@ public sealed partial class Autopilot
             // Jamais trop lent : sous 190 m/s on pique (on perd la piste plutôt que de décrocher).
             if (speed < 190.0)
                 gammaWanted = Math.Min(gammaWanted, -(4.0 + (190.0 - speed) * 0.15) * Deg);
-            v.SpeedBrakeCommand = speed < 600.0 ? Math.Clamp((speed - 250.0) / 50.0, 0.0, 1.0) : 0.0;
+            v.SpeedBrakeCommand = speed < 350.0 ? Math.Clamp((speed - 250.0) / 50.0, 0.0, 1.0) : 0.0;
             Phase = $"TAEM, point d'alignement à {toWaypoint / 1000:0.0} km";
         }
         else if (Phase.StartsWith("alignement"))
@@ -257,6 +265,14 @@ public sealed partial class Autopilot
         // Incidence bornée à celle de la meilleure finesse en TAEM (au-delà, plus de traînée que de portance gagnée).
         var alphaWanted = Math.Clamp(6.0 * Deg + 0.8 * (gammaWanted - gamma) - 2.5 * _gammaRate + _gammaIntegral, 0.0,
             (Phase.StartsWith("TAEM") ? 12.0 : 18.0) * Deg);
-        v.HoldAttitude(ShuttleEntry.Attitude(v, alphaWanted, bankWanted));
+        // Charge bornée à 2,5 g : on ne cabre pas plus que l'incidence du moment.
+        if (v.ProperAcceleration.Length() / 9.81 > 2.5)
+            alphaWanted = Math.Min(alphaWanted, Math.Acos(Math.Clamp(v.Nose.Dot(u / Math.Max(speed, 1.0)), -1.0, 1.0)) - 1.0 * Deg);
+        // Incidence commandée qui varie de 2°/s au plus (au passage au TAEM, 15° → quelques degrés sans à-coup).
+        var currentAlpha = Math.Acos(Math.Clamp(v.Nose.Dot(u / Math.Max(speed, 1.0)), -1.0, 1.0));
+        if (double.IsNaN(_alphaCmd))
+            _alphaCmd = currentAlpha;
+        _alphaCmd += Math.Clamp(Math.Max(alphaWanted, 0.0) - _alphaCmd, -2.0 * Deg * dt, 2.0 * Deg * dt);
+        v.HoldAttitude(ShuttleEntry.Attitude(v, _alphaCmd, bankWanted));
     }
 }

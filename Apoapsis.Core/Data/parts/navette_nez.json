@@ -73,6 +73,12 @@
 		{
 			"type": "battery",
 			"capacity": 3000
+		},
+		{
+			"type": "rcs",
+			"thrust": 3.87,
+			"isp": 289,
+			"propellant": 1100
 		}
 	],
 	"model": {

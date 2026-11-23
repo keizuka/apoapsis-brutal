@@ -11,12 +11,16 @@ namespace Apoapsis.Tests;
 /// </summary>
 public class ShuttleMissionTests(ITestOutputHelper output)
 {
-    [Fact]
-    public void Sts_Procedure_Flies_From_The_Pad_To_Orbit()
+    [Theory]
+    [InlineData("sts")]
+    [InlineData("sts_iss")]
+    [InlineData("sts31")]
+    [InlineData("sts41b")]
+    public void Sts_Procedure_Flies_From_The_Pad_To_Orbit(string mission)
     {
         var game = new Apoapsis.Game.Game { Site = LaunchSite.Find("canaveral") };
         Assert.True(game.Launch("navette"));
-        Assert.True(game.Checklist.Start("sts"));
+        Assert.True(game.Checklist.Start(mission));
         var run = game.Checklist;
         run.VerifyDelay = 0.0;
         var steps = 0;
@@ -40,16 +44,15 @@ public class ShuttleMissionTests(ITestOutputHelper output)
             var index = run.Index;
             if (s.Chapter is { } chapter)
                 output.WriteLine($"— {chapter} (t = {game.System.Ut:0} s, {game.Vessel.AltitudeM / 1000:0} km)");
-            var deck = game.Cockpit;
-            Assert.NotNull(deck);
+            var deck = game.Cockpit; // null pendant la sortie sur le MMU
             var handled = false;
-            if (s.Switch is { } sw && deck!.HasSwitch(sw))
+            if (s.Switch is { } sw && deck is not null && deck.HasSwitch(sw))
             {
                 deck.SetSwitchState(sw, s.State);
                 ShuttleSwitchActions.Apply(game, deck, sw, s.State);
                 handled = true;
             }
-            else if (s.Button is { } button && deck!.HasSwitch(button))
+            else if (s.Button is { } button && deck is not null && deck.HasSwitch(button))
             {
                 ShuttleSwitchActions.Apply(game, deck, button, 1);
                 run.OnSwitch(button);
@@ -60,14 +63,16 @@ public class ShuttleMissionTests(ITestOutputHelper output)
                 game.Update(0.02); // calcul de la manœuvre par le jeu
                 continue;
             }
-            else if (s.Condition is null)
+            else if (s.Condition is null || s.Manual)
             {
                 run.Next(); // capot ouvert, « Fait »
                 continue;
             }
             var c = s.Condition ?? "";
             var v = game.Vessel;
-            if (handled || c.Length == 0)
+            if (c.StartsWith("rms:"))
+                RunUntil(() => game.ProcedureCondition(c), 600.0); // le bras rejoint sa consigne (4°/s)
+            else if (handled || c.Length == 0)
             {
             }
             else if (c.StartsWith("ops:"))
@@ -81,6 +86,39 @@ public class ShuttleMissionTests(ITestOutputHelper output)
                 WarpTo(game.Maneuvers.Current!.Ut - 120.0);
                 game.Maneuvers.Execute(v);
             }
+            else if (c == "docked")
+            {
+                Assert.True(game.Autopilot.StartRendezvous(game));
+                for (var t = 0.0; t < 6000.0 && !game.Vessel.Ports.Any(p => p.DockedTo is not null) && !game.Vessel.Crashed; t += 0.02)
+                    game.Update(0.02);
+            }
+            else if (c == "undocked")
+                game.UndockActive();
+            else if (c == "eva")
+            {
+                Assert.True(game.StartEva());
+                Assert.True(game.Vessel.Mmu);
+            }
+            else if (c.StartsWith("loin:") || c == "aboard")
+            {
+                // Vol au MMU : translation vers la consigne (s'éloigner, puis revenir au sas).
+                var ship = game.Target!;
+                var away = c != "aboard";
+                for (var t = 0.0; t < 900.0 && !(away ? game.ProcedureCondition(c) : game.BoardableShip() is not null); t += 0.05)
+                {
+                    var eva = game.Vessel;
+                    var offset = ship.Position - eva.Position;
+                    var wanted = (away ? -offset.Normalized() : offset.Normalized()) * Math.Min(1.0, 0.1 + offset.Length() * (away ? 1.0 : 0.05));
+                    var local = eva.Attitude.RotateInverse(wanted - (eva.Velocity - ship.Velocity)) * 3.0;
+                    eva.Translate = local.Length() > 1.0 ? local.Normalized() : local;
+                    game.Update(0.05);
+                }
+                game.Vessel.Translate = DVec3.Zero;
+                if (!away)
+                    Assert.True(game.Board(), "trop loin du sas pour rentrer");
+            }
+            else if (c == "soute_ouverte")
+                RunUntil(() => game.ProcedureCondition(c), 200.0);
             else if (c.StartsWith("nonode"))
                 RunUntil(() => game.Maneuvers.Nodes.Count == 0, 1500.0);
             game.Update(0.02);
@@ -99,6 +137,18 @@ public class ShuttleMissionTests(ITestOutputHelper output)
         Assert.Null(run.Active);
         Assert.True(orbiter.OsculatingOrbit.Periapsis() - orbiter.RefBody.Radius > 150e3);
         Assert.DoesNotContain(orbiter.Parts, p => p.Id is "navette_reservoir" or "navette_srb");
-        Assert.True(orbiter.BayDoorsOpen);
+        if (mission == "sts31")
+        {
+            // Hubble libre, sorti de la soute, qui s'éloigne.
+            var hubble = game.Others.Single(o => o.Parts.Any(p => p.Id == "hubble"));
+            RunUntil(() => false, 60.0);
+            output.WriteLine($"Hubble à {(hubble.Position - orbiter.Position).Length():0.0} m de l'orbiteur");
+            Assert.InRange((hubble.Position - orbiter.Position).Length(), 8.0, 200.0);
+            Assert.Null(game.BayCargo);
+        }
+        else if (mission is "sts" or "sts41b")
+            Assert.True(orbiter.BayDoorsOpen);
+        else
+            Assert.Contains(orbiter.Parts, p => p.Id == "docking_port");
     }
 }
