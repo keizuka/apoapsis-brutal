@@ -36,6 +36,9 @@ public sealed partial class Game
         var list = new List<Ladder>();
         var com = v.CenterOfMassLocal;
         var up = v.Attitude.Conjugate().Rotate(v.Position.Normalized());
+        // Fusée sur son pas de tir (moteur-fusée à bord) : pas d'échelles ajoutées sur ses étages, seulement celle de son
+        // modèle (LM).
+        var rocket = v.Parts.Any(p => p.Module<EngineModule>() is { AirBreathing: false });
         for (var i = 0; i < v.Parts.Count; i++)
         {
             var p = v.Parts[i];
@@ -47,6 +50,8 @@ public sealed partial class Game
                     p.Rotation.Rotate(rungs.Out), Built: true));
                 continue;
             }
+            if (rocket)
+                continue;
             var box = p.Shape == "box";
             var (height, radius) = box ? (p.SizeY, Math.Max(p.SizeX, p.SizeZ) * 0.5) : (p.Height, p.MaxRadius);
             // Pièce dressée (son axe Y suit la verticale) assez haute pour une échelle.
