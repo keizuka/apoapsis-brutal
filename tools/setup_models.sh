@@ -123,6 +123,22 @@ if [[ -s "$apollo_new/apollo_lm.glb" ]]     && ! python3 "$root/tools/apollo/tex
     fi
 fi
 
+# Moteurs texturés F-1, J-2, J-2S et J-2X (archives FBX, licence non vérifiée) : posés sur les
+# étages de la Saturn V à la place des moteurs devPilot, et pièces du VAB. Archives f1.zip,
+# j-2.zip, j-2s.zip, j-2x.zip dans ~/Work/Saturn5 (ou MOTEURS_SATURN). Sans elles, les
+# étages gardent les moteurs du modèle devPilot. Il faut Blender.
+moteurs_src="${MOTEURS_SATURN:-$HOME/Work/Saturn5}"
+if [[ ! -s "$out/moteurs/f1.glb" || ! -s "$out/moteurs/j2x.glb" ]]; then
+    if [[ -f "$moteurs_src/f1.zip" ]] && [[ -n "${BLENDER:-}" || -n "$(command -v blender || true)" ]]; then
+        echo "[modèles] moteurs F-1 / J-2 : conversion (Blender)"
+        python3 "$root/tools/apollo/moteurs.py" "$moteurs_src" "$out/moteurs"
+    else
+        echo "[modèles] moteurs F-1 / J-2 absents : archives dans $moteurs_src et Blender requis"
+    fi
+else
+    echo "[modèles] déjà là : moteurs F-1 / J-2"
+fi
+
 # Module de commande Apollo numérisé par le Smithsonian (CC0) : archive à télécharger à
 # la main (le site refuse les téléchargements automatiques), voir tools/apollo/convertir.py.
 # Seul l'intérieur (poste.glb) sert désormais : la coque extérieure est générée par

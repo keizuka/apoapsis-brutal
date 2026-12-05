@@ -66,13 +66,17 @@ public static class ModelLibrary
     /// <summary>Modèle glTF placé dans le repère de la pièce, ou null (pas de modèle, fichier absent).</summary>
     public static PartModel? ForPart(Part part)
     {
-        if (part.ModelFile.Length == 0)
+        if (part.ModelFile.Length == 0 && part.ModelAttachments.Count == 0)
             return null;
         lock (Lock)
         {
             if (Parts.TryGetValue(part.Id, out var cached))
                 return cached;
         }
+        // Modèles posés en plus : ceux qui se chargent retirent les nœuds qu'ils remplacent.
+        var attached = part.ModelAttachments.Select(a => (Attachment: a, Source: File(a.File)))
+            .Where(a => a.Source is not null).ToList();
+        var replaced = attached.SelectMany(a => a.Attachment.Replaces).ToArray();
         // Plusieurs fichiers possibles (« a.glb;b.glb ») : même placement, maillages réunis.
         PartModel? placed = null;
         foreach (var file in part.ModelFile.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -80,24 +84,40 @@ public static class ModelLibrary
             if (File(file) is not { } source)
                 continue;
             placed = Place(source.Mesh, part.ModelScale, part.ModelAxes, part.ModelOffset, placed, part.ModelClip,
-                NodeMask(source, part.ModelNodes));
+                NodeMask(source, part.ModelNodes, replaced));
         }
+        if (placed is not null || part.ModelFile.Length == 0)
+            foreach (var (attachment, source) in attached)
+                foreach (var (position, yaw) in attachment.At)
+                    placed = Place(source!.Mesh, attachment.Scale, DQuat.FromAxisAngle(DVec3.UnitY, yaw * Math.PI / 180.0),
+                        position, placed);
         lock (Lock)
             Parts[part.Id] = placed;
         return placed;
     }
 
-    /// <summary>Sommets des nœuds nommés et de leurs descendants, ou null (tout le fichier).</summary>
-    private static bool[]? NodeMask(ImportedModel source, string[] nodes)
+    /// <summary>
+    /// Sommets des nœuds nommés et de leurs descendants, moins ceux des nœuds écartés (remplacés
+    /// par un modèle posé en plus), ou null (tout le fichier).
+    /// </summary>
+    private static bool[]? NodeMask(ImportedModel source, string[] nodes, string[] removed)
     {
-        if (nodes.Length == 0)
+        var dropped = removed.Where(source.Subtrees.ContainsKey).ToArray();
+        if (nodes.Length == 0 && dropped.Length == 0)
             return null;
         var keep = new bool[source.Mesh.Positions.Count];
+        if (nodes.Length == 0)
+            Array.Fill(keep, true);
         foreach (var name in nodes)
             if (source.Subtrees.TryGetValue(name, out var range))
                 Array.Fill(keep, true, range.First, range.Count);
             else
                 Console.WriteLine($"[apoapsis] nœud « {name} » absent du modèle");
+        foreach (var name in dropped)
+        {
+            var range = source.Subtrees[name];
+            Array.Fill(keep, false, range.First, range.Count);
+        }
         return keep;
     }
 

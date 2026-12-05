@@ -1,0 +1,50 @@
+{
+	"id": "saturn_f1",
+	"name": "Moteur F-1",
+	"category": "Saturn V",
+	"description": "Rocketdyne F-1, moteur du premier étage S-IC : 6 770 kN au sol, 7 770 kN dans le vide, Isp 263 s (304 s dans le vide). Modèle 3D texturé (licence à vérifier).",
+	"mass": 8400,
+	"height": 5.59,
+	"radius": 1.88,
+	"radius_top": 1.0,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"metallic": 0.8,
+	"max_temp": 2500,
+	"crash_tolerance": 10,
+	"model": {
+		"file": "moteurs/f1.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			2.795,
+			0.0
+		]
+	},
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 7770,
+			"isp_vac": 304,
+			"isp_sl": 263,
+			"gimbal": 6,
+			"plume": "kerolox"
+		}
+	],
+	"nozzles": [
+		[
+			0.0,
+			-2.795,
+			0.0,
+			1.88
+		]
+	]
+}

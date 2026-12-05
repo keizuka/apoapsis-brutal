@@ -87,6 +87,17 @@ v3 ou ultérieure, comme le reste du jeu. Aucune attribution tierce ne s'y appli
   intérieure et les textures de panneaux sont générées par le projet. Distribués sous
   GNU GPL v3 ou ultérieure, comme le reste du jeu.
 
+## Moteurs F-1, J-2, J-2S et J-2X (FBX texturés)
+
+- Source : archives f1.zip, j-2.zip, j-2s.zip, j-2x.zip (téléchargement Sketchfab
+  probable ; préfixe « TD_ » pour les J-2) — **auteur et licence à vérifier avant
+  toute publication**.
+- Fichiers : `moteurs/f1.glb`, `j2.glb`, `j2s.glb`, `j2x.glb`, convertis par
+  tools/apollo/moteurs.py (repère du jeu, couleur ramenée à 1024² avec le relief des
+  cartes de normales cuit dedans).
+- Utilisation : moteurs des étages S-IC, S-II et S-IVB (à la place des moteurs du
+  modèle devPilot) et pièces saturn_f1, saturn_j2, saturn_j2s, saturn_j2x.
+
 ## Apollo Saturn V Launch Vehicle (devPilot / Sketchfab)
 
 - Auteur : devPilot (https://sketchfab.com/devPilot0615)

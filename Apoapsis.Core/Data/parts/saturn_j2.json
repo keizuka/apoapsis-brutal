@@ -1,0 +1,50 @@
+{
+	"id": "saturn_j2",
+	"name": "Moteur J-2",
+	"category": "Saturn V",
+	"description": "Rocketdyne J-2 des étages S-II et S-IVB, rallumable : 1 033 kN dans le vide, Isp 421 s. Modèle 3D texturé (licence à vérifier).",
+	"mass": 1788,
+	"height": 3.23,
+	"radius": 1.01,
+	"radius_top": 0.5,
+	"color": [
+		0.3,
+		0.3,
+		0.32
+	],
+	"metallic": 0.8,
+	"max_temp": 2500,
+	"crash_tolerance": 10,
+	"model": {
+		"file": "moteurs/j2.glb",
+		"scale": 1.0,
+		"axes": [
+			"X",
+			"Y",
+			"Z"
+		],
+		"offset": [
+			0.0,
+			1.615,
+			0.0
+		]
+	},
+	"modules": [
+		{
+			"type": "engine",
+			"thrust_vac": 1033,
+			"isp_vac": 421,
+			"isp_sl": 200,
+			"gimbal": 7,
+			"plume": "hydrolox"
+		}
+	],
+	"nozzles": [
+		[
+			0.0,
+			-1.615,
+			0.0,
+			1.01
+		]
+	]
+}

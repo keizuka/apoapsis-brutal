@@ -255,6 +255,22 @@ public sealed class PartCatalog
                     part.ModelNodes = [.. modelNodes.EnumerateArray().Select(n => n.GetString() ?? "").Where(n => n.Length > 0)];
                 if (model.TryGetProperty("offset", out var offset) && offset.ValueKind == JsonValueKind.Array && offset.GetArrayLength() >= 3)
                     part.ModelOffset = new DVec3(offset[0].GetDouble(), offset[1].GetDouble(), offset[2].GetDouble());
+                if (model.TryGetProperty("attach", out var attach) && attach.ValueKind == JsonValueKind.Array)
+                    foreach (var a in attach.EnumerateArray())
+                    {
+                        // Points [x, y, z] ou [x, y, z, lacet en degrés].
+                        var at = a.TryGetProperty("at", out var pts) && pts.ValueKind == JsonValueKind.Array
+                            ? pts.EnumerateArray().Where(q => q.ValueKind == JsonValueKind.Array && q.GetArrayLength() >= 3)
+                                .Select(q => (new DVec3(q[0].GetDouble(), q[1].GetDouble(), q[2].GetDouble()),
+                                    q.GetArrayLength() >= 4 ? q[3].GetDouble() : 0.0)).ToList()
+                            : [];
+                        var replaces = a.TryGetProperty("replaces", out var rs) && rs.ValueKind == JsonValueKind.Array
+                            ? rs.EnumerateArray().Select(n => n.GetString() ?? "").Where(n => n.Length > 0).ToArray()
+                            : [];
+                        var file = Str(a, "file", "");
+                        if (file.Length > 0 && at.Count > 0)
+                            part.ModelAttachments.Add(new ModelAttachment(file, replaces, at, Num(a, "scale", 1.0)));
+                    }
                 if (model.TryGetProperty("joints", out var joints) && joints.ValueKind == JsonValueKind.Array)
                     foreach (var j in joints.EnumerateArray())
                     {

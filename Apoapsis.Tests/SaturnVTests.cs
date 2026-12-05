@@ -21,6 +21,36 @@ public class SaturnVTests(ITestOutputHelper output)
         return Craft.Parse(reader.ReadToEnd(), "saturn_v")!;
     }
 
+    /// <summary>
+    /// Moteurs texturés posés sur les étages : un par tuyère, et, quand leur fichier est là, ils
+    /// remplacent ceux du modèle devPilot (dans l'axe du S-IC, le bas du modèle est la sortie du
+    /// F-1 central, 0,4 m au-dessus de celle du F-1 devPilot).
+    /// </summary>
+    [Fact]
+    public void Textured_Engines_Replace_Stage_Engines()
+    {
+        var catalog = PartCatalog.LoadEmbedded();
+        foreach (var (id, file, count) in new[] { ("saturn_s1c", "moteurs/f1.glb", 5), ("saturn_s2", "moteurs/j2.glb", 5),
+                     ("saturn_s4b", "moteurs/j2.glb", 1) })
+        {
+            var part = catalog.Templates[id];
+            var attachment = Assert.Single(part.ModelAttachments);
+            Assert.Equal(file, attachment.File);
+            Assert.Equal(count, attachment.At.Count);
+            Assert.Equal(count, attachment.Replaces.Length);
+            Assert.Equal(count, part.Nozzles.Count);
+        }
+        if (ModelLibrary.PathOf("apollo_new/saturn_v.glb") is null || ModelLibrary.PathOf("moteurs/f1.glb") is null)
+            return; // données 3D absentes (dépôt de test minimal)
+        var part1 = catalog.Templates["saturn_s1c"];
+        var s1c = ModelLibrary.ForPart(part1)!;
+        var bottom = s1c.Indices.Select(n => s1c.Positions[n])
+            .Where(q => q.X * q.X + q.Z * q.Z < 2.0 * 2.0).Min(q => q.Y);
+        var exit = part1.Nozzles[0].Exit.Y;
+        output.WriteLine($"S-IC : bas du modèle dans l'axe {bottom:0.000}, sortie du F-1 {exit:0.000}");
+        Assert.InRange(bottom, exit - 0.05, exit + 0.05);
+    }
+
     private static Apoapsis.Game.Game InOrbit()
     {
         var game = new Apoapsis.Game.Game();

@@ -94,6 +94,9 @@ public sealed class Part
     /// <summary>Articulations du modèle importé (tuyère orientable, antenne dépliable) : voir <see cref="ModelJoint"/>.</summary>
     public List<ModelJoint> ModelJoints = [];
 
+    /// <summary>Modèles posés en plus du modèle principal (moteurs texturés) : voir <see cref="ModelAttachment"/>.</summary>
+    public List<ModelAttachment> ModelAttachments = [];
+
     /// <summary>Tuyères pour les flammes (repère de la pièce) : sortie et rayon ; vide = celles du modèle procédural.</summary>
     public List<(DVec3 Exit, double Radius)> Nozzles = [];
 
@@ -235,6 +238,14 @@ public sealed record ModelJoint(string Kind, string[] Nodes, string Pivot, DVec3
     DVec3 Axis2 = default, DVec3 Boresight = default, int Parent = -1,
     double YawMin = -Math.PI, double YawMax = Math.PI, double PitchMin = -Math.PI, double PitchMax = Math.PI,
     string Signal = "", double RangeLo = 0.0, double RangeHi = 1.0, double Angle = 0.0, bool Reverse = false);
+
+/// <summary>
+/// Modèle posé en plus du modèle principal, une copie par point de <see cref="At"/> (repère de la
+/// pièce, lacet en degrés autour de +Y). S'il se charge, les nœuds <see cref="Replaces"/> du
+/// modèle principal ne sont pas dessinés ; s'il manque, le modèle principal reste entier.
+/// </summary>
+public sealed record ModelAttachment(string File, string[] Replaces, List<(DVec3 Position, double Yaw)> At,
+    double Scale = 1.0);
 
 public abstract class PartModule
 {
